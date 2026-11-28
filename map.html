@@ -14,8 +14,12 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
     <meta charset="utf-8"/><meta name="geo.region" content="KR-27" /><meta name="geo.placename" content="대구광역시 수성구" /><meta name="geo.position" content="35.8599;128.6146" /><meta name="ICBM" content="35.8599, 128.6146" />
     <link rel="canonical" href="https://www.choi114.com/map" />
     <link rel="alternate" type="application/rss+xml" title="최가네부동산 최신 매물 RSS" href="https://www.choi114.com/rss.xml" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://www.choi114.com/llms.txt" />
+    <link rel="shortcut icon" href="https://www.choi114.com/favicon.ico" />
+    <link rel="icon" type="image/png" href="https://www.choi114.com/favicon.png" />
+    <link rel="apple-touch-icon" href="https://www.choi114.com/favicon.png" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>매물지도 - 최가네부동산공인중개사사무소</title><meta name="description" content="최가네부동산 상가 및 사무실 매물의 대략적인 위치를 지도로 확인하실 수 있는 매물지도 서비스입니다." /><meta name="keywords" content="대구상가임대, 대구사무실임대, 대구상가매매, 대구건물매매, 수성구상가, 달서구상가, 중구상가, 동구상가, 북구상가, 서구상가, 남구상가, 달성군상가, 매물지도, 최가네부동산" /><meta property="og:type" content="website" /><meta property="og:title" content="매물지도 - 최가네부동산공인중개사사무소" /><meta property="og:description" content="대구 수성구 및 달구벌대로 상업용 부동산 매물을 위치 기반 지도로 편리하게 확인해 보세요." /><meta property="og:image" content="https://www.choi114.com/og_map_v2b.jpg" /><meta property="og:url" content="https://www.choi114.com/map" /><link rel="image_src" href="https://www.choi114.com/og_map_v2b.jpg" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="매물지도 - 최가네부동산공인중개사사무소" /><meta name="twitter:description" content="대구 위치 기반 상가 및 사무실 매물지도 서비스입니다." /><meta name="twitter:image" content="https://www.choi114.com/og_map_v2b.jpg" />
+    <title>대구 상가·사무실 매물지도 - 최가네부동산공인중개사사무소</title><meta name="description" content="대구 수성구 및 전 지역 상가·사무실 임대 및 건물 매매 실매물 위치를 지도로 한눈에 확인하는 최가네부동산 매물지도 서비스입니다." /><meta name="keywords" content="대구상가임대, 대구사무실임대, 대구상가매매, 대구건물매매, 수성구상가, 달서구상가, 중구상가, 동구상가, 북구상가, 서구상가, 남구상가, 달성군상가, 매물지도, 최가네부동산" /><meta property="og:type" content="website" /><meta property="og:site_name" content="최가네부동산공인중개사사무소" /><meta property="og:title" content="대구 상가·사무실 매물지도 - 최가네부동산공인중개사사무소" /><meta property="og:description" content="대구 수성구 및 달구벌대로 상업용 부동산 매물을 위치 기반 지도로 편리하게 확인해 보세요." /><meta property="og:image" content="https://www.choi114.com/og_map_v2b.jpg" /><meta property="og:url" content="https://www.choi114.com/map" /><link rel="image_src" href="https://www.choi114.com/og_map_v2b.jpg" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="대구 상가·사무실 매물지도 - 최가네부동산공인중개사사무소" /><meta name="twitter:description" content="대구 위치 기반 상가 및 사무실 매물지도 서비스입니다." /><meta name="twitter:image" content="https://www.choi114.com/og_map_v2b.jpg" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet"/>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -446,7 +450,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 
 <!-- Load Database and Page Logic -->
-<script src="db.js?v=20261127_v266"></script>
+<script src="db.js?v=20261128_v267"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Setup Mobile Menu Drawer
@@ -1238,7 +1242,7 @@ ${conditionBlock}
                 <div onclick="handleCardClick('${item.id}')" title="${escapedTitle}" class="bg-surface-container-lowest rounded-xl border border-hairline shadow-card-soft overflow-hidden hover:shadow-strong-elevated cursor-pointer transition-all duration-300 flex flex-row group relative">
                     <div class="p-sm flex items-center justify-center shrink-0">
                         <div class="w-[120px] h-[85px] md:w-[160px] md:h-[110px] rounded-lg overflow-hidden relative bg-surface-container-high">
-                            <img src="${item.image}" alt="" data-id="${item.id}" onerror="handlePostImgError(this, '${item.id}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
+                            <img src="${item.image}" alt="${escapedTitle} 대표 사진" data-id="${item.id}" onerror="handlePostImgError(this, '${item.id}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
                         </div>
                     </div>
                     <div class="py-sm pr-sm pl-xs flex-1 flex flex-col justify-between min-w-0 gap-xs">
@@ -1253,6 +1257,7 @@ ${conditionBlock}
                             ${item.nearestStation && (item.nearestStation.distance <= 600 || item.nearestStation.fromText) ? `<span class="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 px-1.5 py-0.5 rounded text-[10px] font-bold">🚇 ${item.nearestStation.name} 도보 ${item.nearestStation.walkMin}분</span>` : ''}
                             ${item.isFloor1 ? `<span class="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 px-1.5 py-0.5 rounded text-[10px] font-bold">1층</span>` : ''}
                             ${item.isMookwonri ? `<span class="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 px-1.5 py-0.5 rounded text-[10px] font-bold">무권리</span>` : ''}
+                            <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" onclick="event.stopPropagation()" class="ml-auto bg-slate-900 hover:bg-primary text-white px-2 py-0.5 rounded text-[10px] font-bold no-underline transition-colors shrink-0">상세 →</a>
                         </div>
                     </div>
                 </div>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>매물 브리핑 자료ㅣ최가네부동산</title>
     <meta name="description" content="최가네부동산 맞춤 매물 리포트 (010-3548-4000)" />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="robots" content="noindex, nofollow" />
     <!-- Open Graph & Social Preview Tags for SMS / KakaoTalk / iMessage -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="최가네부동산" />
@@ -661,7 +661,7 @@
     <!-- Top Sticky Bar (Bright & High-Visibility, 100% Zero Horizontal Overflow on Mobile) -->
     <header class="bg-white text-slate-900 sticky top-0 z-50 border-b border-slate-200 shadow-xs no-print">
         <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
-            <a href="index.html" class="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+            <a href="/" class="flex items-center gap-2 sm:gap-2.5 group min-w-0">
                 <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0B2545] text-white font-black flex items-center justify-center text-sm sm:text-base shadow-xs shrink-0 brand-only-block">최</div>
                 <div class="min-w-0">
                     <div class="font-extrabold text-sm sm:text-base tracking-tight flex items-center gap-1.5 text-slate-900 whitespace-nowrap">
@@ -726,7 +726,7 @@
                     <span class="material-symbols-outlined text-[18px]">call</span>
                     010-3548-4000 전화 문의
                 </a>
-                <a href="index.html" class="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center">
+                <a href="/" class="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center">
                     최가네부동산 홈으로
                 </a>
             </div>
@@ -1136,7 +1136,7 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261127_v266"></script>
+    <script src="db.js?v=20261128_v267"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -2641,7 +2641,7 @@
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                     ${item.postId && !b.blindAddress ? `
-                                        <a href="news-detail.html?id=${encodeURIComponent(item.postId)}" target="_blank" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition whitespace-nowrap brand-only-block">
+                                        <a href="/news-detail?id=${encodeURIComponent(item.postId)}" target="_blank" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition whitespace-nowrap brand-only-block">
                                             <span class="material-symbols-outlined text-[15px]">open_in_new</span> 홈페이지 원문 보기
                                         </a>
                                     ` : ''}

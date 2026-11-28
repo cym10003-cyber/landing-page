@@ -65,6 +65,7 @@ export default async function handler(req, res) {
       if (Array.isArray(posts)) {
         posts
           .filter(p => p && p.id && p.isPrivate !== true)
+          .sort((a, b) => Number(b.updatedAt || b.id || 0) - Number(a.updatedAt || a.id || 0))
           .slice(0, 50)
           .forEach(p => {
             urlList.push(`${BASE_URL}/news-detail?id=${p.id}`);
