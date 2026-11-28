@@ -72,7 +72,7 @@ export default async function handler(req, res) {
     <!-- Dynamic Open Graph & Social Preview Tags for SMS / KakaoTalk / iMessage -->
     <title>${esc(pageTitle)}</title>
     <meta name="description" content="${esc(ogDesc)}" />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="최가네부동산 VIP 맞춤 브리핑" />
     <meta property="og:url" content="${esc(ogUrl)}" />
@@ -103,5 +103,6 @@ export default async function handler(req, res) {
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   return res.status(200).send(html);
 }

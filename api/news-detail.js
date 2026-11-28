@@ -1,6 +1,37 @@
 import fs from 'fs';
 import path from 'path';
 
+const BASE_URL = 'https://www.choi114.com';
+const POSTS_CACHE_TTL_MS = 60 * 1000;
+
+let _postsCache = { data: null, metaMap: null, fetchedAt: 0 };
+
+const NON_PLACE_DONG = new Set([
+  '부동', '유동', '자동', '공동', '이동', '변동', '활동', '운동', '행동', '연동', '노동', '진동',
+  '가동', '작동', '일동', '단동', '독동', '최가네부동', '대구부동', '가네부동', '고용노동',
+  '상가부동', '사무실부동', '대구동', '경북동', '영남동',
+  '전용면', '공급면', '연면', '계약면', '전면', '정면', '측면', '후면', '도로면', '평면',
+  '방면', '배면', '지면', '이면', '대지면', '건축면', '토지면', '임대면', '양면', '삼면',
+  '사면', '단면', '외면', '내면', '표면', '실면', '가면', '하면', '되면', '보면', '주면'
+]);
+
+function toCdnImgUrl(url) {
+  if (!url) return '';
+  const u = String(url).trim();
+  if (u.includes('raw.githubusercontent.com')) {
+    return u.replace(/raw\.githubusercontent\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/main\//g, 'cdn.jsdelivr.net/gh/$1/$2@main/');
+  }
+  return u;
+}
+
+function escHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function extractPropertyNumber(p) {
   if (!p) return '';
   const fullText = ((p.title || '') + ' ' + (p.content || '')).normalize('NFC');
@@ -11,353 +42,657 @@ function extractPropertyNumber(p) {
   return String(p.id || '').slice(-4);
 }
 
-function parsePostMeta(post, baseUrl = 'https://www.choi114.com') {
+function extractDong(cleanLoc, title, specBlock) {
+  const candidates = [cleanLoc, title, specBlock];
+  const re = /(?:^|[\s,(·/\[])([가-힣]{1,5}(?:동[0-9]*가?|읍|면|로[0-9]+가))(?=$|[\s,.)·/\]0-9]|상가|사무실|빌딩|건물|임대|매매|역|인근|대로|네거리|사거리|오거리|육거리|삼거리|시장|공원|병원|학교|초등학교|중학교|고등학교|아파트|타워|스퀘어|프라자|센터|오피스|주택|토지|공장|식당|카페|학원|의원|약국)/g;
+  for (const text of candidates) {
+    if (!text) continue;
+    const cleaned = String(text)
+      .replace(/최가네부동산[^\s]*/g, ' ')
+      .replace(/부동산/g, ' ')
+      .replace(/유동인구/g, ' ')
+      .replace(/자동문/g, ' ');
+    let m;
+    re.lastIndex = 0;
+    while ((m = re.exec(cleaned)) !== null) {
+      const token = m[1];
+      if (!token || token.length < 2) continue;
+      if (NON_PLACE_DONG.has(token)) continue;
+      if (/(?:부동|유동|자동|공동|이동|활동|운동|행동|노동|전용면|공급면|계약면|연면|대지면|건축면|토지면|도로면|전면|정면|측면|방면|이면)$/.test(token)) continue;
+      return token;
+    }
+  }
+  return '';
+}
+
+function formatFloorDisplay(rawFloor) {
+  let f = String(rawFloor || '').trim().split('/')[0].trim();
+  f = f.replace(/\([^)]*\)/g, '').trim();
+  if (/^\d+$/.test(f)) f += '층';
+  f = f
+    .replace(/^지상\s*(\d+층)/, '$1')
+    .replace(/~\s*지상\s*(\d+층)/g, '~$1')
+    .replace(/^(\d+)층~(\d+층)$/, '$1~$2')
+    .replace(/지하\s*(\d+)층~(\d+층)/g, '지하$1~$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return f;
+}
+
+function extractFloor(title, specBlock) {
+  // 1. Explicitly match "해당 층수" / "해당층" first (never "총 층수")
+  const mExact = specBlock.match(/해당\s*층수?\s*[:：]\s*([^\n<]+)/i);
+  if (mExact) return formatFloorDisplay(mExact[1]);
+
+  // 2. Fallback: standalone floor line not prefixed by 총/전체
+  const lines = specBlock.split('\n');
+  for (const line of lines) {
+    if (/총\s*층|전체\s*층/.test(line)) continue;
+    const lm = line.match(/(?:^|[^가-힣])층수?\s*[:：]\s*([^\n<]+)/i);
+    if (lm) return formatFloorDisplay(lm[1]);
+  }
+
+  // 3. Fallback from title
+  const tf = title.match(/(지하\s*\d+층|B\d+층|\d+층|통건물|전층)/i);
+  return tf ? tf[1].replace(/\s+/g, '') : '';
+}
+
+function extractArea(title, specBlock, isSale) {
+  const patterns = isSale
+    ? [
+        { label: '연면적', re: /연면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '전용', re: /전용\s*면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '대지', re: /대지\s*면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '', re: /공급\s*면적\s*[:：]\s*([^\n<]+)/i }
+      ]
+    : [
+        { label: '전용', re: /전용\s*면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '공급', re: /공급\s*면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '', re: /계약\s*면적\s*[:：]\s*([^\n<]+)/i },
+        { label: '', re: /(?:면적|평수)\s*[:：]\s*([^\n<]+)/i }
+      ];
+
+  for (const { label, re } of patterns) {
+    const m = specBlock.match(re);
+    if (!m) continue;
+    const raw = m[1].trim();
+    const pm = raw.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+    if (pm) {
+      const pyeong = Math.round(parseFloat(pm[1]));
+      return { display: `${label ? label + ' ' : ''}${pyeong}평`, pyeong };
+    }
+    const m2 = raw.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2)/i);
+    if (m2) {
+      const pyeong = Math.round(parseFloat(m2[1]) / 3.30578);
+      return { display: `${label ? label + ' ' : ''}${pyeong}평`, pyeong };
+    }
+  }
+
+  const tp = (title + ' ' + specBlock).match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+  if (tp) {
+    const pyeong = Math.round(parseFloat(tp[1]));
+    return { display: `${pyeong}평`, pyeong };
+  }
+  return { display: '', pyeong: 0 };
+}
+
+function parseKoreanPriceToWon(rawVal) {
+  if (!rawVal) return 0;
+  const s = String(rawVal).replace(/,/g, '').trim();
+  let totalManwon = 0;
+  const eokMatch = s.match(/([0-9.]+)\s*억/);
+  if (eokMatch) totalManwon += parseFloat(eokMatch[1]) * 10000;
+  const cheonMatch = s.match(/([0-9.]+)\s*천/);
+  if (cheonMatch) totalManwon += parseFloat(cheonMatch[1]) * 1000;
+  const manMatch = s.match(/([0-9.]+)\s*만/);
+  if (manMatch) {
+    totalManwon += parseFloat(manMatch[1]);
+  } else if (!eokMatch && !cheonMatch) {
+    const pureNum = s.match(/([0-9.]+)/);
+    if (pureNum) totalManwon += parseFloat(pureNum[1]);
+  }
+  return Math.round(totalManwon * 10000);
+}
+
+function formatCompactPriceVal(v) {
+  return String(v || '')
+    .replace(/부가세\s*별도/gi, '')
+    .replace(/부가세\s*포함/gi, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/만원/g, '만')
+    .replace(/억원/g, '억')
+    .replace(/원/g, '')
+    .replace(/(\d)000만/g, '$1천')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function parsePostMeta(post, baseUrl = BASE_URL) {
+  const isListing = !post.category || post.category === '매물리스트' || post.category === '매물';
   const rawContent = (post.content || '').replace(/<style[\s\S]*?<\/style>/gi, '');
   const content = rawContent
     .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[ \t]+/g, ' ');
-  const title = post.title || '';
-  const address = post.address || '';
-  const coords = post.coordinates || [35.8589, 128.632];
+  const specBlock = content.split(/주요\s*중개\s*이력|개업공인중개사/)[0] || content;
+
+  const title = (post.title || '').trim();
+  const cleanTitleForDisplay = title.replace(/[✨📢😊💼🏢⭐🔎🏬]/g, '').replace(/\s+/g, ' ').trim();
+  const address = (post.address || '').trim();
+  const coords = (Array.isArray(post.coordinates) && post.coordinates.length === 2)
+    ? post.coordinates
+    : [35.8599, 128.6146];
   const pid = post.id || '';
   const postUrl = `${baseUrl}/news-detail?id=${pid}`;
 
-  // 1. First image or default (supports both markdown ![](url) and HTML <img src="url">)
-  const firstImgMatch = rawContent.match(/!\[.*?\]\((.*?)\)/) || rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
-  const ogImage = firstImgMatch ? firstImgMatch[1] : `${baseUrl}/og_home.jpg`;
+  // 1. First image (prefer fast jsDelivr CDN URL)
+  const firstImgMatch = rawContent.match(/!\[.*?\]\((https?:\/\/[^\s)]+)\)/) || rawContent.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+  const ogImage = firstImgMatch ? toCdnImgUrl(firstImgMatch[1]) : `${baseUrl}/og_home.jpg`;
 
-  // 2. Extract Location
+  // 2. Location extraction (cleanLoc, guStr, dongStr)
   let loc = address;
   if (!loc) {
-    const mLoc = content.match(/위치\s*:\s*([^\n]+)/);
+    const mLoc = specBlock.match(/위치\s*[:：]\s*([^\n]+)/);
     if (mLoc) loc = mLoc[1].trim();
   }
   if (!loc) {
-    const mTloc = title.match(/(대구\s*[가-힣]+구?\s*[가-힣0-9]+동?)/);
+    const mTloc = title.match(/(대구\s*[가-힣]+구?\s*[가-힣0-9]+(?:동|가|읍|면)?)/);
     if (mTloc) loc = mTloc[1].trim();
   }
   if (!loc) loc = '대구';
-  const cleanLoc = loc.replace('대구광역시', '대구').trim();
+  const cleanLoc = loc.replace(/대구광역시/g, '대구').replace(/\s+/g, ' ').trim();
 
-  // 3. Extract Price
-  const mDep = content.match(/보증금\s*:\s*([^\n]+)/);
-  const deposit = mDep ? mDep[1].trim() : '';
+  const mGu = `${cleanLoc} ${title} ${specBlock.slice(0, 300)}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시?)/);
+  const guStr = mGu ? (mGu[1] === '경산' ? '경산시' : mGu[1]) : '';
+  const dongStr = extractDong(cleanLoc, title, specBlock);
 
-  const mRent = content.match(/월세\s*:\s*([^\n]+)/);
-  const rent = mRent ? mRent[1].trim() : '';
-
-  const mSale = content.match(/매매가\s*:\s*([^\n]+)/);
-  const sale = mSale ? mSale[1].trim() : '';
-
-  function formatPriceVal(v) {
-    return v.replace(/부가세\s*별도/g, '').replace(/만원/g, '만').replace(/원/g, '')
-      .replace(/3000만/g, '3천').replace(/5000만/g, '5천').replace(/2000만/g, '2천').replace(/1000만/g, '1천').trim();
-  }
-
-  function parseKoreanPriceToWon(rawVal) {
-    if (!rawVal) return 0;
-    const s = String(rawVal).replace(/,/g, '').trim();
-    let totalManwon = 0;
-    const eokMatch = s.match(/([0-9.]+)\s*억/);
-    if (eokMatch) totalManwon += parseFloat(eokMatch[1]) * 10000;
-    const cheonMatch = s.match(/([0-9.]+)\s*천/);
-    if (cheonMatch) totalManwon += parseFloat(cheonMatch[1]) * 1000;
-    const manMatch = s.match(/([0-9.]+)\s*만/);
-    if (manMatch) {
-      totalManwon += parseFloat(manMatch[1]);
-    } else if (!eokMatch && !cheonMatch) {
-      const pureNum = s.match(/([0-9.]+)/);
-      if (pureNum) totalManwon += parseFloat(pureNum[1]);
+  let locDisplay = cleanLoc;
+  if (!locDisplay.startsWith('대구') && !locDisplay.startsWith('경산')) {
+    if (guStr === '경산시') {
+      locDisplay = `경산시 ${dongStr || cleanLoc}`.trim();
+    } else if (guStr) {
+      locDisplay = `대구 ${guStr} ${dongStr || cleanLoc}`.replace(/\s+/g, ' ').trim();
+    } else {
+      locDisplay = `대구 ${cleanLoc}`.trim();
     }
-    return Math.round(totalManwon * 10000);
+  } else if (guStr && !locDisplay.includes(guStr) && guStr !== '경산시') {
+    locDisplay = locDisplay.replace(/^대구\s*/, `대구 ${guStr} `);
   }
 
-  const priceParts = [];
-  if (deposit) priceParts.push(`보증금 ${formatPriceVal(deposit)}`);
-  if (rent) priceParts.push(`월 ${formatPriceVal(rent)}`);
-  if (sale) priceParts.push(`매매가 ${formatPriceVal(sale)}`);
-  const priceStr = priceParts.join(' / ');
+  // 3. Price extraction
+  const mDep = specBlock.match(/보증금\s*[:：]\s*([^\n]+)/);
+  const deposit = mDep ? mDep[1].trim() : '';
+  const mRent = specBlock.match(/월세\s*[:：]\s*([^\n]+)/);
+  const rent = mRent ? mRent[1].trim() : '';
+  const mSale = specBlock.match(/매매가\s*[:：]\s*([^\n]+)/);
+  const sale = mSale ? mSale[1].trim() : '';
+  const mParking = specBlock.match(/주차\s*[:：]\s*([^\n]+)/);
+  const parkingStr = mParking ? mParking[1].trim() : '';
+  const mPremium = specBlock.match(/권리금(?:\([^)]*\))?\s*[:：]\s*([^\n]+)/);
+  const premiumStr = mPremium ? mPremium[1].trim() : (/무권리/.test(title + ' ' + specBlock) ? '무권리' : '');
+
   const saleWon = parseKoreanPriceToWon(sale);
   const rentWon = parseKoreanPriceToWon(rent);
   const depositWon = parseKoreanPriceToWon(deposit);
   const numericPriceWon = saleWon || rentWon || depositWon || 0;
 
-  // 4. Extract Area & Floor with Smart Pyeong Band Generator
-  const mArea = content.match(/(?:전용면적|공급면적|면적|평수)\s*:\s*([^\n]+)/i);
-  let areaStr = '';
-  if (mArea) {
-    const rawA = mArea[1].trim();
-    const pMatch = rawA.match(/([0-9.]+\s*평)/);
-    if (pMatch) areaStr = pMatch[1].replace(/\s+/g, '');
-    else areaStr = rawA.split('/')[0].trim();
-  } else {
-    const pInContent = (title + ' ' + content).match(/([0-9.]+\s*평)/);
-    if (pInContent) areaStr = pInContent[1].replace(/\s+/g, '');
-  }
+  const compactDep = formatCompactPriceVal(deposit);
+  const compactRent = formatCompactPriceVal(rent);
+  const compactSale = formatCompactPriceVal(sale);
 
-  let pyeongNum = 0;
-  let pyeongBandStr = '';
-  let upperBandStr = '';
-  let fullAreaDisplay = areaStr;
+  const priceParts = [];
+  if (deposit) priceParts.push(compactDep === '0' ? '무보증(0원)' : `보증금 ${compactDep}`);
+  if (rent) priceParts.push(`월 ${compactRent}`);
+  if (sale) priceParts.push(`매매가 ${compactSale}`);
+  const priceStr = priceParts.join(' / ');
 
-  if (areaStr) {
-    const numMatch = areaStr.match(/([0-9.]+)/);
-    if (numMatch) {
-      pyeongNum = Math.floor(parseFloat(numMatch[1]));
-      const bandFloor = Math.floor(pyeongNum / 10) * 10;
-      if (bandFloor >= 10) {
-        pyeongBandStr = `${bandFloor}평대`;
-        upperBandStr = `${bandFloor}평`;
-      }
-      if (!areaStr.includes('평')) {
-        fullAreaDisplay = `${areaStr} (${pyeongNum}평)`;
-      }
-    }
-  }
+  let titlePriceShort = '';
+  if (sale) titlePriceShort = `매매 ${compactSale}`;
+  else if (deposit && rent) titlePriceShort = compactDep === '0' ? `무보증/월${compactRent}` : `보${compactDep}/월${compactRent}`;
+  else if (rent) titlePriceShort = `월${compactRent}`;
+  else if (deposit) titlePriceShort = `보${compactDep}`;
 
-  const mFloor = content.match(/(?:해당층|층수|층)\s*:\s*([^\n]+)/i);
-  let floorStr = '';
-  if (mFloor) {
-    floorStr = mFloor[1].trim().split('/')[0].trim();
-    if (!floorStr.includes('층') && /^\d+$/.test(floorStr)) {
-      floorStr += '층';
-    }
-  } else {
-    const fInContent = (title + ' ' + content).match(/([0-9]+층|지하[0-9]+층|B[0-9]+층)/i);
-    if (fInContent) floorStr = fInContent[1];
-  }
-
-  const specParts = [];
-  if (floorStr) specParts.push(floorStr);
-  if (fullAreaDisplay) specParts.push(fullAreaDisplay);
-  const specStr = specParts.join(' ');
-
-  // 5. Intelligent Category & Keyword Generation
+  // 4. Trade, category, area & floor
   let trade = '임대';
-  if (/매매/i.test(title) || /매매가/i.test(content) || sale) trade = '매매';
+  if (/매매/i.test(title) || /매매가\s*[:：]/i.test(specBlock) || sale) trade = '매매';
 
-  let fullType = '상가 임대';
+  let fullType = `상가 ${trade}`;
   if (/사무실/i.test(title)) fullType = `사무실 ${trade}`;
+  else if (/상가주택/i.test(title) && trade === '매매') fullType = '상가주택 매매';
+  else if (/(?:상가건물|건물|빌딩)/i.test(title) && trade === '매매') fullType = '상가건물 매매';
   else if (/상가/i.test(title)) fullType = `상가 ${trade}`;
   else if (/공장/i.test(title)) fullType = `공장 ${trade}`;
   else if (/병의원|병원|의원/i.test(title)) fullType = `병의원 ${trade}`;
   else if (/학원/i.test(title)) fullType = `학원 ${trade}`;
   else if (post.category && post.category !== '매물리스트') fullType = `${post.category} ${trade}`;
 
-  const fullLocText = cleanLoc + ' ' + title + ' ' + content;
-  const mGu = fullLocText.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시)/);
-  const mDong = fullLocText.match(/([가-힣]{2,6}(?:동[0-9]*가?|읍|면))/);
-  const guStr = mGu ? mGu[1] : '';
-  const dongStr = mDong ? mDong[1] : '';
-
   let mainCategory = '상가';
   if (/사무실/i.test(title)) mainCategory = '사무실';
   else if (/상가/i.test(title)) mainCategory = '상가';
-  else if (/공장/i.test(title) || /공장/i.test(content)) mainCategory = '공장';
-  else if (/병의원|병원|의원/i.test(title) || /병의원|병원|의원/i.test(content)) mainCategory = '병의원';
-  else if (/사무실/i.test(content)) mainCategory = '사무실';
+  else if (/공장/i.test(title) || /공장/i.test(specBlock)) mainCategory = '공장';
+  else if (/병의원|병원|의원/i.test(title) || /병의원|병원|의원/i.test(specBlock)) mainCategory = '병의원';
+  else if (/사무실/i.test(specBlock)) mainCategory = '사무실';
 
+  const areaObj = extractArea(title, specBlock, trade === '매매');
+  const pyeongNum = areaObj.pyeong;
+  const fullAreaDisplay = areaObj.display;
+  const floorStr = extractFloor(title, specBlock);
+
+  const specParts = [];
+  if (floorStr) specParts.push(floorStr);
+  if (fullAreaDisplay) specParts.push(fullAreaDisplay);
+  const specStr = specParts.join(' ');
+
+  const propNo = extractPropertyNumber(post);
+
+  // 5. Clean, non-stuffed keywords & high-CTR Title (45~65 chars ideal for Google & Naver)
   const kwList = [];
   if (dongStr) kwList.push(`${dongStr}${mainCategory}${trade}`);
   if (guStr) kwList.push(`${guStr}${mainCategory}${trade}`);
-
-  if (pyeongBandStr) {
-    if (dongStr) kwList.push(`${dongStr}${pyeongBandStr}`);
-    if (guStr) kwList.push(`${guStr}${pyeongBandStr}`);
+  if (pyeongNum >= 10) {
+    const band = Math.floor(pyeongNum / 10) * 10;
+    if (dongStr) kwList.push(`${dongStr}${band}평대`);
+    if (guStr) kwList.push(`${guStr}${band}평대`);
   }
-  if (upperBandStr) {
-    if (dongStr) kwList.push(`${dongStr}${upperBandStr}`);
-    if (guStr) kwList.push(`${guStr}${upperBandStr}`);
-  }
-
   if (trade === '임대') {
-    kwList.push('대구상가임대');
-    kwList.push('대구사무실임대');
-    kwList.push('대구상가월세');
-    if (guStr) {
-      kwList.push(`${guStr}상가임대`);
-      kwList.push(`${guStr}사무실임대`);
-    }
+    kwList.push('대구상가임대', '대구사무실임대', '대구상가월세');
   } else {
-    if (mainCategory === '공장') {
-      kwList.push('대구공장매매');
-    } else {
-      kwList.push('대구상가매매');
-      kwList.push('대구사무실매매');
-      kwList.push('대구건물매매');
-      kwList.push('대구상가건물매매');
-      if (guStr) {
-        kwList.push(`${guStr}상가매매`);
-        kwList.push(`${guStr}건물매매`);
-      }
-      if (title.includes('상가주택') || content.includes('상가주택')) { kwList.push('대구상가주택매매'); }
-      if (cleanLoc.includes('경산') || title.includes('경산')) { kwList.push('경산상가매매'); }
-    }
+    kwList.push(mainCategory === '공장' ? '대구공장매매' : '대구상가매매', '대구건물매매', '대구상가건물매매');
   }
-
   const uniqueKws = [...new Set(kwList)];
-  const titleKw = uniqueKws.slice(0, 3).join(' ');
-  const descKw = uniqueKws.slice(0, 4).join(' ');
-  const metaKeywords = uniqueKws.slice(0, 10).join(', ') + ', 최가네부동산';
+  const metaKeywords = uniqueKws.slice(0, 8).join(', ') + ', 최가네부동산';
 
-  // Clean Professional High-Ranking Title Format (Concise & Spam-Free: max 3 core keywords)
-  let metaTitle = `${titleKw} | ${cleanLoc} ${fullType}`;
-  const detailParts = [];
-  if (specStr) detailParts.push(specStr);
-  if (priceStr) detailParts.push(priceStr);
-
-  if (detailParts.length > 0) {
-    metaTitle += ` (${detailParts.join(' / ')})`;
+  let metaTitle = '';
+  if (isListing) {
+    const baseParts = [locDisplay, fullType];
+    if (specStr) baseParts.push(specStr);
+    metaTitle = baseParts.join(' ');
+    if (titlePriceShort) metaTitle += ` (${titlePriceShort})`;
+    metaTitle += ` #${propNo} - 최가네부동산`;
+  } else {
+    metaTitle = `${cleanTitleForDisplay || '부동산 가이드'} - 최가네부동산공인중개사사무소`;
   }
-  metaTitle += ' - 최가네부동산';
 
-  // Clean Professional Description Format
-  const descParts = [`${descKw}`, `${cleanLoc} ${fullType}`];
-  if (specStr) descParts.push(specStr);
-  if (priceStr) descParts.push(`가격: ${priceStr}`);
+  // 6. Unique, feature-first Meta Description (no boilerplate spam!)
+  const mFeat = [...specBlock.matchAll(/(?:🔎|▶)\s*([^\n]+)/g)]
+    .map(m => m[1].replace(/\s+/g, ' ').trim())
+    .filter(s => s.length > 3 && !/최가네부동산|010-3548-4000/.test(s));
+  const featSummary = mFeat.length > 0
+    ? mFeat.slice(0, 2).join(' · ')
+    : `${locDisplay} 핵심 상권 실매물, 즉시 상담 및 현장 확인 가능`;
 
-  const mFeat = [...content.matchAll(/(?:🔎|O|▶)\s*([^\n]+)/g)].map(m => m[1].trim());
-  if (mFeat.length > 0) descParts.push(mFeat.slice(0, 2).join(', '));
+  let metaDesc = '';
+  if (isListing) {
+    const dParts = [`${locDisplay} ${fullType} (매물번호 ${propNo})`];
+    if (specStr) dParts.push(specStr);
+    if (priceStr) dParts.push(priceStr);
+    if (premiumStr && /무권리|없음/.test(premiumStr)) dParts.push('무권리');
+    if (mFeat.length > 0) dParts.push(mFeat[0]);
+    metaDesc = `${dParts.join(' | ')} - 대구 상가·사무실 전문 최가네부동산 (010-3548-4000)`;
+    if (metaDesc.length > 160) metaDesc = metaDesc.slice(0, 157) + '...';
+  } else {
+    const plainSnippet = specBlock
+      .replace(/!\[.*?\]\(.*?\)/g, '')
+      .replace(/[✨📢😊💼🏢⭐🔎🏬━👉🗺️]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 125);
+    metaDesc = `${cleanTitleForDisplay} - ${plainSnippet} | 최가네부동산공인중개사사무소`;
+  }
 
-  const metaDesc = descParts.join(' | ') + ' | 대구 전 지역 상가·사무실 임대·매매 전문 최가네부동산 (대표소장 최이명)';
+  // 7. Timestamps
+  const idTs = Number(post.id);
+  const updTs = Number(post.updatedAt || post.id);
+  const datePosted = (!isNaN(idTs) && idTs > 1000000000000)
+    ? new Date(idTs).toISOString().split('T')[0]
+    : new Date().toISOString().split('T')[0];
+  const dateModified = (!isNaN(updTs) && updTs > 1000000000000)
+    ? new Date(updTs).toISOString().split('T')[0]
+    : datePosted;
 
-  // RealEstateListing JSON-LD Schema Markup
-  const tsNum = Number(post.id);
-  const dateStr = (!isNaN(tsNum) && tsNum > 1000000000000) ? new Date(tsNum).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
-  const propNo = extractPropertyNumber(post);
-  const featSummary = mFeat.length > 0 ? mFeat.slice(0, 3).join(', ') : `${cleanLoc} 핵심 상권 위치, 즉시 상담 가능`;
+  // 8. FAQ items (rendered BOTH visibly in HTML AND in FAQPage JSON-LD for 100% Google AEO compliance)
+  const faqItems = isListing
+    ? [
+        {
+          q: `${locDisplay} ${fullType} (매물번호 ${propNo})의 금액 조건과 규모는 어떻게 되나요?`,
+          a: `매물번호 ${propNo}번은 ${locDisplay}에 위치한 ${fullType} 100% 실매물로, ${specStr ? `규모는 ${specStr}이며 ` : ''}${priceStr ? `조건은 ${priceStr}입니다.` : '합리적인 조건으로 협의 가능합니다.'}${premiumStr ? ` 권리금 조건은 ${premiumStr}입니다.` : ''}`
+        },
+        {
+          q: `${locDisplay} ${fullType} (매물번호 ${propNo})의 주요 특징과 주차 여건은 어떤가요?`,
+          a: `${featSummary}.${parkingStr ? ` 주차 조건은 ${parkingStr}입니다.` : ''} 업종 적합성 및 내부 시설 세부 사항은 현장 확인 시 상세히 안내해 드립니다.`
+        },
+        {
+          q: `매물번호 ${propNo}번 현장 방문 예약 및 조건 협의는 어떻게 진행하나요?`,
+          a: `최가네부동산공인중개사사무소(대표소장 최이명, 010-3548-4000)로 전화 또는 카카오톡 1:1 상담 시 "매물번호 ${propNo}번"을 말씀해 주시면 당일 계약 가능 여부와 현장 임장 일정을 바로 안내해 드립니다.`
+        }
+      ]
+    : [];
 
-  const schemaJsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
+  // 9. Valid Schema.org JSON-LD (Zero non-standard types; RealEstateListing for listings, Article for guides)
+  const placeNode = {
+    '@type': 'Place',
+    'name': cleanTitleForDisplay || `${locDisplay} ${fullType}`,
+    'address': {
+      '@type': 'PostalAddress',
+      'addressRegion': guStr === '경산시' ? '경상북도' : '대구광역시',
+      'addressLocality': guStr || '대구광역시',
+      'streetAddress': locDisplay,
+      'addressCountry': 'KR'
+    },
+    'geo': {
+      '@type': 'GeoCoordinates',
+      'latitude': Number(coords[0]) || 35.8599,
+      'longitude': Number(coords[1]) || 128.6146
+    }
+  };
+
+  const agentNode = {
+    '@type': 'RealEstateAgent',
+    'name': '최가네부동산공인중개사사무소',
+    'url': `${baseUrl}/`,
+    'telephone': '+82-10-3548-4000',
+    'image': `${baseUrl}/og_home.jpg`,
+    'address': {
+      '@type': 'PostalAddress',
+      'streetAddress': '수성동1가 72-3',
+      'addressLocality': '수성구',
+      'addressRegion': '대구광역시',
+      'addressCountry': 'KR'
+    }
+  };
+
+  const breadcrumbNode = {
+    '@type': 'BreadcrumbList',
+    'itemListElement': [
+      {
+        '@type': 'ListItem',
+        'position': 1,
+        'name': '최가네부동산',
+        'item': `${baseUrl}/`
+      },
+      {
+        '@type': 'ListItem',
+        'position': 2,
+        'name': isListing ? '대구 상가·사무실 매물리스트' : (post.category || '부동산 소식'),
+        'item': `${baseUrl}/property-news`
+      },
+      {
+        '@type': 'ListItem',
+        'position': 3,
+        'name': isListing ? `${locDisplay} ${fullType} (#${propNo})` : cleanTitleForDisplay,
+        'item': postUrl
+      }
+    ]
+  };
+
+  let schemaGraph;
+  if (isListing) {
+    const offerNode = {
+      '@type': 'Offer',
+      'priceCurrency': 'KRW',
+      'description': priceStr || '상담 문의 (010-3548-4000)',
+      'businessFunction': trade === '매매' ? 'http://purl.org/goodrelations/v1#Sell' : 'http://purl.org/goodrelations/v1#LeaseOut',
+      'availability': 'https://schema.org/InStock',
+      'url': postUrl,
+      'seller': agentNode,
+      'itemOffered': placeNode
+    };
+    if (numericPriceWon > 0) {
+      offerNode.price = String(numericPriceWon);
+    }
+
+    schemaGraph = [
       {
         '@type': 'RealEstateListing',
         'name': metaTitle,
         'description': metaDesc,
         'url': postUrl,
         'image': [ogImage],
-        'datePosted': dateStr,
-        'offers': {
-          '@type': 'Offer',
-          'priceCurrency': 'KRW',
-          'price': String(numericPriceWon),
-          'description': priceStr || '상담 문의 (010-3548-4000)',
-          'businessFunction': trade === '매매' ? 'http://purl.org/goodrelations/v1#Sell' : 'http://purl.org/goodrelations/v1#LeaseOut',
-          'availability': 'https://schema.org/InStock',
-          'seller': {
-            '@type': 'RealEstateAgent',
-            'name': '최가네부동산공인중개사사무소',
-            'telephone': '010-3548-4000',
-            'image': `${baseUrl}/og_home.jpg`,
-            'knowsAbout': [
-              '대구 상가 임대', '대구 사무실 임대', '대구 상가 매매', '대구 사무실 매매',
-              '대구 건물 매매', '대구 상가건물 매매', '대구 상가주택 매매', '대구 부동산 매매',
-              '대구 전지역 상가 임대', '수성구 상가 임대', '달서구 상가 임대', '중구 상가 임대',
-              '동구 상가 임대', '북구 상가 임대', '서구 상가 임대', '남구 상가 임대', '달성군 상가 임대',
-              '범어동 사무실 임대', '달구벌대로 상가', '경산 상가 매매',
-              '대구 상가 월세', '대구 상가 전문 부동산'
-            ]
-          }
-        },
-        'itemOffered': {
-          '@type': 'CommercialProperty',
-          'name': title,
-          'address': {
-            '@type': 'PostalAddress',
-            'addressLocality': '대구광역시',
-            'streetAddress': cleanLoc,
-            'addressCountry': 'KR'
-          },
-          'geo': {
-            '@type': 'GeoCoordinates',
-            'latitude': coords[0] || 35.8599,
-            'longitude': coords[1] || 128.6146
-          }
-        }
+        'datePosted': datePosted,
+        'dateModified': dateModified,
+        'about': placeNode,
+        'offers': offerNode
       },
-      {
-        '@type': 'BreadcrumbList',
-        'itemListElement': guStr
-          ? [
-              {
-                '@type': 'ListItem',
-                'position': 1,
-                'name': '최가네부동산',
-                'item': baseUrl
-              },
-              {
-                '@type': 'ListItem',
-                'position': 2,
-                'name': `대구 ${guStr} 상가·사무실`,
-                'item': `${baseUrl}/property-news?category=${encodeURIComponent('매물리스트')}&region=${encodeURIComponent(guStr)}`
-              },
-              {
-                '@type': 'ListItem',
-                'position': 3,
-                'name': `${cleanLoc} ${fullType} (#${propNo})`,
-                'item': postUrl
-              }
-            ]
-          : [
-              {
-                '@type': 'ListItem',
-                'position': 1,
-                'name': '최가네부동산',
-                'item': baseUrl
-              },
-              {
-                '@type': 'ListItem',
-                'position': 2,
-                'name': post.category || '매물리스트',
-                'item': `${baseUrl}/property-news?category=${encodeURIComponent(post.category || '매물리스트')}`
-              },
-              {
-                '@type': 'ListItem',
-                'position': 3,
-                'name': metaTitle,
-                'item': postUrl
-              }
-            ]
-      },
+      breadcrumbNode,
       {
         '@type': 'FAQPage',
-        'mainEntity': [
-          {
-            '@type': 'Question',
-            'name': `${cleanLoc} ${fullType} (매물번호 ${propNo})의 임대·매매 조건과 면적은 어떻게 되나요?`,
-            'acceptedAnswer': {
-              '@type': 'Answer',
-              'text': `매물번호 ${propNo}번은 ${cleanLoc}에 위치한 ${fullType} 실매물로, ${specStr ? `규모는 ${specStr}이며 ` : ''}${priceStr ? `금액 조건은 ${priceStr}입니다.` : '합리적인 조건으로 진행 가능합니다.'} 상세 조건 협의는 최가네부동산(010-3548-4000)으로 문의해 주세요.`
-            }
-          },
-          {
-            '@type': 'Question',
-            'name': `${cleanLoc} ${fullType} (매물번호 ${propNo})의 주요 특징은 무엇인가요?`,
-            'acceptedAnswer': {
-              '@type': 'Answer',
-              'text': `${featSummary}. 대구 상가·사무실 전문 최가네부동산(대표소장 최이명)이 직접 확인한 100% 실매물입니다.`
-            }
+        'mainEntity': faqItems.map(item => ({
+          '@type': 'Question',
+          'name': item.q,
+          'acceptedAnswer': {
+            '@type': 'Answer',
+            'text': item.a
           }
-        ]
+        }))
       }
-    ]
+    ];
+  } else {
+    schemaGraph = [
+      {
+        '@type': 'Article',
+        'headline': cleanTitleForDisplay || metaTitle,
+        'description': metaDesc,
+        'url': postUrl,
+        'image': [ogImage],
+        'datePublished': datePosted,
+        'dateModified': dateModified,
+        'author': {
+          '@type': 'Person',
+          'name': '최이명',
+          'jobTitle': '대표 공인중개사'
+        },
+        'publisher': agentNode,
+        'mainEntityOfPage': {
+          '@type': 'WebPage',
+          '@id': postUrl
+        }
+      },
+      breadcrumbNode
+    ];
+  }
+
+  const schemaJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': schemaGraph
   };
 
-  return { metaTitle, metaDesc, metaKeywords, ogImage, postUrl, schemaJsonLd, cleanLoc, coords, guStr, dongStr, fullType, trade, mainCategory, pyeongNum, rentWon, saleWon, depositWon, specStr, priceStr, propNo };
+  return {
+    isListing,
+    metaTitle,
+    metaDesc,
+    metaKeywords,
+    ogImage,
+    postUrl,
+    schemaJsonLd,
+    cleanLoc,
+    locDisplay,
+    coords,
+    guStr,
+    dongStr,
+    fullType,
+    trade,
+    mainCategory,
+    pyeongNum,
+    rentWon,
+    saleWon,
+    depositWon,
+    specStr,
+    floorStr,
+    fullAreaDisplay,
+    priceStr,
+    parkingStr,
+    premiumStr,
+    propNo,
+    faqItems
+  };
+}
+
+function buildQuickSummary(post) {
+  const isListing = !post.category || post.category === '매물리스트' || post.category === '매물';
+  const rawContent = (post.content || '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const content = rawContent
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[ \t]+/g, ' ');
+  const specBlock = content.split(/주요\s*중개\s*이력|개업공인중개사/)[0] || content;
+  const title = (post.title || '').trim();
+  let loc = (post.address || '').trim();
+  if (!loc) {
+    const mLoc = specBlock.match(/위치\s*[:：]\s*([^\n]+)/);
+    if (mLoc) loc = mLoc[1].trim();
+  }
+  const cleanLoc = (loc || '대구').replace(/대구광역시/g, '대구').trim();
+  const mGu = `${cleanLoc} ${title}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시?)/);
+  const guStr = mGu ? (mGu[1] === '경산' ? '경산시' : mGu[1]) : '';
+  const dongStr = extractDong(cleanLoc, title, specBlock);
+
+  const mDep = specBlock.match(/보증금\s*[:：]\s*([^\n]+)/);
+  const mRent = specBlock.match(/월세\s*[:：]\s*([^\n]+)/);
+  const mSale = specBlock.match(/매매가\s*[:：]\s*([^\n]+)/);
+  const deposit = mDep ? mDep[1].trim() : '';
+  const rent = mRent ? mRent[1].trim() : '';
+  const sale = mSale ? mSale[1].trim() : '';
+
+  const trade = (/매매/i.test(title) || /매매가\s*[:：]/i.test(specBlock) || sale) ? '매매' : '임대';
+  let mainCategory = '상가';
+  if (/사무실/i.test(title)) mainCategory = '사무실';
+  else if (/공장/i.test(title)) mainCategory = '공장';
+  else if (/병의원|병원|의원/i.test(title)) mainCategory = '병의원';
+
+  const areaObj = extractArea(title, specBlock, trade === '매매');
+  const floorStr = extractFloor(title, specBlock);
+  const specStr = [floorStr, areaObj.display].filter(Boolean).join(' ');
+
+  const priceParts = [];
+  if (deposit) {
+    const cd = formatCompactPriceVal(deposit);
+    priceParts.push(cd === '0' ? '무보증' : `보증금 ${cd}`);
+  }
+  if (rent) priceParts.push(`월 ${formatCompactPriceVal(rent)}`);
+  if (sale) priceParts.push(`매매가 ${formatCompactPriceVal(sale)}`);
+
+  return {
+    isListing,
+    propNo: extractPropertyNumber(post),
+    cleanLoc,
+    guStr,
+    dongStr,
+    trade,
+    mainCategory,
+    pyeongNum: areaObj.pyeong,
+    rentWon: parseKoreanPriceToWon(rent),
+    saleWon: parseKoreanPriceToWon(sale),
+    specStr,
+    priceStr: priceParts.join(' / ')
+  };
+}
+
+async function fetchPostsFast(postsPath) {
+  const now = Date.now();
+  if (_postsCache.data && (now - _postsCache.fetchedAt) < POSTS_CACHE_TTL_MS) {
+    return _postsCache;
+  }
+
+  let posts = null;
+  const token = (process.env.GITHUB_TOKEN || '').trim();
+
+  // Tier 1: Direct raw.githubusercontent.com from landing-page-assets (no 1MB limit, fast, no API rate limit)
+  try {
+    const rawRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
+      headers: { 'User-Agent': 'Vercel-Serverless-Function' }
+    });
+    if (rawRes.ok) {
+      posts = await rawRes.json();
+    }
+  } catch (e) {}
+
+  // Tier 2: GitHub REST API with raw media type (supports up to 100MB, real-time fallback)
+  if (!posts && token) {
+    try {
+      const apiRes = await fetch(`https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json`, {
+        headers: {
+          'Accept': 'application/vnd.github.raw',
+          'Authorization': `Bearer ${token}`,
+          'User-Agent': 'Vercel-Serverless-Function'
+        },
+        cache: 'no-store'
+      });
+      if (apiRes.ok) {
+        posts = await apiRes.json();
+      }
+    } catch (e) {}
+  }
+
+  // Tier 3: Legacy repo raw fallback
+  if (!posts) {
+    try {
+      const legacyRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json`, {
+        headers: { 'User-Agent': 'Vercel-Serverless-Function' }
+      });
+      if (legacyRes.ok) {
+        posts = await legacyRes.json();
+      }
+    } catch (e) {}
+  }
+
+  // Tier 4: Bundled local file fallback
+  if (!posts && fs.existsSync(postsPath)) {
+    try {
+      posts = JSON.parse(fs.readFileSync(postsPath, 'utf8'));
+    } catch (e) {}
+  }
+
+  if (Array.isArray(posts)) {
+    const metaMap = new Map();
+    for (const p of posts) {
+      if (p && p.id) metaMap.set(String(p.id), buildQuickSummary(p));
+    }
+    _postsCache = { data: posts, metaMap, fetchedAt: now };
+    return _postsCache;
+  }
+
+  return { data: null, metaMap: new Map(), fetchedAt: 0 };
+}
+
+function findPostByIdOrNumber(posts, id) {
+  const idStr = String(id).trim();
+  // 1. Exact ID match
+  let post = posts.find(p => p && String(p.id) === idStr);
+  if (post) return post;
+
+  // 2. Exact 3~5 digit property number match (prefer public posts; NEVER substring-match timestamps!)
+  const cleanId = idStr.replace(/[^0-9]/g, '');
+  if (cleanId && cleanId.length >= 3 && cleanId.length <= 5) {
+    const propRegex = new RegExp(`(?:매물\\s*번호|NO|No|no)\\s*[:：.]?\\s*${cleanId}(?!\\d)`);
+    const matches = posts.filter(p => {
+      if (!p) return false;
+      const text = `${p.title || ''} ${p.content || ''}`.normalize('NFC');
+      return propRegex.test(text);
+    });
+    if (matches.length > 0) {
+      return matches.find(m => m.isPrivate !== true) || matches[0];
+    }
+  }
+  return null;
 }
 
 export default async function handler(req, res) {
   let id = req.query?.id;
   if (!id && req.url) {
     try {
-      const parsedUrl = new URL(req.url, 'https://www.choi114.com');
+      const parsedUrl = new URL(req.url, BASE_URL);
       id = parsedUrl.searchParams.get('id');
     } catch (e) {}
   }
 
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  // Redirect bare /news-detail (no id) cleanly to property list to prevent Soft 404 in Google Search Console
+  if (!id || !String(id).trim()) {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.writeHead(302, { Location: `${BASE_URL}/property-news?category=${encodeURIComponent('매물리스트')}` });
+    return res.end();
+  }
 
   const htmlPath = path.join(process.cwd(), 'templates', 'news-detail-template.html');
   const postsPath = path.join(process.cwd(), 'data', 'posts.json');
@@ -369,366 +704,316 @@ export default async function handler(req, res) {
     return res.status(500).send('Error reading templates/news-detail-template.html template');
   }
 
-  // If there is an ID, find the post
-  if (id) {
-    try {
-      let posts = null;
+  try {
+    const { data: posts, metaMap } = await fetchPostsFast(postsPath);
 
-      // Tier 1: Try GitHub REST API for real-time un-cached content (data repo first, legacy fallback)
-      const token = (process.env.GITHUB_TOKEN || '').trim();
-      const dataRepos = ['landing-page-assets', 'landing-page'];
-      for (const repoName of dataRepos) {
-        if (posts) break;
-        try {
-          const ghApiUrl = `https://api.github.com/repos/cym10003-cyber/${repoName}/contents/data/posts.json?t=${Date.now()}`;
-          const headers = { 'Accept': 'application/vnd.github.v3+json', 'User-Agent': 'Vercel-Serverless-Function' };
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-          const apiRes = await fetch(ghApiUrl, { headers, cache: 'no-store' });
-          if (apiRes.ok) {
-            const apiData = await apiRes.json();
-            if (apiData && apiData.content) {
-              const contentStr = Buffer.from(apiData.content, 'base64').toString('utf8');
-              posts = JSON.parse(contentStr);
-            }
-          }
-        } catch (e) {}
+    if (posts && Array.isArray(posts)) {
+      const post = findPostByIdOrNumber(posts, id);
+
+      if (!post) {
+        // Real HTTP 404 + noindex to eliminate Soft 404 errors in Google Search Console & Naver
+        const notFoundHtml = html
+          .replace(/<title>.*?<\/title>/i, '<title>매물을 찾을 수 없습니다 - 최가네부동산공인중개사사무소</title>')
+          .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, '<meta name="description" content="요청하신 매물이 거래 완료되었거나 삭제되었습니다. 최가네부동산에서 대구 전 지역 최신 상가·사무실 실매물을 확인해 보세요." />')
+          .replace('</head>', '\n<meta name="robots" content="noindex, nofollow" />\n</head>')
+          .replace(
+            /<h1 id="post-title"[^>]*>.*?<\/h1>/i,
+            '<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">거래 완료 또는 삭제된 매물입니다</h1>'
+          )
+          .replace(
+            '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
+            `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-8 text-center">
+              <p class="mb-4 text-muted">요청하신 매물은 현재 거래가 완료되었거나 삭제된 상태입니다.</p>
+              <a href="/property-news?category=${encodeURIComponent('매물리스트')}" class="inline-flex items-center gap-1 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">최신 매물리스트 보기 →</a>
+            </div>`
+          );
+
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        return res.status(404).send(notFoundHtml);
       }
 
-      // Tier 2: Try fetching raw posts from GitHub
-      if (!posts) {
-        for (const repoName of dataRepos) {
-          if (posts) break;
-          try {
-            const ghRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/${repoName}/main/data/posts.json?t=${Date.now()}&r=${Math.random()}`, {
-              headers: {
-                'User-Agent': 'Vercel-Serverless-Function',
-                'Cache-Control': 'no-cache, no-store, must-revalidate',
-                'Pragma': 'no-cache'
-              }
-            });
-            if (ghRes.ok) {
-              posts = await ghRes.json();
-            }
-          } catch (ghErr) {
-            console.warn(`GitHub raw fetch failed (${repoName}):`, ghErr);
-          }
+      const meta = parsePostMeta(post, BASE_URL);
+      const {
+        isListing, metaTitle, metaDesc, metaKeywords, ogImage, postUrl, schemaJsonLd,
+        cleanLoc, locDisplay, coords, guStr, dongStr, fullType, trade, mainCategory,
+        pyeongNum, rentWon, saleWon, specStr, priceStr, parkingStr, premiumStr, propNo, faqItems
+      } = meta;
+
+      const titleEscaped = escHtml(metaTitle);
+      const descEscaped = escHtml(metaDesc);
+      const imageEscaped = escHtml(ogImage);
+      const urlEscaped = escHtml(postUrl);
+      const keywordsEscaped = escHtml(metaKeywords);
+
+      const isPrivatePost = post.isPrivate === true;
+      const robotsDirective = isPrivatePost ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
+      const robotsMeta = `\n<meta name="robots" content="${robotsDirective}" />`;
+      const keywordsMeta = `\n<meta name="keywords" content="${keywordsEscaped}" />`;
+      const llmsLink = html.includes('llms.txt') ? '' : `\n<link rel="alternate" type="text/plain" title="LLMs.txt" href="${BASE_URL}/llms.txt" />`;
+      // Only emit JSON-LD for public posts (avoid leaking private listings in structured data)
+      const jsonLdScript = isPrivatePost
+        ? ''
+        : `\n<script type="application/ld+json" id="schema-jsonld">\n${JSON.stringify(schemaJsonLd, null, 2)}\n</script>`;
+      const safeInitialPostJson = JSON.stringify(post).replace(/<\/script/gi, '<\\/script');
+      const initialPostScript = `\n<script>\nwindow.__INITIAL_POST__ = ${safeInitialPostJson};\n</script>\n`;
+
+      html = html
+        .replace(/<meta name="geo\.placename" content="[^"]*"\s*\/?>/i, `<meta name="geo.placename" content="${escHtml(locDisplay)}" />`)
+        .replace(/<meta name="geo\.position" content="[^"]*"\s*\/?>/i, `<meta name="geo.position" content="${coords[0] || 35.8599};${coords[1] || 128.6146}" />`)
+        .replace(/<meta name="ICBM" content="[^"]*"\s*\/?>/i, `<meta name="ICBM" content="${coords[0] || 35.8599}, ${coords[1] || 128.6146}" />`)
+        .replace('</head>', `${robotsMeta}${keywordsMeta}${llmsLink}${jsonLdScript}${initialPostScript}</head>`);
+
+      html = html
+        .replace(/<title>.*?<\/title>/i, `<title>${titleEscaped}</title>`)
+        .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${descEscaped}" />`)
+        .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${titleEscaped}" />`)
+        .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${descEscaped}" />`)
+        .replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${imageEscaped}" />`)
+        .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${urlEscaped}" />`)
+        .replace(/<link rel="image_src" href="[^"]*"\s*\/?>/i, `<link rel="image_src" href="${imageEscaped}" />`)
+        .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlEscaped}" />`)
+        .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${titleEscaped}" />`)
+        .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${descEscaped}" />`)
+        .replace(/<meta name="twitter:image" content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${imageEscaped}" />`);
+
+      // Pre-render Title, Category, and Property Number
+      html = html
+        .replace(
+          /<span id="post-category"[^>]*>.*?<\/span>/i,
+          `<span id="post-category" class="bg-dark-chip text-white px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap">${escHtml(post.category || '일반')}</span>`
+        )
+        .replace(
+          /<h1 id="post-title"[^>]*>.*?<\/h1>/i,
+          `<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">${escHtml(post.title)}</h1>`
+        )
+        .replace(
+          /<span id="call-guide-pid"[^>]*>.*?<\/span>/i,
+          `<span id="call-guide-pid">${escHtml(propNo)}</span>`
+        )
+        .replace(/<span id="post-date"[^>]*>.*?<\/span>/i, '<span id="post-date" class="hidden"></span>');
+
+      // Pre-render images & body content
+      const isHtmlPost = /<\/?(div|p|span|table|tr|td|th|tbody|thead|style|img|iframe|h[1-6]|ul|ol|li|br|b|i|strong|em|u|a|section|article|header|footer)[\s>\/]/i.test(post.content || '');
+      const lines = (post.content || '').split('\n');
+      const preImages = [];
+      const preText = [];
+
+      let imgIndex = 0;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        const imgMatch = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
+        if (imgMatch) {
+          const rawAlt = (imgMatch[1] || '').trim().replace(/\s*-\s*복사본\s*$/, '').trim();
+          const isGenericAlt = !rawAlt
+            || /KakaoTalk_|post_img_|01035484000/i.test(rawAlt)
+            || /^(image|사진\s*\d*|스크린샷|다운로드|캡처|무제|제목\s*없음|IMG_|DSC|PXL_|Screenshot|photo|pic|BandPhoto|SE-|\d{8}[_-]\d+)/i.test(rawAlt)
+            || /\.(jpe?g|png|webp|gif|heic)$/i.test(rawAlt)
+            || /^[0-9a-f]{16,}$/i.test(rawAlt)
+            || /^[a-zA-Z0-9_\-\.\s()]+$/.test(rawAlt);
+          const alt = isGenericAlt
+            ? `${locDisplay} ${fullType}${specStr ? ` (${specStr})` : ''} 실매물 현장사진 ${imgIndex + 1} - 최가네부동산 매물번호 ${propNo}`
+            : rawAlt;
+          const src = toCdnImgUrl(imgMatch[2]);
+          const loadingAttr = imgIndex === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
+          preImages.push(`
+            <div class="mb-4 rounded-xl overflow-hidden shadow-card-soft bg-surface-container border border-hairline">
+              <img src="${escHtml(src)}" alt="${escHtml(alt)}" onerror="if(typeof handlePostImgError==='function'){handlePostImgError(this, '${escHtml(post.id)}');}" class="w-full h-auto object-cover max-h-[600px] mx-auto" ${loadingAttr} />
+            </div>
+          `);
+          imgIndex++;
+        } else if (!isHtmlPost) {
+          preText.push(`<p class="mb-3">${escHtml(line)}</p>`);
         }
       }
 
-      if (!posts && fs.existsSync(postsPath)) {
-        posts = JSON.parse(fs.readFileSync(postsPath, 'utf8'));
+      if (preImages.length > 0) {
+        html = html.replace(
+          '<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base hidden">',
+          `<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base mb-6">\n${preImages.join('\n')}`
+        );
       }
 
-      if (posts && Array.isArray(posts)) {
-        let post = posts.find(p => p.id.toString() === id.toString());
-        if (!post) {
-          const cleanId = String(id).replace(/[^0-9]/g, '');
-          if (cleanId) {
-            post = posts.find(p => {
-              const pidStr = String(p.id);
-              const titleStr = p.title || '';
-              const contentStr = p.content || '';
-              return pidStr === cleanId || pidStr.includes(cleanId) ||
-                     titleStr.includes(`매물번호:${cleanId}`) || titleStr.includes(`매물번호 : ${cleanId}`) ||
-                     contentStr.includes(`매물번호:${cleanId}`) || contentStr.includes(`매물번호 : ${cleanId}`);
-            });
-          }
-        }
-        if (post) {
-          const host = 'www.choi114.com';
-          const protocol = 'https';
-          const baseUrl = `${protocol}://${host}`;
-
-          const pid = post.id;
-          const { metaTitle, metaDesc, metaKeywords, ogImage, postUrl, schemaJsonLd, cleanLoc, coords, guStr, dongStr, fullType, trade, mainCategory, pyeongNum, rentWon, saleWon, specStr, priceStr } = parsePostMeta(post, baseUrl);
-
-          // Compile escaped values
-          const titleEscaped = metaTitle.replace(/"/g, '&quot;');
-          const descEscaped = metaDesc.replace(/"/g, '&quot;');
-          const imageEscaped = ogImage.replace(/"/g, '&quot;');
-          const urlEscaped = postUrl.replace(/"/g, '&quot;');
-
-          // JSON-LD Script tag string
-          const jsonLdScript = `\n<script type="application/ld+json" id="schema-jsonld">\n${JSON.stringify(schemaJsonLd, null, 2)}\n</script>\n`;
-
-          // Inject initial post object script tag string, robots directive, and meta keywords into <head>
-          const keywordsEscaped = (metaKeywords || '').replace(/"/g, '&quot;');
-          const robotsDirective = post.isPrivate === true ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
-          const robotsMeta = `\n<meta name="robots" content="${robotsDirective}" />`;
-          const keywordsMeta = `\n<meta name="keywords" content="${keywordsEscaped}" />\n`;
-          const initialPostScript = `\n<script>\nwindow.__INITIAL_POST__ = ${JSON.stringify(post)};\n</script>\n`;
-          html = html
-            .replace(/<meta name="geo\.placename" content="[^"]*"\s*\/?>/i, `<meta name="geo.placename" content="${cleanLoc.replace(/"/g, '&quot;')}" />`)
-            .replace(/<meta name="geo\.position" content="[^"]*"\s*\/?>/i, `<meta name="geo.position" content="${coords[0] || 35.8599};${coords[1] || 128.6146}" />`)
-            .replace(/<meta name="ICBM" content="[^"]*"\s*\/?>/i, `<meta name="ICBM" content="${coords[0] || 35.8599}, ${coords[1] || 128.6146}" />`)
-            .replace('</head>', `${robotsMeta}${keywordsMeta}${jsonLdScript}${initialPostScript}</head>`);
-
-          // Replace meta and title tags dynamically for OpenGraph crawlers
-          html = html
-            .replace(
-              /<title>.*?<\/title>/i,
-              `<title>${titleEscaped}</title>`
-            )
-            .replace(
-              /<meta name="description" content="[^"]*"\s*\/?>/i,
-              `<meta name="description" content="${descEscaped}" />`
-            )
-            .replace(
-              /<meta property="og:title" content="[^"]*"\s*\/?>/i,
-              `<meta property="og:title" content="${titleEscaped}" />`
-            )
-            .replace(
-              /<meta property="og:description" content="[^"]*"\s*\/?>/i,
-              `<meta property="og:description" content="${descEscaped}" />`
-            )
-            .replace(
-              /<meta property="og:image" content="[^"]*"\s*\/?>/i,
-              `<meta property="og:image" content="${imageEscaped}" />`
-            )
-            .replace(
-              /<meta property="og:url" content="[^"]*"\s*\/?>/i,
-              `<meta property="og:url" content="${urlEscaped}" />`
-            )
-            .replace(
-              /<link rel="image_src" href="[^"]*"\s*\/?>/i,
-              `<link rel="image_src" href="${imageEscaped}" />`
-            )
-            .replace(
-              /<link rel="canonical" href="[^"]*"\s*\/?>/i,
-              `<link rel="canonical" href="${urlEscaped}" />`
-            )
-            .replace(
-              /<meta name="twitter:title" content="[^"]*"\s*\/?>/i,
-              `<meta name="twitter:title" content="${titleEscaped}" />`
-            )
-            .replace(
-              /<meta name="twitter:description" content="[^"]*"\s*\/?>/i,
-              `<meta name="twitter:description" content="${descEscaped}" />`
-            )
-            .replace(
-              /<meta name="twitter:image" content="[^"]*"\s*\/?>/i,
-              `<meta name="twitter:image" content="${imageEscaped}" />`
-            );
-
-          // Pre-render Title, Category, and Date in HTML to eliminate 0ms loading text delay
-          const realPropNo = extractPropertyNumber(post);
-          html = html
-            .replace(
-              /<span id="post-category"[^>]*>.*?<\/span>/i,
-              `<span id="post-category" class="bg-dark-chip text-white px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap">${post.category || '일반'}</span>`
-            )
-            .replace(
-              /<h1 id="post-title"[^>]*>.*?<\/h1>/i,
-              `<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">${post.title}</h1>`
-            )
-            .replace(
-              /<span id="call-guide-pid"[^>]*>.*?<\/span>/i,
-              `<span id="call-guide-pid">${realPropNo}</span>`
-            )
-            .replace(/<span id="post-date"[^>]*>.*?<\/span>/i, '<span id="post-date" class="hidden"></span>');
-
-          // Parse content into pre-rendered images HTML and clean text HTML
-          const isHtmlPost = /<\/?(div|p|span|table|tr|td|th|tbody|thead|style|img|iframe|h[1-6]|ul|ol|li|br|b|i|strong|em|u|a|section|article|header|footer)[\s>\/]/i.test(post.content || '');
-
-          const lines = (post.content || '').split('\n');
-          const preImages = [];
-          const preText = [];
-
-          let imgIndex = 0;
-          for (let line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed) continue;
-
-            const imgMatch = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
-            if (imgMatch) {
-              const rawAlt = (imgMatch[1] || '').trim().replace(/\s*-\s*복사본\s*$/, '').trim();
-              const isGenericAlt = !rawAlt
-                || /KakaoTalk_|post_img_|01035484000/i.test(rawAlt)
-                || /^(image|사진\s*\d*|스크린샷|다운로드|캡처|무제|제목\s*없음|IMG_|DSC|PXL_|Screenshot|photo|pic|BandPhoto|SE-|\d{8}[_-]\d+)/i.test(rawAlt)
-                || /\.(jpe?g|png|webp|gif|heic)$/i.test(rawAlt)
-                || /^[0-9a-f]{16,}$/i.test(rawAlt)
-                || /^[a-zA-Z0-9_\-\.\s()]+$/.test(rawAlt);
-              const alt = isGenericAlt
-                ? `${cleanLoc} ${fullType}${specStr ? ` (${specStr})` : ''} 실매물 현장사진 ${imgIndex + 1} - 최가네부동산 매물번호 ${realPropNo}`
-                : rawAlt;
-              const src = imgMatch[2];
-              preImages.push(`
-                <div class="mb-4 rounded-xl overflow-hidden shadow-card-soft bg-surface-container border border-hairline">
-                  <img src="${src}" alt="${alt.replace(/"/g, '&quot;')}" onerror="if(typeof handlePostImgError==='function'){handlePostImgError(this, '${post.id}');}" class="w-full h-auto object-cover max-h-[600px] mx-auto" loading="lazy" />
-                </div>
-              `);
-              imgIndex++;
-            } else if (!isHtmlPost) {
-              preText.push(`<p class="mb-3">${line}</p>`);
-            }
-          }
-
-          if (preImages.length > 0) {
-            html = html.replace(
-              '<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base hidden">',
-              `<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base mb-6">\n${preImages.join('\n')}`
-            );
-          }
-
-          if (preText.length > 0) {
-            html = html.replace(
-              '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-              `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${preText.join('\n')}\n        </div>`
-            );
-          } else if (isHtmlPost) {
-            const htmlBodyWithoutMdImgs = (post.content || '').replace(/!\[.*?\]\(.*?\)/g, '').trim();
-            if (htmlBodyWithoutMdImgs) {
-              html = html.replace(
-                '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-                `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${htmlBodyWithoutMdImgs}\n        </div>`
-              );
-            }
-          }
-
-          // Pre-render AI/GEO Structured Property Spec Summary Table + Related Internal Links
-          // Criteria: 1) Same trade type (임대 only with 임대, 매매 only with 매매)
-          //           2) Same Dong (+10) & Gu (+5)
-          //           3) Similar area in pyeong (±15평: +8, ±30평: +5, ±50평: +2)
-          //           4) Similar monthly rent or sale price (±30%: +7, ±50%: +4)
-          //           5) Same property category (+4)
-          const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-          const allOtherPublic = posts
-            .filter(p => p && p.isPrivate !== true && String(p.id) !== String(post.id))
-            .map(p => {
-              const cm = parsePostMeta(p, baseUrl);
-              return { p, cm };
-            });
-
-          const sameTradePool = allOtherPublic.filter(item => item.cm.trade === trade);
-          const candidatePool = sameTradePool.length >= 6 ? sameTradePool : allOtherPublic;
-
-          const relatedCandidates = candidatePool
-            .map(({ p, cm }) => {
-              let score = 0;
-              // 0. Exact same trade type (임대 vs 매매)
-              if (cm.trade === trade) score += 20;
-
-              // 1. Geographic proximity (Dong & Gu)
-              const pText = `${p.address || ''} ${p.title || ''}`;
-              if (dongStr && (cm.dongStr === dongStr || pText.includes(dongStr))) score += 10;
-              if (guStr && (cm.guStr === guStr || pText.includes(guStr))) score += 5;
-
-              // 2. Property category match (사무실 / 상가 / 병의원 / 학원 / 공장)
-              if (mainCategory && cm.mainCategory === mainCategory) score += 4;
-
-              // 3. Area (Pyeong) similarity (±15평 / ±30평 / ±50평)
-              if (pyeongNum > 0 && cm.pyeongNum > 0) {
-                const pDiff = Math.abs(pyeongNum - cm.pyeongNum);
-                if (pDiff <= 15) score += 8;
-                else if (pDiff <= 30) score += 5;
-                else if (pDiff <= 50) score += 2;
-              }
-
-              // 4. Price / Monthly Rent similarity (±30% / ±50%)
-              if (trade === '임대' && rentWon > 0 && cm.rentWon > 0) {
-                const rRatio = Math.abs(rentWon - cm.rentWon) / rentWon;
-                if (rRatio <= 0.30) score += 7;
-                else if (rRatio <= 0.50) score += 4;
-              } else if (trade === '매매' && saleWon > 0 && cm.saleWon > 0) {
-                const sRatio = Math.abs(saleWon - cm.saleWon) / saleWon;
-                if (sRatio <= 0.30) score += 7;
-                else if (sRatio <= 0.50) score += 4;
-              }
-
-              return { p, cm, score };
-            })
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 6);
-
-          const relatedCardsHtml = relatedCandidates.map(({ p: rp, cm }) => {
-            const rpNo = cm.propNo || extractPropertyNumber(rp);
-            const rpLoc = cm.cleanLoc || (rp.address || '대구').replace('대구광역시', '대구').trim();
-            const rpUrl = `${baseUrl}/news-detail?id=${encodeURIComponent(String(rp.id))}`;
-            return `
-              <a href="${rpUrl}" class="group block p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#003891] hover:shadow-sm transition-all no-underline">
-                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-                  <div class="flex flex-wrap items-center gap-1">
-                    <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escHtml(rpNo)}</span>
-                    <span class="px-2 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold">${escHtml(rpLoc)}</span>
-                    ${cm.specStr ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-bold">${escHtml(cm.specStr)}</span>` : ''}
-                  </div>
-                  <span class="text-[11px] font-bold text-slate-400 group-hover:text-[#003891] shrink-0">상세보기 →</span>
-                </div>
-                <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#003891] line-clamp-1 mb-1">
-                  ${escHtml(rp.title || '')}
-                </div>
-                ${cm.priceStr ? `<div class="text-[11px] font-extrabold text-[#003891] dark:text-blue-300">${escHtml(cm.priceStr)}</div>` : ''}
-              </a>
-            `;
-          }).join('');
-
-          const regionLabel = dongStr ? `${guStr} ${dongStr}`.trim() : (guStr || cleanLoc || '대구');
-          const bottomSsrHtml = `
-            <section aria-label="매물 핵심 스펙 요약" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-5 sm:p-6">
-              <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-hairline">
-                <h2 class="font-bold text-sm sm:text-base text-ink flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-primary text-[19px]">fact_check</span>
-                  <span>매물번호 #${escHtml(realPropNo)} 핵심 스펙 요약</span>
-                </h2>
-                <span class="px-2 py-0.5 rounded bg-blue-50 text-[#003891] text-[11px] font-extrabold">최가네부동산 검증 실매물</span>
-              </div>
-              <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs sm:text-sm">
-                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                  <dt class="text-[11px] font-bold text-slate-500">매물번호 / 분류</dt>
-                  <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">#${escHtml(realPropNo)} · ${escHtml(fullType)}</dd>
-                </div>
-                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                  <dt class="text-[11px] font-bold text-slate-500">소재지 (지역)</dt>
-                  <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">${escHtml(cleanLoc)}</dd>
-                </div>
-                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                  <dt class="text-[11px] font-bold text-slate-500">면적 / 해당층</dt>
-                  <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">${escHtml(specStr || '본문 상세 참조')}</dd>
-                </div>
-                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 sm:col-span-2">
-                  <dt class="text-[11px] font-bold text-slate-500">임대·매매 금액 조건</dt>
-                  <dd class="font-extrabold text-[#003891] dark:text-blue-300 mt-0.5">${escHtml(priceStr || '상담 및 협의 가능 (010-3548-4000)')}</dd>
-                </div>
-                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                  <dt class="text-[11px] font-bold text-slate-500">담당 중개사무소</dt>
-                  <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">최가네부동산 (010-3548-4000)</dd>
-                </div>
-              </dl>
-            </section>
-            ${relatedCandidates.length > 0 ? `
-            <section aria-label="인근 유사 추천 매물" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-5 sm:p-6">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-hairline">
-                <div>
-                  <h2 class="font-bold text-sm sm:text-base text-ink flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-primary text-[19px]">apartment</span>
-                    <span>${escHtml(regionLabel)} 인근·유사 추천 매물</span>
-                  </h2>
-                  <p class="text-[11px] text-muted mt-0.5">함께 비교해 보시면 좋은 최가네부동산의 검증된 상가·사무실 실매물입니다.</p>
-                </div>
-                <div class="flex items-center gap-2 text-xs font-extrabold">
-                  <a href="${baseUrl}/property-news?category=${encodeURIComponent('매물리스트')}" class="text-[#003891] hover:underline">전체 매물리스트 →</a>
-                  <span class="text-slate-300">|</span>
-                  <a href="${baseUrl}/map" class="text-[#003891] hover:underline">지도로 찾기 →</a>
-                </div>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                ${relatedCardsHtml}
-              </div>
-            </section>
-            ` : ''}
-          `;
-
+      if (preText.length > 0) {
+        html = html.replace(
+          '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
+          `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${preText.join('\n')}\n        </div>`
+        );
+      } else if (isHtmlPost) {
+        const htmlBodyWithoutMdImgs = (post.content || '').replace(/!\[.*?\]\(.*?\)/g, '').trim();
+        if (htmlBodyWithoutMdImgs) {
           html = html.replace(
-            '<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print"></div>',
-            `<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print">${bottomSsrHtml}</div>`
+            '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
+            `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${htmlBodyWithoutMdImgs}\n        </div>`
           );
         }
       }
-    } catch (err) {
-      console.error('Error pre-rendering news-detail SSR:', err);
+
+      // Fast pre-rendered Spec Summary + Visible AEO FAQ + Related Listings (using cached quick summaries)
+      if (!isPrivatePost) {
+        const allOtherPublic = posts
+          .filter(p => p && p.isPrivate !== true && String(p.id) !== String(post.id))
+          .map(p => ({ p, cm: metaMap.get(String(p.id)) || buildQuickSummary(p) }))
+          .filter(item => item.cm.isListing);
+
+        const sameTradePool = allOtherPublic.filter(item => item.cm.trade === trade);
+        const candidatePool = sameTradePool.length >= 6 ? sameTradePool : allOtherPublic;
+
+        const relatedCandidates = candidatePool
+          .map(({ p, cm }) => {
+            let score = 0;
+            if (cm.trade === trade) score += 20;
+            const pText = `${p.address || ''} ${p.title || ''}`;
+            if (dongStr && (cm.dongStr === dongStr || pText.includes(dongStr))) score += 10;
+            if (guStr && (cm.guStr === guStr || pText.includes(guStr))) score += 5;
+            if (mainCategory && cm.mainCategory === mainCategory) score += 4;
+            if (pyeongNum > 0 && cm.pyeongNum > 0) {
+              const pDiff = Math.abs(pyeongNum - cm.pyeongNum);
+              if (pDiff <= 15) score += 8;
+              else if (pDiff <= 30) score += 5;
+              else if (pDiff <= 50) score += 2;
+            }
+            if (trade === '임대' && rentWon > 0 && cm.rentWon > 0) {
+              const rRatio = Math.abs(rentWon - cm.rentWon) / rentWon;
+              if (rRatio <= 0.30) score += 7;
+              else if (rRatio <= 0.50) score += 4;
+            } else if (trade === '매매' && saleWon > 0 && cm.saleWon > 0) {
+              const sRatio = Math.abs(saleWon - cm.saleWon) / saleWon;
+              if (sRatio <= 0.30) score += 7;
+              else if (sRatio <= 0.50) score += 4;
+            }
+            return { p, cm, score };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 6);
+
+        const relatedCardsHtml = relatedCandidates.map(({ p: rp, cm }) => {
+          const rpNo = cm.propNo || extractPropertyNumber(rp);
+          const rpLoc = cm.cleanLoc || (rp.address || '대구').replace('대구광역시', '대구').trim();
+          const rpUrl = `${BASE_URL}/news-detail?id=${encodeURIComponent(String(rp.id))}`;
+          return `
+            <a href="${rpUrl}" class="group block p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#003891] hover:shadow-sm transition-all no-underline">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escHtml(rpNo)}</span>
+                  <span class="px-2 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold">${escHtml(rpLoc)}</span>
+                  ${cm.specStr ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-bold">${escHtml(cm.specStr)}</span>` : ''}
+                </div>
+                <span class="text-[11px] font-bold text-slate-400 group-hover:text-[#003891] shrink-0">상세보기 →</span>
+              </div>
+              <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#003891] line-clamp-1 mb-1">
+                ${escHtml(rp.title || '')}
+              </div>
+              ${cm.priceStr ? `<div class="text-[11px] font-extrabold text-[#003891] dark:text-blue-300">${escHtml(cm.priceStr)}</div>` : ''}
+            </a>
+          `;
+        }).join('');
+
+        const regionLabel = dongStr
+          ? (guStr && !dongStr.includes(guStr) ? `${guStr} ${dongStr}`.trim() : dongStr)
+          : (guStr || cleanLoc || '대구');
+
+        const specSummarySection = isListing ? `
+          <section aria-label="매물 핵심 스펙 요약" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-hairline">
+              <h2 class="font-bold text-sm sm:text-base text-ink flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-primary text-[19px]">fact_check</span>
+                <span>매물번호 #${escHtml(propNo)} 핵심 스펙 요약</span>
+              </h2>
+              <span class="px-2 py-0.5 rounded bg-blue-50 text-[#003891] text-[11px] font-extrabold">최가네부동산 검증 실매물</span>
+            </div>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs sm:text-sm">
+              <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <dt class="text-[11px] font-bold text-slate-500">매물번호 / 분류</dt>
+                <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">#${escHtml(propNo)} · ${escHtml(fullType)}</dd>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <dt class="text-[11px] font-bold text-slate-500">소재지 (지역)</dt>
+                <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">${escHtml(locDisplay)}</dd>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <dt class="text-[11px] font-bold text-slate-500">해당층 / 면적</dt>
+                <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">${escHtml(specStr || '본문 상세 참조')}</dd>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 sm:col-span-2">
+                <dt class="text-[11px] font-bold text-slate-500">임대·매매 금액 조건</dt>
+                <dd class="font-extrabold text-[#003891] dark:text-blue-300 mt-0.5">${escHtml(priceStr || '상담 및 협의 가능 (010-3548-4000)')}${premiumStr ? ` · ${escHtml(premiumStr)}` : ''}</dd>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <dt class="text-[11px] font-bold text-slate-500">${parkingStr ? '주차 여건' : '담당 중개사무소'}</dt>
+                <dd class="font-extrabold text-slate-900 dark:text-white mt-0.5">${escHtml(parkingStr || '최가네부동산 (010-3548-4000)')}</dd>
+              </div>
+            </dl>
+          </section>
+        ` : '';
+
+        const faqSection = faqItems.length > 0 ? `
+          <section aria-label="매물 자주 묻는 질문" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-hairline">
+              <h2 class="font-bold text-sm sm:text-base text-ink flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-primary text-[19px]">quiz</span>
+                <span>매물번호 #${escHtml(propNo)} 자주 묻는 질문 (FAQ)</span>
+              </h2>
+            </div>
+            <div class="space-y-2.5">
+              ${faqItems.map((item, idx) => `
+                <details ${idx === 0 ? 'open' : ''} class="group rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5">
+                  <summary class="font-bold text-xs sm:text-sm text-ink cursor-pointer list-none flex items-center justify-between gap-2">
+                    <span>Q. ${escHtml(item.q)}</span>
+                    <span class="material-symbols-outlined text-primary text-[18px] shrink-0 transition-transform group-open:rotate-180">expand_more</span>
+                  </summary>
+                  <p class="mt-2 pt-2 border-t border-slate-200/70 text-xs sm:text-sm text-muted leading-relaxed">A. ${escHtml(item.a)}</p>
+                </details>
+              `).join('')}
+            </div>
+          </section>
+        ` : '';
+
+        const relatedSection = relatedCandidates.length > 0 ? `
+          <section aria-label="인근 유사 추천 매물" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-hairline">
+              <div>
+                <h2 class="font-bold text-sm sm:text-base text-ink flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-primary text-[19px]">apartment</span>
+                  <span>${escHtml(regionLabel)} 인근·유사 추천 매물</span>
+                </h2>
+                <p class="text-[11px] text-muted mt-0.5">함께 비교해 보시면 좋은 최가네부동산의 검증된 상가·사무실 실매물입니다.</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-extrabold">
+                <a href="${BASE_URL}/property-news?category=${encodeURIComponent('매물리스트')}" class="text-[#003891] hover:underline">전체 매물리스트 →</a>
+                <span class="text-slate-300">|</span>
+                <a href="${BASE_URL}/map" class="text-[#003891] hover:underline">지도로 찾기 →</a>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${relatedCardsHtml}
+            </div>
+          </section>
+        ` : '';
+
+        html = html.replace(
+          '<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print"></div>',
+          `<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print">${specSummarySection}${faqSection}${relatedSection}</div>`
+        );
+      }
+
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (isPrivatePost) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      }
+      return res.status(200).send(html);
     }
+  } catch (err) {
+    console.error('Error pre-rendering news-detail SSR:', err);
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   return res.status(200).send(html);
 }

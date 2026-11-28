@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261127_v266");
+console.log("Antigravity db.js version: 20261128_v267");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261125_v261";
+const APP_VERSION = "20261128_v267";
 if (localStorage.getItem('app_version') !== APP_VERSION) {
   localStorage.removeItem('posts_cache');
   localStorage.removeItem('choi_briefings_cache');
@@ -18,8 +18,8 @@ async function loadConfig() {
   const fileTok = String(file.github_token || '').trim();
   _config = {
     github_token: (apiTok && apiTok !== 'YOUR_GITHUB_TOKEN') ? apiTok : (fileTok !== 'YOUR_GITHUB_TOKEN' ? fileTok : ''),
-    github_owner: file.github_owner || '',
-    github_repo: file.github_repo || '',
+    github_owner: file.github_owner || 'cym10003-cyber',
+    github_repo: file.github_repo || 'landing-page-assets',
     data_file_path: file.data_file_path || 'data/posts.json',
     admin_password: api.admin_password || file.admin_password || 'admin1234'
   };
@@ -54,8 +54,19 @@ function base64ToUtf8(b64Str) {
 }
 
 async function getPosts() {
-  const config = await loadConfig();
-  const hasGit = config.github_token && config.github_owner && config.github_repo;
+  const adminMode = isAdmin();
+  let githubOwner = 'cym10003-cyber';
+  let githubRepo = 'landing-page-assets';
+  let dataFilePath = 'data/posts.json';
+  let githubToken = '';
+
+  if (adminMode) {
+    const config = await loadConfig();
+    githubOwner = config.github_owner || githubOwner;
+    githubRepo = config.github_repo || githubRepo;
+    dataFilePath = config.data_file_path || dataFilePath;
+    githubToken = config.github_token || '';
+  }
 
   let cachedPosts = [];
   try {
@@ -64,41 +75,35 @@ async function getPosts() {
   } catch(e) {}
 
   let remotePosts = null;
+  const candidateRepos = [...new Set([githubRepo, 'landing-page-assets', 'landing-page'].filter(Boolean))];
 
-  const candidateRepos = [...new Set([config.github_repo, 'landing-page-assets', 'landing-page'].filter(Boolean))];
-
-  // Tier 1: Try GitHub REST API for un-cached real-time data if token is available
-  if (hasGit && config.github_token) {
+  // Tier 1 (Admin only): GitHub REST API with raw media type (supports up to 100MB, 0s CDN delay for admin edits)
+  if (adminMode && githubToken && githubOwner) {
     for (const repoName of candidateRepos) {
       if (remotePosts) break;
       try {
-        const url = `https://api.github.com/repos/${config.github_owner}/${repoName}/contents/${config.data_file_path}?t=${Date.now()}`;
+        const url = `https://api.github.com/repos/${githubOwner}/${repoName}/contents/${dataFilePath}?t=${Date.now()}`;
         const headers = {
-          'Accept': 'application/vnd.github.v3+json',
-          'Authorization': `token ${config.github_token}`
+          'Accept': 'application/vnd.github.raw',
+          'Authorization': `token ${githubToken}`
         };
         const res = await fetch(url, { headers, cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          const decodedStr = base64ToUtf8(data.content);
-          if (decodedStr) {
-            remotePosts = JSON.parse(decodedStr);
-          }
+          remotePosts = await res.json();
         }
       } catch (e) {
-        console.warn(`GitHub REST API fetch failed (${repoName}), trying fallback:`, e);
+        console.warn(`GitHub REST raw API fetch failed (${repoName}), trying fallback:`, e);
       }
     }
   }
 
-  // Tier 2: Try fetching raw JSON directly from GitHub main branch if REST API failed or token missing
-  // Note: raw.githubusercontent.com rejects custom Cache-Control/Pragma/User-Agent CORS preflight headers,
-  // so rely on cache-busting query params (?t=&r=) + fetch cache:'no-store' option without custom headers.
-  if (!remotePosts && hasGit) {
+  // Tier 2 (All visitors, Googlebot, Naverbot — public repo requires NO token or /api/config call!)
+  if (!remotePosts && githubOwner) {
+    const cacheBust = adminMode ? `${Date.now()}&r=${Math.random()}` : `${Math.floor(Date.now() / 60000)}`;
     for (const repoName of candidateRepos) {
       if (remotePosts) break;
       try {
-        const rawUrl = `https://raw.githubusercontent.com/${config.github_owner}/${repoName}/main/${config.data_file_path}?t=${Date.now()}&r=${Math.random()}`;
+        const rawUrl = `https://raw.githubusercontent.com/${githubOwner}/${repoName}/main/${dataFilePath}?t=${cacheBust}`;
         const rawRes = await fetch(rawUrl, { cache: 'no-store' });
         if (rawRes.ok) {
           remotePosts = await rawRes.json();
@@ -112,7 +117,7 @@ async function getPosts() {
   // Tier 3: Local file fallback
   if (!remotePosts) {
     try {
-      const filePath = config.data_file_path.startsWith('/') ? config.data_file_path : '/' + config.data_file_path;
+      const filePath = dataFilePath.startsWith('/') ? dataFilePath : '/' + dataFilePath;
       const res = await fetch(filePath + '?t=' + Date.now());
       if (res.ok) {
         remotePosts = await res.json();
@@ -1753,7 +1758,6 @@ function clearAnalyticsLogs() {
 // Multi-Device Analytics Sync Helpers
 async function syncAnalyticsWithRemote() {
     try {
-        const config = await loadConfig();
         let remoteData = null;
 
         try {
@@ -1887,8 +1891,8 @@ async function pushAnalyticsToGithub(config, analyticsObj) {
     } catch(e) {}
 }
 
-// Trigger background sync
-try { syncAnalyticsWithRemote(); } catch(e) {}
+// Trigger background sync (admin only — public visitors do not view analytics)
+try { if (isAdmin()) syncAnalyticsWithRemote(); } catch(e) {}
 
 window.recordPageView = recordPageView;
 window.recordSearchQuery = recordSearchQuery;

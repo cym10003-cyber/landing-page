@@ -4,36 +4,24 @@
   "trailingSlash": false,
   "headers": [
     {
-      "source": "/(.*)\\.html",
+      "source": "/(admin|admin\\.html|news-write|news-write\\.html|skills-admin|skills-admin\\.html)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"
+          "value": "no-store, no-cache, must-revalidate, max-age=0"
         },
         {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },
     {
-      "source": "/(about|admin|index|map|news-write|property-news|news-detail|card|briefing)",
+      "source": "/(about|index|map|property-news|card)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"
-        },
-        {
-          "key": "Pragma",
-          "value": "no-cache"
-        },
-        {
-          "key": "Expires",
-          "value": "0"
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
         }
       ]
     }
@@ -41,13 +29,13 @@
   "redirects": [
     {
       "source": "/news",
-      "destination": "/property-news?v=20260715_v192",
-      "permanent": false
+      "destination": "/property-news",
+      "permanent": true
     },
     {
       "source": "/news.html",
-      "destination": "/property-news?v=20260715_v192",
-      "permanent": false
+      "destination": "/property-news",
+      "permanent": true
     }
   ],
   "rewrites": [
