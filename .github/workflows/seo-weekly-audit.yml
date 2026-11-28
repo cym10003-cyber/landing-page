@@ -1,0 +1,111 @@
+name: Weekly SEO · AEO · GEO Auto-Audit
+
+on:
+  schedule:
+    # 매주 일요일 00:00 UTC = 한국시간(KST) 매주 일요일 오전 09:00
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+    inputs:
+      skip_indexnow:
+        description: 'IndexNow 전송 건너뛰기 (테스트용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  seo-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run live SEO · AEO · GEO audit on choi114.com
+        id: audit
+        continue-on-error: true
+        env:
+          REPORT_PATH: /tmp/seo-weekly-report.md
+        run: |
+          if [ "${{ inputs.skip_indexnow }}" = "true" ]; then
+            node scripts/seo-weekly-audit.mjs --skip-indexnow
+          else
+            node scripts/seo-weekly-audit.mjs
+          fi
+
+      - name: Publish weekly report as GitHub Issue (triggers Gmail notification)
+        uses: actions/github-script@v7
+        env:
+          AUDIT_TITLE: ${{ steps.audit.outputs.title }}
+          AUDIT_STATUS: ${{ steps.audit.outputs.status }}
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '/tmp/seo-weekly-report.md';
+            const body = fs.existsSync(reportPath)
+              ? fs.readFileSync(reportPath, 'utf8')
+              : '⚠️ 주간 SEO 자동 점검 리포트 파일 생성에 실패했습니다. GitHub Actions 로그를 확인해 주세요.';
+            const title = process.env.AUDIT_TITLE || '[SEO 주간 자동점검] 실행 결과';
+            const { owner, repo } = context.repo;
+
+            // Ensure seo-audit label exists
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'seo-audit',
+                color: '003891',
+                description: '매주 일요일 오전 9시(KST) 자동 SEO·AEO·GEO 점검 리포트'
+              });
+            } catch (_) {}
+
+            // Create new weekly report issue (sends email notification to repo owner)
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['seo-audit']
+            });
+            core.info(`Created SEO audit issue #${created.data.number}: ${created.data.html_url}`);
+
+            // Close older open seo-audit issues so only the latest report stays open
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'seo-audit',
+              per_page: 20
+            });
+            for (const iss of openIssues.data) {
+              if (iss.number === created.data.number) continue;
+              if (!iss.title.startsWith('[SEO 주간 자동점검]')) continue;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: iss.number,
+                body: `최신 주간 리포트(#${created.data.number})가 발행되어 이전 주 리포트를 자동 정리합니다.`
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: iss.number,
+                state: 'closed'
+              });
+            }
+
+      - name: Fail job if any SEO check failed
+        if: steps.audit.outcome == 'failure'
+        run: |
+          echo "One or more SEO checks failed. See the generated GitHub Issue for details."
+          exit 1
