@@ -112,13 +112,13 @@
     }catch(_e){}</script></head><body class="bg-surface text-ink font-body antialiased min-h-screen pb-20 md:pb-0">
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
 <div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto">
-<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="index.html">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="index.html">홈</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="about.html">최가네부동산 소개</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="property-news.html?category=매물리스트&v=20260715_v240">매물리스트</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="map.html">매물지도</a>
+<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
+<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/">홈</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/about">최가네부동산 소개</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news?category=매물리스트">매물리스트</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/map">매물지도</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="property-news.html?v=20260715_v240">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
 <button onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
 <a class="bg-primary-container text-white px-2.5 py-1.5 lg:px-[25px] lg:py-[14px] rounded font-button text-xs lg:text-button shadow-button-strong hover:bg-blue-mid transition-colors hidden md:flex items-center gap-1 lg:gap-sm whitespace-nowrap shrink-0" href="tel:010-3548-4000">
 <span class="material-symbols-outlined text-[18px]">call</span>
@@ -130,7 +130,7 @@
 </div>
 </nav>
 <main class="max-w-7xl mx-auto px-lg py-[80px]">
-    <!-- v20260715_v240 force deploy 20261111_133950 -->
+    <!-- v20261129_v268 admin overhaul -->
     <!-- Non-logged in State (Login Form) -->
     <div id="login-view" class="hidden max-w-md mx-auto bg-surface-container-lowest p-lg md:p-xl rounded-xl shadow-card-soft border border-hairline my-12">
         <h2 class="font-subsection-h3 text-xl font-bold text-center text-ink mb-lg">관리자 로그인</h2>
@@ -149,19 +149,22 @@
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-md border-b border-hairline pb-lg">
             <div>
                 <h1 class="font-subsection-h3 text-2xl text-ink font-bold">최가네부동산 통합 대시보드</h1>
-                <p class="text-muted text-sm mt-xs">등록된 매물 관리 및 손님 방문/검색어 실시간 데이터 분석</p>
+                <p class="text-muted text-sm mt-xs">등록된 매물 관리 · 검색엔진 즉시 색인 · 손님 방문/검색어 실시간 데이터 분석</p>
             </div>
             <div class="flex flex-wrap gap-sm w-full sm:w-auto">
-                <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-4 py-2.5 rounded-lg text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
+                <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
                     <span class="material-symbols-outlined text-[18px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
-                <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-lg text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
+                <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
                     <span class="material-symbols-outlined text-[18px]">newspaper</span> 오늘의 정책뉴스·카톡발송
                 </button>
-                <a href="news-write.html" class="flex-1 sm:flex-initial bg-primary-container text-white px-lg py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-mid transition-all flex items-center justify-center gap-xs shadow-sm min-h-[44px]">
+                <button type="button" onclick="triggerIndexNowBatch(this)" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1 shadow-sm min-h-[44px] cursor-pointer" title="네이버·Bing(ChatGPT)에 최신 매물 50건 즉시 색인 요청">
+                    <span class="material-symbols-outlined text-[17px]">rocket_launch</span> 즉시 색인
+                </button>
+                <a href="news-write.html" class="flex-1 sm:flex-initial bg-primary-container text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-blue-mid transition-all flex items-center justify-center gap-xs shadow-sm min-h-[44px]">
                     <span class="material-symbols-outlined text-[18px]">add_circle</span> 새 글 작성
                 </a>
-                <button id="logout-btn" class="flex-1 sm:flex-initial bg-surface-container-high hover:bg-surface-dim text-ink px-lg py-2.5 rounded-lg text-sm font-semibold transition-all min-h-[44px]">로그아웃</button>
+                <button id="logout-btn" class="flex-1 sm:flex-initial bg-surface-container-high hover:bg-surface-dim text-ink px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all min-h-[44px] cursor-pointer">로그아웃</button>
             </div>
         </div>
 
@@ -192,24 +195,62 @@
             </button>
         </div>
 
-        <!-- Tab 1: Posts Management -->
+        <!-- Tab 1: Posts Management (Upgraded: KPI Filters + Search + Sort + Bulk Actions + Pagination) -->
         <div id="tab-posts-content" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden">
+            <!-- Posts Toolbar -->
+            <div class="p-3.5 sm:p-4 border-b border-hairline bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="posts-filter-chips" class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-filter="all" onclick="setPostsAdminFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer transition">전체 <span id="cnt-posts-all">0</span></button>
+                        <button type="button" data-filter="public" onclick="setPostsAdminFilter('public')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🌐 공개 <span id="cnt-posts-public">0</span></button>
+                        <button type="button" data-filter="private" onclick="setPostsAdminFilter('private')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🔒 비공개 <span id="cnt-posts-private">0</span></button>
+                        <button type="button" data-filter="listing" onclick="setPostsAdminFilter('listing')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🏢 매물리스트 <span id="cnt-posts-listing">0</span></button>
+                        <button type="button" data-filter="news" onclick="setPostsAdminFilter('news')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">📰 소식·가이드 <span id="cnt-posts-news">0</span></button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <div class="relative flex-1 sm:flex-initial">
+                            <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-2.5 top-2.5">search</span>
+                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-56 pl-8 pr-3 py-1.5 rounded-lg border-slate-300 bg-white text-xs font-bold focus:ring-primary focus:border-primary" />
+                        </div>
+                        <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5 focus:ring-primary focus:border-primary">
+                            <option value="newest">최신 등록순</option>
+                            <option value="views">조회수 높은순</option>
+                            <option value="likes">♥ 찜 많은순</option>
+                            <option value="oldest">오래된순</option>
+                        </select>
+                        <button type="button" onclick="loadDashboardList(true)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer" title="실시간 목록 새로고침">
+                            <span class="material-symbols-outlined text-[15px]">refresh</span>
+                        </button>
+                    </div>
+                </div>
+                <!-- Bulk Action Bar (shown when checkboxes selected) -->
+                <div id="posts-bulk-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs">
+                    <span class="font-extrabold text-[#003891]"><span id="posts-bulk-count">0</span>건 선택됨</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="handleBulkPrivate(true, this)" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer transition">🔒 선택 일괄 비공개(거래완료)</button>
+                        <button type="button" onclick="handleBulkPrivate(false, this)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer transition">🌐 선택 일괄 공개</button>
+                        <button type="button" onclick="clearPostsBulkSelection()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">선택 해제</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Mobile Card View for Posts (md:hidden) -->
             <div id="posts-mobile-container" class="block md:hidden space-y-3 p-3">
-                <div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">작성된 게시글이 없습니다.</div>
+                <div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">불러오는 중...</div>
             </div>
 
             <!-- Desktop Table View for Posts (hidden md:block) -->
-            <div class="hidden md:block overflow-x-auto rounded-xl border border-hairline bg-surface-container-lowest">
-                <table class="w-full text-left text-sm text-ink border-collapse table-fixed min-w-[980px]">
+            <div class="hidden md:block overflow-x-auto bg-surface-container-lowest">
+                <table class="w-full text-left text-sm text-ink border-collapse table-fixed min-w-[1040px]">
                     <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase tracking-wider">
                         <tr>
-                            <th class="px-2 py-3.5 w-14 text-center whitespace-nowrap">번호</th>
-                            <th class="px-2 py-3.5 w-24 whitespace-nowrap">카테고리</th>
+                            <th class="px-2 py-3.5 w-10 text-center"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
+                            <th class="px-2 py-3.5 w-16 text-center whitespace-nowrap">번호</th>
+                            <th class="px-2 py-3.5 w-24 whitespace-nowrap">상태/분류</th>
                             <th class="px-3 py-3.5 w-auto">제목</th>
-                            <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">조회수</th>
-                            <th class="px-2 py-3.5 w-28 text-center whitespace-nowrap">작성일</th>
-                            <th class="px-2 pr-4 py-3.5 w-[395px] text-center whitespace-nowrap">작업</th>
+                            <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">조회 / 찜</th>
+                            <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">작성일</th>
+                            <th class="px-2 pr-4 py-3.5 w-[445px] text-center whitespace-nowrap">작업</th>
                         </tr>
                     </thead>
                     <tbody id="posts-tbody" class="divide-y divide-hairline">
@@ -218,7 +259,15 @@
             </div>
             <div id="empty-dashboard" class="hidden py-xxl text-center border-t border-hairline">
                 <span class="material-symbols-outlined text-4xl text-muted mb-md">folder_open</span>
-                <p class="text-muted text-sm">작성된 게시글이 없습니다.</p>
+                <p class="text-muted text-sm">조건에 맞는 게시글이 없습니다.</p>
+            </div>
+            <!-- Pagination / Load More Bar -->
+            <div id="posts-pagination-bar" class="hidden px-4 py-3 border-t border-hairline bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="posts-showing-info" class="font-bold text-muted"></span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="posts-load-more-btn" onclick="loadMoreAdminPosts(30)" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-ink font-extrabold cursor-pointer">+ 30건 더 보기</button>
+                    <button type="button" id="posts-show-all-btn" onclick="loadMoreAdminPosts(9999)" class="px-3.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">전체 보기</button>
+                </div>
             </div>
         </div>
 
@@ -455,20 +504,43 @@
 
         <!-- Tab 3: Customer Lead Requests Inbox (손님 매물 의뢰 접수함) -->
         <div id="tab-leads-content" class="hidden flex flex-col gap-lg">
-            <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                <div class="flex justify-between items-center mb-md flex-wrap gap-sm">
+            <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col gap-md">
+                <div class="flex justify-between items-center flex-wrap gap-sm">
                     <div>
                         <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-primary">mark_email_unread</span> 손님 매물 의뢰 접수함 목록
                         </h3>
-                        <p class="text-xs text-muted mt-1">홈페이지를 통해 손님이 직접 접수한 매물 구함/내놓음 문의 내역입니다.</p>
+                        <p class="text-xs text-muted mt-1">홈페이지를 통해 손님이 직접 접수한 매물 구함/내놓음·브리핑픽 문의 내역입니다. 상담 상태(신규/상담중/완료)를 관리할 수 있습니다.</p>
                     </div>
-                    <button onclick="clearClientLeads()" class="bg-error-container hover:bg-error/20 text-error text-xs px-3 py-1.5 rounded font-semibold transition-all flex items-center gap-xs cursor-pointer">
-                        <span class="material-symbols-outlined text-[14px]">delete</span> 접수함 초기화
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="renderClientLeadsTab()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs px-3 py-1.5 rounded font-bold transition-all flex items-center gap-xs cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">refresh</span> 새로고침
+                        </button>
+                        <button onclick="clearClientLeads()" class="bg-error-container hover:bg-error/20 text-error text-xs px-3 py-1.5 rounded font-semibold transition-all flex items-center gap-xs cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">delete</span> 접수함 초기화
+                        </button>
+                    </div>
+                </div>
+                <!-- Leads Filter & Search Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700">
+                    <div id="leads-type-chips" class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-lead-type="all" onclick="setLeadsTypeFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer">전체</button>
+                        <button type="button" data-lead-type="briefing" onclick="setLeadsTypeFilter('briefing')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 cursor-pointer">🎯 브리핑픽</button>
+                        <button type="button" data-lead-type="buyer" onclick="setLeadsTypeFilter('buyer')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 cursor-pointer">🔍 매물구함</button>
+                        <button type="button" data-lead-type="seller" onclick="setLeadsTypeFilter('seller')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-purple-700 border border-purple-200 hover:bg-purple-50 cursor-pointer">🏢 매물내놓기</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <select id="leads-status-filter" onchange="renderFilteredLeads()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5">
+                            <option value="all">상담상태: 전체</option>
+                            <option value="new">🆕 미처리(신규)</option>
+                            <option value="progress">📞 상담중</option>
+                            <option value="done">✅ 상담완료</option>
+                        </select>
+                        <input type="text" id="leads-search-input" oninput="renderFilteredLeads()" placeholder="고객명·연락처·위치 검색..." class="flex-1 sm:w-48 rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-3" />
+                    </div>
                 </div>
                 <!-- Mobile Card View (md:hidden) -->
-                <div id="leads-mobile-container" class="block md:hidden space-y-3 p-3">
+                <div id="leads-mobile-container" class="block md:hidden space-y-3 p-1">
                     <div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">접수된 매물 의뢰가 없습니다.</div>
                 </div>
 
@@ -477,12 +549,12 @@
                     <table class="w-full text-left text-sm text-ink border-collapse table-fixed">
                         <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase tracking-wider">
                             <tr>
-                                <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">구분</th>
+                                <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">구분/상태</th>
                                 <th class="px-1.5 py-3.5 w-20 whitespace-nowrap">성함 / 상호</th>
                                 <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">연락처</th>
                                 <th class="px-1.5 py-3.5 w-20 whitespace-nowrap">매물/업종</th>
                                 <th class="px-2 py-3.5 w-auto">위치 / 층수 / 평수</th>
-                                <th class="px-1.5 py-3.5 w-20 whitespace-nowrap">예산/임대료</th>
+                                <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">예산/임대료</th>
                                 <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">상담 메모</th>
                                 <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">접수일시</th>
                                 <th class="px-1 py-3.5 w-36 text-center whitespace-nowrap">작업</th>
@@ -1513,15 +1585,15 @@
     </div>
 </div>
 <div class="fixed bottom-0 left-0 right-0 bg-surface-container-lowest border-t border-hairline flex justify-around items-center py-2 z-50 md:hidden shadow-lg">
-  <a href="index.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">home</span>
     <span class="text-[10px] font-medium">홈</span>
   </a>
-  <a href="about.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/about" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">info</span>
     <span class="text-[10px] font-medium">소개</span>
   </a>
-  <a href="map.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/map" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">map</span>
     <span class="text-[10px] font-medium">매물지도</span>
   </a>
@@ -1541,12 +1613,12 @@
       </button>
     </div>
     <nav class="flex flex-col gap-md font-nav text-nav">
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="index.html">홈</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="about.html">최가네부동산 소개</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="property-news.html?category=매물리스트&v=20260715_v240">매물리스트</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="map.html">매물지도</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/">홈</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/about">최가네부동산 소개</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news?category=매물리스트">매물리스트</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/map">매물지도</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="property-news.html?v=20260715_v240">부동산 소식</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" target="_blank">오시는 길</a>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
@@ -1557,8 +1629,8 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261128_v267"></script>
-<script src="broker-suite.js?v=20261126_v2"></script>
+<script src="db.js?v=20261129_v268"></script>
+<script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     const config = await loadConfig();
@@ -1783,22 +1855,32 @@ function setQueryDisplayMode(mode) {
 }
 window.setQueryDisplayMode = setQueryDisplayMode;
 
-async function triggerIndexNowBatch() {
+async function triggerIndexNowBatch(btnEl = null) {
+    const prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="material-symbols-outlined animate-spin text-[17px]">sync</span> 전송 중...`;
+    }
     try {
         if (typeof showToast === 'function') {
             showToast('🚀 네이버·빙(ChatGPT) 검색엔진에 최신 매물 즉시 색인(IndexNow)을 요청하는 중입니다...');
         }
         const res = await fetch('/api/indexnow?batch=latest&t=' + Date.now(), { method: 'POST' });
-        const data = await res.json();
-        if (data && data.ok) {
-            if (typeof showToast === 'function') {
-                showToast(`✅ 네이버·빙(ChatGPT)에 최신 매물 및 주요 페이지 ${data.submittedCount}건 즉시 색인 요청을 완료했습니다!`);
-            } else {
-                alert(`최신 매물 ${data.submittedCount}건 즉시 색인 요청이 완료되었습니다.`);
-            }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.ok) {
+            const msg = `✅ 네이버·빙(ChatGPT)에 최신 매물 및 주요 페이지 ${data.submittedCount}건 즉시 색인 요청을 완료했습니다!`;
+            if (typeof showToast === 'function') showToast(msg);
+            else alert(msg);
+        } else {
+            throw new Error(data.error || `HTTP ${res.status}`);
         }
     } catch (e) {
         alert('색인 요청 중 오류가 발생했습니다: ' + e.message);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = prevHtml;
+        }
     }
 }
 window.triggerIndexNowBatch = triggerIndexNowBatch;
@@ -1938,19 +2020,26 @@ async function renderAnalyticsView() {
             lTbody.innerHTML = summary.searchLogs.slice(0, 50).map(log => {
                 const devBadge = log.device === 'mobile' ? '<span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[11px] font-semibold">📱 모바일</span>' : '<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">💻 PC</span>';
                 const src = log.source || '홈페이지 검색';
-                let srcBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold mr-1.5">${src}</span>`;
+                const safeSrc = escAdminHtml(src);
+                const safeQuery = escAdminHtml(log.query || '');
+                let srcBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold mr-1.5">${safeSrc}</span>`;
                 if (src.includes('네이버')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold mr-1.5">N 네이버</span>`;
                 else if (src.includes('구글')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold mr-1.5">G 구글</span>`;
                 else if (src.includes('ChatGPT') || src.includes('AI')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-extrabold mr-1.5">AI 검색</span>`;
                 return `
                     <tr class="hover:bg-surface-container-low transition-colors text-ink text-xs">
-                        <td class="px-md py-2.5 text-muted">${log.date}</td>
+                        <td class="px-md py-2.5 text-muted">${escAdminHtml(log.date || '')}</td>
                         <td class="px-md py-2.5 text-center">${devBadge}</td>
-                        <td class="px-md py-2.5 font-bold text-ink">${srcBadge}${log.query}</td>
+                        <td class="px-md py-2.5 font-bold text-ink">${srcBadge}${safeQuery}</td>
                     </tr>
                 `;
             }).join('');
         }
+    }
+
+    // Sync real server-side views & likes into Tab 1 (Posts Management) automatically
+    if (typeof renderDashboardPostsFromCache === 'function') {
+        renderDashboardPostsFromCache();
     }
 }
 
@@ -2034,7 +2123,7 @@ function renderTopQueriesList(summary) {
                             <span class="w-5 h-5 rounded-full ${badgeClass} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
                             ${engBadge}
                             ${propBadge}
-                            <a href="news-detail.html?id=${encodeURIComponent(it.id)}" target="_blank" class="font-bold text-ink hover:text-primary hover:underline truncate" title="${it.title}">
+                            <a href="/news-detail?id=${encodeURIComponent(it.id)}" target="_blank" class="font-bold text-ink hover:text-primary hover:underline truncate" title="${it.title}">
                                 ${it.title}
                             </a>
                         </div>
@@ -2173,7 +2262,7 @@ function renderTopViewsList(summary) {
                 <div class="flex justify-between items-center gap-xs">
                     <div class="flex items-center gap-xs truncate">
                         <span class="w-5 h-5 rounded-full ${badgeClass} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                        <a href="news-detail.html?id=${v.id}" target="_blank" class="font-medium text-primary hover:underline truncate">${v.title}</a>
+                        <a href="/news-detail?id=${encodeURIComponent(String(v.id))}" target="_blank" class="font-medium text-primary hover:underline truncate">${escAdminHtml(v.title || '')}</a>
                     </div>
                     <span class="text-xs font-semibold text-primary shrink-0">${v.count}회</span>
                 </div>
@@ -2185,170 +2274,624 @@ function renderTopViewsList(summary) {
     }).join('');
 }
 
-async function loadDashboardList() {
+let _adminAllPostsCache = [];
+let _postsAdminFilter = 'all'; // 'all' | 'public' | 'private' | 'listing' | 'news'
+let _postsVisibleCount = 30;
+let _selectedPostIds = new Set();
+let _postsVisibleIds = [];
+
+function setPostsAdminFilter(filterKey) {
+    _postsAdminFilter = filterKey;
+    _postsVisibleCount = 30;
+    document.querySelectorAll('#posts-filter-chips button[data-filter]').forEach(btn => {
+        const active = btn.getAttribute('data-filter') === filterKey;
+        btn.className = active
+            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer transition'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition';
+    });
+    renderDashboardPostsFromCache();
+}
+window.setPostsAdminFilter = setPostsAdminFilter;
+
+function onPostsAdminFilterChange() {
+    _postsVisibleCount = 30;
+    renderDashboardPostsFromCache();
+}
+window.onPostsAdminFilterChange = onPostsAdminFilterChange;
+
+function loadMoreAdminPosts(delta) {
+    _postsVisibleCount += delta;
+    renderDashboardPostsFromCache();
+}
+window.loadMoreAdminPosts = loadMoreAdminPosts;
+
+function updatePostsBulkBar() {
+    const bar = document.getElementById('posts-bulk-bar');
+    const cnt = document.getElementById('posts-bulk-count');
+    if (cnt) cnt.textContent = String(_selectedPostIds.size);
+    if (bar) bar.classList.toggle('hidden', _selectedPostIds.size === 0);
+    const selectAllCb = document.getElementById('posts-select-all');
+    if (selectAllCb) {
+        selectAllCb.checked = _postsVisibleIds.length > 0 && _postsVisibleIds.every(id => _selectedPostIds.has(id));
+    }
+}
+
+function togglePostBulkSelect(id, checked) {
+    const sid = String(id);
+    if (checked) _selectedPostIds.add(sid);
+    else _selectedPostIds.delete(sid);
+    updatePostsBulkBar();
+}
+window.togglePostBulkSelect = togglePostBulkSelect;
+
+function toggleAllVisiblePostSelection(checked) {
+    _postsVisibleIds.forEach(id => {
+        if (checked) _selectedPostIds.add(id);
+        else _selectedPostIds.delete(id);
+    });
+    renderDashboardPostsFromCache();
+}
+window.toggleAllVisiblePostSelection = toggleAllVisiblePostSelection;
+
+function clearPostsBulkSelection() {
+    _selectedPostIds.clear();
+    renderDashboardPostsFromCache();
+}
+window.clearPostsBulkSelection = clearPostsBulkSelection;
+
+function copyPostShareUrl(id, propNo) {
+    const url = `https://www.choi114.com/news-detail?id=${encodeURIComponent(String(id))}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+            if (typeof showToast === 'function') showToast(`🔗 매물 #${propNo} 링크가 복사되었습니다!`);
+        }).catch(() => prompt('아래 링크를 복사하세요:', url));
+    } else {
+        prompt('아래 링크를 복사하세요:', url);
+    }
+}
+window.copyPostShareUrl = copyPostShareUrl;
+
+async function pingSinglePostIndexNow(id, propNo, btnEl = null) {
+    const prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="material-symbols-outlined animate-spin text-[13px]">sync</span>`;
+    }
+    try {
+        const res = await fetch('/api/indexnow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ postId: String(id) })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.ok) {
+            if (typeof showToast === 'function') showToast(`🚀 매물 #${propNo} 네이버·Bing 즉시 색인 요청 완료!`);
+        } else {
+            throw new Error(data.error || `HTTP ${res.status}`);
+        }
+    } catch (e) {
+        alert('개별 색인 요청 실패: ' + e.message);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = prevHtml;
+        }
+    }
+}
+window.pingSinglePostIndexNow = pingSinglePostIndexNow;
+
+function renderDashboardPostsFromCache() {
     const tbody = document.getElementById('posts-tbody');
     const postsMobileContainer = document.getElementById('posts-mobile-container');
     const emptyDiv = document.getElementById('empty-dashboard');
+    const pagBar = document.getElementById('posts-pagination-bar');
+    const showingInfo = document.getElementById('posts-showing-info');
+    const loadMoreBtn = document.getElementById('posts-load-more-btn');
+    const showAllBtn = document.getElementById('posts-show-all-btn');
 
-    try {
-        const posts = await getPosts();
-        if (!posts || posts.length === 0) {
-            if (tbody) tbody.innerHTML = '';
-            if (postsMobileContainer) postsMobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">작성된 게시글이 없습니다.</div>';
-            if (emptyDiv) emptyDiv.classList.remove('hidden');
-            return;
+    const posts = Array.isArray(_adminAllPostsCache) ? _adminAllPostsCache : [];
+
+    // Update KPI filter chip counts
+    const totalCnt = posts.length;
+    const pubCnt = posts.filter(p => p.isPrivate !== true).length;
+    const privCnt = totalCnt - pubCnt;
+    const listingCnt = posts.filter(p => !p.category || p.category === '매물리스트').length;
+    const newsCnt = totalCnt - listingCnt;
+    const setText = (elId, txt) => { const el = document.getElementById(elId); if (el) el.textContent = txt; };
+    setText('cnt-posts-all', totalCnt);
+    setText('cnt-posts-public', pubCnt);
+    setText('cnt-posts-private', privCnt);
+    setText('cnt-posts-listing', listingCnt);
+    setText('cnt-posts-news', newsCnt);
+
+    const summary = getAnalyticsSummary(_lastRemoteAnalytics);
+    const viewsMap = summary.postViewsMap || {};
+    const likesMap = summary.likes || {};
+
+    const searchQ = (document.getElementById('posts-admin-search')?.value || '').trim().toLowerCase();
+    const sortMode = document.getElementById('posts-admin-sort')?.value || 'newest';
+
+    let filtered = posts.filter(p => {
+        if (_postsAdminFilter === 'public' && p.isPrivate === true) return false;
+        if (_postsAdminFilter === 'private' && p.isPrivate !== true) return false;
+        if (_postsAdminFilter === 'listing' && p.category && p.category !== '매물리스트') return false;
+        if (_postsAdminFilter === 'news' && (!p.category || p.category === '매물리스트')) return false;
+        if (searchQ) {
+            const propNo = typeof getPropertyDisplayNumber === 'function' ? String(getPropertyDisplayNumber(p)) : '';
+            const hay = `${propNo} ${p.id || ''} ${p.title || ''} ${p.address || ''} ${p.category || ''}`.toLowerCase();
+            if (!hay.includes(searchQ)) return false;
         }
+        return true;
+    });
 
-        const summary = getAnalyticsSummary();
-        const viewsMap = summary.postViewsMap || {};
+    // Sort
+    if (sortMode === 'views') {
+        filtered.sort((a, b) => ((viewsMap[b.id]?.count || 0) - (viewsMap[a.id]?.count || 0)) || (Number(b.id || 0) - Number(a.id || 0)));
+    } else if (sortMode === 'likes') {
+        filtered.sort((a, b) => ((likesMap[b.id] || 0) - (likesMap[a.id] || 0)) || ((viewsMap[b.id]?.count || 0) - (viewsMap[a.id]?.count || 0)));
+    } else if (sortMode === 'oldest') {
+        filtered.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+    } else {
+        filtered.sort((a, b) => {
+            const ta = Number(a.updatedAt || a.id || 0);
+            const tb = Number(b.updatedAt || b.id || 0);
+            return tb - ta;
+        });
+    }
 
-        if (emptyDiv) emptyDiv.classList.add('hidden');
+    if (filtered.length === 0) {
+        _postsVisibleIds = [];
+        if (tbody) tbody.innerHTML = '';
+        if (postsMobileContainer) postsMobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">조건에 맞는 게시글이 없습니다.</div>';
+        if (emptyDiv) emptyDiv.classList.remove('hidden');
+        if (pagBar) pagBar.classList.add('hidden');
+        updatePostsBulkBar();
+        return;
+    }
 
-        // Render Mobile Cards View for Posts
-        if (postsMobileContainer) {
-            postsMobileContainer.innerHTML = posts.map((post, idx) => {
-                const vCount = viewsMap[post.id] ? viewsMap[post.id].count : 0;
-                const isPriv = post.isPrivate === true;
-                const statusBadge = isPriv 
-                    ? `<span class="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 text-[11px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
-                    : `<span class="bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
-                
-                const toggleBtnClass = isPriv 
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' 
-                    : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300';
-                const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
-                const toggleLabel = isPriv ? '공개 전환' : '비공개 전환';
+    if (emptyDiv) emptyDiv.classList.add('hidden');
 
-                return `
-                    <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
-                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-extrabold px-2 py-0.5 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 rounded">${post.category || '일반'}</span>
-                                ${statusBadge}
-                            </div>
-                            <div class="flex items-center gap-2">
-    <span class="text-xs font-mono text-slate-500 font-bold">👁️ ${vCount}회</span>
-    <span class="text-xs font-mono text-rose-500 font-extrabold">♥ ${(summary.likes && summary.likes[post.id]) || 0}회</span>
-</div>
+    const visible = filtered.slice(0, _postsVisibleCount);
+    _postsVisibleIds = visible.map(p => String(p.id));
+
+    if (pagBar) {
+        pagBar.classList.remove('hidden');
+        if (showingInfo) showingInfo.textContent = `현재 ${visible.length}건 표시 중 / 검색 결과 총 ${filtered.length}건 (전체 ${totalCnt}건)`;
+        const hasMore = visible.length < filtered.length;
+        if (loadMoreBtn) loadMoreBtn.classList.toggle('hidden', !hasMore);
+        if (showAllBtn) showAllBtn.classList.toggle('hidden', !hasMore);
+    }
+
+    // Mobile Cards View
+    if (postsMobileContainer) {
+        postsMobileContainer.innerHTML = visible.map((post) => {
+            const pid = String(post.id);
+            const propNo = typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : pid.slice(-4);
+            const vCount = viewsMap[pid] ? viewsMap[pid].count : 0;
+            const lCount = likesMap[pid] || 0;
+            const isPriv = post.isPrivate === true;
+            const checked = _selectedPostIds.has(pid);
+            const statusBadge = isPriv
+                ? `<span class="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
+                : `<span class="bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
+            const toggleBtnClass = isPriv
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300';
+            const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
+            const toggleLabel = isPriv ? '공개 전환' : '비공개';
+
+            return `
+                <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border ${checked ? 'border-primary ring-1 ring-primary/30' : 'border-slate-200 dark:border-slate-700'} shadow-sm space-y-2.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2 gap-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" />
+                            <span class="text-[11px] font-black px-1.5 py-0.5 bg-slate-900 text-white rounded">#${escAdminHtml(propNo)}</span>
+                            <span class="text-xs font-extrabold px-2 py-0.5 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 rounded">${escAdminHtml(post.category || '일반')}</span>
+                            ${statusBadge}
                         </div>
-
-                        <div class="cursor-pointer" onclick="location.href='news-detail.html?id=${post.id}'">
-                            <h4 class="text-base font-extrabold text-slate-900 dark:text-white hover:text-blue-600 leading-snug">
-                                ${post.title}
-                            </h4>
-                            <div class="text-xs text-slate-400 mt-1 flex items-center justify-between font-medium">
-                                <span>No. ${posts.length - idx}</span>
-                                <span>작성일: ${post.date}</span>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex-wrap">
-                            <button onclick="openNaverBlogGeneratorModal('${post.id}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-2.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 cursor-pointer transition">
-                                <span class="material-symbols-outlined text-[14px]">article</span> 블로그 원고
-                            </button>
-                            <button onclick="quickAddPostToBriefing('${post.id}')" class="bg-blue-50 text-[#003891] border border-blue-200 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 cursor-pointer transition">
-                                <span class="material-symbols-outlined text-[14px]">assignment_add</span> 브리핑 담기
-                            </button>
-                            <button onclick="handleTogglePrivate('${post.id}')" class="${toggleBtnClass} px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition">
-                                <span class="material-symbols-outlined text-[14px]">${toggleIcon}</span> ${toggleLabel}
-                            </button>
-                            <a href="news-write.html?id=${post.id}" class="px-2.5 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold flex items-center gap-1 transition">
-                                <span class="material-symbols-outlined text-[14px]">edit</span> 수정
-                            </a>
-                            <button onclick="handleDelete('${post.id}')" class="px-2.5 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition">
-                                <span class="material-symbols-outlined text-[14px]">delete</span> 삭제
-                            </button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs font-mono text-slate-500 font-bold">👁️ ${vCount}</span>
+                            <span class="text-xs font-mono text-rose-500 font-extrabold">♥ ${lCount}</span>
                         </div>
                     </div>
-                `;
-            }).join('');
-        }
 
-        // Render Desktop Table View for Posts
-        if (tbody) {
-            tbody.innerHTML = posts.map((post, idx) => {
-                const vCount = viewsMap[post.id] ? viewsMap[post.id].count : 0;
-                const isPriv = post.isPrivate === true;
-                const statusBadge = isPriv 
-                    ? `<span class="bg-gray-200 text-gray-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
-                    : `<span class="bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
-                
-                const toggleBtnClass = isPriv 
-                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' 
-                    : 'bg-amber-100 text-amber-800 hover:bg-amber-200';
-                const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
-                const toggleLabel = isPriv ? '공개로 변경' : '비공개로 변경';
+                    <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="block no-underline">
+                        <h4 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white hover:text-blue-600 leading-snug">
+                            ${escAdminHtml(post.title || '')}
+                        </h4>
+                        <div class="text-xs text-slate-400 mt-1 flex items-center justify-between font-medium">
+                            <span>${escAdminHtml(post.address || '')}</span>
+                            <span>${escAdminHtml(post.date || '')}</span>
+                        </div>
+                    </a>
 
-                return `
-                    <tr class="hover:bg-surface-container-low transition-colors text-ink">
-                        <td class="px-2 py-3.5 text-center font-medium text-muted whitespace-nowrap text-xs w-14">${posts.length - idx}</td>
-                        <td class="px-2 py-3.5 font-semibold text-xs text-muted whitespace-nowrap w-24">
-                            <div class="flex flex-col gap-1 items-start">
-                                <span>${post.category || '일반'}</span>
-                                ${statusBadge}
-                            </div>
-                        </td>
-                        <td class="px-3 py-3.5 font-bold text-primary hover:underline cursor-pointer leading-snug text-xs sm:text-sm break-words w-auto" onclick="location.href='news-detail.html?id=${post.id}'">
-                            ${post.title}
-                            ${isPriv ? '<span class="ml-1 text-xs text-gray-500 font-normal whitespace-nowrap">(비공개 보관 중)</span>' : ''}
-                        </td>
-                        <td class="px-2 py-3.5 text-center font-bold text-xs whitespace-nowrap w-24">
-                            <div class="flex flex-col items-center gap-0.5">
-                                <span class="text-primary font-bold">👁️ ${vCount}회</span>
-                                <span class="text-rose-500 font-extrabold text-[11px]">♥ ${(summary.likes && summary.likes[post.id]) || 0}회</span>
-                            </div>
-                        </td>
-                        <td class="px-2 py-3.5 text-muted font-medium text-xs whitespace-nowrap w-28 text-center">${post.date}</td>
-                        <td class="px-2 pr-4 py-3.5 text-center whitespace-nowrap w-[395px]">
-                            <div class="flex items-center justify-center gap-1 flex-nowrap">
-                                <button onclick="openNaverBlogGeneratorModal('${post.id}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition-all whitespace-nowrap shrink-0" title="네이버 블로그 상위노출 포스팅 원고 및 홈페이지 쌍끌이 링크 생성">
-                                    <span class="material-symbols-outlined text-[13px]">article</span> 블로그 원고
-                                </button>
-                                <button onclick="quickAddPostToBriefing('${post.id}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition-all whitespace-nowrap shrink-0" title="손님 맞춤 브리핑 보드에 바로 담기">
-                                    <span class="material-symbols-outlined text-[13px]">assignment_add</span> 브리핑
-                                </button>
-                                <button onclick="handleTogglePrivate('${post.id}')" class="${toggleBtnClass} px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition-all whitespace-nowrap shrink-0">
-                                    <span class="material-symbols-outlined text-[13px]">${toggleIcon}</span> ${toggleLabel}
-                                </button>
-                                <a href="news-write.html?id=${post.id}" class="bg-surface-container-high hover:bg-surface-dim px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0">
-                                    <span class="material-symbols-outlined text-[13px]">edit</span> 수정
-                                </a>
-                                <button onclick="handleDelete('${post.id}')" class="bg-error-container hover:bg-error/20 text-error px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0">
-                                    <span class="material-symbols-outlined text-[13px]">delete</span> 삭제
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
+                    <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex-wrap">
+                        <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">link</span> 링크
+                        </button>
+                        <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">article</span> 블로그
+                        </button>
+                        <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] border border-blue-200 hover:bg-blue-100 px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">assignment_add</span> 브리핑
+                        </button>
+                        <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="px-2 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 rounded-lg text-xs font-bold flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[14px]">content_copy</span> 복제
+                        </a>
+                        <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">${toggleIcon}</span> ${toggleLabel}
+                        </button>
+                        <a href="news-write.html?id=${encodeURIComponent(pid)}" class="px-2 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-bold flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[14px]">edit</span> 수정
+                        </a>
+                        <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="px-2 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-[14px]">delete</span> 삭제
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Desktop Table View
+    if (tbody) {
+        tbody.innerHTML = visible.map((post) => {
+            const pid = String(post.id);
+            const propNo = typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : pid.slice(-4);
+            const vCount = viewsMap[pid] ? viewsMap[pid].count : 0;
+            const lCount = likesMap[pid] || 0;
+            const isPriv = post.isPrivate === true;
+            const checked = _selectedPostIds.has(pid);
+            const statusBadge = isPriv
+                ? `<span class="bg-gray-200 text-gray-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
+                : `<span class="bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
+            const toggleBtnClass = isPriv
+                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                : 'bg-amber-100 text-amber-800 hover:bg-amber-200';
+            const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
+            const toggleLabel = isPriv ? '공개' : '비공개';
+
+            return `
+                <tr class="hover:bg-surface-container-low transition-colors text-ink ${checked ? 'bg-blue-50/50' : ''}">
+                    <td class="px-2 py-3 text-center w-10">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" />
+                    </td>
+                    <td class="px-2 py-3 text-center whitespace-nowrap w-16">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escAdminHtml(propNo)}</span>
+                    </td>
+                    <td class="px-2 py-3 font-semibold text-xs text-muted whitespace-nowrap w-24">
+                        <div class="flex flex-col gap-1 items-start">
+                            <span>${escAdminHtml(post.category || '일반')}</span>
+                            ${statusBadge}
+                        </div>
+                    </td>
+                    <td class="px-3 py-3 leading-snug text-xs sm:text-sm break-words w-auto">
+                        <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="font-bold text-primary hover:underline">
+                            ${escAdminHtml(post.title || '')}
+                        </a>
+                        ${isPriv ? '<span class="ml-1 text-xs text-gray-500 font-normal whitespace-nowrap">(비공개)</span>' : ''}
+                        ${post.address ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate">${escAdminHtml(post.address)}</div>` : ''}
+                    </td>
+                    <td class="px-2 py-3 text-center font-bold text-xs whitespace-nowrap w-24">
+                        <div class="flex flex-col items-center gap-0.5">
+                            <span class="text-primary font-bold">👁️ ${vCount}회</span>
+                            <span class="text-rose-500 font-extrabold text-[11px]">♥ ${lCount}회</span>
+                        </div>
+                    </td>
+                    <td class="px-2 py-3 text-muted font-medium text-xs whitespace-nowrap w-24 text-center">${escAdminHtml(post.date || '')}</td>
+                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[445px]">
+                        <div class="flex items-center justify-center gap-1 flex-nowrap">
+                            <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
+                                <span class="material-symbols-outlined text-[14px]">link</span>
+                            </button>
+                            ${!isPriv ? `<button type="button" onclick="pingSinglePostIndexNow('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}', this)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="이 매물 네이버·Bing 즉시 색인 요청"><span class="material-symbols-outlined text-[14px]">rocket_launch</span></button>` : ''}
+                            <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="네이버 블로그 원고 생성">
+                                <span class="material-symbols-outlined text-[13px]">article</span> 블로그
+                            </button>
+                            <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="손님 브리핑 보드에 담기">
+                                <span class="material-symbols-outlined text-[13px]">assignment_add</span> 브리핑
+                            </button>
+                            <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0" title="이 매물을 복제해 유사 매물 빠르게 등록">
+                                <span class="material-symbols-outlined text-[13px]">content_copy</span> 복제
+                            </a>
+                            <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0">
+                                <span class="material-symbols-outlined text-[13px]">${toggleIcon}</span> ${toggleLabel}
+                            </button>
+                            <a href="news-write.html?id=${encodeURIComponent(pid)}" class="bg-surface-container-high hover:bg-surface-dim px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0">
+                                <span class="material-symbols-outlined text-[13px]">edit</span> 수정
+                            </a>
+                            <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="bg-error-container hover:bg-error/20 text-error px-1.5 py-1.5 rounded text-[11px] font-extrabold flex items-center cursor-pointer shrink-0" title="삭제">
+                                <span class="material-symbols-outlined text-[14px]">delete</span>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    updatePostsBulkBar();
+}
+window.renderDashboardPostsFromCache = renderDashboardPostsFromCache;
+
+async function loadDashboardList(forceRefresh = false) {
+    const tbody = document.getElementById('posts-tbody');
+    try {
+        const posts = await getPosts({ force: Boolean(forceRefresh) });
+        _adminAllPostsCache = Array.isArray(posts) ? posts : [];
+        _top50CachedPosts = _adminAllPostsCache;
+        renderDashboardPostsFromCache();
     } catch (e) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center py-lg text-error">불러오는데 실패했습니다: ${e.message}</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="text-center py-lg text-error">불러오는데 실패했습니다: ${escAdminHtml(e.message)}</td></tr>`;
     }
 }
+window.loadDashboardList = loadDashboardList;
 
-async function handleTogglePrivate(id) {
+async function handleTogglePrivate(id, btnEl = null) {
+    if (btnEl && btnEl.disabled) return;
+    const prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="material-symbols-outlined animate-spin text-[13px]">sync</span>`;
+    }
     try {
         const isNowPrivate = await togglePostPrivate(id);
-        const msg = isNowPrivate ? "매물글이 🔒 비공개(숨김) 처리되었습니다." : "매물글이 🌐 공개 처리되었습니다.";
-        alert(msg);
-        loadDashboardList();
+        const msg = isNowPrivate ? '🔒 비공개(거래완료 숨김) 처리되었습니다.' : '🌐 공개 처리 및 검색엔진 색인 신호를 전송했습니다.';
+        if (typeof showToast === 'function') showToast(msg);
+        else alert(msg);
+        await loadDashboardList(false);
     } catch (e) {
-        alert("비공개 상태 변경 실패: " + e.message);
-    }
-}
-
-async function handleDelete(id) {
-    if (confirm("정말로 이 소식을 삭제하시겠습니까?")) {
-        try {
-            await deletePost(id);
-            alert("삭제되었습니다.");
-            loadDashboardList();
-        } catch (e) {
-            alert("삭제 실패: " + e.message);
+        alert('비공개 상태 변경 실패: ' + e.message);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = prevHtml;
         }
     }
 }
+window.handleTogglePrivate = handleTogglePrivate;
+
+async function handleBulkPrivate(makePrivate, btnEl = null) {
+    const ids = Array.from(_selectedPostIds);
+    if (ids.length === 0) return;
+    const actionLabel = makePrivate ? '비공개(거래완료 숨김)' : '공개';
+    if (!confirm(`선택한 ${ids.length}건을 한 번에 [${actionLabel}] 처리하시겠습니까?`)) return;
+
+    const prevText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ 일괄 저장 중...';
+    }
+    try {
+        const res = await bulkSetPostsPrivate(ids, makePrivate);
+        _selectedPostIds.clear();
+        await loadDashboardList(false);
+        const msg = makePrivate
+            ? `🔒 ${res.count}건 일괄 비공개(거래완료) 처리 완료!`
+            : `🌐 ${res.count}건 일괄 공개 및 검색엔진 색인 전송 완료!`;
+        if (typeof showToast === 'function') showToast(msg);
+        else alert(msg);
+    } catch (e) {
+        alert('일괄 상태 변경 실패: ' + e.message);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = prevText;
+        }
+    }
+}
+window.handleBulkPrivate = handleBulkPrivate;
+
+async function handleDelete(id, btnEl = null) {
+    if (!confirm('정말로 이 소식을 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.')) return;
+    if (btnEl && btnEl.disabled) return;
+    const prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="material-symbols-outlined animate-spin text-[14px]">sync</span>`;
+    }
+    try {
+        await deletePost(id);
+        _selectedPostIds.delete(String(id));
+        if (typeof showToast === 'function') showToast('🗑️ 게시글이 삭제되었습니다.');
+        else alert('삭제되었습니다.');
+        await loadDashboardList(false);
+    } catch (e) {
+        alert('삭제 실패: ' + e.message);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = prevHtml;
+        }
+    }
+}
+window.handleDelete = handleDelete;
+
+        let _adminLeadsCache = [];
+        let _leadsTypeFilter = 'all';
+        const LEAD_STATUS_KEY = 'choi_lead_status_map_v1';
+
+        function getLeadStatusMap() {
+            try { return JSON.parse(localStorage.getItem(LEAD_STATUS_KEY) || '{}') || {}; } catch (_) { return {}; }
+        }
+        function getLeadStatus(id) {
+            return getLeadStatusMap()[String(id)] || 'new';
+        }
+        function cycleLeadStatus(id) {
+            const order = ['new', 'progress', 'done'];
+            const map = getLeadStatusMap();
+            const cur = map[String(id)] || 'new';
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            map[String(id)] = next;
+            try { localStorage.setItem(LEAD_STATUS_KEY, JSON.stringify(map)); } catch (_) {}
+            renderFilteredLeads();
+            const labels = { new: '🆕 미처리(신규)', progress: '📞 상담중', done: '✅ 상담완료' };
+            if (typeof showToast === 'function') showToast(`상담 상태가 [${labels[next]}](으)로 변경되었습니다.`);
+        }
+        window.cycleLeadStatus = cycleLeadStatus;
+
+        function setLeadsTypeFilter(typeKey) {
+            _leadsTypeFilter = typeKey;
+            document.querySelectorAll('#leads-type-chips button[data-lead-type]').forEach(btn => {
+                const active = btn.getAttribute('data-lead-type') === typeKey;
+                btn.className = active
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer';
+            });
+            renderFilteredLeads();
+        }
+        window.setLeadsTypeFilter = setLeadsTypeFilter;
+
+        function getLeadStatusBadgeHtml(id) {
+            const st = getLeadStatus(id);
+            const sid = escAdminHtml(String(id));
+            if (st === 'done') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">✅ 완료</button>`;
+            if (st === 'progress') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">📞 상담중</button>`;
+            return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">🆕 신규</button>`;
+        }
+
+        function renderFilteredLeads() {
+            const mergedLeads = Array.isArray(_adminLeadsCache) ? _adminLeadsCache : [];
+            const statusFilter = document.getElementById('leads-status-filter')?.value || 'all';
+            const q = (document.getElementById('leads-search-input')?.value || '').trim().toLowerCase();
+
+            const filtered = mergedLeads.filter(l => {
+                const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
+                const normType = isBriefing ? 'briefing' : (l.type === 'seller' ? 'seller' : 'buyer');
+                if (_leadsTypeFilter !== 'all' && normType !== _leadsTypeFilter) return false;
+                if (statusFilter !== 'all' && getLeadStatus(l.id) !== statusFilter) return false;
+                if (q) {
+                    const hay = `${l.name || ''} ${l.phone || ''} ${l.category || ''} ${l.location || ''} ${l.budget || ''} ${l.notes || l.memo || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const tbody = document.getElementById('leads-tbody');
+            const mobileContainer = document.getElementById('leads-mobile-container');
+            const badge = document.getElementById('leads-count-badge');
+            const newCount = mergedLeads.filter(l => getLeadStatus(l.id) === 'new').length;
+            if (badge) badge.textContent = newCount > 0 ? newCount : mergedLeads.length;
+
+            // Render Mobile Cards View
+            if (mobileContainer) {
+                if (filtered.length === 0) {
+                    mobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">조건에 맞는 손님 의뢰가 없습니다.</div>';
+                } else {
+                    mobileContainer.innerHTML = filtered.map(l => {
+                        const sid = escAdminHtml(String(l.id));
+                        const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
+                        const typeBadgeClass = isBriefing
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                            : (l.type === 'seller' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300');
+                        const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
+                        const memoText = l.notes || l.memo || '';
+                        const safePhone = escAdminHtml(l.phone || '');
+
+                        return `
+                        <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
+                            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2 gap-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${typeBadgeClass}">${typeLabel}</span>
+                                    ${getLeadStatusBadgeHtml(l.id)}
+                                </div>
+                                <span class="text-[11px] text-slate-400 font-mono">${escAdminHtml(l.date || '-')}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-base font-extrabold text-slate-900 dark:text-white">${escAdminHtml(l.name || '-')}</span>
+                                </div>
+                                <a href="tel:${safePhone}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm">
+                                    <span class="material-symbols-outlined text-[16px]">call</span> ${safePhone || '-'}
+                                </a>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60">
+                                <div>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '의뢰 구분:' : '매물종류/업종:'}</span>
+                                    <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '선택 매물:' : '위치/층수/평수:'}</span>
+                                    <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '요청 구분:' : '예산/임대료:'}</span>
+                                    <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} ml-1">${escAdminHtml(l.budget || '-')}</span>
+                                </div>
+                                ${memoText ? `
+                                <div>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• 상담 메모:</span>
+                                    <span class="font-bold text-slate-700 dark:text-slate-300 ml-1 line-clamp-1">${escAdminHtml(memoText)}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+
+                            <div class="flex justify-between items-center pt-1">
+                                <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
+                                    <span class="material-symbols-outlined text-[15px]">search</span> 상세보기
+                                </button>
+                                <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg font-bold transition cursor-pointer">
+                                    <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
+                                </button>
+                            </div>
+                        </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // Render Desktop Table View
+            if (tbody) {
+                if (filtered.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-muted">조건에 맞는 손님 의뢰가 없습니다.</td></tr>';
+                } else {
+                    tbody.innerHTML = filtered.map(l => {
+                        const sid = escAdminHtml(String(l.id));
+                        const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
+                        const typeColorClass = isBriefing
+                            ? 'text-amber-700 dark:text-amber-400 font-extrabold'
+                            : (l.type === 'seller' ? 'text-purple-600' : 'text-blue-600');
+                        const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
+                        const memoText = l.notes || l.memo || '-';
+                        const safePhone = escAdminHtml(l.phone || '');
+
+                        return `
+                        <tr class="hover:bg-surface-container-low transition text-xs">
+                            <td class="px-1.5 py-3 font-semibold whitespace-nowrap w-28 ${typeColorClass}">
+                                <div class="flex flex-col items-start gap-1">
+                                    <span>${typeLabel}</span>
+                                    ${getLeadStatusBadgeHtml(l.id)}
+                                </div>
+                            </td>
+                            <td class="px-1.5 py-3 font-bold text-ink whitespace-nowrap w-20 truncate" title="${escAdminHtml(l.name || '')}">${escAdminHtml(l.name || '-')}</td>
+                            <td class="px-1.5 py-3 font-mono font-bold text-primary whitespace-nowrap w-28">${safePhone || '-'}</td>
+                            <td class="px-1.5 py-3 font-medium whitespace-nowrap w-20 truncate" title="${escAdminHtml(l.category || '')}">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑픽' : '-'))}</td>
+                            <td class="px-2 py-3 leading-tight break-words w-auto">
+                                ${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded font-semibold inline-block">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}
+                            </td>
+                            <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
+                            <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
+                            <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
+                            <td class="px-1 py-3 text-center whitespace-nowrap w-36">
+                                <div class="flex items-center justify-center gap-1 flex-nowrap">
+                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기">
+                                        <span class="material-symbols-outlined text-[13px]">search</span> 상세
+                                    </button>
+                                    <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
+                                        <span class="material-symbols-outlined text-[13px]">call</span> 전화
+                                    </a>
+                                    <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center p-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-[11px] font-bold transition cursor-pointer" title="삭제">
+                                        <span class="material-symbols-outlined text-[15px]">delete</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+        window.renderFilteredLeads = renderFilteredLeads;
 
         async function renderClientLeadsTab() {
             try {
@@ -2378,131 +2921,16 @@ async function handleDelete(id) {
                 });
 
                 const mergedLeads = Array.from(leadsMap.values());
-                mergedLeads.sort((a, b) => (b.id || 0) - (a.id || 0));
+                mergedLeads.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
-                localStorage.setItem('analytics_client_leads', JSON.stringify(mergedLeads));
-
-                const tbody = document.getElementById('leads-tbody');
-                const mobileContainer = document.getElementById('leads-mobile-container');
-                const badge = document.getElementById('leads-count-badge');
-                if (badge) badge.textContent = mergedLeads.length;
-
-                // Render Mobile Cards View
-                if (mobileContainer) {
-                    if (mergedLeads.length === 0) {
-                        mobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">접수된 매물 의뢰가 없습니다.</div>';
-                    } else {
-                        mobileContainer.innerHTML = mergedLeads.map(l => {
-                            const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
-                            const typeBadgeClass = isBriefing 
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' 
-                                : (l.type === 'seller' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300');
-                            const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
-                            const memoText = l.notes || l.memo || '';
-
-                            return `
-                            <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
-                                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${typeBadgeClass}">
-                                        ${typeLabel}
-                                    </span>
-                                    <span class="text-[11px] text-slate-400 font-mono">${l.date || '-'}</span>
-                                </div>
-
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <span class="text-base font-extrabold text-slate-900 dark:text-white">${l.name || '-'}</span>
-                                    </div>
-                                    <a href="tel:${l.phone}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm">
-                                        <span class="material-symbols-outlined text-[16px]">call</span> ${l.phone || '-'}
-                                    </a>
-                                </div>
-
-                                <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60">
-                                    <div>
-                                        <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '의뢰 구분:' : '매물종류/업종:'}</span>
-                                        <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${l.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-')}</span>
-                                    </div>
-                                    <div>
-                                        <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '선택 매물:' : '위치/층수/평수:'}</span>
-                                        <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${l.location || '-'} ${l.floor && l.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded">${l.floor}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + l.pyeong + ')' : ''}</span>
-                                    </div>
-                                    <div>
-                                        <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '요청 구분:' : '예산/임대료:'}</span>
-                                        <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} ml-1">${l.budget || '-'}</span>
-                                    </div>
-                                    ${memoText ? `
-                                    <div>
-                                        <span class="text-slate-500 dark:text-slate-400 font-bold">• 상담 메모:</span>
-                                        <span class="font-bold text-slate-700 dark:text-slate-300 ml-1 line-clamp-1">${memoText}</span>
-                                    </div>
-                                    ` : ''}
-                                </div>
-
-                                <div class="flex justify-between items-center pt-1">
-                                    <button onclick="openLeadDetail('${l.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
-                                        <span class="material-symbols-outlined text-[15px]">search</span> 상세보기
-                                    </button>
-                                    <button onclick="deleteSingleLead(${l.id})" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg font-bold transition cursor-pointer">
-                                        <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
-                                    </button>
-                                </div>
-                            </div>
-                            `;
-                        }).join('');
-                    }
-                }
-
-                // Render Desktop Table View
-                if (tbody) {
-                    if (mergedLeads.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-muted">접수된 매물 의뢰가 없습니다.</td></tr>';
-                    } else {
-                        tbody.innerHTML = mergedLeads.map(l => {
-                            const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
-                            const typeColorClass = isBriefing 
-                                ? 'text-amber-700 dark:text-amber-400 font-extrabold' 
-                                : (l.type === 'seller' ? 'text-purple-600' : 'text-blue-600');
-                            const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
-                            const memoText = l.notes || l.memo || '-';
-
-                            return `
-                            <tr class="hover:bg-surface-container-low transition text-xs">
-                                <td class="px-1.5 py-3 font-semibold whitespace-nowrap w-24 ${typeColorClass}">
-                                    ${typeLabel}
-                                </td>
-                                <td class="px-1.5 py-3 font-bold text-ink whitespace-nowrap w-20 truncate" title="${l.name || ''}">${l.name || '-'}</td>
-                                <td class="px-1.5 py-3 font-mono font-bold text-primary whitespace-nowrap w-28">${l.phone || '-'}</td>
-                                <td class="px-1.5 py-3 font-medium whitespace-nowrap w-20 truncate" title="${l.category || ''}">${l.category || (isBriefing ? '🎯 브리핑픽' : '-')}</td>
-                                <td class="px-2 py-3 leading-tight break-words w-auto">
-                                    ${l.location || '-'} ${l.floor && l.floor !== '-' ? `<span class="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded font-semibold inline-block">${l.floor}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + l.pyeong + ')' : ''}
-                                </td>
-                                <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-28 truncate" title="${l.budget || ''}">${l.budget || '-'}</td>
-                                <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${l.id}')" title="${escAdminHtml(memoText)}">${memoText}</td>
-                                <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${(l.date || '-').replace(' ', '<br>')}</td>
-                                <td class="px-1 py-3 text-center whitespace-nowrap w-36">
-                                    <div class="flex items-center justify-center gap-1 flex-nowrap">
-                                        <button onclick="openLeadDetail('${l.id}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기">
-                                            <span class="material-symbols-outlined text-[13px]">search</span> 상세
-                                        </button>
-                                        <a href="tel:${l.phone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
-                                            <span class="material-symbols-outlined text-[13px]">call</span> 전화
-                                        </a>
-                                        <button onclick="deleteSingleLead(${l.id})" class="inline-flex items-center p-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-[11px] font-bold transition cursor-pointer" title="삭제">
-                                            <span class="material-symbols-outlined text-[15px]">delete</span>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            `;
-                        }).join('');
-                    }
-                }
+                _adminLeadsCache = mergedLeads;
+                try { localStorage.setItem('analytics_client_leads', JSON.stringify(mergedLeads)); } catch (_) {}
+                renderFilteredLeads();
             } catch(e) {}
         }
 
         window.openLeadDetail = function(id) {
-            const leads = JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
+            const leads = _adminLeadsCache.length > 0 ? _adminLeadsCache : JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
             const lead = leads.find(l => String(l.id) === String(id));
             if (!lead) return;
 
@@ -2524,40 +2952,41 @@ async function handleDelete(id) {
                         : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">🔍 손님 매물구함</span>');
 
                 const memoContent = lead.notes || lead.memo || '상담 요청 메모가 없습니다.';
+                const safePhone = escAdminHtml(lead.phone || '');
 
                 body.innerHTML = `
-                    <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700">
-                        <div>${typeBadge}</div>
-                        <div class="text-xs text-slate-400 font-mono">${lead.date || '-'}</div>
+                    <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700 gap-2 flex-wrap">
+                        <div class="flex items-center gap-2">${typeBadge} ${getLeadStatusBadgeHtml(lead.id)}</div>
+                        <div class="text-xs text-slate-400 font-mono">${escAdminHtml(lead.date || '-')}</div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700/60">
                         <div>
                             <span class="text-xs text-slate-500 font-bold block mb-0.5">• 성함 / 상호</span>
-                            <span class="text-base font-extrabold text-slate-900 dark:text-white">${lead.name || '-'}</span>
+                            <span class="text-base font-extrabold text-slate-900 dark:text-white">${escAdminHtml(lead.name || '-')}</span>
                         </div>
                         <div>
                             <span class="text-xs text-slate-500 font-bold block mb-0.5">• 연락처</span>
-                            <a href="tel:${lead.phone}" class="text-sm font-extrabold text-blue-600 dark:text-blue-400 hover:underline">${lead.phone || '-'}</a>
+                            <a href="tel:${safePhone}" class="text-sm font-extrabold text-blue-600 dark:text-blue-400 hover:underline">${safePhone || '-'}</a>
                         </div>
                         <div>
                             <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '의뢰 구분' : (isSeller ? '매물 종류' : '희망 업종 / 매물종류')}</span>
-                            <span class="font-extrabold text-slate-800 dark:text-slate-200">${lead.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-')}</span>
+                            <span class="font-extrabold text-slate-800 dark:text-slate-200">${escAdminHtml(lead.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
                         </div>
                         <div>
                             <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '선택 매물 / 위치' : '위치 / 층수 / 평수'}</span>
-                            <span class="font-extrabold text-slate-800 dark:text-slate-200">${lead.location || '-'} ${lead.floor && lead.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded text-xs">${lead.floor}</span>` : ''} ${lead.pyeong && lead.pyeong !== '-' ? '(' + lead.pyeong + ')' : ''}</span>
+                            <span class="font-extrabold text-slate-800 dark:text-slate-200">${escAdminHtml(lead.location || '-')} ${lead.floor && lead.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded text-xs">${escAdminHtml(lead.floor)}</span>` : ''} ${lead.pyeong && lead.pyeong !== '-' ? '(' + escAdminHtml(lead.pyeong) + ')' : ''}</span>
                         </div>
                         <div class="col-span-2 border-t border-slate-200/50 dark:border-slate-700/50 pt-2">
                             <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '고객 요청 구분' : (isSeller ? '임대.매매조건 / 권리금 등' : '희망 예산 / 임대조건')}</span>
-                            <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} text-base">${lead.budget || '-'}</span>
+                            <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} text-base">${escAdminHtml(lead.budget || '-')}</span>
                         </div>
                     </div>
 
                     <div class="space-y-1">
                         <span class="text-xs text-slate-500 font-bold block">• 상담 요청 메모 (전체 내용)</span>
                         <div class="bg-amber-50/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 p-3.5 rounded-xl border border-amber-200/60 dark:border-slate-700 whitespace-pre-wrap leading-relaxed text-xs sm:text-sm font-medium max-h-60 overflow-y-auto">
-                            ${memoContent}
+                            ${escAdminHtml(memoContent)}
                         </div>
                     </div>
                 `;
@@ -2579,11 +3008,12 @@ async function handleDelete(id) {
 
                 let leads = JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
                 leads = leads.filter(l => String(l.id) !== String(id));
+                _adminLeadsCache = leads;
                 localStorage.setItem('analytics_client_leads', JSON.stringify(leads));
                 try {
-                    await fetch('/api/submit-lead?id=' + id, { method: 'DELETE' });
+                    await fetch('/api/submit-lead?id=' + encodeURIComponent(String(id)), { method: 'DELETE' });
                 } catch(e) {}
-                renderClientLeadsTab();
+                renderFilteredLeads();
             }
         };
 
@@ -2594,15 +3024,14 @@ async function handleDelete(id) {
                 currentLeads.forEach(l => { if (l && l.id) deletedIds.add(String(l.id)); });
                 localStorage.setItem('deleted_lead_ids', JSON.stringify(Array.from(deletedIds)));
 
+                _adminLeadsCache = [];
                 localStorage.removeItem('analytics_client_leads');
                 try {
                     await fetch('/api/submit-lead', { method: 'DELETE' });
                 } catch(e) {}
-                renderClientLeadsTab();
+                renderFilteredLeads();
             }
         };
-
-        renderClientLeadsTab();
 
 let currentTop50Mode = 'likes';
 let _top50CachedPosts = [];
@@ -2710,7 +3139,7 @@ async function renderTop50Table(summary = null) {
                     </span>
                 </td>
                 <td class="px-3 py-3">
-                    <a href="news-detail.html?id=${item.id}" target="_blank" class="font-bold text-slate-900 dark:text-white hover:text-blue-600 line-clamp-1 no-underline">
+                    <a href="/news-detail?id=${item.id}" target="_blank" class="font-bold text-slate-900 dark:text-white hover:text-blue-600 line-clamp-1 no-underline">
                         ${item.title}
                     </a>
                 </td>
@@ -2732,7 +3161,7 @@ async function renderTop50Table(summary = null) {
                     ${item.views > 0 ? `${item.rate}%` : '-'}
                 </td>
                 <td class="px-3 py-3 text-center whitespace-nowrap">
-                    <a href="news-detail.html?id=${item.id}" target="_blank" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-[11px] font-bold no-underline inline-flex items-center gap-0.5 transition-all">
+                    <a href="/news-detail?id=${item.id}" target="_blank" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-[11px] font-bold no-underline inline-flex items-center gap-0.5 transition-all">
                         <span>보기</span>
                         <span class="material-symbols-outlined text-[13px]">arrow_outward</span>
                     </a>
@@ -2773,7 +3202,7 @@ function renderRecentLikesTable(summary) {
                     </span>
                 </td>
                 <td class="px-md py-2.5 font-bold text-ink truncate max-w-xs">
-                    <a href="news-detail.html?id=${log.postId}" target="_blank" class="hover:text-primary no-underline text-ink">
+                    <a href="/news-detail?id=${log.postId}" target="_blank" class="hover:text-primary no-underline text-ink">
                         ${log.title || '매물 상세'}
                     </a>
                 </td>
@@ -3100,10 +3529,10 @@ function toggleAllBriefingMemos(checkAll) {
 window.toggleAllBriefingMemos = toggleAllBriefingMemos;
 
 async function openCurrentBriefingPreview(mode = 'branded') {
-    await saveCurrentBriefing(false, true);
-    const id = (document.getElementById('bf-id')?.value || 'sample_vip_01').trim();
+    const savedId = await saveCurrentBriefing(false, true);
+    const id = (savedId || document.getElementById('bf-id')?.value || 'sample_vip_01').trim();
     const modeQuery = mode === 'internal' ? '&mode=internal' : '';
-    window.open(`briefing.html?id=${encodeURIComponent(id)}&preview=admin${modeQuery}`, '_blank');
+    window.open(`/briefing?id=${encodeURIComponent(id)}&preview=admin${modeQuery}`, '_blank');
 }
 window.openCurrentBriefingPreview = openCurrentBriefingPreview;
 
@@ -3113,7 +3542,7 @@ async function openSavedBriefingPreview(id, mode = 'branded') {
         await saveCurrentBriefing(false, true);
     }
     const modeQuery = mode === 'internal' ? '&mode=internal' : '';
-    window.open(`briefing.html?id=${encodeURIComponent(id)}&preview=admin${modeQuery}`, '_blank');
+    window.open(`/briefing?id=${encodeURIComponent(id)}&preview=admin${modeQuery}`, '_blank');
 }
 window.openSavedBriefingPreview = openSavedBriefingPreview;
 
@@ -3892,7 +4321,10 @@ function renderBriefingMemoCheckboxes(selectedIds = null) {
 async function saveCurrentBriefing(showShareToast = true, silent = false) {
     syncEditorInputsToMemory();
 
-    const id = (document.getElementById('bf-id').value || ('br_' + Date.now().toString(36))).trim();
+    const bfIdEl = document.getElementById('bf-id');
+    const id = ((bfIdEl ? bfIdEl.value : '') || ('br_' + Date.now().toString(36))).trim();
+    // Write generated ID back immediately so subsequent saves, option toggles, and preview target this exact briefing (prevents duplicates!)
+    if (bfIdEl) bfIdEl.value = id;
     const customerName = (document.getElementById('bf-customer-name').value || '').trim() || 'VIP 고객님';
     const title = (document.getElementById('bf-title').value || '').trim() || `${customerName} 맞춤 매물 비교 브리핑`;
     const generalNote = (document.getElementById('bf-general-note').value || '').trim();
@@ -3953,6 +4385,9 @@ async function saveCurrentBriefing(showShareToast = true, silent = false) {
         _briefingStore.briefings.unshift(briefingObj);
     }
 
+    const heading = document.getElementById('briefing-editor-heading');
+    if (heading) heading.textContent = `[${customerName}] 브리핑 보드 수정 중`;
+
     await saveBriefingData(_briefingStore);
     renderSavedBriefingsList();
     renderBriefingMemoCheckboxes(attachedMemoIds);
@@ -3960,6 +4395,7 @@ async function saveCurrentBriefing(showShareToast = true, silent = false) {
     if (showShareToast && !silent) {
         copyBriefingKakaoMsg(id);
     }
+    return id;
 }
 window.saveCurrentBriefing = saveCurrentBriefing;
 
@@ -4527,6 +4963,25 @@ function copyMemoFromWarehouse(id) {
     }
 }
 window.copyMemoFromWarehouse = copyMemoFromWarehouse;
+
+async function toggleMemoPin(id) {
+    const found = (_briefingStore.memos || []).find(m => String(m.id) === String(id));
+    if (!found) return;
+    found.isPinned = !found.isPinned;
+    try {
+        await saveBriefingData(_briefingStore);
+        renderMemoWarehouseGrid();
+        renderBriefingMemoCheckboxes();
+        if (typeof showToast === 'function') {
+            showToast(found.isPinned ? '📌 상단 고정되었습니다.' : '📍 상단 고정이 해제되었습니다.');
+        }
+    } catch (err) {
+        found.isPinned = !found.isPinned;
+        console.error('toggleMemoPin failed:', err);
+        alert('상단 고정 저장 실패: ' + (err.message || err));
+    }
+}
+window.toggleMemoPin = toggleMemoPin;
 
 async function deleteMemoById(id) {
     if (!confirm('이 메모창고 카드를 삭제하시겠습니까?')) return;

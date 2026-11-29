@@ -87,6 +87,9 @@ export default async function handler(req, res) {
         date: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
       };
 
+      const escEmail = (s) => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
       // Send Email Notification to cym10003@naver.com & Telegram Notification
       try {
         const targetEmail = process.env.ADMIN_NOTIFY_EMAIL || 'cym10003@naver.com';
@@ -112,37 +115,37 @@ export default async function handler(req, res) {
             <table style="width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px;">
               <tr style="background-color: #f8fafc;">
                 <td style="padding: 12px; font-weight: bold; width: 32%; border-bottom: 1px solid #e2e8f0; color: #475569;">의뢰 구분</td>
-                <td style="padding: 12px; font-weight: bold; color: ${isBriefing ? '#d97706' : (leadObj.type === 'seller' ? '#7c3aed' : '#2563eb')}; border-bottom: 1px solid #e2e8f0;">${leadTypeStr}</td>
+                <td style="padding: 12px; font-weight: bold; color: ${isBriefing ? '#d97706' : (leadObj.type === 'seller' ? '#7c3aed' : '#2563eb')}; border-bottom: 1px solid #e2e8f0;">${escEmail(leadTypeStr)}</td>
               </tr>
               <tr>
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #475569;">성함 / 상호</td>
-                <td style="padding: 12px; font-weight: bold; font-size: 16px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${leadObj.name || '-'}</td>
+                <td style="padding: 12px; font-weight: bold; font-size: 16px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${escEmail(leadObj.name || '-')}</td>
               </tr>
               <tr style="background-color: #f8fafc;">
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #475569;">연락처</td>
                 <td style="padding: 12px; font-weight: bold; font-size: 16px; border-bottom: 1px solid #e2e8f0;">
-                  <a href="tel:${leadObj.phone}" style="color: #2563eb; text-decoration: none;">📞 ${leadObj.phone || '-'}</a>
+                  <a href="tel:${escEmail(leadObj.phone)}" style="color: #2563eb; text-decoration: none;">📞 ${escEmail(leadObj.phone || '-')}</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #475569;">${isBriefing ? '의뢰 구분' : '매물종류 / 업종'}</td>
-                <td style="padding: 12px; font-weight: bold; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${leadObj.category || '-'}</td>
+                <td style="padding: 12px; font-weight: bold; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${escEmail(leadObj.category || '-')}</td>
               </tr>
               <tr style="background-color: #f8fafc;">
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #475569;">${isBriefing ? '선택 매물' : '위치 / 층수 / 평수'}</td>
-                <td style="padding: 12px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${leadObj.location || '-'} ${leadObj.floor !== '-' ? `(${leadObj.floor}, ${leadObj.pyeong})` : ''}</td>
+                <td style="padding: 12px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${escEmail(leadObj.location || '-')} ${leadObj.floor !== '-' ? `(${escEmail(leadObj.floor)}, ${escEmail(leadObj.pyeong)})` : ''}</td>
               </tr>
               <tr>
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #475569;">${isBriefing ? '요청 구분' : '예산 / 조건 / 권리금'}</td>
-                <td style="padding: 12px; font-weight: bold; color: #059669; border-bottom: 1px solid #e2e8f0;">${leadObj.budget || '-'}</td>
+                <td style="padding: 12px; font-weight: bold; color: #059669; border-bottom: 1px solid #e2e8f0;">${escEmail(leadObj.budget || '-')}</td>
               </tr>
               <tr style="background-color: #fffbeb;">
                 <td style="padding: 12px; font-weight: bold; border-bottom: 1px solid #e2e8f0; color: #92400e;">고객 남기실 말씀 (상담 메모)</td>
-                <td style="padding: 12px; color: #1e293b; border-bottom: 1px solid #e2e8f0; white-space: pre-wrap; font-weight: 500;">${leadObj.notes || '남기신 말씀 없음'}</td>
+                <td style="padding: 12px; color: #1e293b; border-bottom: 1px solid #e2e8f0; white-space: pre-wrap; font-weight: 500;">${escEmail(leadObj.notes || '남기신 말씀 없음')}</td>
               </tr>
               <tr>
                 <td style="padding: 12px; font-weight: bold; color: #475569;">접수 일시</td>
-                <td style="padding: 12px; color: #64748b; font-size: 13px;">${leadObj.date || new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</td>
+                <td style="padding: 12px; color: #64748b; font-size: 13px;">${escEmail(leadObj.date || new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }))}</td>
               </tr>
             </table>
 
@@ -231,54 +234,65 @@ export default async function handler(req, res) {
         }
       } catch(e) {}
 
-      // Persist lead to GitHub data/leads.json in data repo (with legacy read fallback)
+      // Persist lead to GitHub data/leads.json with 409 SHA conflict retry
       if (token) {
-        try {
-          const writeUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-          const headers = {
-            'Accept': 'application/vnd.github.v3+json',
-            'Authorization': `Bearer ${token}`
-          };
+        const writeUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+        const headers = {
+          'Accept': 'application/vnd.github.v3+json',
+          'Authorization': `Bearer ${token}`
+        };
 
-          let sha = null;
-          let leadsList = [];
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            let sha = null;
+            let leadsList = [];
 
-          for (const rName of [repo, legacyRepo]) {
-            const readUrl = `https://api.github.com/repos/${owner}/${rName}/contents/${path}?t=${Date.now()}`;
-            const getRes = await fetch(readUrl, { headers });
-            if (getRes.ok) {
-              const data = await getRes.json();
-              if (rName === repo) sha = data.sha;
-              try {
-                const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
-                const parsed = JSON.parse(contentStr);
-                if (Array.isArray(parsed)) {
-                  leadsList = parsed;
-                  break;
-                }
-              } catch(e) {}
+            for (const rName of [repo, legacyRepo]) {
+              const readUrl = `https://api.github.com/repos/${owner}/${rName}/contents/${path}?t=${Date.now()}`;
+              const getRes = await fetch(readUrl, { headers });
+              if (getRes.ok) {
+                const data = await getRes.json();
+                if (rName === repo) sha = data.sha;
+                try {
+                  const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
+                  const parsed = JSON.parse(contentStr);
+                  if (Array.isArray(parsed)) {
+                    leadsList = parsed;
+                    break;
+                  }
+                } catch(e) {}
+              }
             }
+
+            if (!Array.isArray(leadsList)) leadsList = [];
+            if (!leadsList.some(l => String(l.id) === String(leadObj.id))) {
+              leadsList.unshift(leadObj);
+            }
+
+            const jsonStr = JSON.stringify(leadsList, null, 2);
+            const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
+
+            const putBody = {
+              message: `feat: new customer lead submission by ${leadObj.name} [skip ci] [skip vercel]`,
+              content: contentBase64
+            };
+            if (sha) putBody.sha = sha;
+
+            const putRes = await fetch(writeUrl, {
+              method: 'PUT',
+              headers: { ...headers, 'Content-Type': 'application/json' },
+              body: JSON.stringify(putBody)
+            });
+            if (putRes.ok) break;
+            if ((putRes.status === 409 || putRes.status === 422) && attempt < 3) {
+              await new Promise(r => setTimeout(r, 250 * attempt));
+              continue;
+            }
+            break;
+          } catch(e) {
+            console.error("GitHub leads save error:", e);
+            if (attempt < 3) await new Promise(r => setTimeout(r, 250 * attempt));
           }
-
-          if (!Array.isArray(leadsList)) leadsList = [];
-          leadsList.unshift(leadObj);
-
-          const jsonStr = JSON.stringify(leadsList, null, 2);
-          const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
-
-          const body = {
-            message: `feat: new customer lead submission by ${leadObj.name} [skip ci] [skip vercel]`,
-            content: contentBase64
-          };
-          if (sha) body.sha = sha;
-
-          await fetch(writeUrl, {
-            method: 'PUT',
-            headers: { ...headers, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          });
-        } catch(e) {
-          console.error("GitHub leads save error:", e);
         }
       }
 
@@ -288,10 +302,10 @@ export default async function handler(req, res) {
     }
   }
 
-  // DELETE: Remove lead(s)
+  // DELETE: Remove lead(s) with 409 SHA conflict retry
   if (req.method === 'DELETE') {
     try {
-      const { id } = req.query;
+      const id = req.query?.id ?? req.body?.id;
       if (!token) return res.status(401).json({ error: 'Token missing' });
 
       const writeUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
@@ -300,50 +314,58 @@ export default async function handler(req, res) {
         'Authorization': `Bearer ${token}`
       };
 
-      let sha = null;
-      let leadsList = null;
-      for (const rName of [repo, legacyRepo]) {
-        const readUrl = `https://api.github.com/repos/${owner}/${rName}/contents/${path}?t=${Date.now()}`;
-        const getRes = await fetch(readUrl, { headers });
-        if (getRes.ok) {
-          const data = await getRes.json();
-          if (rName === repo) sha = data.sha;
-          const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
-          try {
-            leadsList = JSON.parse(contentStr) || [];
-            break;
-          } catch(e) {}
+      let lastErr = 'Failed to update GitHub';
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        let sha = null;
+        let leadsList = null;
+        for (const rName of [repo, legacyRepo]) {
+          const readUrl = `https://api.github.com/repos/${owner}/${rName}/contents/${path}?t=${Date.now()}`;
+          const getRes = await fetch(readUrl, { headers });
+          if (getRes.ok) {
+            const data = await getRes.json();
+            if (rName === repo) sha = data.sha;
+            const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
+            try {
+              leadsList = JSON.parse(contentStr) || [];
+              break;
+            } catch(e) {}
+          }
         }
+        if (!Array.isArray(leadsList)) return res.status(404).json({ error: 'File not found' });
+
+        if (id) {
+          leadsList = leadsList.filter(l => String(l.id) !== String(id));
+        } else {
+          leadsList = [];
+        }
+
+        const jsonStr = JSON.stringify(leadsList, null, 2);
+        const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
+
+        const putBody = {
+          message: id ? `feat: delete lead ${id} [skip ci] [skip vercel]` : 'feat: clear all leads [skip ci] [skip vercel]',
+          content: contentBase64
+        };
+        if (sha) putBody.sha = sha;
+
+        const delRes = await fetch(writeUrl, {
+          method: 'PUT',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(putBody)
+        });
+
+        if (delRes.ok) {
+          return res.status(200).json({ success: true, leads: leadsList });
+        }
+        const errData = await delRes.json().catch(() => ({}));
+        lastErr = errData.message || `GitHub status ${delRes.status}`;
+        if ((delRes.status === 409 || delRes.status === 422) && attempt < 3) {
+          await new Promise(r => setTimeout(r, 250 * attempt));
+          continue;
+        }
+        break;
       }
-      if (!Array.isArray(leadsList)) return res.status(404).json({ error: 'File not found' });
-
-      if (id) {
-        leadsList = leadsList.filter(l => String(l.id) !== String(id));
-      } else {
-        leadsList = [];
-      }
-
-      const jsonStr = JSON.stringify(leadsList, null, 2);
-      const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
-
-      const putBody = {
-        message: id ? `feat: delete lead ${id} [skip ci] [skip vercel]` : 'feat: clear all leads [skip ci] [skip vercel]',
-        content: contentBase64
-      };
-      if (sha) putBody.sha = sha;
-
-      const delRes = await fetch(writeUrl, {
-        method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify(putBody)
-      });
-
-      if (delRes.ok) {
-        return res.status(200).json({ success: true, leads: leadsList });
-      } else {
-        const errData = await delRes.json();
-        return res.status(500).json({ error: errData.message || 'Failed to update GitHub' });
-      }
+      return res.status(500).json({ error: lastErr });
     } catch(e) {
       return res.status(500).json({ error: e.message });
     }

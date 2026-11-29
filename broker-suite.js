@@ -757,7 +757,7 @@
                                 <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
                                     <button type="button" onclick="openContractForPost('${bsEsc(m.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer">📝 계약서</button>
                                     <button type="button" onclick="openChecklistForPost('${bsEsc(m.id)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer">✅ 확인표</button>
-                                    <a href="news-detail.html?id=${encodeURIComponent(m.id)}" target="_blank" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] text-[11px] font-bold">상세 ↗</a>
+                                    <a href="/news-detail?id=${encodeURIComponent(m.id)}" target="_blank" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] text-[11px] font-bold">상세 ↗</a>
                                 </div>
                             </div>
                             <div class="font-extrabold text-sm text-slate-900 leading-snug">${bsEsc(m.title)}</div>
@@ -791,7 +791,7 @@
         if (typeof window.startNewBriefingEditor === 'function') window.startNewBriefingEditor(false);
 
         const titleInput = document.getElementById('bf-title');
-        const noteInput = document.getElementById('bf-note');
+        const noteInput = document.getElementById('bf-general-note');
         if (titleInput && queryText) titleInput.value = `맞춤 추천 매물 브리핑 (${queryText.slice(0, 28)})`;
         if (noteInput && queryText) noteInput.value = `요청하신 [${queryText}] 조건에 맞춰 최가네부동산이 엄선한 실매물 후보 리스트입니다.`;
 

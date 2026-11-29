@@ -112,13 +112,13 @@
     }catch(_e){}</script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-xxl min-h-screen flex flex-col justify-between">
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
 <div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto">
-<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="index.html">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="index.html">홈</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="about.html">최가네부동산 소개</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="property-news.html?category=매물리스트&v=20260715_v236">매물리스트</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="map.html">매물지도</a>
+<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
+<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/">홈</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/about">최가네부동산 소개</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news?category=매물리스트">매물리스트</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/map">매물지도</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-<a class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="property-news.html?v=20260715_v236">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
+<a class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
 <button onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
 <a class="bg-primary-container text-white px-2.5 py-1.5 lg:px-[25px] lg:py-[14px] rounded font-button text-xs lg:text-button shadow-button-strong hover:bg-blue-mid transition-colors hidden md:flex items-center gap-1 lg:gap-sm whitespace-nowrap shrink-0" href="tel:010-3548-4000">
 <span class="material-symbols-outlined text-[18px]">call</span>
@@ -131,7 +131,26 @@
 </nav>
 <main class="max-w-3xl mx-auto px-lg py-[60px] w-full flex-1">
     <div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline p-lg md:p-xl">
-        <h1 id="page-title" class="font-subsection-h3 text-xl md:text-2xl text-ink font-bold border-b border-hairline pb-md mb-lg">새 소식 작성</h1>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-md mb-lg">
+            <h1 id="page-title" class="font-subsection-h3 text-xl md:text-2xl text-ink font-bold">새 소식 작성</h1>
+            <div class="flex items-center gap-2">
+                <span id="autosave-status-badge" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full"></span>
+                <a href="admin.html" class="text-xs font-bold text-muted hover:text-primary bg-surface-container px-3 py-1.5 rounded-lg border border-hairline flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px]">dashboard</span> 대시보드
+                </a>
+            </div>
+        </div>
+        <!-- Copy-from / Draft Recovery Banners -->
+        <div id="copy-mode-banner" class="hidden mb-base p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-bold flex items-center justify-between gap-2">
+            <span id="copy-mode-text">📋 기존 매물을 복제하여 새 매물로 작성 중입니다. 매물번호·층수·가격을 새 매물에 맞게 수정해 주세요.</span>
+        </div>
+        <div id="draft-restore-banner" class="hidden mb-base p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-bold flex flex-wrap items-center justify-between gap-2">
+            <span id="draft-restore-text">💾 이전에 저장하지 못한 임시 작성 내용이 있습니다.</span>
+            <div class="flex items-center gap-1.5">
+                <button type="button" id="draft-restore-btn" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer border-0">복구하기</button>
+                <button type="button" id="draft-discard-btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold cursor-pointer">무시</button>
+            </div>
+        </div>
         <form id="write-form" class="space-y-base">
             <div>
                 <label for="title" class="block text-sm font-semibold text-ink mb-xs">제목</label>
@@ -187,9 +206,9 @@
                             <span class="material-symbols-outlined text-[16px]">code</span> HTML 파일 업로드
                         </button>
                         <span class="text-muted text-[11px] hidden" id="upload-spinner">업로드 중...</span>
-                        <a href="templates/post-template.md" target="_blank" class="text-xs text-primary-container hover:underline flex items-center gap-xs">
-                            <span class="material-symbols-outlined text-[14px]">description</span> 템플릿 보기
-                        </a>
+                        <button type="button" id="insert-listing-template-btn" class="text-xs text-emerald-800 hover:text-emerald-950 font-bold flex items-center gap-xs bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-300 cursor-pointer transition">
+                            <span class="material-symbols-outlined text-[15px]">playlist_add</span> 매물 기본 양식 삽입
+                        </button>
                     </div>
                 </div>
                 <!-- Formatting Helper Toolbar -->
@@ -286,7 +305,7 @@
                 <!-- Attached Images Preview -->
                 <div id="attached-images-section" class="hidden mt-sm p-sm bg-surface-container rounded-lg border border-hairline">
                     <div class="flex items-center justify-between gap-2 mb-xs flex-wrap">
-                        <span id="attached-images-count-label" class="text-[11px] font-semibold text-muted">본문 첨부 사진 목록 ( X 버튼 클릭 시 본문에서 해당 사진 삭제 )</span>
+                        <span id="attached-images-count-label" class="text-[11px] font-semibold text-muted">본문 첨부 사진 목록 (★ 대표사진 지정 · ◀▶ 순서 변경 · X 삭제)</span>
                         <button type="button" onclick="reloadAttachedImageThumbnails()" class="text-[11px] font-bold text-primary hover:text-blue-mid bg-white border border-hairline px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer transition">
                             <span class="material-symbols-outlined text-[13px]">refresh</span> 사진 다시 불러오기
                         </button>
@@ -305,6 +324,20 @@
                     <div id="html-preview-body" class="p-3 bg-white dark:bg-slate-950 rounded-lg border border-purple-100 overflow-x-auto text-sm leading-relaxed max-h-96 overflow-y-auto"></div>
                 </div>
             </div>
+
+            <!-- Live SEO & Statutory Pre-publish Check Panel -->
+            <div id="seo-live-check-box" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[16px] text-primary">travel_explore</span>
+                        구글·네이버 노출 사전 점검 (저장 전 실시간 체크)
+                    </span>
+                    <span id="seo-check-score-badge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">입력 대기</span>
+                </div>
+                <div id="seo-check-pills" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+                <div id="seo-check-snippet-preview" class="text-[11px] text-slate-600 bg-white p-2.5 rounded-lg border border-slate-200/80 leading-snug"></div>
+            </div>
+
             <div id="error-msg" class="hidden text-error text-sm font-medium"></div>
             <div class="flex flex-wrap justify-end gap-sm border-t border-hairline pt-lg mt-lg">
                 <button type="button" onclick="openNaverBlogGeneratorModal({ id: new URLSearchParams(window.location.search).get('id') || Date.now(), title: document.getElementById('title').value, category: document.getElementById('category').value, address: document.getElementById('address').value, content: document.getElementById('content').value })" class="bg-[#03c75a] hover:bg-[#02b350] text-white font-bold text-button px-lg py-3 rounded-lg min-h-[44px] flex items-center gap-xs cursor-pointer shadow-xs">
@@ -394,15 +427,15 @@
     </div>
 </footer>
 <div class="fixed bottom-0 left-0 right-0 bg-surface-container-lowest border-t border-hairline flex justify-around items-center py-2 z-50 md:hidden shadow-lg">
-  <a href="index.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">home</span>
     <span class="text-[10px] font-medium">홈</span>
   </a>
-  <a href="about.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/about" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">info</span>
     <span class="text-[10px] font-medium">소개</span>
   </a>
-  <a href="map.html" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
+  <a href="/map" class="flex flex-col items-center justify-center text-muted hover:text-primary w-12 h-12">
     <span class="material-symbols-outlined text-2xl">map</span>
     <span class="text-[10px] font-medium">매물지도</span>
   </a>
@@ -422,12 +455,12 @@
       </button>
     </div>
     <nav class="flex flex-col gap-md font-nav text-nav">
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="index.html">홈</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="about.html">최가네부동산 소개</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="property-news.html?category=매물리스트&v=20260715_v236">매물리스트</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="map.html">매물지도</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/">홈</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/about">최가네부동산 소개</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news?category=매물리스트">매물리스트</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/map">매물지도</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="property-news.html?v=20260715_v236">부동산 소식</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" target="_blank">오시는 길</a>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
@@ -438,7 +471,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261128_v267"></script>
+<script src="db.js?v=20261129_v268"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     requireAdmin();
@@ -496,8 +529,57 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (size === 'h1') insertAtCursor('# ');
             else if (size === 'h2') insertAtCursor('## ');
             else if (size === 'h3') insertAtCursor('### ');
+            else if (size === 'p') {
+                // Strip leading markdown heading markers from the current line
+                const pos = textareaForToolbar.selectionStart;
+                const val = textareaForToolbar.value;
+                const lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+                const lineEndIdx = val.indexOf('\n', pos);
+                const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+                const line = val.slice(lineStart, lineEnd);
+                const stripped = line.replace(/^#{1,6}\s+/, '');
+                textareaForToolbar.value = val.slice(0, lineStart) + stripped + val.slice(lineEnd);
+                textareaForToolbar.focus();
+                textareaForToolbar.selectionStart = textareaForToolbar.selectionEnd = Math.max(lineStart, pos - (line.length - stripped.length));
+                textareaForToolbar.dispatchEvent(new Event('input', { bubbles: true }));
+            }
         });
     });
+
+    // 1-Click Standard Listing Template Insert
+    const insertTemplateBtn = document.getElementById('insert-listing-template-btn');
+    if (insertTemplateBtn) {
+        insertTemplateBtn.addEventListener('click', () => {
+            const addrHint = (document.getElementById('address')?.value || '').trim() || '대구광역시 수성구 ';
+            const tpl = [
+                '매물번호 : ',
+                '',
+                '🏢매물정보🏢',
+                `✅ 위치 : ${addrHint}`,
+                '✅ 공급면적 : 약 평 (㎡)',
+                '✅ 전용면적 : 약 평 (㎡)',
+                '✅ 보증금 : 만원',
+                '✅ 월세 : 만원 부가세별도',
+                '✅ 공용관리비 : 만원 부가세별도',
+                '✅ 권리금 : 무권리',
+                '✅ 총 층수 : 층',
+                '✅ 해당 층수 : 층',
+                '✅ 방향 : 남향 (주출입구 기준)',
+                '✅ 주차 : 대',
+                '✅ 엘리베이터 : 유 (대)',
+                '✅ 사용승인일 : ',
+                '✅ 건축물용도 : 제2종근린생활시설',
+                '✅ 입주가능일 : 즉시 입주 가능',
+                '',
+                '⭐매물특징⭐',
+                '🔎 ',
+                '🔎 ',
+                ''
+            ].join('\n');
+            if (textareaForToolbar.value.trim().length > 0 && !confirm('현재 본문 커서 위치에 표준 매물정보 양식을 삽입할까요?')) return;
+            insertAtCursor((textareaForToolbar.value.trim() ? '\n\n' : '') + tpl);
+        });
+    }
 
     document.querySelectorAll('#toolbar-color-menu button').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -602,7 +684,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         previewSection.classList.remove('hidden');
         if (countLabel) {
-            countLabel.textContent = `본문 첨부 사진 목록 총 ${matches.length}장 ( X 버튼 클릭 시 본문에서 해당 사진 삭제 )`;
+            countLabel.textContent = `본문 첨부 사진 총 ${matches.length}장 (★ 클릭 시 대표사진 지정 · ◀▶ 순서 변경 · X 삭제)`;
         }
         
         previewContainer.innerHTML = matches.map((match, index) => {
@@ -616,13 +698,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 displayUrl = resolveCachedPostImgUrl(displayUrl);
             }
             
-            // Clean/simplify display label (show clear order number + short hint)
             const safeTitle = (altText || rawUrl.split('/').pop() || `사진 ${index + 1}`).replace(/"/g, '&quot;');
-            const labelText = `사진 ${index + 1}`;
+            const isMain = index === 0;
+            const labelText = isMain ? '★ 대표사진' : `사진 ${index + 1}`;
             
             return `
-                <div class="relative flex flex-col items-center p-1 bg-surface-container-lowest border border-hairline rounded shadow-card-soft group" style="width: 80px;">
-                    <div class="relative w-16 h-16 overflow-hidden rounded bg-surface-container flex items-center justify-center">
+                <div class="relative flex flex-col items-center p-1.5 bg-surface-container-lowest border ${isMain ? 'border-amber-400 ring-1 ring-amber-300' : 'border-hairline'} rounded-lg shadow-card-soft group" style="width: 92px;">
+                    <div class="relative w-20 h-16 overflow-hidden rounded bg-surface-container flex items-center justify-center">
                         <img src="${displayUrl}" data-original-src="${rawUrl.replace(/"/g, '&quot;')}" data-no-stock-fallback="1" onerror="handleAttachedThumbError(this)" loading="lazy" alt="첨부 사진 ${index + 1}" class="w-full h-full object-cover" />
                         <button type="button" class="thumb-retry-btn hidden absolute inset-0 bg-slate-100 hover:bg-blue-50 text-[10px] font-bold text-primary flex flex-col items-center justify-center gap-0.5 cursor-pointer border-0 p-1" onclick="retrySingleAttachedThumb(this)" title="클릭해 다시 불러오기">
                             <span class="material-symbols-outlined text-[16px]">refresh</span>
@@ -632,11 +714,74 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <span class="material-symbols-outlined text-[10px] font-bold">close</span>
                         </button>
                     </div>
-                    <span class="text-[10px] font-semibold text-muted truncate w-full text-center mt-1" title="${safeTitle}">${labelText}</span>
+                    <span class="text-[10px] ${isMain ? 'font-extrabold text-amber-700' : 'font-semibold text-muted'} truncate w-full text-center mt-1" title="${safeTitle}">${labelText}</span>
+                    <div class="flex items-center justify-center gap-0.5 mt-1 w-full">
+                        <button type="button" onclick="moveImageInContent(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold text-slate-700 cursor-pointer border-0" title="앞으로 이동">◀</button>
+                        ${!isMain ? `<button type="button" onclick="setMainImageInContent(${index})" class="px-1 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-[10px] font-extrabold text-amber-800 cursor-pointer border-0" title="대표사진(1번)으로 지정">★</button>` : '<span class="px-1 text-[9px] font-extrabold text-amber-600">1번</span>'}
+                        <button type="button" onclick="moveImageInContent(${index}, 1)" ${index === matches.length - 1 ? 'disabled' : ''} class="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold text-slate-700 cursor-pointer border-0" title="뒤로 이동">▶</button>
+                    </div>
                 </div>
             `;
         }).join('');
     }
+
+    function applyReorderedImagesToContent(reorderFn) {
+        const textarea = document.getElementById('content');
+        if (!textarea) return;
+        const content = textarea.value;
+        const imgRegex = /!\[(.*?)\]\((.*?)\)/g;
+        const matches = [...content.matchAll(imgRegex)];
+        if (matches.length < 2) return;
+        const slots = matches.map(m => ({ start: m.index, end: m.index + m[0].length, raw: m[0] }));
+        const newOrder = reorderFn(slots.map(s => s.raw));
+        if (!newOrder) return;
+        let rebuilt = '';
+        let cursor = 0;
+        for (let i = 0; i < slots.length; i++) {
+            rebuilt += content.slice(cursor, slots[i].start) + newOrder[i];
+            cursor = slots[i].end;
+        }
+        rebuilt += content.slice(cursor);
+        textarea.value = rebuilt;
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        updateAttachedImagesPreview(true);
+    }
+
+    window.moveImageInContent = function(index, delta) {
+        applyReorderedImagesToContent((arr) => {
+            const target = index + delta;
+            if (target < 0 || target >= arr.length) return null;
+            const copy = [...arr];
+            [copy[index], copy[target]] = [copy[target], copy[index]];
+            return copy;
+        });
+    };
+
+    function showToast(msg) {
+        let el = document.getElementById('news-write-toast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'news-write-toast';
+            el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg pointer-events-none transition-opacity duration-200 opacity-0';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(el._hideTimer);
+        el._hideTimer = setTimeout(() => el.classList.add('opacity-0'), 2600);
+    }
+    window.showToast = showToast;
+
+    window.setMainImageInContent = function(index) {
+        if (index <= 0) return;
+        applyReorderedImagesToContent((arr) => {
+            const copy = [...arr];
+            const [picked] = copy.splice(index, 1);
+            copy.unshift(picked);
+            return copy;
+        });
+        showToast('★ 선택한 사진이 1번 대표사진으로 변경되었습니다!');
+    };
 
     window.removeImageFromContent = function(index) {
         const textarea = document.getElementById('content');
@@ -650,6 +795,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const matchIndex = matches[index].index;
             const newContent = content.slice(0, matchIndex) + content.slice(matchIndex + fullMatch.length);
             textarea.value = newContent;
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
             updateAttachedImagesPreview(true);
         }
     };
@@ -677,6 +823,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         marker.on('dragend', async (e) => {
             const latlng = marker.getLatLng();
             chosenCoords = [latlng.lat, latlng.lng];
+            if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+            else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
             reverseGeocode(latlng.lat, latlng.lng);
         });
     }
@@ -693,8 +841,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     sugSpan.innerText = cleanAddr;
                     sugContainer.classList.remove('hidden');
                     sugSpan.onclick = () => {
-                        document.getElementById('address').value = cleanAddr;
+                        const addrEl = document.getElementById('address');
+                        addrEl.value = cleanAddr;
                         sugContainer.classList.add('hidden');
+                        addrEl.dispatchEvent(new Event('input', { bubbles: true }));
                     };
                 }
             }
@@ -715,6 +865,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             setupMarkerDrag(editorMarker);
         }
         
+        if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+        else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
         reverseGeocode(lat, lng);
     });
 
@@ -839,6 +991,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (addressText) {
             document.getElementById('address').value = addressText;
         }
+        if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
     }
 
     // Handle address search click
@@ -895,8 +1048,163 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const params = new URLSearchParams(window.location.search);
     const postId = params.get('id');
+    const copyFromId = !postId ? params.get('copyFrom') : null;
     let actualPostId = postId;
     let postDate = '';
+    let isDirty = false;
+    let isSavingNow = false;
+    const draftStorageKey = `news_write_draft_${postId || (copyFromId ? 'copy_' + copyFromId : 'new')}`;
+
+    function updateSeoLiveCheck() {
+        const titleVal = (document.getElementById('title')?.value || '').trim();
+        const addrVal = (document.getElementById('address')?.value || '').trim();
+        const contentVal = (document.getElementById('content')?.value || '');
+        const catVal = (document.getElementById('category')?.value || '매물리스트');
+        const pillsEl = document.getElementById('seo-check-pills');
+        const badgeEl = document.getElementById('seo-check-score-badge');
+        const snippetEl = document.getElementById('seo-check-snippet-preview');
+        if (!pillsEl || !badgeEl || !snippetEl) return;
+
+        const isListing = catVal === '매물리스트';
+        const imgCount = (contentVal.match(/!\[.*?\]\(.*?\)/g) || []).length;
+        const hasLoc = Boolean(addrVal || /(?:위치|소재지)\s*[:：]\s*\S+/.test(contentVal));
+        const hasArea = /(?:전용\s*면적|공급\s*면적|연면적|대지\s*면적)\s*[:：]\s*\S+/.test(contentVal) || /\d+\s*평/.test(titleVal + ' ' + contentVal);
+        const hasFloor = /해당\s*층\s*수?\s*[:：]\s*\S+/.test(contentVal) || /(?:\d+|지하\s*\d*|전)\s*층/.test(titleVal);
+        const hasPrice = /(?:보증금|월세|매매가)\s*[:：]\s*\S+/.test(contentVal);
+        const hasPropNo = /매물\s*번호\s*[:：]?\s*\d{3,5}/.test(titleVal + ' ' + contentVal);
+        const hasCoords = Array.isArray(chosenCoords) && chosenCoords.length === 2;
+
+        const checks = isListing ? [
+            { label: `제목 (${titleVal.length}자)`, ok: titleVal.length >= 10 },
+            { label: '매물번호', ok: hasPropNo },
+            { label: '위치/주소', ok: hasLoc },
+            { label: '지도 좌표', ok: hasCoords },
+            { label: '면적(전용/연면적)', ok: hasArea },
+            { label: '해당 층수', ok: hasFloor },
+            { label: '가격(보증금·월세/매매가)', ok: hasPrice },
+            { label: `사진 ${imgCount}장`, ok: imgCount >= 1 }
+        ] : [
+            { label: `제목 (${titleVal.length}자)`, ok: titleVal.length >= 8 },
+            { label: `본문 (${contentVal.trim().length}자)`, ok: contentVal.trim().length >= 50 },
+            { label: `사진 ${imgCount}장`, ok: imgCount >= 1 }
+        ];
+
+        const okCount = checks.filter(c => c.ok).length;
+        const pct = Math.round((okCount / checks.length) * 100);
+        badgeEl.textContent = `${okCount}/${checks.length} 충족 (${pct}%)`;
+        badgeEl.className = pct >= 85
+            ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200'
+            : (pct >= 50
+                ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200'
+                : 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200');
+
+        pillsEl.innerHTML = checks.map(c =>
+            `<span class="px-2 py-0.5 rounded-md border ${c.ok ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">${c.ok ? '✓' : '△'} ${c.label}</span>`
+        ).join('');
+
+        const safeT = (titleVal || '제목을 입력하면 검색 미리보기가 표시됩니다.').replace(/</g, '&lt;');
+        const safeA = (addrVal || '대구광역시').replace(/</g, '&lt;');
+        snippetEl.innerHTML = `<div class="text-[#1a0dab] font-bold text-xs truncate">${safeT}</div><div class="text-emerald-700 text-[10px]">https://www.choi114.com/news-detail · ${safeA} · 저장 시 네이버·Bing 자동 색인 전송</div>`;
+    }
+
+    let draftSaveTimer = null;
+    function scheduleDraftSave() {
+        isDirty = true;
+        updateSeoLiveCheck();
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => {
+            try {
+                const draft = {
+                    title: document.getElementById('title')?.value || '',
+                    category: document.getElementById('category')?.value || '매물리스트',
+                    address: document.getElementById('address')?.value || '',
+                    content: document.getElementById('content')?.value || '',
+                    isPrivate: Boolean(document.getElementById('is-private-checkbox')?.checked),
+                    coordinates: chosenCoords,
+                    savedAt: Date.now()
+                };
+                if (draft.title.trim() || draft.content.trim()) {
+                    localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+                    const badge = document.getElementById('autosave-status-badge');
+                    if (badge) {
+                        const t = new Date();
+                        badge.textContent = `임시저장됨 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+                        badge.classList.remove('hidden');
+                    }
+                }
+            } catch (_) {}
+        }, 1200);
+    }
+
+    ['title', 'category', 'address', 'content', 'is-private-checkbox'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', scheduleDraftSave);
+            el.addEventListener('change', scheduleDraftSave);
+        }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+        if (isDirty && !isSavingNow) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    function checkAndOfferDraftRestore() {
+        try {
+            const raw = localStorage.getItem(draftStorageKey);
+            if (!raw) return;
+            const draft = JSON.parse(raw);
+            if (!draft || (!draft.title && !draft.content)) return;
+            // Ignore drafts older than 7 days
+            if (draft.savedAt && Date.now() - draft.savedAt > 7 * 86400000) {
+                localStorage.removeItem(draftStorageKey);
+                return;
+            }
+            const banner = document.getElementById('draft-restore-banner');
+            const textEl = document.getElementById('draft-restore-text');
+            const restoreBtn = document.getElementById('draft-restore-btn');
+            const discardBtn = document.getElementById('draft-discard-btn');
+            if (!banner) return;
+            const savedDateStr = draft.savedAt ? new Date(draft.savedAt).toLocaleString('ko-KR') : '';
+            if (textEl) textEl.textContent = `💾 저장하지 못한 임시 작성본이 있습니다 (${savedDateStr} · "${(draft.title || '제목없음').slice(0, 24)}")`;
+            banner.classList.remove('hidden');
+            if (restoreBtn) {
+                restoreBtn.onclick = () => {
+                    document.getElementById('title').value = draft.title || '';
+                    document.getElementById('category').value = draft.category || '매물리스트';
+                    document.getElementById('address').value = draft.address || '';
+                    document.getElementById('content').value = draft.content || '';
+                    document.getElementById('is-private-checkbox').checked = Boolean(draft.isPrivate);
+                    if (Array.isArray(draft.coordinates) && draft.coordinates.length === 2) {
+                        applyLocationToEditor(draft.coordinates);
+                    }
+                    document.getElementById('content').dispatchEvent(new Event('input'));
+                    banner.classList.add('hidden');
+                    if (typeof showToast === 'function') showToast('💾 임시 작성본을 복구했습니다!');
+                };
+            }
+            if (discardBtn) {
+                discardBtn.onclick = () => {
+                    localStorage.removeItem(draftStorageKey);
+                    banner.classList.add('hidden');
+                };
+            }
+        } catch (_) {}
+    }
+
+    function findPostByIdOrPropNo(posts, lookupId) {
+        let post = posts.find(p => String(p.id) === String(lookupId));
+        if (!post) {
+            const cleanId = String(lookupId).replace(/[^0-9]/g, '');
+            if (cleanId) {
+                const exactPropRe = new RegExp(`(?:매물\\s*번호\\s*[:：]?\\s*|NO\\.?\\s*)${cleanId}(?![0-9])`, 'i');
+                post = posts.find(p => exactPropRe.test(`${p.title || ''} ${p.content || ''}`));
+            }
+        }
+        return post || null;
+    }
 
     if (postId) {
         document.getElementById('page-title').innerText = "소식 수정";
@@ -904,15 +1212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         try {
             const posts = await getPosts();
-            let post = posts.find(p => String(p.id) === String(postId));
-            if (!post) {
-                const cleanId = String(postId).replace(/[^0-9]/g, '');
-                post = posts.find(p => {
-                    const titleMatch = p.title && (p.title.includes(`매물번호:${postId}`) || p.title.includes(`매물번호 : ${postId}`) || (cleanId && p.title.includes(cleanId)));
-                    const contentMatch = p.content && (p.content.includes(`매물번호 : ${postId}`) || p.content.includes(`매물번호:${postId}`) || (cleanId && p.content.includes(`매물번호 : ${cleanId}`)));
-                    return titleMatch || contentMatch;
-                });
-            }
+            const post = findPostByIdOrPropNo(posts, postId);
 
             if (post) {
                 actualPostId = post.id;
@@ -930,7 +1230,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 document.getElementById('content').value = rawContent;
-                document.getElementById('content').dispatchEvent(new Event('input'));
                 document.getElementById('address').value = post.address || '';
                 postDate = post.date;
 
@@ -941,26 +1240,51 @@ document.addEventListener('DOMContentLoaded', async () => {
                     setupMarkerDrag(editorMarker);
                     editorMap.setView(chosenCoords, 15);
                 } else if (post.address) {
-                    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(post.address)}`)
-                        .then(res => res.json())
-                        .then(data => {
-                            if (data && data.length > 0) {
-                                const lat = parseFloat(data[0].lat);
-                                const lon = parseFloat(data[0].lon);
-                                chosenCoords = [lat, lon];
-                                editorMarker = L.marker(chosenCoords, { draggable: true }).addTo(editorMap);
-                                setupMarkerDrag(editorMarker);
-                                editorMap.setView(chosenCoords, 15);
-                            }
-                        }).catch(err => console.error(err));
+                    const coords = await geocodeAddress(post.address);
+                    if (coords) applyLocationToEditor(coords);
                 }
+                updateAttachedImagesPreview(true);
+                isDirty = false;
+                updateSeoLiveCheck();
+                checkAndOfferDraftRestore();
             } else {
                 alert("수정할 소식을 찾을 수 없습니다.");
-                window.location.href = 'property-news.html';
+                window.location.href = '/property-news';
             }
         } catch (e) {
             console.error("Error loading post:", e);
         }
+    } else if (copyFromId) {
+        document.getElementById('page-title').innerText = "유사 매물 복제 작성";
+        try {
+            const posts = await getPosts();
+            const srcPost = findPostByIdOrPropNo(posts, copyFromId);
+            if (srcPost) {
+                document.getElementById('title').value = `[복제] ${srcPost.title || ''}`;
+                document.getElementById('category').value = srcPost.category || '매물리스트';
+                document.getElementById('address').value = srcPost.address || '';
+                let rawContent = srcPost.content || '';
+                const styleMatches = rawContent.match(/<style[\s\S]*?>[\s\S]*?<\/style>/gi);
+                if (styleMatches) {
+                    loadedStyleBlock = styleMatches.join('\n');
+                    rawContent = rawContent.replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '').trim();
+                }
+                document.getElementById('content').value = rawContent;
+                if (srcPost.coordinates) {
+                    applyLocationToEditor(srcPost.coordinates);
+                }
+                const banner = document.getElementById('copy-mode-banner');
+                if (banner) banner.classList.remove('hidden');
+                updateAttachedImagesPreview(true);
+                isDirty = false;
+                updateSeoLiveCheck();
+            }
+        } catch (e) {
+            console.error("Error copying post:", e);
+        }
+    } else {
+        updateSeoLiveCheck();
+        checkAndOfferDraftRestore();
     }
 
     function compressImage(file, maxWidth = 1600, quality = 0.75) {
@@ -1068,9 +1392,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 let uploadedCount = 0;
                 const results = [];
+                const failedNames = [];
                 for (let file of files) {
                     if (uploadSpinner) {
-                        uploadSpinner.innerText = `압축 및 업로드 중 (${uploadedCount + 1}/${files.length})...`;
+                        uploadSpinner.innerText = `압축 및 업로드 중 (${uploadedCount + failedNames.length + 1}/${files.length})...`;
                     }
                     try {
                         const compressedFile = await compressImage(file, 1200, 0.75);
@@ -1079,6 +1404,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         results.push({ name: file.name.split('.')[0], url });
                     } catch (singleErr) {
                         console.error("Single image upload failed:", singleErr);
+                        failedNames.push(file.name);
                     }
                 }
 
@@ -1093,6 +1419,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     textarea.dispatchEvent(new Event('input'));
                     textarea.focus();
                     textarea.selectionStart = textarea.selectionEnd = start + imageMarkdown.length + 2;
+                }
+                if (failedNames.length > 0) {
+                    alert(`사진 업로드 결과: 성공 ${results.length}장 / 실패 ${failedNames.length}장\n실패 파일: ${failedNames.join(', ')}\n네트워크 상태를 확인 후 실패한 사진만 다시 업로드해 주세요.`);
+                } else if (results.length > 0 && typeof showToast === 'function') {
+                    showToast(`📷 사진 ${results.length}장 업로드 완료!`);
                 }
             } catch (err) {
                 console.error(err);
@@ -1305,15 +1636,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     document.getElementById('cancel-btn').onclick = () => {
+        if (isDirty && !confirm('작성 중인 내용이 저장되지 않았습니다. 나가시겠습니까?')) return;
+        isSavingNow = true;
         if (postId) {
-            window.location.href = `news-detail.html?id=${postId}`;
+            window.location.href = `/news-detail?id=${encodeURIComponent(postId)}`;
         } else {
-            window.location.href = 'property-news.html';
+            window.location.href = 'admin.html';
         }
     };
 
     document.getElementById('write-form').onsubmit = async (e) => {
         e.preventDefault();
+        if (isSavingNow) return;
         const errDiv = document.getElementById('error-msg');
         const saveBtn = document.getElementById('save-btn');
         errDiv.classList.add('hidden');
@@ -1333,8 +1667,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const finalContent = (loadedStyleBlock ? loadedStyleBlock + '\n' : '') + userContent;
 
         try {
+            isSavingNow = true;
             saveBtn.disabled = true;
-            saveBtn.innerText = "저장 중...";
+            saveBtn.innerHTML = `<span class="material-symbols-outlined animate-spin text-[18px]">sync</span> GitHub 저장 중...`;
 
             const payload = {
                 title,
@@ -1350,14 +1685,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
 
             const saved = await savePost(payload);
-            alert(postId ? "수정되었습니다." : "등록되었습니다.");
-            window.location.href = `news-detail.html?id=${saved.id}&t=${Date.now()}`;
+            isDirty = false;
+            try { localStorage.removeItem(draftStorageKey); } catch (_) {}
+            alert(postId ? "수정 완료! 홈페이지 및 검색엔진에 반영됩니다." : "등록 완료! 홈페이지 및 검색엔진에 반영됩니다.");
+            window.location.href = `/news-detail?id=${encodeURIComponent(saved.id)}&t=${Date.now()}`;
         } catch (err) {
             console.error(err);
+            isSavingNow = false;
             errDiv.innerText = "저장 실패: " + err.message;
             errDiv.classList.remove('hidden');
             saveBtn.disabled = false;
-            saveBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">save</span> 저장 완료`;
+            saveBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">save</span> ${postId ? '수정 완료' : '저장 완료'}`;
         }
     };
     // Mobile Drawer Toggle
