@@ -1,13 +1,28 @@
-console.log("Antigravity db.js version: 20261128_v267");
+console.log("Antigravity db.js version: 20261129_v268");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261128_v267";
+const APP_VERSION = "20261129_v268";
 if (localStorage.getItem('app_version') !== APP_VERSION) {
-  localStorage.removeItem('posts_cache');
-  localStorage.removeItem('choi_briefings_cache');
-  localStorage.setItem('app_version', APP_VERSION);
+  try {
+    localStorage.removeItem('posts_cache');
+    localStorage.removeItem('choi_briefings_cache');
+    localStorage.setItem('app_version', APP_VERSION);
+  } catch (e) {}
 }
 let _config = null;
 let _cachedPosts = null;
+let _cachedPostsAt = 0;
+let _postsInFlight = null;
+
+function safeWritePostsCache(postsArr) {
+  _cachedPosts = postsArr;
+  _cachedPostsAt = Date.now();
+  try {
+    localStorage.setItem('posts_cache', JSON.stringify(postsArr));
+  } catch (e) {
+    // Prevent QuotaExceededError (5MB localStorage limit) from ever aborting GitHub CRUD saves
+    try { localStorage.removeItem('posts_cache'); } catch (_) {}
+  }
+}
 
 async function loadConfig() {
   if (_config) return _config;
@@ -53,145 +68,161 @@ function base64ToUtf8(b64Str) {
   }
 }
 
-async function getPosts() {
-  const adminMode = isAdmin();
-  let githubOwner = 'cym10003-cyber';
-  let githubRepo = 'landing-page-assets';
-  let dataFilePath = 'data/posts.json';
-  let githubToken = '';
-
-  if (adminMode) {
-    const config = await loadConfig();
-    githubOwner = config.github_owner || githubOwner;
-    githubRepo = config.github_repo || githubRepo;
-    dataFilePath = config.data_file_path || dataFilePath;
-    githubToken = config.github_token || '';
+async function getPosts(options = {}) {
+  const force = Boolean(options && options.force);
+  // Deduplicate simultaneous calls (e.g., admin dashboard tabs loading together) & reuse fresh 5s memory cache
+  if (!force && Array.isArray(_cachedPosts) && _cachedPosts.length > 0 && (Date.now() - _cachedPostsAt < 5000)) {
+    return _cachedPosts;
+  }
+  if (!force && _postsInFlight) {
+    return _postsInFlight;
   }
 
-  let cachedPosts = [];
-  try {
-    const cached = localStorage.getItem('posts_cache');
-    if (cached) cachedPosts = JSON.parse(cached);
-  } catch(e) {}
+  const runFetch = async () => {
+    const adminMode = isAdmin();
+    let githubOwner = 'cym10003-cyber';
+    let githubRepo = 'landing-page-assets';
+    let dataFilePath = 'data/posts.json';
+    let githubToken = '';
 
-  let remotePosts = null;
-  const candidateRepos = [...new Set([githubRepo, 'landing-page-assets', 'landing-page'].filter(Boolean))];
+    if (adminMode) {
+      const config = await loadConfig();
+      githubOwner = config.github_owner || githubOwner;
+      githubRepo = config.github_repo || githubRepo;
+      dataFilePath = config.data_file_path || dataFilePath;
+      githubToken = config.github_token || '';
+    }
 
-  // Tier 1 (Admin only): GitHub REST API with raw media type (supports up to 100MB, 0s CDN delay for admin edits)
-  if (adminMode && githubToken && githubOwner) {
-    for (const repoName of candidateRepos) {
-      if (remotePosts) break;
+    let cachedPosts = [];
+    try {
+      const cached = localStorage.getItem('posts_cache');
+      if (cached) cachedPosts = JSON.parse(cached);
+    } catch(e) {}
+
+    let remotePosts = null;
+    const candidateRepos = [...new Set([githubRepo, 'landing-page-assets', 'landing-page'].filter(Boolean))];
+
+    // Tier 1 (Admin only): GitHub REST API with raw media type (supports up to 100MB, 0s CDN delay for admin edits)
+    if (adminMode && githubToken && githubOwner) {
+      for (const repoName of candidateRepos) {
+        if (remotePosts) break;
+        try {
+          const url = `https://api.github.com/repos/${githubOwner}/${repoName}/contents/${dataFilePath}?t=${Date.now()}`;
+          const headers = {
+            'Accept': 'application/vnd.github.raw',
+            'Authorization': `token ${githubToken}`
+          };
+          const res = await fetch(url, { headers, cache: 'no-store' });
+          if (res.ok) {
+            remotePosts = await res.json();
+          }
+        } catch (e) {
+          console.warn(`GitHub REST raw API fetch failed (${repoName}), trying fallback:`, e);
+        }
+      }
+    }
+
+    // Tier 2 (All visitors, Googlebot, Naverbot — public repo requires NO token or /api/config call!)
+    if (!remotePosts && githubOwner) {
+      const cacheBust = adminMode ? `${Date.now()}&r=${Math.random()}` : `${Math.floor(Date.now() / 60000)}`;
+      for (const repoName of candidateRepos) {
+        if (remotePosts) break;
+        try {
+          const rawUrl = `https://raw.githubusercontent.com/${githubOwner}/${repoName}/main/${dataFilePath}?t=${cacheBust}`;
+          const rawRes = await fetch(rawUrl, { cache: 'no-store' });
+          if (rawRes.ok) {
+            remotePosts = await rawRes.json();
+          }
+        } catch (e) {
+          console.warn(`Raw GitHub fetch failed (${repoName}):`, e);
+        }
+      }
+    }
+
+    // Tier 3: Local file fallback
+    if (!remotePosts) {
       try {
-        const url = `https://api.github.com/repos/${githubOwner}/${repoName}/contents/${dataFilePath}?t=${Date.now()}`;
-        const headers = {
-          'Accept': 'application/vnd.github.raw',
-          'Authorization': `token ${githubToken}`
-        };
-        const res = await fetch(url, { headers, cache: 'no-store' });
+        const filePath = dataFilePath.startsWith('/') ? dataFilePath : '/' + dataFilePath;
+        const res = await fetch(filePath + '?t=' + Date.now());
         if (res.ok) {
           remotePosts = await res.json();
         }
-      } catch (e) {
-        console.warn(`GitHub REST raw API fetch failed (${repoName}), trying fallback:`, e);
-      }
+      } catch (e) {}
     }
-  }
 
-  // Tier 2 (All visitors, Googlebot, Naverbot — public repo requires NO token or /api/config call!)
-  if (!remotePosts && githubOwner) {
-    const cacheBust = adminMode ? `${Date.now()}&r=${Math.random()}` : `${Math.floor(Date.now() / 60000)}`;
-    for (const repoName of candidateRepos) {
-      if (remotePosts) break;
+    if (remotePosts && Array.isArray(remotePosts)) {
+      // Exclude locally deleted posts in last 30 min
       try {
-        const rawUrl = `https://raw.githubusercontent.com/${githubOwner}/${repoName}/main/${dataFilePath}?t=${cacheBust}`;
-        const rawRes = await fetch(rawUrl, { cache: 'no-store' });
-        if (rawRes.ok) {
-          remotePosts = await rawRes.json();
+        let deletedList = JSON.parse(localStorage.getItem('deleted_post_ids') || '[]');
+        const nowTime = Date.now();
+        deletedList = deletedList.filter(item => nowTime - item.time < 1800000);
+        const deletedSet = new Set(deletedList.map(item => String(item.id)));
+        if (deletedSet.size > 0) {
+          remotePosts = remotePosts.filter(rp => !deletedSet.has(String(rp.id)));
         }
-      } catch (e) {
-        console.warn(`Raw GitHub fetch failed (${repoName}):`, e);
-      }
-    }
-  }
-
-  // Tier 3: Local file fallback
-  if (!remotePosts) {
-    try {
-      const filePath = dataFilePath.startsWith('/') ? dataFilePath : '/' + dataFilePath;
-      const res = await fetch(filePath + '?t=' + Date.now());
-      if (res.ok) {
-        remotePosts = await res.json();
-      }
-    } catch (e) {}
-  }
-
-  if (remotePosts && Array.isArray(remotePosts)) {
-    // Exclude locally deleted posts in last 30 min
-    try {
-      let deletedList = JSON.parse(localStorage.getItem('deleted_post_ids') || '[]');
-      const nowTime = Date.now();
-      deletedList = deletedList.filter(item => nowTime - item.time < 1800000);
-      const deletedSet = new Set(deletedList.map(item => String(item.id)));
-      if (deletedSet.size > 0) {
-        remotePosts = remotePosts.filter(rp => !deletedSet.has(String(rp.id)));
-      }
-    } catch(e) {}
-
-    // Only merge very recent local admin edits (within 30 min) so CDN propagation never flickers for the broker,
-    // while NEVER allowing stale localStorage caches on other devices/customers to overwrite server isPrivate/post truth!
-    if (isAdmin()) {
-      let latestSaved = null;
-      try {
-        const ls = localStorage.getItem('latest_saved_post');
-        if (ls) latestSaved = JSON.parse(ls);
       } catch(e) {}
 
-      const now = Date.now();
-      const cachedMap = new Map();
+      // Only merge very recent local admin edits (within 30 min) so CDN propagation never flickers for the broker,
+      // while NEVER allowing stale localStorage caches on other devices/customers to overwrite server isPrivate/post truth!
+      if (isAdmin()) {
+        let latestSaved = null;
+        try {
+          const ls = localStorage.getItem('latest_saved_post');
+          if (ls) latestSaved = JSON.parse(ls);
+        } catch(e) {}
 
-      if (Array.isArray(cachedPosts)) {
-        for (let cp of cachedPosts) {
-          if (cp && cp.id) cachedMap.set(String(cp.id), cp);
-        }
-      }
-      if (latestSaved && latestSaved.id) {
-        cachedMap.set(String(latestSaved.id), latestSaved);
-      }
+        const now = Date.now();
+        const cachedMap = new Map();
 
-      for (let [cpId, cp] of cachedMap.entries()) {
-        const idx = remotePosts.findIndex(rp => String(rp.id) === cpId);
-        if (idx !== -1) {
-          const remoteUpdatedAt = Number(remotePosts[idx].updatedAt || 0);
-          const localUpdatedAt = Number(cp.updatedAt || 0);
-          if (latestSaved && String(latestSaved.id) === cpId && localUpdatedAt > remoteUpdatedAt && (now - localUpdatedAt < 1800000)) {
-            remotePosts[idx] = { ...remotePosts[idx], ...latestSaved };
-          } else if (localUpdatedAt > remoteUpdatedAt && (now - localUpdatedAt < 1800000)) {
-            remotePosts[idx] = { ...remotePosts[idx], ...cp };
-          }
-        } else {
-          // Brand new post created locally by admin in last 30 min
-          const postAge = now - Number(cp.id);
-          if (!isNaN(postAge) && postAge < 1800000) {
-            remotePosts.unshift(cp);
+        if (Array.isArray(cachedPosts)) {
+          for (let cp of cachedPosts) {
+            if (cp && cp.id) cachedMap.set(String(cp.id), cp);
           }
         }
+        if (latestSaved && latestSaved.id) {
+          cachedMap.set(String(latestSaved.id), latestSaved);
+        }
+
+        for (let [cpId, cp] of cachedMap.entries()) {
+          const idx = remotePosts.findIndex(rp => String(rp.id) === cpId);
+          if (idx !== -1) {
+            const remoteUpdatedAt = Number(remotePosts[idx].updatedAt || 0);
+            const localUpdatedAt = Number(cp.updatedAt || 0);
+            if (latestSaved && String(latestSaved.id) === cpId && localUpdatedAt > remoteUpdatedAt && (now - localUpdatedAt < 1800000)) {
+              remotePosts[idx] = { ...remotePosts[idx], ...latestSaved };
+            } else if (localUpdatedAt > remoteUpdatedAt && (now - localUpdatedAt < 1800000)) {
+              remotePosts[idx] = { ...remotePosts[idx], ...cp };
+            }
+          } else {
+            // Brand new post created locally by admin in last 30 min
+            const postAge = now - Number(cp.id);
+            if (!isNaN(postAge) && postAge < 1800000) {
+              remotePosts.unshift(cp);
+            }
+          }
+        }
       }
+
+      safeWritePostsCache(remotePosts);
+      return remotePosts;
     }
 
-    try {
-      localStorage.setItem('posts_cache', JSON.stringify(remotePosts));
-    } catch(e) {}
-    _cachedPosts = remotePosts;
-    return remotePosts;
-  }
+    if (cachedPosts.length > 0) {
+      _cachedPosts = cachedPosts;
+      _cachedPostsAt = Date.now();
+      return _cachedPosts;
+    }
 
-  if (cachedPosts.length > 0) {
-    _cachedPosts = cachedPosts;
-    return _cachedPosts;
-  }
+    _cachedPosts = [];
+    return [];
+  };
 
-  _cachedPosts = [];
-  return [];
+  _postsInFlight = runFetch();
+  try {
+    return await _postsInFlight;
+  } finally {
+    _postsInFlight = null;
+  }
 }
 
 function utf8ToBase64(str) {
@@ -208,140 +239,165 @@ function utf8ToBase64(str) {
   }
 }
 
-async function savePost(postData) {
-  const config = await loadConfig();
-  const posts = await getPosts();
-  let updatedPost = null;
+async function commitPostsToGithub(config, mutatorFn, commitMessage) {
+  const hasGit = config.github_token && config.github_owner && config.github_repo;
+  if (!hasGit) {
+    const localPosts = await getPosts({ force: true });
+    const result = mutatorFn(Array.isArray(localPosts) ? localPosts.map(p => ({ ...p })) : []);
+    safeWritePostsCache(result.posts);
+    return { ...result, savedToGit: false };
+  }
 
-  if (postData.id) {
-    let idx = posts.findIndex(p => String(p.id) === String(postData.id));
-    if (idx === -1) {
-      const cleanId = String(postData.id).replace(/[^0-9]/g, '');
-      if (cleanId) {
-        idx = posts.findIndex(p => {
-          const pidStr = String(p.id);
-          const titleStr = p.title || '';
-          const contentStr = p.content || '';
-          return pidStr === cleanId || pidStr.includes(cleanId) ||
-                 titleStr.includes(`매물번호:${cleanId}`) || titleStr.includes(`매물번호 : ${cleanId}`) ||
-                 contentStr.includes(`매물번호:${cleanId}`) || contentStr.includes(`매물번호 : ${cleanId}`);
-        });
+  const url = `https://api.github.com/repos/${config.github_owner}/${config.github_repo}/contents/${config.data_file_path}`;
+  const metaHeaders = {
+    'Accept': 'application/vnd.github.v3+json',
+    'Authorization': `token ${config.github_token}`
+  };
+  const rawHeaders = {
+    'Accept': 'application/vnd.github.raw',
+    'Authorization': `token ${config.github_token}`
+  };
+
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      // Fetch fresh remote posts & file SHA on every attempt so concurrent edits from another device never overwrite each other
+      let basePosts = null;
+      try {
+        const rawRes = await fetch(`${url}?t=${Date.now()}&a=${attempt}`, { headers: rawHeaders, cache: 'no-store' });
+        if (rawRes.ok) {
+          const parsed = await rawRes.json();
+          if (Array.isArray(parsed)) basePosts = parsed;
+        }
+      } catch (_) {}
+      if (!basePosts) {
+        const fallback = await getPosts({ force: attempt > 1 });
+        basePosts = Array.isArray(fallback) ? fallback.map(p => ({ ...p })) : [];
+      }
+
+      const result = mutatorFn(basePosts);
+      if (result && result.skipCommit) {
+        return { ...result, savedToGit: false };
+      }
+      const postsStr = JSON.stringify(result.posts, null, 2);
+
+      let sha = null;
+      const getRes = await fetch(`${url}?t=${Date.now()}&s=${attempt}`, { headers: metaHeaders, cache: 'no-store' });
+      if (getRes.ok) {
+        const getData = await getRes.json();
+        if (!Array.isArray(getData) && getData.sha) sha = getData.sha;
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub 메타데이터 조회 실패 (HTTP ${getRes.status})`);
+      }
+
+      const bodyObj = {
+        message: commitMessage,
+        content: utf8ToBase64(postsStr),
+        branch: 'main'
+      };
+      if (sha) bodyObj.sha = sha;
+
+      const putRes = await fetch(url, {
+        method: 'PUT',
+        headers: { ...metaHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj)
+      });
+
+      if (putRes.ok) {
+        safeWritePostsCache(result.posts);
+        return { ...result, savedToGit: true };
+      }
+
+      const errorMsg = typeof putRes.text === 'function' ? await putRes.text().catch(() => '') : '';
+      lastErr = new Error(`GitHub 저장 실패 (HTTP ${putRes.status}): ${errorMsg.slice(0, 180)}`);
+      if ((putRes.status === 409 || putRes.status === 422 || putRes.status >= 500) && attempt < 3) {
+        await new Promise(r => setTimeout(r, 450 * attempt));
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (err && err.noRetry) break;
+      if (attempt < 3) {
+        await new Promise(r => setTimeout(r, 450 * attempt));
       }
     }
+  }
 
-    if (idx !== -1) {
+  throw lastErr || new Error('GitHub 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
+}
+
+async function savePost(postData) {
+  const config = await loadConfig();
+  const nowTs = Date.now();
+  const isEdit = Boolean(postData.id);
+  const newPostId = isEdit ? String(postData.id) : String(nowTs);
+
+  const commitMsg = isEdit
+    ? `feat: update post ${postData.id} [skip ci] [skip vercel]`
+    : `feat: add new post ${newPostId} [skip ci] [skip vercel]`;
+
+  const { updatedPost } = await commitPostsToGithub(config, (posts) => {
+    let target = null;
+    if (isEdit) {
+      let idx = posts.findIndex(p => String(p.id) === String(postData.id));
+      if (idx === -1) {
+        const cleanId = String(postData.id).replace(/[^0-9]/g, '');
+        if (cleanId) {
+          const exactPropRe = new RegExp(`(?:매물\\s*번호\\s*[:：]?\\s*|NO\\.?\\s*)${cleanId}(?![0-9])`, 'i');
+          idx = posts.findIndex(p => String(p.id) === cleanId);
+          if (idx === -1) idx = posts.findIndex(p => exactPropRe.test(`${p.title || ''} ${p.content || ''}`));
+        }
+      }
+      if (idx === -1) {
+        const e = new Error('수정할 게시글을 찾지 못했습니다.');
+        e.noRetry = true;
+        throw e;
+      }
+
       posts[idx].title = postData.title;
       posts[idx].category = postData.category;
       posts[idx].content = postData.content;
       posts[idx].address = postData.address;
       posts[idx].coordinates = postData.coordinates;
       if (postData.isPrivate !== undefined) posts[idx].isPrivate = postData.isPrivate === true;
-      posts[idx].date = postData.date || posts[idx].date || new Date().toLocaleDateString('ko-KR').replace(/\.$/, "");
-      posts[idx].updatedAt = Date.now();
-      updatedPost = posts[idx];
+      posts[idx].date = postData.date || posts[idx].date || new Date().toLocaleDateString('ko-KR').replace(/\.$/, '');
+      posts[idx].updatedAt = nowTs;
+      target = posts[idx];
     } else {
-      throw new Error("Post not found");
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}`;
+      target = {
+        id: newPostId,
+        title: postData.title,
+        category: postData.category,
+        content: postData.content,
+        address: postData.address,
+        coordinates: postData.coordinates,
+        isPrivate: postData.isPrivate === true,
+        date: dateStr,
+        updatedAt: nowTs
+      };
+      if (!posts.some(p => String(p.id) === newPostId)) {
+        posts.unshift(target);
+      }
     }
-  } else {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const dateStr = `${year}. ${month}. ${day}`;
-    
-    updatedPost = {
-      id: Date.now().toString(),
-      title: postData.title,
-      category: postData.category,
-      content: postData.content,
-      address: postData.address,
-      coordinates: postData.coordinates,
-      isPrivate: postData.isPrivate === true,
-      date: dateStr
-    };
-    posts.unshift(updatedPost);
-  }
+    return { posts, updatedPost: target };
+  }, commitMsg);
 
-  const postsStr = JSON.stringify(posts, null, 2);
-  localStorage.setItem('posts_cache', postsStr);
   try {
     localStorage.setItem('latest_saved_post', JSON.stringify(updatedPost));
-  } catch(e) {}
-  _cachedPosts = posts;
+  } catch (e) {}
 
-  const hasGit = config.github_token && config.github_owner && config.github_repo;
-  if (hasGit) {
-    const url = `https://api.github.com/repos/${config.github_owner}/${config.github_repo}/contents/${config.data_file_path}`;
-    const headers = {
-      'Accept': 'application/vnd.github.v3+json',
-      'Authorization': `token ${config.github_token}`
-    };
-
-    let lastErr = null;
-    let savedToGit = false;
-
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        // Step 1: GET current file SHA
-        const getUrl = `${url}?t=${Date.now()}`;
-        let sha = null;
-        const getRes = await fetch(getUrl, { headers });
-        if (getRes.ok) {
-          const getData = await getRes.json();
-          if (!Array.isArray(getData) && getData.sha) {
-            sha = getData.sha;
-          }
-        }
-
-        // Step 2: PUT updated posts.json
-        const base64Content = utf8ToBase64(postsStr);
-        const bodyObj = {
-          message: postData.id ? `feat: update post ${postData.id} [skip ci] [skip vercel]` : `feat: add new post [skip ci] [skip vercel]`,
-          content: base64Content,
-          branch: 'main'
-        };
-        if (sha) bodyObj.sha = sha;
-
-        const putRes = await fetch(url, {
-          method: 'PUT',
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(bodyObj)
-        });
-
-        if (putRes.ok) {
-          savedToGit = true;
-          // Note: Live pages & SSR APIs fetch data/posts.json directly from GitHub,
-          // so we do NOT fire a redundant Vercel deploy hook on every post save.
-          // Notify Naver & Bing/ChatGPT immediately via IndexNow when a public listing is saved
-          if (updatedPost && updatedPost.id && !updatedPost.isPrivate) {
-            try {
-              fetch('/api/indexnow', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ postId: updatedPost.id })
-              }).catch(() => {});
-            } catch(e) {}
-          }
-          break;
-        } else {
-          const errorMsg = await putRes.text();
-          lastErr = new Error(`GitHub Save Failed (${putRes.status}): ${errorMsg}`);
-        }
-      } catch (err) {
-        lastErr = err;
-      }
-
-      if (attempt < 3) {
-        await new Promise(r => setTimeout(r, 1000));
-      }
-    }
-
-    if (!savedToGit) {
-      console.warn("GitHub save failed after 3 attempts, saved to local cache:", lastErr);
-    }
+  // Notify Naver & Bing/ChatGPT immediately via IndexNow when a public listing is saved
+  if (updatedPost && updatedPost.id && !updatedPost.isPrivate) {
+    try {
+      fetch('/api/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId: updatedPost.id })
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   // Auto-sync updated post conditions (보증금, 월세, 공용관리비, 권리금, 매매가, 면적, 층수 등) to existing briefings
@@ -356,12 +412,16 @@ async function savePost(postData) {
 
 async function deletePost(id) {
   const config = await loadConfig();
-  const posts = await getPosts();
-  const filtered = posts.filter(p => String(p.id) !== String(id));
-  
-  if (posts.length === filtered.length) {
-    throw new Error("Post not found");
-  }
+
+  await commitPostsToGithub(config, (posts) => {
+    const filtered = posts.filter(p => String(p.id) !== String(id));
+    if (filtered.length === posts.length) {
+      const e = new Error('삭제할 게시글을 찾지 못했습니다.');
+      e.noRetry = true;
+      throw e;
+    }
+    return { posts: filtered };
+  }, `feat: delete post ${id} [skip ci] [skip vercel]`);
 
   // Track deleted IDs in localStorage for 30 minutes to prevent resurrecting deleted posts from stale CDN cache
   try {
@@ -369,141 +429,79 @@ async function deletePost(id) {
     deletedList = deletedList.filter(item => Date.now() - item.time < 1800000);
     deletedList.push({ id: String(id), time: Date.now() });
     localStorage.setItem('deleted_post_ids', JSON.stringify(deletedList));
-  } catch(e) {}
+  } catch (e) {}
 
-  const postsStr = JSON.stringify(filtered, null, 2);
-  localStorage.setItem('posts_cache', postsStr);
-  _cachedPosts = filtered;
-
-  const hasGit = config.github_token && config.github_owner && config.github_repo;
-  if (hasGit) {
-    const url = `https://api.github.com/repos/${config.github_owner}/${config.github_repo}/contents/${config.data_file_path}`;
-    const getUrl = `${url}?t=${Date.now()}`;
-    let sha = null;
-    
-    try {
-      const headers = {
-        'Accept': 'application/vnd.github.v3+json'
-      };
-      if (config.github_token) {
-        headers['Authorization'] = `token ${config.github_token}`;
-      }
-      let getRes = await fetch(getUrl, { headers });
-      if (getRes.ok) {
-        const getData = await getRes.json();
-        sha = getData.sha;
-      } else {
-        throw new Error(`Failed to fetch file metadata (Status: ${getRes.status})`);
-      }
-    } catch (e) {
-      throw new Error(`GitHub Connection Error (SHA Fetch): ${e.message}`);
-    }
-
-    if (sha) {
-      const base64Content = utf8ToBase64(postsStr);
-      const body = {
-        message: `feat: delete post ${id} [skip ci] [skip vercel]`,
-        content: base64Content,
-        sha: sha,
-        branch: 'main'
-      };
-
-      const putRes = await fetch(url, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `token ${config.github_token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/vnd.github.v3+json'
-        },
-        body: JSON.stringify(body)
-      });
-
-      if (!putRes.ok) {
-        const errorMsg = await putRes.text();
-        throw new Error(`GitHub Delete Failed: ${putRes.status} ${errorMsg}`);
-      }
-    }
-  }
   return true;
 }
 
 async function togglePostPrivate(id) {
   const config = await loadConfig();
-  const posts = await getPosts();
-  const idx = posts.findIndex(p => String(p.id) === String(id));
-  if (idx === -1) throw new Error("Post not found");
+  const nowTs = Date.now();
 
-  const now = Date.now();
-  posts[idx].isPrivate = !posts[idx].isPrivate;
-  posts[idx].updatedAt = now;
-  const isNowPrivate = posts[idx].isPrivate;
+  const { isNowPrivate, targetPost } = await commitPostsToGithub(config, (posts) => {
+    const idx = posts.findIndex(p => String(p.id) === String(id));
+    if (idx === -1) {
+      const e = new Error('게시글을 찾지 못했습니다.');
+      e.noRetry = true;
+      throw e;
+    }
+    posts[idx].isPrivate = !posts[idx].isPrivate;
+    posts[idx].updatedAt = nowTs;
+    return { posts, isNowPrivate: posts[idx].isPrivate, targetPost: posts[idx] };
+  }, `feat: toggle private status for post ${id} [skip ci] [skip vercel]`);
 
-  const postsStr = JSON.stringify(posts, null, 2);
-  localStorage.setItem('posts_cache', postsStr);
   try {
-    localStorage.setItem('latest_saved_post', JSON.stringify(posts[idx]));
-  } catch(e) {}
-  _cachedPosts = posts;
+    localStorage.setItem('latest_saved_post', JSON.stringify(targetPost));
+  } catch (e) {}
 
-  const hasGit = config.github_token && config.github_owner && config.github_repo;
-  if (hasGit) {
-    const url = `https://api.github.com/repos/${config.github_owner}/${config.github_repo}/contents/${config.data_file_path}`;
-    const headers = {
-      'Accept': 'application/vnd.github.v3+json',
-      'Authorization': `token ${config.github_token}`
-    };
-
-    let lastErr = null;
-    let savedToGit = false;
-
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        const getUrl = `${url}?t=${Date.now()}`;
-        let sha = null;
-        const getRes = await fetch(getUrl, { headers });
-        if (getRes.ok) {
-          const getData = await getRes.json();
-          if (!Array.isArray(getData) && getData.sha) {
-            sha = getData.sha;
-          }
-        }
-
-        const base64Content = utf8ToBase64(postsStr);
-        const body = {
-          message: `feat: toggle private status for post ${id} to ${isNowPrivate} [skip ci] [skip vercel]`,
-          content: base64Content,
-          branch: 'main'
-        };
-        if (sha) body.sha = sha;
-
-        const putRes = await fetch(url, {
-          method: 'PUT',
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(body)
-        });
-
-        if (putRes.ok) {
-          savedToGit = true;
-          break;
-        } else {
-          const errText = await putRes.text();
-          lastErr = new Error(`GitHub API Status ${putRes.status}: ${errText}`);
-        }
-      } catch (err) {
-        lastErr = err;
-      }
-      await new Promise(r => setTimeout(r, 800));
-    }
-
-    if (!savedToGit && lastErr) {
-      console.error("Failed to update GitHub posts.json:", lastErr);
-    }
+  // When a listing is switched back to PUBLIC, immediately notify Naver & Bing/ChatGPT via IndexNow
+  if (!isNowPrivate && targetPost && targetPost.id) {
+    try {
+      fetch('/api/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId: targetPost.id })
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   return isNowPrivate;
+}
+
+async function bulkSetPostsPrivate(ids, makePrivate) {
+  const idSet = new Set((ids || []).map(x => String(x)));
+  if (idSet.size === 0) return { count: 0, changedIds: [] };
+  const config = await loadConfig();
+  const nowTs = Date.now();
+  const privFlag = Boolean(makePrivate);
+
+  const { changedIds } = await commitPostsToGithub(config, (posts) => {
+    const changed = [];
+    for (const p of posts) {
+      if (p && idSet.has(String(p.id)) && Boolean(p.isPrivate) !== privFlag) {
+        p.isPrivate = privFlag;
+        p.updatedAt = nowTs;
+        changed.push(String(p.id));
+      }
+    }
+    if (changed.length === 0) {
+      return { posts, changedIds: [], skipCommit: true };
+    }
+    return { posts, changedIds: changed };
+  }, `feat: bulk set ${idSet.size} posts isPrivate=${privFlag} [skip ci] [skip vercel]`);
+
+  if (!privFlag && changedIds.length > 0) {
+    try {
+      const urls = changedIds.slice(0, 50).map(pid => `https://www.choi114.com/news-detail?id=${encodeURIComponent(pid)}`);
+      fetch('/api/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ urls })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  return { count: changedIds.length, changedIds };
 }
 
 function renderMarkdown(src) {
@@ -1907,6 +1905,8 @@ window.requireAdmin = requireAdmin;
 window.getPosts = getPosts;
 window.savePost = savePost;
 window.deletePost = deletePost;
+window.togglePostPrivate = togglePostPrivate;
+window.bulkSetPostsPrivate = bulkSetPostsPrivate;
 window.renderMarkdown = renderMarkdown;
 window.markdownToText = markdownToText;
 window.uploadImageFile = uploadImageFile;

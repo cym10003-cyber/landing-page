@@ -303,50 +303,59 @@ export default async function handler(req, res) {
       };
 
       if (token) {
-        try {
-          const url = `https://api.github.com/repos/${owner}/${repo}/contents/${searchLogsPath}`;
-          const headers = {
-            'Accept': 'application/vnd.github.v3+json',
-            'Authorization': `Bearer ${token}`
-          };
+        const url = `https://api.github.com/repos/${owner}/${repo}/contents/${searchLogsPath}`;
+        const headers = {
+          'Accept': 'application/vnd.github.v3+json',
+          'Authorization': `Bearer ${token}`
+        };
 
-          const getRes = await fetch(url, { headers });
-          let sha = null;
-          let logsList = [];
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            const getRes = await fetch(`${url}?t=${Date.now()}`, { headers });
+            let sha = null;
+            let logsList = [];
 
-          if (getRes.ok) {
-            const data = await getRes.json();
-            sha = data.sha;
-            try {
-              const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
-              logsList = JSON.parse(contentStr);
-            } catch(e) {}
+            if (getRes.ok) {
+              const data = await getRes.json();
+              sha = data.sha;
+              try {
+                const contentStr = Buffer.from(data.content, 'base64').toString('utf8');
+                logsList = JSON.parse(contentStr);
+              } catch(e) {}
+            }
+
+            if (!Array.isArray(logsList)) logsList = [];
+
+            const lastLog = logsList[0];
+            if (!lastLog || lastLog.query !== logObj.query || Math.abs(lastLog.timestamp - logObj.timestamp) > 5000) {
+              logsList.unshift(logObj);
+              if (logsList.length > 2000) logsList.pop();
+
+              const jsonStr = JSON.stringify(logsList, null, 2);
+              const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
+
+              const putBody = {
+                message: `analytics: search log ${logObj.query} [skip ci] [skip vercel]`,
+                content: contentBase64
+              };
+              if (sha) putBody.sha = sha;
+
+              const putRes = await fetch(url, {
+                method: 'PUT',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify(putBody)
+              });
+              if (putRes.ok) break;
+              if ((putRes.status === 409 || putRes.status === 422) && attempt < 3) {
+                await new Promise(r => setTimeout(r, 200 * attempt));
+                continue;
+              }
+            }
+            break;
+          } catch(e) {
+            console.error("Analytics save error:", e);
+            if (attempt < 3) await new Promise(r => setTimeout(r, 200 * attempt));
           }
-
-          if (!Array.isArray(logsList)) logsList = [];
-          
-          const lastLog = logsList[0];
-          if (!lastLog || lastLog.query !== logObj.query || Math.abs(lastLog.timestamp - logObj.timestamp) > 5000) {
-            logsList.unshift(logObj);
-            if (logsList.length > 2000) logsList.pop();
-
-            const jsonStr = JSON.stringify(logsList, null, 2);
-            const contentBase64 = Buffer.from(jsonStr, 'utf8').toString('base64');
-
-            const body = {
-              message: `analytics: search log ${logObj.query} [skip ci] [skip vercel]`,
-              content: contentBase64
-            };
-            if (sha) body.sha = sha;
-
-            await fetch(url, {
-              method: 'PUT',
-              headers: { ...headers, 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            });
-          }
-        } catch(e) {
-          console.error("Analytics save error:", e);
         }
       }
 

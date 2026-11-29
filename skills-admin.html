@@ -343,9 +343,9 @@ ${raw}
     }
 
     function exportToNotion() {
-      let md = "# 📚 Antigravity Skills Database\\n\\n| 스킬명 | 상태 | 트리거 설명 | 경로 |\\n|---|---|---|---|\\n";
+      let md = "# 📚 Antigravity Skills Database\n\n| 스킬명 | 상태 | 트리거 설명 | 경로 |\n|---|---|---|---|\n";
       skills.forEach(s => {
-        md += `| **${s.name}** | 🟢 Active | ${s.description} | \`${s.path}\` |\\n`;
+        md += `| **${s.name}** | 🟢 Active | ${s.description} | \`${s.path}\` |\n`;
       });
       navigator.clipboard.writeText(md).then(() => {
         alert("📋 노션(Notion)에 그대로 붙여넣을 수 있는 마크다운 테이블이 클립보드에 복사되었습니다!");
@@ -353,9 +353,9 @@ ${raw}
     }
 
     function exportToNotebookLM() {
-      let doc = "# Google NotebookLM & Gemini Knowledge Source\\n\\n";
+      let doc = "# Google NotebookLM & Gemini Knowledge Source\n\n";
       skills.forEach(s => {
-        doc += `## [스킬] ${s.name}\\n- 경로: ${s.path}\\n- 트리거 설명: ${s.description}\\n\\n`;
+        doc += `## [스킬] ${s.name}\n- 경로: ${s.path}\n- 트리거 설명: ${s.description}\n\n`;
       });
       const blob = new Blob([doc], { type: "text/markdown;charset=utf-8" });
       const a = document.createElement("a");
