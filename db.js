@@ -1408,8 +1408,9 @@ function recordSearchQuery(query, source = '홈페이지 검색') {
 const _inquiryClickDebounce = {};
 function trackInquiryClick(channel = 'call', postId = 'general', title = '', propNumber = '') {
     try {
-        if (typeof isAdminOrInternalAnalyticsContext === 'function' && isAdminOrInternalAnalyticsContext()) return;
-        const normCh = (channel === 'kakao' || channel === 'callback') ? channel : 'call';
+        const normCh = (channel === 'kakao' || channel === 'callback' || channel === 'sms') ? channel : 'call';
+        // Never drop real submitted callback/sms requests even if tested from admin browser
+        if (normCh !== 'callback' && normCh !== 'sms' && typeof isAdminOrInternalAnalyticsContext === 'function' && isAdminOrInternalAnalyticsContext()) return;
         const pid = String(postId || 'general').trim();
         const key = `${normCh}:${pid}`;
         const now = Date.now();

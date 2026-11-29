@@ -279,26 +279,26 @@ export default async function handler(req, res) {
 
           if (type === 'inquiry_click') {
             const rawChannel = String(bodyData.channel || 'call').trim().toLowerCase();
-            const channel = (rawChannel === 'kakao' || rawChannel === 'callback') ? rawChannel : 'call';
+            const channel = (rawChannel === 'kakao' || rawChannel === 'callback' || rawChannel === 'sms') ? rawChannel : 'call';
             const pid = String(bodyData.postId || 'general').trim();
             const propNumber = String(bodyData.propNumber || '').trim();
             const title = String(bodyData.title || '').trim().slice(0, 120);
 
             if (!analytics.inquiries || typeof analytics.inquiries !== 'object') {
-              analytics.inquiries = { call: 0, kakao: 0, callback: 0, total: 0 };
+              analytics.inquiries = { call: 0, kakao: 0, sms: 0, callback: 0, total: 0 };
             }
             analytics.inquiries[channel] = (analytics.inquiries[channel] || 0) + 1;
             analytics.inquiries.total = (analytics.inquiries.total || 0) + 1;
 
             if (!analytics.dailyHistory[todayStr].inquiries) {
-              analytics.dailyHistory[todayStr].inquiries = { call: 0, kakao: 0, callback: 0, total: 0 };
+              analytics.dailyHistory[todayStr].inquiries = { call: 0, kakao: 0, sms: 0, callback: 0, total: 0 };
             }
             analytics.dailyHistory[todayStr].inquiries[channel] = (analytics.dailyHistory[todayStr].inquiries[channel] || 0) + 1;
             analytics.dailyHistory[todayStr].inquiries.total = (analytics.dailyHistory[todayStr].inquiries.total || 0) + 1;
 
             if (pid && pid !== 'general') {
               if (!analytics.postInquiries || typeof analytics.postInquiries !== 'object') analytics.postInquiries = {};
-              const cur = analytics.postInquiries[pid] || { call: 0, kakao: 0, callback: 0, total: 0, title: '', propNumber: '' };
+              const cur = analytics.postInquiries[pid] || { call: 0, kakao: 0, sms: 0, callback: 0, total: 0, title: '', propNumber: '' };
               cur[channel] = (cur[channel] || 0) + 1;
               cur.total = (cur.total || 0) + 1;
               if (title) cur.title = title;

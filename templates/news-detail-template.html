@@ -456,7 +456,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
                 <div class="sm:col-span-3">
                     <select id="quick-callback-time" class="w-full px-2.5 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <option value="빠른 전화 희망">📞 빠른 전화 희망</option>
-                        <option value="문자 먼저 주세요">💬 문자 먼저 주세요</option>
+                        <option value="문자 먼저 주세요">✉️ 문자 먼저 주세요</option>
                         <option value="오전 (09~12시)">🌅 오전 (09~12시)</option>
                         <option value="오후 (12~18시)">☀️ 오후 (12~18시)</option>
                         <option value="저녁 (18시 이후)">🌙 저녁 (18시 이후)</option>
@@ -966,7 +966,10 @@ window.submitQuickCallback = async function(e) {
         ? getPropertyDisplayNumber(post)
         : (document.getElementById('call-guide-pid')?.textContent || '').trim();
     const preferredTime = timeSelect ? timeSelect.value : '빠른 전화 희망';
+    const isSms = preferredTime.includes('문자');
     const notes = String(noteInput ? noteInput.value : '').trim();
+    const propTitle = post.title || document.title || '매물 상세 페이지';
+    const nowStr = new Date().toLocaleString('ko-KR');
 
     if (submitBtn) {
         submitBtn.disabled = true;
@@ -974,16 +977,40 @@ window.submitQuickCallback = async function(e) {
     }
 
     try {
+        // 1. Direct browser FormSubmit dispatch to cym10003@naver.com (bypasses server datacenter IP blocks so Naver mail arrives reliably)
+        const reqLabel = isSms ? '✉️ [문자 상담 요청]' : '📲 [10초 콜백 요청]';
+        const emailSubject = `${reqLabel} ${propNo ? `#${propNo} ` : ''}${phone} (${preferredTime})`;
+        fetch('https://formsubmit.co/ajax/cym10003@naver.com', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                "_subject": emailSubject,
+                "의뢰구분": `${reqLabel}${propNo ? ` 매물번호 #${propNo}` : ''}`,
+                "연락처": phone,
+                "관심매물": propTitle,
+                "희망연락방식_시간": preferredTime,
+                "상담요청메모": notes || '-',
+                "매물링크": post.id ? `https://www.choi114.com/news-detail?id=${encodeURIComponent(String(post.id))}` : window.location.href,
+                "접수일시": nowStr,
+                "_template": "table",
+                "_captcha": "false"
+            })
+        }).catch(() => {});
+
+        // 2. Save lead to server (/api/submit-lead -> GitHub data/leads.json)
         const res = await fetch('/api/submit-lead', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 type: 'callback',
-                name: propNo ? `콜백요청 (#${propNo})` : '콜백요청 고객',
+                name: propNo ? `${isSms ? '문자요청' : '콜백요청'} (#${propNo})` : (isSms ? '문자요청 고객' : '콜백요청 고객'),
                 phone,
                 propNo,
                 postId: post.id ? String(post.id) : '',
-                location: post.title || document.title || '매물 상세 페이지',
+                location: propTitle,
                 preferredTime,
                 budget: preferredTime,
                 notes
@@ -994,13 +1021,16 @@ window.submitQuickCallback = async function(e) {
             throw new Error(errData.error || `HTTP ${res.status}`);
         }
 
+        // 3. Record inquiry conversion metric ('sms' for 문자 먼저 주세요, 'callback' for 전화 콜백)
         if (typeof trackInquiryClick === 'function') {
-            trackInquiryClick('callback', post.id || 'general', post.title || document.title, propNo);
+            trackInquiryClick(isSms ? 'sms' : 'callback', post.id || 'general', propTitle, propNo);
         }
 
         if (form) form.classList.add('hidden');
         if (done) done.classList.remove('hidden');
-        showToast('📲 콜백 요청이 완료되었습니다! 최이명 소장이 빠르게 연락드리겠습니다.');
+        showToast(isSms
+            ? '✉️ 문자 상담 요청이 완료되었습니다! 최이명 소장이 빠르게 문자드리겠습니다.'
+            : '📲 콜백 요청이 완료되었습니다! 최이명 소장이 빠르게 연락드리겠습니다.');
     } catch (err) {
         showToast('❌ 전송 중 오류가 발생했습니다. 010-3548-4000으로 직접 문의해 주세요.');
     } finally {
