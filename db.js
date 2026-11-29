@@ -1,9 +1,13 @@
-console.log("Antigravity db.js version: 20261129_v268");
+console.log("Antigravity db.js version: 20261129_v269");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261129_v268";
+const APP_VERSION = "20261129_v269";
+const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
+const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
+
 if (localStorage.getItem('app_version') !== APP_VERSION) {
   try {
     localStorage.removeItem('posts_cache');
+    localStorage.removeItem('posts_lite_cache');
     localStorage.removeItem('choi_briefings_cache');
     localStorage.setItem('app_version', APP_VERSION);
   } catch (e) {}
@@ -12,6 +16,9 @@ let _config = null;
 let _cachedPosts = null;
 let _cachedPostsAt = 0;
 let _postsInFlight = null;
+let _cachedLitePosts = null;
+let _cachedLitePostsAt = 0;
+let _litePostsInFlight = null;
 
 function safeWritePostsCache(postsArr) {
   _cachedPosts = postsArr;
@@ -24,33 +31,117 @@ function safeWritePostsCache(postsArr) {
   }
 }
 
-async function loadConfig() {
-  if (_config) return _config;
-  let api = {}, file = {};
-  try { const r = await fetch('/api/config'); if (r.ok) api = await r.json(); } catch(e) {}
-  try { const r = await fetch('config/git_config.json'); if (r.ok) file = await r.json(); } catch(e) {}
-  const apiTok = String(api.github_token || '').trim();
-  const fileTok = String(file.github_token || '').trim();
-  _config = {
-    github_token: (apiTok && apiTok !== 'YOUR_GITHUB_TOKEN') ? apiTok : (fileTok !== 'YOUR_GITHUB_TOKEN' ? fileTok : ''),
-    github_owner: file.github_owner || 'cym10003-cyber',
-    github_repo: file.github_repo || 'landing-page-assets',
-    data_file_path: file.data_file_path || 'data/posts.json',
-    admin_password: api.admin_password || file.admin_password || 'admin1234'
-  };
-  if (_config.github_token) {
-    _config.github_token = _config.github_token.replace(/\s+/g, "").trim();
+function getStoredAdminPassword() {
+  try { return sessionStorage.getItem(ADMIN_SESSION_PW_KEY) || ''; } catch (e) { return ''; }
+}
+window.getStoredAdminPassword = getStoredAdminPassword;
+
+function hasVerifiedAdminSession() {
+  try {
+    return sessionStorage.getItem('isAdmin') === 'true' && Boolean(sessionStorage.getItem(ADMIN_SESSION_PW_KEY));
+  } catch (e) {
+    return false;
   }
+}
+window.hasVerifiedAdminSession = hasVerifiedAdminSession;
+
+function getAdminAuthHeaders() {
+  const pw = getStoredAdminPassword();
+  return pw ? { 'X-Admin-Password': pw } : {};
+}
+window.getAdminAuthHeaders = getAdminAuthHeaders;
+
+async function authenticateAdmin(password) {
+  const cleanPw = String(password || '').trim();
+  if (!cleanPw) return { ok: false, error: '비밀번호를 입력해 주세요.' };
+  try {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: cleanPw }),
+      cache: 'no-store'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.authenticated) {
+      const tok = String(data.github_token || '').replace(/\s+/g, '').trim();
+      try {
+        sessionStorage.setItem('isAdmin', 'true');
+        sessionStorage.setItem(ADMIN_SESSION_PW_KEY, cleanPw);
+        if (tok) sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, tok);
+        localStorage.setItem('isAdmin', 'true');
+      } catch (e) {}
+      _config = {
+        github_token: tok,
+        github_owner: 'cym10003-cyber',
+        github_repo: 'landing-page-assets',
+        data_file_path: 'data/posts.json'
+      };
+      return { ok: true };
+    }
+    return { ok: false, error: (data && data.error) || '비밀번호가 올바르지 않습니다.' };
+  } catch (e) {
+    return { ok: false, error: '인증 서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.' };
+  }
+}
+window.authenticateAdmin = authenticateAdmin;
+
+function logoutAdmin() {
+  _config = null;
+  try {
+    sessionStorage.removeItem('isAdmin');
+    sessionStorage.removeItem(ADMIN_SESSION_PW_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_TOKEN_KEY);
+    localStorage.removeItem('isAdmin');
+  } catch (e) {}
+}
+window.logoutAdmin = logoutAdmin;
+
+async function loadConfig() {
+  if (_config && _config.github_token) return _config;
+  let token = '';
+  try { token = String(sessionStorage.getItem(ADMIN_SESSION_TOKEN_KEY) || '').trim(); } catch (e) {}
+
+  // If password is verified in current session but token not cached yet, hydrate securely via POST /api/config
+  if (!token) {
+    const pw = getStoredAdminPassword();
+    if (pw) {
+      try {
+        const r = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pw }),
+          cache: 'no-store'
+        });
+        if (r.ok) {
+          const data = await r.json();
+          if (data && data.authenticated && data.github_token) {
+            token = String(data.github_token).replace(/\s+/g, '').trim();
+            try { sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, token); } catch (_) {}
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  _config = {
+    github_token: token.replace(/\s+/g, '').trim(),
+    github_owner: 'cym10003-cyber',
+    github_repo: 'landing-page-assets',
+    data_file_path: 'data/posts.json'
+  };
   return _config;
 }
 
 function isAdmin() {
-  return sessionStorage.getItem('isAdmin') === 'true' || localStorage.getItem('isAdmin') === 'true';
+  return hasVerifiedAdminSession() || localStorage.getItem('isAdmin') === 'true';
 }
 
 function requireAdmin() {
-  if (!isAdmin()) {
-    window.location.href = 'admin.html';
+  if (!hasVerifiedAdminSession()) {
+    const nextUrl = (window.location.pathname || '') + (window.location.search || '');
+    window.location.href = nextUrl && !nextUrl.includes('admin.html')
+      ? `admin.html?next=${encodeURIComponent(nextUrl)}`
+      : 'admin.html';
   }
 }
 
@@ -70,6 +161,40 @@ function base64ToUtf8(b64Str) {
 
 async function getPosts(options = {}) {
   const force = Boolean(options && options.force);
+  const lite = Boolean(options && options.lite);
+
+  // Fast lightweight Edge-cached index (~90KB gzipped vs 2.54MB full posts.json) for public mobile listing & map pages
+  if (lite && !hasVerifiedAdminSession()) {
+    if (!force && Array.isArray(_cachedLitePosts) && _cachedLitePosts.length > 0 && (Date.now() - _cachedLitePostsAt < 15000)) {
+      return _cachedLitePosts;
+    }
+    if (!force && _litePostsInFlight) {
+      return _litePostsInFlight;
+    }
+    const runLiteFetch = async () => {
+      try {
+        const res = await fetch('/api/news-detail?mode=list', { cache: 'default' });
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            _cachedLitePosts = list;
+            _cachedLitePostsAt = Date.now();
+            try { localStorage.setItem('posts_lite_cache', JSON.stringify(list)); } catch (_) {}
+            return list;
+          }
+        }
+      } catch (e) {}
+      // Seamless fallback to full getPosts() if lightweight endpoint is unavailable
+      return getPosts({ force });
+    };
+    _litePostsInFlight = runLiteFetch();
+    try {
+      return await _litePostsInFlight;
+    } finally {
+      _litePostsInFlight = null;
+    }
+  }
+
   // Deduplicate simultaneous calls (e.g., admin dashboard tabs loading together) & reuse fresh 5s memory cache
   if (!force && Array.isArray(_cachedPosts) && _cachedPosts.length > 0 && (Date.now() - _cachedPostsAt < 5000)) {
     return _cachedPosts;
@@ -79,7 +204,7 @@ async function getPosts(options = {}) {
   }
 
   const runFetch = async () => {
-    const adminMode = isAdmin();
+    const adminMode = hasVerifiedAdminSession();
     let githubOwner = 'cym10003-cyber';
     let githubRepo = 'landing-page-assets';
     let dataFilePath = 'data/posts.json';
@@ -1280,6 +1405,43 @@ function recordSearchQuery(query, source = '홈페이지 검색') {
     } catch(e){}
 }
 
+const _inquiryClickDebounce = {};
+function trackInquiryClick(channel = 'call', postId = 'general', title = '', propNumber = '') {
+    try {
+        if (typeof isAdminOrInternalAnalyticsContext === 'function' && isAdminOrInternalAnalyticsContext()) return;
+        const normCh = (channel === 'kakao' || channel === 'callback') ? channel : 'call';
+        const pid = String(postId || 'general').trim();
+        const key = `${normCh}:${pid}`;
+        const now = Date.now();
+        if (_inquiryClickDebounce[key] && (now - _inquiryClickDebounce[key]) < 3000) return;
+        _inquiryClickDebounce[key] = now;
+
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+        const payload = JSON.stringify({
+            type: 'inquiry_click',
+            channel: normCh,
+            postId: pid,
+            propNumber: String(propNumber || '').trim(),
+            title: String(title || '').trim().slice(0, 120),
+            device: isMobile ? 'mobile' : 'desktop'
+        });
+
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+            try {
+                const blob = new Blob([payload], { type: 'application/json' });
+                if (navigator.sendBeacon('/api/analytics', blob)) return;
+            } catch (_) {}
+        }
+        fetch('/api/analytics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+        }).catch(() => {});
+    } catch (e) {}
+}
+window.trackInquiryClick = trackInquiryClick;
+
 function recordPostView(postId, postTitle) {
     if (!postId) return;
     if (isAdminOrInternalAnalyticsContext()) return;
@@ -1738,10 +1900,14 @@ function getAnalyticsSummary(remoteData = null) {
             postViewsMap: postViews,
             likes: (remoteData && remoteData.likes) ? remoteData.likes : {},
             totalLikes: (remoteData && remoteData.totalLikes) ? remoteData.totalLikes : 0,
-            recentLikes: (remoteData && remoteData.recentLikes) ? remoteData.recentLikes : []
+            recentLikes: (remoteData && remoteData.recentLikes) ? remoteData.recentLikes : [],
+            inquiries: (remoteData && remoteData.inquiries) ? remoteData.inquiries : { call: 0, kakao: 0, callback: 0, total: 0 },
+            todayInquiries: (todayEntry && todayEntry.inquiries) ? todayEntry.inquiries : { call: 0, kakao: 0, callback: 0, total: 0 },
+            postInquiries: (remoteData && remoteData.postInquiries) ? remoteData.postInquiries : {},
+            recentInquiries: (remoteData && remoteData.recentInquiries) ? remoteData.recentInquiries : []
         };
     } catch(e) {
-        return { searchLogs: [], topQueries: [], topViews: [], todayTopViews: [], yesterdayTopViews: [], days3TopViews: [], days7TopViews: [], todayDate: '', yesterdayDate: '', day3Date: '', recent7Days: [], topReferrers: [], topReferrersToday: [], topReferrersYesterday: [], topReferrers3Days: [], topReferrers7Days: [], dailyHistory: {}, totalSearches: 0, mobileCount: 0, desktopCount: 0, totalPageviews: 0, todayPageviews: 0, postViewsMap: {} };
+        return { searchLogs: [], topQueries: [], topViews: [], todayTopViews: [], yesterdayTopViews: [], days3TopViews: [], days7TopViews: [], todayDate: '', yesterdayDate: '', day3Date: '', recent7Days: [], topReferrers: [], topReferrersToday: [], topReferrersYesterday: [], topReferrers3Days: [], topReferrers7Days: [], dailyHistory: {}, totalSearches: 0, mobileCount: 0, desktopCount: 0, totalPageviews: 0, todayPageviews: 0, postViewsMap: {}, inquiries: { call: 0, kakao: 0, callback: 0, total: 0 }, todayInquiries: { call: 0, kakao: 0, callback: 0, total: 0 }, postInquiries: {}, recentInquiries: [] };
     }
 }
 
@@ -1750,7 +1916,7 @@ function clearAnalyticsLogs() {
     localStorage.removeItem('analytics_post_views');
     localStorage.removeItem('analytics_page_views');
     localStorage.removeItem('analytics_daily_history');
-    fetch('/api/analytics', { method: 'DELETE' }).catch(() => {});
+    fetch('/api/analytics', { method: 'DELETE', headers: { ...getAdminAuthHeaders() } }).catch(() => {});
 }
 
 // Multi-Device Analytics Sync Helpers
@@ -3776,7 +3942,7 @@ async function saveBriefingData(dataObj) {
     try {
         const res = await fetch('/api/briefing', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
             body: JSON.stringify({
                 action: 'save_all',
                 memos: dataObj.memos,

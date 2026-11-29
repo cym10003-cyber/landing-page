@@ -678,13 +678,64 @@ function findPostByIdOrNumber(posts, id) {
   return null;
 }
 
+function compactPostForList(p) {
+  const c = String(p.content || '');
+  const firstImgM = c.match(/!\[[^\]]*\]\(([^)]+)\)/) || c.match(/<img[^>]+src=['"]([^'"]+)['"]/i);
+  const firstImg = firstImgM ? `![](${toCdnImgUrl(firstImgM[1])})` : '';
+  let text = c
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<video[\s\S]*?<\/video>/gi, '')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+    .replace(/<img[^>]*>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+  if (text.length > 850) text = text.slice(0, 850);
+  const compactContent = firstImg ? `${firstImg}\n${text}` : text;
+  return {
+    id: p.id,
+    title: p.title,
+    category: p.category,
+    date: p.date,
+    address: p.address,
+    coordinates: p.coordinates,
+    isPrivate: false,
+    updatedAt: p.updatedAt,
+    content: compactContent,
+    _lite: true
+  };
+}
+
 export default async function handler(req, res) {
+  let mode = req.query?.mode;
   let id = req.query?.id;
-  if (!id && req.url) {
+  if ((!id || !mode) && req.url) {
     try {
       const parsedUrl = new URL(req.url, BASE_URL);
-      id = parsedUrl.searchParams.get('id');
+      if (!mode) mode = parsedUrl.searchParams.get('mode');
+      if (!id) id = parsedUrl.searchParams.get('id');
     } catch (e) {}
+  }
+
+  const postsPath = path.join(process.cwd(), 'data', 'posts.json');
+
+  // Lightweight Edge-cached public listing index (~75% smaller than full 2.54MB posts.json) for fast mobile loading
+  if (mode === 'list') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    try {
+      const { data: posts } = await fetchPostsFast(postsPath);
+      const list = Array.isArray(posts)
+        ? posts.filter(p => p && p.isPrivate !== true).map(compactPostForList)
+        : [];
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).json(list);
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to build listing index' });
+    }
   }
 
   // Redirect bare /news-detail (no id) cleanly to property list to prevent Soft 404 in Google Search Console
@@ -695,7 +746,6 @@ export default async function handler(req, res) {
   }
 
   const htmlPath = path.join(process.cwd(), 'templates', 'news-detail-template.html');
-  const postsPath = path.join(process.cwd(), 'data', 'posts.json');
 
   let html = '';
   try {

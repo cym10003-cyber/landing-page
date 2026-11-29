@@ -450,7 +450,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 
 <!-- Load Database and Page Logic -->
-<script src="db.js?v=20261129_v268"></script>
+<script src="db.js?v=20261129_v269"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Setup Mobile Menu Drawer
@@ -1500,7 +1500,7 @@ ${conditionBlock}
 
     // 6. Data Loading: Instant Cache Render (0ms) + Background Fresh Sync
     try {
-        const cached = localStorage.getItem('posts_cache');
+        const cached = localStorage.getItem('posts_lite_cache') || localStorage.getItem('posts_cache');
         if (cached) {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1525,7 +1525,7 @@ ${conditionBlock}
     }
 
     try {
-        const rawPosts = await getPosts();
+        const rawPosts = await getPosts({ lite: true });
         allProperties = processPostsToProperties(rawPosts);
         renderFilterChips();
         applyFilters();

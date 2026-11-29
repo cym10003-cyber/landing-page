@@ -1,3 +1,19 @@
+import crypto from 'crypto';
+
+function isAuthorizedAdmin(req, bodyData = null) {
+  const expectedPw = (process.env.ADMIN_PASSWORD || 'choi!!@@').trim();
+  const provided = String(
+    (req.headers && (req.headers['x-admin-password'] || req.headers['X-Admin-Password'])) ||
+    (bodyData && bodyData.password) ||
+    (req.query && req.query.password) ||
+    ''
+  ).trim();
+  if (!provided || !expectedPw) return false;
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expectedPw).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 const ALLOWED_IMG_HOSTS = new Set([
   'www.choi114.com',
   'choi114.com',
@@ -16,7 +32,7 @@ const ALLOWED_IMG_HOSTS = new Set([
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Cache-Control, Pragma');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Cache-Control, Pragma, X-Admin-Password');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
 
   if (req.method === 'OPTIONS') {
@@ -174,10 +190,16 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    const body = req.body || {};
+    let body = req.body || {};
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch (_) { body = {}; }
+    }
     const action = body.action || 'save_all';
 
     if (action === 'save_all') {
+      if (!isAuthorizedAdmin(req, body)) {
+        return res.status(401).json({ ok: false, error: '관리자 인증이 필요합니다.' });
+      }
       const { dataObj: current } = await fetchCurrentData();
       const updated = {
         updatedAt: Date.now(),
