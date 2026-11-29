@@ -510,7 +510,7 @@ function getPropertyDisplayNumber(p) {
     </a>
   </div>
 </div>
-<script src="db.js?v=20261129_v268"></script>
+<script src="db.js?v=20261129_v269"></script>
 <script>
 let allPosts = [];
 let selectedCategory = 'ALL';
@@ -1184,9 +1184,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (metaDesc) metaDesc.setAttribute('content', regDesc);
     }
 
-    // 0ms Instant Cache Render
+    // 0ms Instant Cache Render (prefer compact lite cache, fallback to full cache)
     try {
-        const cached = localStorage.getItem('posts_cache');
+        const cached = localStorage.getItem('posts_lite_cache') || localStorage.getItem('posts_cache');
         if (cached) {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1197,9 +1197,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     } catch (e) {}
 
-    // Background Fresh Sync
+    // Background Fresh Sync (Edge-cached lightweight index for fast mobile loading)
     try {
-        const rawPosts = await getPosts();
+        const rawPosts = await getPosts({ lite: true });
         if (rawPosts && Array.isArray(rawPosts) && rawPosts.length > 0) {
             allPosts = rawPosts.filter(p => !p.isPrivate);
             if (selectedCategory === '매물리스트') renderSmartFilterChips();
@@ -1218,7 +1218,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Browser Back/Forward navigation auto-refresh handler
     window.addEventListener('pageshow', async (event) => {
         try {
-            const rawPosts = await getPosts();
+            const rawPosts = await getPosts({ lite: true });
             if (rawPosts && Array.isArray(rawPosts) && rawPosts.length > 0) {
                 allPosts = rawPosts.filter(p => !p.isPrivate);
                 if (selectedCategory === '매물리스트') renderSmartFilterChips();

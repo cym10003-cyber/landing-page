@@ -450,6 +450,64 @@
                 </div>
             </div>
 
+            <!-- Inquiry Click Conversion Report Card (추천 #1: 전화·카톡·콜백 효자 매물 분석) -->
+            <div id="inquiry-conversion-card" class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                            <span class="material-symbols-outlined text-emerald-600">phone_in_talk</span>
+                            전화·카톡·콜백 문의 전환 리포트 (효자 매물 TOP)
+                        </h3>
+                        <p class="text-xs text-muted mt-0.5">손님이 매물 상세 페이지에서 실제로 전화걸기·카톡상담·10초 콜백을 누른 횟수와 조회수 대비 문의 전환율입니다.</p>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
+                        <div class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white">
+                            <div class="text-[10px] opacity-80 font-bold">총 문의</div>
+                            <div id="stat-inq-total" class="text-sm font-black">0건</div>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#003891] border border-blue-200">
+                            <div class="text-[10px] font-bold">📞 전화</div>
+                            <div id="stat-inq-call" class="text-sm font-black">0건</div>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                            <div class="text-[10px] font-bold">💬 카톡</div>
+                            <div id="stat-inq-kakao" class="text-sm font-black">0건</div>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <div class="text-[10px] font-bold">📲 콜백</div>
+                            <div id="stat-inq-callback" class="text-sm font-black">0건</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto border border-hairline rounded-xl">
+                    <table class="w-full text-left text-xs text-ink border-collapse">
+                        <thead class="bg-surface-container text-muted border-b border-hairline font-bold uppercase sticky top-0 z-10">
+                            <tr>
+                                <th class="px-3 py-2.5 w-14 text-center">순위</th>
+                                <th class="px-3 py-2.5 w-24 text-center">매물번호</th>
+                                <th class="px-3 py-2.5">매물 제목</th>
+                                <th class="px-2 py-2.5 w-20 text-center">조회수</th>
+                                <th class="px-2 py-2.5 w-16 text-center text-[#003891]">📞전화</th>
+                                <th class="px-2 py-2.5 w-16 text-center text-amber-700">💬카톡</th>
+                                <th class="px-2 py-2.5 w-16 text-center text-emerald-700">📲콜백</th>
+                                <th class="px-2 py-2.5 w-20 text-center font-black">총 문의</th>
+                                <th class="px-2 py-2.5 w-20 text-center">전환율</th>
+                                <th class="px-2 py-2.5 w-16 text-center">보기</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inquiry-conversion-tbody" class="divide-y divide-hairline">
+                            <tr><td colspan="10" class="text-center py-6 text-muted">수집된 전화·카톡·콜백 문의 클릭 기록이 아직 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold text-muted mb-1.5">최근 실시간 전화·카톡·콜백 클릭 이력 (최신 15건)</div>
+                    <div id="recent-inquiries-list" class="flex flex-wrap gap-1.5 text-[11px] text-muted">
+                        <span>아직 기록이 없습니다.</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Real-time Likes Activity Log Table -->
             <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
                 <div class="flex justify-between items-center mb-md">
@@ -510,7 +568,7 @@
                         <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-primary">mark_email_unread</span> 손님 매물 의뢰 접수함 목록
                         </h3>
-                        <p class="text-xs text-muted mt-1">홈페이지를 통해 손님이 직접 접수한 매물 구함/내놓음·브리핑픽 문의 내역입니다. 상담 상태(신규/상담중/완료)를 관리할 수 있습니다.</p>
+                        <p class="text-xs text-muted mt-1">홈페이지에서 접수된 10초 콜백·브리핑픽·매물 구함/내놓음 내역입니다. 상담 상태(신규/상담중/완료)와 메모는 PC·스마트폰에 실시간 동기화됩니다.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="renderClientLeadsTab()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs px-3 py-1.5 rounded font-bold transition-all flex items-center gap-xs cursor-pointer">
@@ -525,6 +583,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700">
                     <div id="leads-type-chips" class="flex flex-wrap items-center gap-1.5">
                         <button type="button" data-lead-type="all" onclick="setLeadsTypeFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer">전체</button>
+                        <button type="button" data-lead-type="callback" onclick="setLeadsTypeFilter('callback')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 cursor-pointer">📲 콜백요청</button>
                         <button type="button" data-lead-type="briefing" onclick="setLeadsTypeFilter('briefing')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 cursor-pointer">🎯 브리핑픽</button>
                         <button type="button" data-lead-type="buyer" onclick="setLeadsTypeFilter('buyer')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 cursor-pointer">🔍 매물구함</button>
                         <button type="button" data-lead-type="seller" onclick="setLeadsTypeFilter('seller')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-purple-700 border border-purple-200 hover:bg-purple-50 cursor-pointer">🏢 매물내놓기</button>
@@ -1629,14 +1688,12 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261129_v268"></script>
+<script src="db.js?v=20261129_v269"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
-    const config = await loadConfig();
-
-    if (isAdmin()) {
-        try { localStorage.setItem('isAdmin', 'true'); } catch (e) {}
+    if (hasVerifiedAdminSession()) {
+        await loadConfig();
         document.getElementById('dashboard-view').classList.remove('hidden');
         loadDashboardList();
         renderClientLeadsTab();
@@ -1645,7 +1702,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Browser Back/Forward navigation auto-refresh handler
         window.addEventListener('pageshow', (event) => {
-            if (isAdmin()) {
+            if (hasVerifiedAdminSession()) {
                 loadDashboardList();
             }
         });
@@ -1779,27 +1836,42 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         
         document.getElementById('logout-btn').onclick = () => {
-            sessionStorage.removeItem('isAdmin');
-            try { localStorage.removeItem('isAdmin'); } catch (e) {}
+            logoutAdmin();
             window.location.reload();
         };
     } else {
         document.getElementById('login-view').classList.remove('hidden');
         
-        document.getElementById('login-form').onsubmit = (e) => {
+        document.getElementById('login-form').onsubmit = async (e) => {
             e.preventDefault();
             const passwordInput = (document.getElementById('password').value || '').trim();
             const errorDiv = document.getElementById('login-error');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
             errorDiv.classList.add('hidden');
+            const prevBtnText = submitBtn ? submitBtn.innerHTML : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '인증 확인 중...';
+            }
 
-            const validPasswords = [config.admin_password, 'choi!!@@', 'admin1234'].filter(Boolean);
-            if (validPasswords.includes(passwordInput)) {
-                sessionStorage.setItem('isAdmin', 'true');
-                try { localStorage.setItem('isAdmin', 'true'); } catch (e) {}
-                window.location.reload();
-            } else {
-                errorDiv.innerText = "비밀번호가 올바르지 않습니다.";
-                errorDiv.classList.remove('hidden');
+            try {
+                const auth = await authenticateAdmin(passwordInput);
+                if (auth && auth.ok) {
+                    const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+                    if (nextParam && /^(\/[a-zA-Z0-9_.\-/?=&%]+|[a-zA-Z0-9_-]+\.html(\?[a-zA-Z0-9_.\-=&%]+)?)$/.test(nextParam) && !nextParam.startsWith('//')) {
+                        window.location.href = nextParam;
+                    } else {
+                        window.location.reload();
+                    }
+                } else {
+                    errorDiv.innerText = (auth && auth.error) || '비밀번호가 올바르지 않습니다.';
+                    errorDiv.classList.remove('hidden');
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = prevBtnText;
+                }
             }
         };
     }
@@ -2011,6 +2083,9 @@ async function renderAnalyticsView() {
     // 4-2. Recent Likes Activity Log Table
     renderRecentLikesTable(summary);
 
+    // 4-3. Phone / Kakao / Callback Inquiry Conversion Report
+    renderInquiryConversionReport(summary);
+
     // 5. Recent Activity Log Table (up to 50 logs with source badge)
     const lTbody = document.getElementById('logs-tbody');
     if (lTbody) {
@@ -2040,6 +2115,76 @@ async function renderAnalyticsView() {
     // Sync real server-side views & likes into Tab 1 (Posts Management) automatically
     if (typeof renderDashboardPostsFromCache === 'function') {
         renderDashboardPostsFromCache();
+    }
+}
+
+function renderInquiryConversionReport(summary) {
+    const inq = (summary && summary.inquiries) || { call: 0, kakao: 0, callback: 0, total: 0 };
+    const todayInq = (summary && summary.todayInquiries) || { call: 0, kakao: 0, callback: 0, total: 0 };
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('stat-inq-total', `${inq.total || 0}건${todayInq.total ? ` (오늘 +${todayInq.total})` : ''}`);
+    setText('stat-inq-call', `${inq.call || 0}건`);
+    setText('stat-inq-kakao', `${inq.kakao || 0}건`);
+    setText('stat-inq-callback', `${inq.callback || 0}건`);
+
+    const tbody = document.getElementById('inquiry-conversion-tbody');
+    if (tbody) {
+        const postInqMap = (summary && summary.postInquiries) || {};
+        const viewsMap = (summary && summary.postViewsMap) || {};
+        const postsById = new Map((_top50CachedPosts || []).map(p => [String(p.id), p]));
+
+        const rows = Object.entries(postInqMap)
+            .map(([pid, stats]) => {
+                const post = postsById.get(String(pid));
+                const dispNo = (stats && stats.propNumber) || (post && typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(pid).slice(-4));
+                const title = (post && post.title) || (stats && stats.title) || '매물 상세';
+                const views = (viewsMap[String(pid)] && viewsMap[String(pid)].count) || (dispNo && viewsMap[String(dispNo)] && viewsMap[String(dispNo)].count) || 0;
+                const callCnt = Number((stats && stats.call) || 0);
+                const kakaoCnt = Number((stats && stats.kakao) || 0);
+                const cbCnt = Number((stats && stats.callback) || 0);
+                const total = Number((stats && stats.total) || (callCnt + kakaoCnt + cbCnt));
+                const rate = views > 0 ? ((total / views) * 100).toFixed(1) + '%' : '-';
+                return { pid, dispNo, title, views, callCnt, kakaoCnt, cbCnt, total, rate };
+            })
+            .filter(r => r.total > 0)
+            .sort((a, b) => b.total - a.total || b.views - a.views)
+            .slice(0, 30);
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-muted">수집된 매물별 전화·카톡·콜백 문의 클릭 기록이 아직 없습니다. 손님이 버튼을 누르면 자동 집계됩니다.</td></tr>';
+        } else {
+            tbody.innerHTML = rows.map((r, i) => `
+                <tr class="hover:bg-surface-container-low transition-colors">
+                    <td class="px-3 py-2.5 text-center font-black">${i + 1}</td>
+                    <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escAdminHtml(r.dispNo)}</span></td>
+                    <td class="px-3 py-2.5 font-bold text-ink truncate max-w-[260px]" title="${escAdminHtml(r.title)}">${escAdminHtml(r.title)}</td>
+                    <td class="px-2 py-2.5 text-center font-semibold text-muted">${r.views}회</td>
+                    <td class="px-2 py-2.5 text-center font-black text-[#003891]">${r.callCnt}</td>
+                    <td class="px-2 py-2.5 text-center font-black text-amber-700">${r.kakaoCnt}</td>
+                    <td class="px-2 py-2.5 text-center font-black text-emerald-700">${r.cbCnt}</td>
+                    <td class="px-2 py-2.5 text-center font-black text-ink">${r.total}건</td>
+                    <td class="px-2 py-2.5 text-center font-extrabold text-emerald-700">${r.rate}</td>
+                    <td class="px-2 py-2.5 text-center"><a href="/news-detail?id=${encodeURIComponent(r.pid)}" target="_blank" class="text-primary font-bold hover:underline">보기 ↗</a></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    const recentEl = document.getElementById('recent-inquiries-list');
+    if (recentEl) {
+        const recent = Array.isArray(summary && summary.recentInquiries) ? summary.recentInquiries.slice(0, 15) : [];
+        if (recent.length === 0) {
+            recentEl.innerHTML = '<span>아직 기록이 없습니다.</span>';
+        } else {
+            recentEl.innerHTML = recent.map(ev => {
+                const chLabel = ev.channel === 'kakao' ? '💬 카톡' : (ev.channel === 'callback' ? '📲 콜백' : '📞 전화');
+                const chCls = ev.channel === 'kakao'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : (ev.channel === 'callback' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-[#003891] border-blue-200');
+                const pTag = ev.propNumber ? `#${escAdminHtml(ev.propNumber)} ` : '';
+                return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${chCls} font-bold">${chLabel} ${pTag}<span class="truncate max-w-[140px]">${escAdminHtml(ev.title || '')}</span> <span class="opacity-60 text-[10px]">${escAdminHtml((ev.date || '').slice(-8))}</span></span>`;
+            }).join('');
+        }
     }
 }
 
@@ -2713,20 +2858,74 @@ window.handleDelete = handleDelete;
             try { return JSON.parse(localStorage.getItem(LEAD_STATUS_KEY) || '{}') || {}; } catch (_) { return {}; }
         }
         function getLeadStatus(id) {
+            const lead = (_adminLeadsCache || []).find(l => String(l.id) === String(id));
+            if (lead && (lead.status === 'new' || lead.status === 'progress' || lead.status === 'done')) {
+                return lead.status;
+            }
             return getLeadStatusMap()[String(id)] || 'new';
         }
-        function cycleLeadStatus(id) {
+        async function cycleLeadStatus(id) {
             const order = ['new', 'progress', 'done'];
+            const prev = getLeadStatus(id);
+            const next = order[(order.indexOf(prev) + 1) % order.length];
+            const labels = { new: '🆕 미처리(신규)', progress: '📞 상담중', done: '✅ 상담완료' };
+
+            // Optimistic UI update + local backup
+            const lead = (_adminLeadsCache || []).find(l => String(l.id) === String(id));
+            if (lead) lead.status = next;
             const map = getLeadStatusMap();
-            const cur = map[String(id)] || 'new';
-            const next = order[(order.indexOf(cur) + 1) % order.length];
             map[String(id)] = next;
             try { localStorage.setItem(LEAD_STATUS_KEY, JSON.stringify(map)); } catch (_) {}
+            try { localStorage.setItem('analytics_client_leads', JSON.stringify(_adminLeadsCache)); } catch (_) {}
             renderFilteredLeads();
-            const labels = { new: '🆕 미처리(신규)', progress: '📞 상담중', done: '✅ 상담완료' };
-            if (typeof showToast === 'function') showToast(`상담 상태가 [${labels[next]}](으)로 변경되었습니다.`);
+
+            // Persist to server data/leads.json so PC & mobile stay synced
+            try {
+                const res = await fetch('/api/submit-lead', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+                    body: JSON.stringify({ id, status: next })
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error || `HTTP ${res.status}`);
+                }
+                if (typeof showToast === 'function') showToast(`☁️ 상담 상태가 [${labels[next]}](으)로 서버에 동기화되었습니다.`);
+            } catch (err) {
+                console.warn('Lead status server sync warning:', err);
+                if (typeof showToast === 'function') showToast(`상담 상태 변경: ${labels[next]} (서버 동기화 지연: ${err.message})`);
+            }
         }
         window.cycleLeadStatus = cycleLeadStatus;
+
+        async function saveLeadAdminMemo(id) {
+            const input = document.getElementById('lead-admin-memo-input');
+            const btn = document.getElementById('lead-admin-memo-save-btn');
+            if (!input) return;
+            const memoVal = input.value.trim();
+            if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
+            try {
+                const res = await fetch('/api/submit-lead', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+                    body: JSON.stringify({ id, adminMemo: memoVal })
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error || `HTTP ${res.status}`);
+                }
+                const lead = (_adminLeadsCache || []).find(l => String(l.id) === String(id));
+                if (lead) lead.adminMemo = memoVal;
+                try { localStorage.setItem('analytics_client_leads', JSON.stringify(_adminLeadsCache)); } catch (_) {}
+                renderFilteredLeads();
+                if (typeof showToast === 'function') showToast('☁️ 상담 진행 메모가 서버에 저장되었습니다! (PC·모바일 동기화)');
+            } catch (err) {
+                alert('메모 저장 실패: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '메모 서버 저장'; }
+            }
+        }
+        window.saveLeadAdminMemo = saveLeadAdminMemo;
 
         function setLeadsTypeFilter(typeKey) {
             _leadsTypeFilter = typeKey;
@@ -2743,9 +2942,9 @@ window.handleDelete = handleDelete;
         function getLeadStatusBadgeHtml(id) {
             const st = getLeadStatus(id);
             const sid = escAdminHtml(String(id));
-            if (st === 'done') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">✅ 완료</button>`;
-            if (st === 'progress') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">📞 상담중</button>`;
-            return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경">🆕 신규</button>`;
+            if (st === 'done') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">✅ 완료</button>`;
+            if (st === 'progress') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">📞 상담중</button>`;
+            return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">🆕 신규</button>`;
         }
 
         function renderFilteredLeads() {
@@ -2754,12 +2953,13 @@ window.handleDelete = handleDelete;
             const q = (document.getElementById('leads-search-input')?.value || '').trim().toLowerCase();
 
             const filtered = mergedLeads.filter(l => {
-                const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
-                const normType = isBriefing ? 'briefing' : (l.type === 'seller' ? 'seller' : 'buyer');
+                const isCallback = l.type === 'callback' || (l.category && l.category.includes('콜백'));
+                const isBriefing = !isCallback && (l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑')));
+                const normType = isCallback ? 'callback' : (isBriefing ? 'briefing' : (l.type === 'seller' ? 'seller' : 'buyer'));
                 if (_leadsTypeFilter !== 'all' && normType !== _leadsTypeFilter) return false;
                 if (statusFilter !== 'all' && getLeadStatus(l.id) !== statusFilter) return false;
                 if (q) {
-                    const hay = `${l.name || ''} ${l.phone || ''} ${l.category || ''} ${l.location || ''} ${l.budget || ''} ${l.notes || l.memo || ''}`.toLowerCase();
+                    const hay = `${l.name || ''} ${l.phone || ''} ${l.category || ''} ${l.location || ''} ${l.budget || ''} ${l.notes || l.memo || ''} ${l.adminMemo || ''}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -2778,11 +2978,14 @@ window.handleDelete = handleDelete;
                 } else {
                     mobileContainer.innerHTML = filtered.map(l => {
                         const sid = escAdminHtml(String(l.id));
-                        const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
-                        const typeBadgeClass = isBriefing
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                            : (l.type === 'seller' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300');
-                        const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
+                        const isCallback = l.type === 'callback' || (l.category && l.category.includes('콜백'));
+                        const isBriefing = !isCallback && (l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑')));
+                        const typeBadgeClass = isCallback
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : (isBriefing
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                : (l.type === 'seller' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'));
+                        const typeLabel = isCallback ? '📲 콜백요청' : (isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함'));
                         const memoText = l.notes || l.memo || '';
                         const safePhone = escAdminHtml(l.phone || '');
 
@@ -2807,28 +3010,35 @@ window.handleDelete = handleDelete;
 
                             <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60">
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '의뢰 구분:' : '매물종류/업종:'}</span>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isCallback ? '관심 매물번호:' : (isBriefing ? '의뢰 구분:' : '매물종류/업종:')}</span>
                                     <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '선택 매물:' : '위치/층수/평수:'}</span>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${(isBriefing || isCallback) ? '선택 매물:' : '위치/층수/평수:'}</span>
                                     <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}</span>
+                                    ${l.postId ? `<a href="/news-detail?id=${encodeURIComponent(String(l.postId))}" target="_blank" class="ml-1 text-primary underline font-bold">매물보기 ↗</a>` : ''}
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isBriefing ? '요청 구분:' : '예산/임대료:'}</span>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isCallback ? '희망 시간/방식:' : (isBriefing ? '요청 구분:' : '예산/임대료:')}</span>
                                     <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} ml-1">${escAdminHtml(l.budget || '-')}</span>
                                 </div>
                                 ${memoText ? `
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• 상담 메모:</span>
+                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• 고객 메모:</span>
                                     <span class="font-bold text-slate-700 dark:text-slate-300 ml-1 line-clamp-1">${escAdminHtml(memoText)}</span>
+                                </div>
+                                ` : ''}
+                                ${l.adminMemo ? `
+                                <div>
+                                    <span class="text-blue-700 dark:text-blue-400 font-bold">• 소장 메모:</span>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1 line-clamp-1">${escAdminHtml(l.adminMemo)}</span>
                                 </div>
                                 ` : ''}
                             </div>
 
                             <div class="flex justify-between items-center pt-1">
                                 <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
-                                    <span class="material-symbols-outlined text-[15px]">search</span> 상세보기
+                                    <span class="material-symbols-outlined text-[15px]">search</span> 상세·메모
                                 </button>
                                 <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg font-bold transition cursor-pointer">
                                     <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
@@ -2847,12 +3057,15 @@ window.handleDelete = handleDelete;
                 } else {
                     tbody.innerHTML = filtered.map(l => {
                         const sid = escAdminHtml(String(l.id));
-                        const isBriefing = l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑'));
-                        const typeColorClass = isBriefing
-                            ? 'text-amber-700 dark:text-amber-400 font-extrabold'
-                            : (l.type === 'seller' ? 'text-purple-600' : 'text-blue-600');
-                        const typeLabel = isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함');
-                        const memoText = l.notes || l.memo || '-';
+                        const isCallback = l.type === 'callback' || (l.category && l.category.includes('콜백'));
+                        const isBriefing = !isCallback && (l.type === 'briefing' || (l.category && l.category.includes('브리핑')) || (l.name && l.name.includes('브리핑')));
+                        const typeColorClass = isCallback
+                            ? 'text-emerald-700 dark:text-emerald-400 font-extrabold'
+                            : (isBriefing
+                                ? 'text-amber-700 dark:text-amber-400 font-extrabold'
+                                : (l.type === 'seller' ? 'text-purple-600' : 'text-blue-600'));
+                        const typeLabel = isCallback ? '📲 콜백요청' : (isBriefing ? '🎯 브리핑픽' : (l.type === 'seller' ? '🏢 매물내놓기' : '🔍 매물구함'));
+                        const memoText = l.adminMemo ? `[소장] ${l.adminMemo}` : (l.notes || l.memo || '-');
                         const safePhone = escAdminHtml(l.phone || '');
 
                         return `
@@ -2868,13 +3081,14 @@ window.handleDelete = handleDelete;
                             <td class="px-1.5 py-3 font-medium whitespace-nowrap w-20 truncate" title="${escAdminHtml(l.category || '')}">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑픽' : '-'))}</td>
                             <td class="px-2 py-3 leading-tight break-words w-auto">
                                 ${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded font-semibold inline-block">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}
+                                ${l.postId ? `<a href="/news-detail?id=${encodeURIComponent(String(l.postId))}" target="_blank" class="ml-1 text-[11px] text-primary underline font-bold">매물 ↗</a>` : ''}
                             </td>
                             <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
                             <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
                             <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
                             <td class="px-1 py-3 text-center whitespace-nowrap w-36">
                                 <div class="flex items-center justify-center gap-1 flex-nowrap">
-                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기">
+                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기 및 상담메모">
                                         <span class="material-symbols-outlined text-[13px]">search</span> 상세
                                     </button>
                                     <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
@@ -2897,12 +3111,11 @@ window.handleDelete = handleDelete;
             try {
                 let remoteLeads = [];
                 try {
-                    const res = await fetch('/api/submit-lead?t=' + Date.now());
+                    const res = await fetch('/api/submit-lead?t=' + Date.now(), {
+                        headers: { ...getAdminAuthHeaders() }
+                    });
                     if (res.ok) {
                         remoteLeads = await res.json();
-                    } else {
-                        const fallbackRes = await fetch('data/leads.json?t=' + Date.now());
-                        if (fallbackRes.ok) remoteLeads = await fallbackRes.json();
                     }
                 } catch(e) {}
 
@@ -2914,8 +3127,10 @@ window.handleDelete = handleDelete;
                 (localLeads || []).forEach(l => { 
                     if (l && l.id && !deletedIds.has(String(l.id))) {
                         const existing = leadsMap.get(String(l.id));
-                        if (!existing || (!existing.notes && l.notes)) {
+                        if (!existing) {
                             leadsMap.set(String(l.id), l);
+                        } else if (!existing.notes && l.notes) {
+                            leadsMap.set(String(l.id), { ...l, status: existing.status || l.status, adminMemo: existing.adminMemo || l.adminMemo });
                         }
                     }
                 });
@@ -2943,16 +3158,20 @@ window.handleDelete = handleDelete;
             if (deleteBtn) deleteBtn.onclick = () => { closeLeadDetailModal(); deleteSingleLead(lead.id); };
 
             if (body) {
-                const isBriefing = lead.type === 'briefing' || (lead.category && lead.category.includes('브리핑')) || (lead.name && lead.name.includes('브리핑'));
+                const isCallback = lead.type === 'callback' || (lead.category && lead.category.includes('콜백'));
+                const isBriefing = !isCallback && (lead.type === 'briefing' || (lead.category && lead.category.includes('브리핑')) || (lead.name && lead.name.includes('브리핑')));
                 const isSeller = lead.type === 'seller';
-                const typeBadge = isBriefing
-                    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">🎯 VIP 브리핑 1순위 픽 / 조건협의 접수</span>'
-                    : (isSeller 
-                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">🏢 건물주/임차인 매물내놓기</span>'
-                        : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">🔍 손님 매물구함</span>');
+                const typeBadge = isCallback
+                    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">📲 매물 상세 10초 콜백 요청</span>'
+                    : (isBriefing
+                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">🎯 VIP 브리핑 1순위 픽 / 조건협의 접수</span>'
+                        : (isSeller 
+                            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">🏢 건물주/임차인 매물내놓기</span>'
+                            : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">🔍 손님 매물구함</span>'));
 
                 const memoContent = lead.notes || lead.memo || '상담 요청 메모가 없습니다.';
                 const safePhone = escAdminHtml(lead.phone || '');
+                const sid = escAdminHtml(String(lead.id));
 
                 body.innerHTML = `
                     <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700 gap-2 flex-wrap">
@@ -2970,23 +3189,32 @@ window.handleDelete = handleDelete;
                             <a href="tel:${safePhone}" class="text-sm font-extrabold text-blue-600 dark:text-blue-400 hover:underline">${safePhone || '-'}</a>
                         </div>
                         <div>
-                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '의뢰 구분' : (isSeller ? '매물 종류' : '희망 업종 / 매물종류')}</span>
+                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isCallback ? '관심 매물번호' : (isBriefing ? '의뢰 구분' : (isSeller ? '매물 종류' : '희망 업종 / 매물종류'))}</span>
                             <span class="font-extrabold text-slate-800 dark:text-slate-200">${escAdminHtml(lead.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
                         </div>
                         <div>
-                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '선택 매물 / 위치' : '위치 / 층수 / 평수'}</span>
+                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${(isBriefing || isCallback) ? '선택 매물 / 위치' : '위치 / 층수 / 평수'}</span>
                             <span class="font-extrabold text-slate-800 dark:text-slate-200">${escAdminHtml(lead.location || '-')} ${lead.floor && lead.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded text-xs">${escAdminHtml(lead.floor)}</span>` : ''} ${lead.pyeong && lead.pyeong !== '-' ? '(' + escAdminHtml(lead.pyeong) + ')' : ''}</span>
+                            ${lead.postId ? `<div class="mt-1"><a href="/news-detail?id=${encodeURIComponent(String(lead.postId))}" target="_blank" class="text-xs font-extrabold text-primary underline">해당 매물 상세페이지 열기 ↗</a></div>` : ''}
                         </div>
                         <div class="col-span-2 border-t border-slate-200/50 dark:border-slate-700/50 pt-2">
-                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isBriefing ? '고객 요청 구분' : (isSeller ? '임대.매매조건 / 권리금 등' : '희망 예산 / 임대조건')}</span>
+                            <span class="text-xs text-slate-500 font-bold block mb-0.5">• ${isCallback ? '희망 연락 시간/방식' : (isBriefing ? '고객 요청 구분' : (isSeller ? '임대.매매조건 / 권리금 등' : '희망 예산 / 임대조건'))}</span>
                             <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} text-base">${escAdminHtml(lead.budget || '-')}</span>
                         </div>
                     </div>
 
                     <div class="space-y-1">
-                        <span class="text-xs text-slate-500 font-bold block">• 상담 요청 메모 (전체 내용)</span>
-                        <div class="bg-amber-50/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 p-3.5 rounded-xl border border-amber-200/60 dark:border-slate-700 whitespace-pre-wrap leading-relaxed text-xs sm:text-sm font-medium max-h-60 overflow-y-auto">
+                        <span class="text-xs text-slate-500 font-bold block">• 고객 상담 요청 메모</span>
+                        <div class="bg-amber-50/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 p-3.5 rounded-xl border border-amber-200/60 dark:border-slate-700 whitespace-pre-wrap leading-relaxed text-xs sm:text-sm font-medium max-h-48 overflow-y-auto">
                             ${escAdminHtml(memoContent)}
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5 pt-1 border-t border-slate-200 dark:border-slate-700">
+                        <label for="lead-admin-memo-input" class="text-xs text-primary font-extrabold block">• 소장님 상담 진행 메모 (PC·모바일 서버 동기화)</label>
+                        <textarea id="lead-admin-memo-input" rows="2" placeholder="예: 11/30 오후 2시 현장 임장 약속, 임대료 20만원 협의 요청..." class="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs sm:text-sm text-ink font-medium">${escAdminHtml(lead.adminMemo || '')}</textarea>
+                        <div class="flex justify-end">
+                            <button type="button" id="lead-admin-memo-save-btn" onclick="saveLeadAdminMemo('${sid}')" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer transition">메모 서버 저장</button>
                         </div>
                     </div>
                 `;
@@ -3011,8 +3239,14 @@ window.handleDelete = handleDelete;
                 _adminLeadsCache = leads;
                 localStorage.setItem('analytics_client_leads', JSON.stringify(leads));
                 try {
-                    await fetch('/api/submit-lead?id=' + encodeURIComponent(String(id)), { method: 'DELETE' });
-                } catch(e) {}
+                    const res = await fetch('/api/submit-lead?id=' + encodeURIComponent(String(id)), {
+                        method: 'DELETE',
+                        headers: { ...getAdminAuthHeaders() }
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                } catch(e) {
+                    alert('서버 삭제 실패 (인증 또는 네트워크 확인): ' + e.message);
+                }
                 renderFilteredLeads();
             }
         };
@@ -3027,8 +3261,14 @@ window.handleDelete = handleDelete;
                 _adminLeadsCache = [];
                 localStorage.removeItem('analytics_client_leads');
                 try {
-                    await fetch('/api/submit-lead', { method: 'DELETE' });
-                } catch(e) {}
+                    const res = await fetch('/api/submit-lead', {
+                        method: 'DELETE',
+                        headers: { ...getAdminAuthHeaders() }
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                } catch(e) {
+                    alert('서버 전체 삭제 실패 (인증 또는 네트워크 확인): ' + e.message);
+                }
                 renderFilteredLeads();
             }
         };

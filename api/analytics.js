@@ -1,10 +1,26 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+
+function isAuthorizedAdmin(req, bodyData = null) {
+  const expectedPw = (process.env.ADMIN_PASSWORD || 'choi!!@@').trim();
+  const provided = String(
+    (req.headers && (req.headers['x-admin-password'] || req.headers['X-Admin-Password'])) ||
+    (bodyData && bodyData.password) ||
+    (req.body && req.body.password) ||
+    (req.query && req.query.password) ||
+    ''
+  ).trim();
+  if (!provided || !expectedPw) return false;
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expectedPw).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Cache-Control, Pragma, Authorization, X-Requested-With');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Cache-Control, Pragma, Authorization, X-Requested-With, X-Admin-Password');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -51,10 +67,13 @@ export default async function handler(req, res) {
     return res.status(200).json(type === 'analytics' ? {} : []);
   }
 
-  // POST: Record pageviews, postviews, likes, search logs, or admin day cleanup
+  // POST: Record pageviews, postviews, likes, inquiry_click, search logs, or admin day cleanup
   if (req.method === 'POST') {
     try {
-      const bodyData = req.body || {};
+      let bodyData = req.body || {};
+      if (typeof bodyData === 'string') {
+        try { bodyData = JSON.parse(bodyData); } catch (_) { bodyData = {}; }
+      }
       const { type } = bodyData;
 
       const BOT_UA_REGEX = /bot|crawl|spider|slurp|googlebot|bingbot|yeti|naverbot|daumoa|yandex|baiduspider|duckduckbot|facebookexternalhit|facebot|twitterbot|kakaotalk-scrap|kakaostory|slackbot|discordbot|telegrambot|whatsapp|linkedinbot|applebot|petalbot|ahrefsbot|semrushbot|mj12bot|dotbot|bytespider|gptbot|claudebot|oai-searchbot|perplexitybot|headlesschrome|playwright|puppeteer|selenium|phantomjs|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|curl\/|wget\/|python-requests|python-urllib|axios\/|go-http-client|java\/|okhttp|httpclient/i;
@@ -127,18 +146,7 @@ export default async function handler(req, res) {
 
       // Admin-authenticated daily bot-cleanup / reconciliation action
       if (type === 'admin_clean_day') {
-        let expectedPw = (process.env.ADMIN_PASSWORD || '').trim();
-        if (!expectedPw) {
-          try {
-            const cfgPath = path.join(process.cwd(), 'config/git_config.json');
-            if (fs.existsSync(cfgPath)) {
-              const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-              expectedPw = String(cfg.admin_password || '').trim();
-            }
-          } catch (e) {}
-        }
-        if (!expectedPw) expectedPw = 'admin1234';
-        if (String(bodyData.password || '').trim() !== expectedPw) {
+        if (!isAuthorizedAdmin(req, bodyData)) {
           return res.status(401).json({ error: 'Unauthorized' });
         }
 
@@ -180,13 +188,13 @@ export default async function handler(req, res) {
         return res.status(200).json({ success: true, ignoredBot: true });
       }
 
-      // Handle pageview, postview, combined pageview_and_postview, and like recording centrally
-      if (type === 'pageview' || type === 'postview' || type === 'pageview_and_postview' || type === 'like') {
+      // Handle pageview, postview, combined pageview_and_postview, like, and inquiry_click centrally
+      if (type === 'pageview' || type === 'postview' || type === 'pageview_and_postview' || type === 'like' || type === 'inquiry_click') {
         const updateAnalyticsData = (analytics) => {
           const todayStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().split('T')[0];
           if (!analytics.dailyHistory) analytics.dailyHistory = {};
           if (!analytics.dailyHistory[todayStr]) {
-            analytics.dailyHistory[todayStr] = { date: todayStr, count: 0, uniqueCount: 0, referrers: {}, postViews: {}, likes: {}, inflowLandings: {} };
+            analytics.dailyHistory[todayStr] = { date: todayStr, count: 0, uniqueCount: 0, referrers: {}, postViews: {}, likes: {}, inflowLandings: {}, inquiries: { call: 0, kakao: 0, callback: 0, total: 0 } };
           }
           if (analytics.todayDate !== todayStr) {
             analytics.todayDate = todayStr;
@@ -267,6 +275,49 @@ export default async function handler(req, res) {
               });
               if (analytics.recentLikes.length > 100) analytics.recentLikes.pop();
             }
+          }
+
+          if (type === 'inquiry_click') {
+            const rawChannel = String(bodyData.channel || 'call').trim().toLowerCase();
+            const channel = (rawChannel === 'kakao' || rawChannel === 'callback') ? rawChannel : 'call';
+            const pid = String(bodyData.postId || 'general').trim();
+            const propNumber = String(bodyData.propNumber || '').trim();
+            const title = String(bodyData.title || '').trim().slice(0, 120);
+
+            if (!analytics.inquiries || typeof analytics.inquiries !== 'object') {
+              analytics.inquiries = { call: 0, kakao: 0, callback: 0, total: 0 };
+            }
+            analytics.inquiries[channel] = (analytics.inquiries[channel] || 0) + 1;
+            analytics.inquiries.total = (analytics.inquiries.total || 0) + 1;
+
+            if (!analytics.dailyHistory[todayStr].inquiries) {
+              analytics.dailyHistory[todayStr].inquiries = { call: 0, kakao: 0, callback: 0, total: 0 };
+            }
+            analytics.dailyHistory[todayStr].inquiries[channel] = (analytics.dailyHistory[todayStr].inquiries[channel] || 0) + 1;
+            analytics.dailyHistory[todayStr].inquiries.total = (analytics.dailyHistory[todayStr].inquiries.total || 0) + 1;
+
+            if (pid && pid !== 'general') {
+              if (!analytics.postInquiries || typeof analytics.postInquiries !== 'object') analytics.postInquiries = {};
+              const cur = analytics.postInquiries[pid] || { call: 0, kakao: 0, callback: 0, total: 0, title: '', propNumber: '' };
+              cur[channel] = (cur[channel] || 0) + 1;
+              cur.total = (cur.total || 0) + 1;
+              if (title) cur.title = title;
+              if (propNumber) cur.propNumber = propNumber;
+              cur.lastAt = Date.now();
+              analytics.postInquiries[pid] = cur;
+            }
+
+            if (!Array.isArray(analytics.recentInquiries)) analytics.recentInquiries = [];
+            analytics.recentInquiries.unshift({
+              channel,
+              postId: pid,
+              propNumber,
+              title: title || (pid === 'general' ? '홈페이지 공통 문의' : '매물 상세'),
+              device: bodyData.device === 'desktop' ? 'desktop' : 'mobile',
+              timestamp: Date.now(),
+              date: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
+            });
+            if (analytics.recentInquiries.length > 100) analytics.recentInquiries.pop();
           }
 
           // Limit history to 60 days
@@ -365,8 +416,11 @@ export default async function handler(req, res) {
     }
   }
 
-  // DELETE: Clear all search logs
+  // DELETE: Admin-only — clear all search logs
   if (req.method === 'DELETE') {
+    if (!isAuthorizedAdmin(req)) {
+      return res.status(401).json({ error: '관리자 인증이 필요합니다.' });
+    }
     try {
       if (!token) return res.status(401).json({ error: 'Token missing' });
 

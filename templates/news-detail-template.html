@@ -440,6 +440,43 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             </div>
         </div>
 
+        <!-- 10-Second Quick Callback Request Card (추천 #3: 밤늦은 시간·근무 중 간편 문의) -->
+        <section id="quick-callback-card" aria-label="10초 간편 콜백 요청" class="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50/80 dark:from-slate-800 dark:to-slate-900 border-2 border-emerald-300 dark:border-emerald-700/60 shadow-sm no-print">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full shadow-xs whitespace-nowrap">📲 10초 간편 콜백</span>
+                    <h3 class="font-extrabold text-ink text-sm sm:text-base">지금 통화가 어려우신가요? 연락처만 남기시면 소장이 바로 연락드립니다</h3>
+                </div>
+                <span class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">문자 먼저 요청 가능 · 무료 상담</span>
+            </div>
+            <form id="quick-callback-form" onsubmit="submitQuickCallback(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <div class="sm:col-span-4">
+                    <input type="tel" id="quick-callback-phone" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="휴대폰 번호 (예: 010-1234-5678)" oninput="formatQuickCallbackPhone(this)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div class="sm:col-span-3">
+                    <select id="quick-callback-time" class="w-full px-2.5 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="빠른 전화 희망">📞 빠른 전화 희망</option>
+                        <option value="문자 먼저 주세요">💬 문자 먼저 주세요</option>
+                        <option value="오전 (09~12시)">🌅 오전 (09~12시)</option>
+                        <option value="오후 (12~18시)">☀️ 오후 (12~18시)</option>
+                        <option value="저녁 (18시 이후)">🌙 저녁 (18시 이후)</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-3">
+                    <input type="text" id="quick-callback-note" maxlength="100" placeholder="문의 메모 (선택: 권리금·임대료 등)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="submit" id="quick-callback-submit-btn" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95 whitespace-nowrap">
+                        콜백 요청
+                    </button>
+                </div>
+            </form>
+            <div id="quick-callback-done" class="hidden mt-2 p-3 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2">
+                <span>✅ 콜백 요청이 최이명 소장에게 즉시 전송되었습니다! 요청하신 방식으로 빠르게 연락드리겠습니다.</span>
+                <button type="button" onclick="resetQuickCallbackForm()" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold cursor-pointer shrink-0">다시 요청</button>
+            </div>
+        </section>
+
         <!-- Representative Business Card Section (Printed at bottom) -->
         <div id="print-business-card" class="mt-xl pt-lg border-t-2 border-[#003891] flex flex-col items-center justify-center text-center">
             <div class="text-xs text-slate-500 font-bold mb-2 tracking-wider uppercase flex items-center gap-1">
@@ -535,7 +572,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
   </div>
 </div>
 <script>window.__SKIP_AUTO_PAGEVIEW__ = true;</script>
-<script src="db.js?v=20261129_v268"></script>
+<script src="db.js?v=20261129_v269"></script>
 <script>
 let currentLoadedPost = null;
 
@@ -891,8 +928,110 @@ ${postUrl}
     }
 };
 
+window.formatQuickCallbackPhone = function(input) {
+    const digits = String(input.value || '').replace(/[^0-9]/g, '').slice(0, 11);
+    if (digits.length <= 3) input.value = digits;
+    else if (digits.length <= 7) input.value = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    else input.value = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+};
+
+window.resetQuickCallbackForm = function() {
+    const form = document.getElementById('quick-callback-form');
+    const done = document.getElementById('quick-callback-done');
+    if (form) {
+        form.reset();
+        form.classList.remove('hidden');
+    }
+    if (done) done.classList.add('hidden');
+};
+
+window.submitQuickCallback = async function(e) {
+    e.preventDefault();
+    const phoneInput = document.getElementById('quick-callback-phone');
+    const timeSelect = document.getElementById('quick-callback-time');
+    const noteInput = document.getElementById('quick-callback-note');
+    const submitBtn = document.getElementById('quick-callback-submit-btn');
+    const form = document.getElementById('quick-callback-form');
+    const done = document.getElementById('quick-callback-done');
+
+    const phone = String(phoneInput ? phoneInput.value : '').trim();
+    if (phone.replace(/[^0-9]/g, '').length < 9) {
+        showToast('⚠️ 정확한 휴대폰 번호를 입력해 주세요.');
+        if (phoneInput) phoneInput.focus();
+        return;
+    }
+
+    const post = currentLoadedPost || window.__INITIAL_POST__ || {};
+    const propNo = (typeof getPropertyDisplayNumber === 'function' && post.id)
+        ? getPropertyDisplayNumber(post)
+        : (document.getElementById('call-guide-pid')?.textContent || '').trim();
+    const preferredTime = timeSelect ? timeSelect.value : '빠른 전화 희망';
+    const notes = String(noteInput ? noteInput.value : '').trim();
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '전송 중...';
+    }
+
+    try {
+        const res = await fetch('/api/submit-lead', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                type: 'callback',
+                name: propNo ? `콜백요청 (#${propNo})` : '콜백요청 고객',
+                phone,
+                propNo,
+                postId: post.id ? String(post.id) : '',
+                location: post.title || document.title || '매물 상세 페이지',
+                preferredTime,
+                budget: preferredTime,
+                notes
+            })
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || `HTTP ${res.status}`);
+        }
+
+        if (typeof trackInquiryClick === 'function') {
+            trackInquiryClick('callback', post.id || 'general', post.title || document.title, propNo);
+        }
+
+        if (form) form.classList.add('hidden');
+        if (done) done.classList.remove('hidden');
+        showToast('📲 콜백 요청이 완료되었습니다! 최이명 소장이 빠르게 연락드리겠습니다.');
+    } catch (err) {
+        showToast('❌ 전송 중 오류가 발생했습니다. 010-3548-4000으로 직접 문의해 주세요.');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '콜백 요청';
+        }
+    }
+};
+
+// Track all phone call button taps (header, call guide, dual CTA, mobile bottom bar) per listing
+document.addEventListener('click', (ev) => {
+    const telLink = ev.target && ev.target.closest ? ev.target.closest('a[href^="tel:"]') : null;
+    if (!telLink) return;
+    if (typeof trackInquiryClick === 'function') {
+        const post = currentLoadedPost || window.__INITIAL_POST__ || {};
+        const propNo = (typeof getPropertyDisplayNumber === 'function' && post.id)
+            ? getPropertyDisplayNumber(post)
+            : (document.getElementById('call-guide-pid')?.textContent || '').trim();
+        trackInquiryClick('call', post.id || 'general', post.title || document.title, propNo);
+    }
+});
+
 window.prepareKakaoConsultation = function(e) {
-    const post = currentLoadedPost;
+    const post = currentLoadedPost || window.__INITIAL_POST__;
+    if (typeof trackInquiryClick === 'function') {
+        const propNo = (typeof getPropertyDisplayNumber === 'function' && post && post.id)
+            ? getPropertyDisplayNumber(post)
+            : (document.getElementById('call-guide-pid')?.textContent || '').trim();
+        trackInquiryClick('kakao', (post && post.id) || 'general', (post && post.title) || document.title, propNo);
+    }
     if (!post) return;
 
     const content = (post.content || '').normalize('NFC');
