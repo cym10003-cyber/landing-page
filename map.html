@@ -1510,7 +1510,7 @@ ${conditionBlock}
                     applyFilters();
                     
                     const urlParams = new URLSearchParams(window.location.search);
-                    const searchId = urlParams.get('id');
+                    const searchId = urlParams.get('focus') || urlParams.get('id');
                     if (searchId) {
                         const target = allProperties.find(p => String(p.id) === String(searchId));
                         if (target) {
@@ -1531,7 +1531,7 @@ ${conditionBlock}
         applyFilters();
 
         const urlParams = new URLSearchParams(window.location.search);
-        const searchId = urlParams.get('id');
+        const searchId = urlParams.get('focus') || urlParams.get('id');
         if (searchId) {
             const target = allProperties.find(p => String(p.id) === String(searchId));
             if (target) {

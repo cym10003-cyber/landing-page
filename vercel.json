@@ -28,7 +28,7 @@
   ],
   "redirects": [
     {
-      "source": "/map.html",
+      "source": "/map",
       "has": [
         {
           "type": "query",

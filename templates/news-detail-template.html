@@ -1294,7 +1294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 backLink.innerHTML = `<span class="material-symbols-outlined">arrow_back</span> 매물리스트로`;
             }
             if (mapLink) {
-                mapLink.href = `/map?id=${post.id}`;
+                mapLink.href = `/map?focus=${post.id}`;
                 mapLink.setAttribute('rel', 'nofollow');
                 mapLink.classList.remove('hidden');
             }
