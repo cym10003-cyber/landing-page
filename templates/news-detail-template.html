@@ -1295,6 +1295,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             if (mapLink) {
                 mapLink.href = `/map?id=${post.id}`;
+                mapLink.setAttribute('rel', 'nofollow');
                 mapLink.classList.remove('hidden');
             }
             if (navMaemul && navNews) {

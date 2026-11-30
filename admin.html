@@ -621,7 +621,7 @@
                                 <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">예산/임대료</th>
                                 <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">상담 메모</th>
                                 <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">접수일시</th>
-                                <th class="px-1 py-3.5 w-36 text-center whitespace-nowrap">작업</th>
+                                <th class="px-1 py-3.5 w-44 text-center whitespace-nowrap">작업</th>
                             </tr>
                         </thead>
                         <tbody id="leads-tbody" class="divide-y divide-hairline">
@@ -1639,6 +1639,9 @@
             <a id="detail-call-btn" href="#" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1 shadow-sm">
                 <span class="material-symbols-outlined text-[16px]">call</span> 바로 전화하기
             </a>
+            <button id="detail-sms-btn" type="button" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1 shadow-sm cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">sms</span> 문자 보내기
+            </button>
             <button id="detail-delete-btn" class="px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer">
                 <span class="material-symbols-outlined text-[16px]">delete</span> 삭제
             </button>
@@ -3073,9 +3076,14 @@ window.handleDelete = handleDelete;
                                 <div>
                                     <span class="text-base font-extrabold text-slate-900 dark:text-white">${escAdminHtml(l.name || '-')}</span>
                                 </div>
-                                <a href="tel:${safePhone}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm">
-                                    <span class="material-symbols-outlined text-[16px]">call</span> ${safePhone || '-'}
-                                </a>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <a href="tel:${safePhone}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm">
+                                        <span class="material-symbols-outlined text-[16px]">call</span> ${safePhone || '-'}
+                                    </a>
+                                    <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm cursor-pointer" title="안내 문자 보내기">
+                                        <span class="material-symbols-outlined text-[16px]">sms</span> 문자
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60">
@@ -3159,7 +3167,7 @@ window.handleDelete = handleDelete;
                             <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
                             <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
                             <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
-                            <td class="px-1 py-3 text-center whitespace-nowrap w-36">
+                            <td class="px-1 py-3 text-center whitespace-nowrap w-44">
                                 <div class="flex items-center justify-center gap-1 flex-nowrap">
                                     <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기 및 상담메모">
                                         <span class="material-symbols-outlined text-[13px]">search</span> 상세
@@ -3167,6 +3175,9 @@ window.handleDelete = handleDelete;
                                     <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
                                         <span class="material-symbols-outlined text-[13px]">call</span> 전화
                                     </a>
+                                    <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="안내 문자 보내기 (연락처 저장 불필요)">
+                                        <span class="material-symbols-outlined text-[13px]">sms</span> 문자
+                                    </button>
                                     <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center p-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-[11px] font-bold transition cursor-pointer" title="삭제">
                                         <span class="material-symbols-outlined text-[15px]">delete</span>
                                     </button>
@@ -3220,6 +3231,71 @@ window.handleDelete = handleDelete;
             } catch(e) {}
         }
 
+        function buildLeadSmsBody(lead) {
+            const rawName = String(lead.name || '').trim();
+            const nameOk = rawName && rawName !== '-' && !rawName.includes('브리핑') && !rawName.includes('익명') && !/콜백|문자|요청/.test(rawName) && rawName.length <= 10;
+            const greet = nameOk ? `안녕하세요 ${rawName}님, ` : '안녕하세요, ';
+            const intro = `${greet}최가네부동산 최이명 소장입니다.`;
+            const hay = `${lead.category || ''} ${lead.location || ''} ${lead.title || ''}`;
+            const numMatch = hay.match(/#\s?(\d{3,6})/) || hay.match(/매물번호\s*[:：]?\s*(\d{3,6})/);
+            const propNo = numMatch ? `#${numMatch[1]}` : '';
+            const loc = String(lead.location || '').trim();
+            const locTxt = loc && loc !== '-' ? loc.slice(0, 40) : '';
+            const cleanTitle = loc.replace(/매물번호\s*[:：]?\s*\d+/g, '').replace(/#\s?\d+/g, '').replace(/\s+/g, ' ').trim();
+            let shortTitle = cleanTitle && cleanTitle !== '-' ? cleanTitle : '';
+            if (shortTitle.length > 26) {
+                const cut = shortTitle.slice(0, 26);
+                shortTitle = (cut.lastIndexOf(' ') > 10 ? cut.slice(0, cut.lastIndexOf(' ')) : cut) + '…';
+            }
+            const propRef = propNo ? `${propNo}${shortTitle ? ` (${shortTitle})` : ''}` : shortTitle;
+            const link = lead.postId ? `\n매물 상세: https://www.choi114.com/news-detail?id=${encodeURIComponent(String(lead.postId))}` : '';
+            const isCallback = lead.type === 'callback' || (lead.category && lead.category.includes('콜백'));
+            const isBriefing = !isCallback && (lead.type === 'briefing' || (lead.category && lead.category.includes('브리핑')) || (lead.name && lead.name.includes('브리핑')));
+            const outro = '\n편하신 시간에 답장 주시거나 010-3548-4000으로 연락 주세요. 감사합니다.';
+
+            if (isCallback) {
+                return `${intro}\n홈페이지에서 문의주신 ${propRef ? propRef + ' ' : ''}매물 관련 안내드립니다.\n현재 상담 가능하며, 원하시면 현장 확인 일정도 바로 잡아드리겠습니다.${link}${outro}`;
+            }
+            if (isBriefing) {
+                return `${intro}\n브리핑에서 선택하신 ${propRef ? propRef + ' ' : ''}매물 관련 연락드립니다.\n상세 조건과 방문 가능 일정 안내드리겠습니다.${link}${outro}`;
+            }
+            if (lead.type === 'seller') {
+                return `${intro}\n매물 접수 의뢰 감사합니다${locTxt ? ` (${locTxt})` : ''}.\n정확한 시세 안내와 빠른 계약을 위해 몇 가지 조건만 확인 부탁드립니다.${outro}`;
+            }
+            const cond = [lead.category && lead.category !== '-' ? lead.category : '', locTxt].filter(Boolean).join(' / ');
+            return `${intro}\n의뢰주신 ${cond ? cond + ' ' : ''}조건에 맞는 매물 안내드리려고 연락드립니다.\n원하시는 예산·입주 시기 알려주시면 맞춤 매물 바로 보내드리겠습니다.${outro}`;
+        }
+
+        window.openLeadSms = function(id) {
+            const leads = _adminLeadsCache.length > 0 ? _adminLeadsCache : JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
+            const lead = leads.find(l => String(l.id) === String(id));
+            if (!lead) return;
+            const digits = String(lead.phone || '').replace(/[^\d+]/g, '');
+            if (!digits) {
+                alert('이 의뢰에는 연락처가 없습니다.');
+                return;
+            }
+            const body = buildLeadSmsBody(lead);
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+            const isMac = /Macintosh/i.test(ua) && !isIOS;
+            const isAndroid = /Android/i.test(ua);
+            const sep = (isIOS || isMac) ? '&' : '?';
+            const smsUrl = `sms:${digits}${sep}body=${encodeURIComponent(body)}`;
+
+            try { if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(body).catch(() => {}); } catch (_) {}
+
+            if (!isIOS && !isAndroid && !isMac) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('📋 문자 내용이 복사되었습니다. 휴대폰에서 ' + digits + ' 로 붙여넣어 보내주세요.');
+                } else {
+                    alert('문자 내용이 복사되었습니다.\n휴대폰에서 ' + digits + ' 로 붙여넣어 보내주세요.\n\n' + body);
+                }
+                return;
+            }
+            window.location.href = smsUrl;
+        };
+
         window.openLeadDetail = function(id) {
             const leads = _adminLeadsCache.length > 0 ? _adminLeadsCache : JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
             const lead = leads.find(l => String(l.id) === String(id));
@@ -3228,9 +3304,11 @@ window.handleDelete = handleDelete;
             const modal = document.getElementById('lead-detail-modal');
             const body = document.getElementById('lead-detail-body');
             const callBtn = document.getElementById('detail-call-btn');
+            const smsBtn = document.getElementById('detail-sms-btn');
             const deleteBtn = document.getElementById('detail-delete-btn');
 
             if (callBtn) callBtn.href = 'tel:' + (lead.phone || '');
+            if (smsBtn) smsBtn.onclick = () => window.openLeadSms(lead.id);
             if (deleteBtn) deleteBtn.onclick = () => { closeLeadDetailModal(); deleteSingleLead(lead.id); };
 
             if (body) {

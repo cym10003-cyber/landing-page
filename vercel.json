@@ -28,6 +28,18 @@
   ],
   "redirects": [
     {
+      "source": "/map.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "id",
+          "value": "(?<pid>\\d+)"
+        }
+      ],
+      "destination": "/news-detail?id=:pid",
+      "permanent": true
+    },
+    {
       "source": "/news",
       "destination": "/property-news",
       "permanent": true
