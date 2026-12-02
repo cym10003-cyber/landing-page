@@ -662,17 +662,17 @@ function findPostByIdOrNumber(posts, id) {
   let post = posts.find(p => p && String(p.id) === idStr);
   if (post) return post;
 
-  // 2. Exact 3~5 digit property number match (prefer public posts; NEVER substring-match timestamps!)
+  // 2. Exact 3~5 digit property number match (title match ALWAYS beats body cross-references; prefer public posts)
   const cleanId = idStr.replace(/[^0-9]/g, '');
   if (cleanId && cleanId.length >= 3 && cleanId.length <= 5) {
     const propRegex = new RegExp(`(?:매물\\s*번호|NO|No|no)\\s*[:：.]?\\s*${cleanId}(?!\\d)`);
-    const matches = posts.filter(p => {
-      if (!p) return false;
-      const text = `${p.title || ''} ${p.content || ''}`.normalize('NFC');
-      return propRegex.test(text);
-    });
-    if (matches.length > 0) {
-      return matches.find(m => m.isPrivate !== true) || matches[0];
+    const titleMatches = posts.filter(p => p && propRegex.test(String(p.title || '').normalize('NFC')));
+    if (titleMatches.length > 0) {
+      return titleMatches.find(m => m.isPrivate !== true) || titleMatches[0];
+    }
+    const bodyMatches = posts.filter(p => p && propRegex.test(String(p.content || '').normalize('NFC')));
+    if (bodyMatches.length > 0) {
+      return bodyMatches.find(m => m.isPrivate !== true) || bodyMatches[0];
     }
   }
   return null;
