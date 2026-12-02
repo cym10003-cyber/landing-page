@@ -823,11 +823,11 @@ window.copyKakaoBriefing = async function() {
     let commonFeeStr = mCommon ? mCommon[1].trim() : (mGen ? mGen[1].trim() : '');
     let indivFeeStr = mIndiv ? mIndiv[1].trim() : '';
     if (commonFeeStr) commonFeeStr = commonFeeStr.replace(/\(.*?\)/g, '').trim() || commonFeeStr;
-    if (!indivFeeStr) indivFeeStr = '개별정산';
+    if (!indivFeeStr) indivFeeStr = '실비정산';
 
     let conditionBlock = `💰 조건: ${priceStr}`;
     if (commonFeeStr || indivFeeStr) {
-        conditionBlock += `\n   • 공용관리비: ${commonFeeStr || '없음'}\n   • 개별관리비: ${indivFeeStr || '개별정산'}`;
+        conditionBlock += `\n   • 공용관리비: ${commonFeeStr || '없음'}\n   • 개별관리비: ${indivFeeStr || '실비정산'}`;
     }
 
     // 2. Area
@@ -1088,11 +1088,11 @@ window.prepareKakaoConsultation = function(e) {
     let commonFeeStr = mCommon ? mCommon[1].trim() : (mGen ? mGen[1].trim() : '');
     let indivFeeStr = mIndiv ? mIndiv[1].trim() : '';
     if (commonFeeStr) commonFeeStr = commonFeeStr.replace(/\(.*?\)/g, '').trim() || commonFeeStr;
-    if (!indivFeeStr) indivFeeStr = '개별정산';
+    if (!indivFeeStr) indivFeeStr = '실비정산';
 
     let conditionBlock = `💰 조건: ${priceStr}`;
     if (commonFeeStr || indivFeeStr) {
-        conditionBlock += `\n   • 공용관리비: ${commonFeeStr || '없음'}\n   • 개별관리비: ${indivFeeStr || '개별정산'}`;
+        conditionBlock += `\n   • 공용관리비: ${commonFeeStr || '없음'}\n   • 개별관리비: ${indivFeeStr || '실비정산'}`;
     }
 
     // 2. Area
