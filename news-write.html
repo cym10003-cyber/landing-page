@@ -846,13 +846,37 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const cleanAddr = formatNominatimAddress(data, currentVal, [lat, lng], titleHint);
                     if (!cleanAddr) return;
 
-                    // Keep user's explicit road/lot detail if it's already a standard address in the same 동; otherwise auto-fill!
-                    const isAlreadyStandardWithDetail = typeof isStandardListingAddress === 'function'
-                        && isStandardListingAddress(currentVal)
-                        && /\d+(?:-\d+)?(?:\s|$)/.test(currentVal.replace(/[0-9]+가/g, ''));
-                    const sameDong = currentVal && cleanAddr.split(' ').slice(0, 3).join(' ') === currentVal.split(' ').slice(0, 3).join(' ');
+                    // If user already entered a specific 동/가/읍/면/리 (e.g. "북성로1가" or "대구광역시 중구 북성로1가"),
+                    // NEVER overwrite it with an adjacent boundary dong (e.g. "태평로1가") — only complete missing 시/구!
+                    const userHasDong = /(?:[가-힣]{1,6}(?:동[0-9]가|로[0-9]가|동|읍|면|리))(?:\s|$)/.test(currentVal);
+                    const normUserVal = (currentVal && typeof normalizeDaeguGyeongbukAddress === 'function')
+                        ? normalizeDaeguGyeongbukAddress(currentVal, { coords: [lat, lng], titleHint })
+                        : currentVal;
 
-                    if (autoApply && addrEl && !(isAlreadyStandardWithDetail && sameDong)) {
+                    if (userHasDong && normUserVal) {
+                        if (addrEl && normUserVal !== currentVal) {
+                            addrEl.value = normUserVal;
+                            if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                            else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
+                        }
+                        if (sugContainer && cleanAddr !== normUserVal) {
+                            sugContainer.innerHTML = `📍 핀 위치 참고 주소: <span id="addr-suggestion" class="underline cursor-pointer font-bold text-primary hover:text-blue-mid">${cleanAddr.replace(/</g, '&lt;')}</span> (변경하려면 클릭 · 현재 입력값 유지됨)`;
+                            sugContainer.classList.remove('hidden');
+                            const newSpan = document.getElementById('addr-suggestion');
+                            if (newSpan && addrEl) {
+                                newSpan.onclick = () => {
+                                    addrEl.value = cleanAddr;
+                                    sugContainer.classList.add('hidden');
+                                    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                                };
+                            }
+                        } else if (sugContainer) {
+                            sugContainer.classList.add('hidden');
+                        }
+                        return;
+                    }
+
+                    if (autoApply && addrEl) {
                         _prevAddrBeforeAutoFill = currentVal;
                         addrEl.value = cleanAddr;
                         if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
