@@ -206,14 +206,30 @@
                         <button type="button" data-filter="private" onclick="setPostsAdminFilter('private')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🔒 비공개 <span id="cnt-posts-private">0</span></button>
                         <button type="button" data-filter="listing" onclick="setPostsAdminFilter('listing')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🏢 매물리스트 <span id="cnt-posts-listing">0</span></button>
                         <button type="button" data-filter="news" onclick="setPostsAdminFilter('news')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">📰 소식·가이드 <span id="cnt-posts-news">0</span></button>
+                        <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 매물만 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
+                        <button type="button" id="btn-normalize-all-addresses" onclick="handleBulkNormalizeAddresses(false, this)" class="hidden px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition shadow-2xs">🔧 비표준 주소 일괄 교정</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <div class="relative flex-1 sm:flex-initial">
                             <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-2.5 top-2.5">search</span>
-                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-56 pl-8 pr-3 py-1.5 rounded-lg border-slate-300 bg-white text-xs font-bold focus:ring-primary focus:border-primary" />
+                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-52 pl-8 pr-3 py-1.5 rounded-lg border-slate-300 bg-white text-xs font-bold focus:ring-primary focus:border-primary" />
                         </div>
+                        <select id="posts-admin-gu-filter" onchange="onPostsAdminFilterChange()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5 focus:ring-primary focus:border-primary" title="구·지역별 필터">
+                            <option value="">전체 지역</option>
+                            <option value="수성구">수성구</option>
+                            <option value="중구">중구</option>
+                            <option value="달서구">달서구</option>
+                            <option value="동구">동구</option>
+                            <option value="남구">남구</option>
+                            <option value="북구">북구</option>
+                            <option value="서구">서구</option>
+                            <option value="달성군">달성군</option>
+                            <option value="경산시">경산시</option>
+                            <option value="기타">기타 지역</option>
+                        </select>
                         <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5 focus:ring-primary focus:border-primary">
                             <option value="newest">최신 등록순</option>
+                            <option value="propno_desc">매물번호 높은순</option>
                             <option value="views">조회수 높은순</option>
                             <option value="likes">♥ 찜 많은순</option>
                             <option value="oldest">오래된순</option>
@@ -227,6 +243,7 @@
                 <div id="posts-bulk-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs">
                     <span class="font-extrabold text-[#003891]"><span id="posts-bulk-count">0</span>건 선택됨</span>
                     <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="handleBulkNormalizeAddresses(true, this)" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer transition">📍 선택 주소 표준화</button>
                         <button type="button" onclick="handleBulkPrivate(true, this)" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer transition">🔒 선택 일괄 비공개(거래완료)</button>
                         <button type="button" onclick="handleBulkPrivate(false, this)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer transition">🌐 선택 일괄 공개</button>
                         <button type="button" onclick="clearPostsBulkSelection()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">선택 해제</button>
@@ -1696,7 +1713,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261129_v269"></script>
+<script src="db.js?v=20261202_v270"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -2595,6 +2612,89 @@ async function pingSinglePostIndexNow(id, propNo, btnEl = null) {
 }
 window.pingSinglePostIndexNow = pingSinglePostIndexNow;
 
+function getAdminPostHealthIssues(posts) {
+    const issueMap = new Map();
+    const publicPropCount = new Map();
+    for (const p of (posts || [])) {
+        if (!p || p.isPrivate === true || (p.category && p.category !== '매물리스트')) continue;
+        const m = String(p.title || '').match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
+        if (m) publicPropCount.set(m[1], (publicPropCount.get(m[1]) || 0) + 1);
+    }
+
+    let badAddrCount = 0;
+    let totalIssuePosts = 0;
+    for (const p of (posts || [])) {
+        if (!p) continue;
+        const isListing = !p.category || p.category === '매물리스트';
+        const issues = [];
+        if (isListing) {
+            const addr = String(p.address || '').trim();
+            const stdOk = typeof isStandardListingAddress === 'function' ? isStandardListingAddress(addr) : Boolean(addr);
+            if (!addr) {
+                issues.push({ code: 'empty_addr', label: '주소 미입력', tone: 'rose' });
+            } else if (!stdOk) {
+                badAddrCount++;
+                const sug = typeof normalizeDaeguGyeongbukAddress === 'function'
+                    ? normalizeDaeguGyeongbukAddress(addr, { coords: p.coordinates, titleHint: p.title })
+                    : '';
+                issues.push({ code: 'bad_addr', label: '주소 비표준', tip: sug && sug !== addr ? `권장: ${sug}` : '시·구·동 형식 확인 필요', tone: 'amber' });
+            }
+            const mTitle = String(p.title || '').match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
+            const mBody = String(p.content || '').match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
+            if (p.isPrivate !== true && mTitle && (publicPropCount.get(mTitle[1]) || 0) > 1) {
+                issues.push({ code: 'dup_prop', label: `중복 매물번호 #${mTitle[1]}`, tip: '다른 공개 매물과 매물번호가 겹칩니다', tone: 'rose' });
+            }
+            if (mTitle && mBody && mTitle[1] !== mBody[1]) {
+                issues.push({ code: 'prop_mismatch', label: `번호 불일치(제목#${mTitle[1]}/본문#${mBody[1]})`, tone: 'rose' });
+            }
+            const c = p.coordinates;
+            if (!Array.isArray(c) || c.length !== 2 || isNaN(Number(c[0])) || isNaN(Number(c[1]))) {
+                issues.push({ code: 'no_coords', label: '지도좌표 없음', tone: 'rose' });
+            }
+        }
+        if (issues.length > 0) totalIssuePosts++;
+        issueMap.set(String(p.id), issues);
+    }
+    return { issueMap, badAddrCount, totalIssuePosts };
+}
+
+async function handleBulkNormalizeAddresses(onlySelected = false, btnEl = null) {
+    if (typeof bulkNormalizePostAddresses !== 'function') {
+        alert('주소 정규화 기능을 불러올 수 없습니다. 새로고침 후 다시 시도해 주세요.');
+        return;
+    }
+    const ids = onlySelected ? Array.from(_selectedPostIds) : null;
+    if (onlySelected && (!ids || ids.length === 0)) return;
+    const msgConfirm = onlySelected
+        ? `선택한 ${ids.length}건의 주소를 표준 행정주소(대구광역시 ○○구 ○○동 / 경상북도 ○○시 ○○동)로 일괄 교정하시겠습니까?`
+        : '비표준으로 등록된 모든 매물의 주소를 표준 행정주소(대구광역시 ○○구 ○○동 / 경상북도 ○○시 ○○동)로 한 번에 교정하시겠습니까?';
+    if (!confirm(msgConfirm)) return;
+
+    const prevText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ 주소 교정 중...';
+    }
+    try {
+        const res = await bulkNormalizePostAddresses(ids);
+        if (onlySelected) _selectedPostIds.clear();
+        await loadDashboardList(true);
+        const doneMsg = res.count > 0
+            ? `✅ ${res.count}건의 매물 주소를 표준 형식(시/도·구/군·동)으로 교정 완료했습니다!`
+            : '모든 매물이 이미 표준 주소 형식입니다.';
+        if (typeof showToast === 'function') showToast(doneMsg);
+        else alert(doneMsg);
+    } catch (e) {
+        alert('주소 일괄 교정 실패: ' + e.message);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = prevText;
+        }
+    }
+}
+window.handleBulkNormalizeAddresses = handleBulkNormalizeAddresses;
+
 function renderDashboardPostsFromCache() {
     const tbody = document.getElementById('posts-tbody');
     const postsMobileContainer = document.getElementById('posts-mobile-container');
@@ -2605,6 +2705,7 @@ function renderDashboardPostsFromCache() {
     const showAllBtn = document.getElementById('posts-show-all-btn');
 
     const posts = Array.isArray(_adminAllPostsCache) ? _adminAllPostsCache : [];
+    const { issueMap, badAddrCount, totalIssuePosts } = getAdminPostHealthIssues(posts);
 
     // Update KPI filter chip counts
     const totalCnt = posts.length;
@@ -2618,19 +2719,37 @@ function renderDashboardPostsFromCache() {
     setText('cnt-posts-private', privCnt);
     setText('cnt-posts-listing', listingCnt);
     setText('cnt-posts-news', newsCnt);
+    setText('cnt-posts-issues', totalIssuePosts);
+
+    const normAllBtn = document.getElementById('btn-normalize-all-addresses');
+    if (normAllBtn) {
+        normAllBtn.classList.toggle('hidden', badAddrCount === 0);
+        normAllBtn.textContent = `🔧 비표준 주소 ${badAddrCount}건 일괄 교정`;
+    }
 
     const summary = getAnalyticsSummary(_lastRemoteAnalytics);
     const viewsMap = summary.postViewsMap || {};
     const likesMap = summary.likes || {};
 
     const searchQ = (document.getElementById('posts-admin-search')?.value || '').trim().toLowerCase();
+    const guFilter = (document.getElementById('posts-admin-gu-filter')?.value || '').trim();
     const sortMode = document.getElementById('posts-admin-sort')?.value || 'newest';
 
     let filtered = posts.filter(p => {
+        const pIssues = issueMap.get(String(p.id)) || [];
         if (_postsAdminFilter === 'public' && p.isPrivate === true) return false;
         if (_postsAdminFilter === 'private' && p.isPrivate !== true) return false;
         if (_postsAdminFilter === 'listing' && p.category && p.category !== '매물리스트') return false;
         if (_postsAdminFilter === 'news' && (!p.category || p.category === '매물리스트')) return false;
+        if (_postsAdminFilter === 'issues' && pIssues.length === 0) return false;
+        if (guFilter) {
+            const addrHay = `${p.address || ''} ${p.title || ''}`;
+            if (guFilter === '기타') {
+                if (/수성구|중구|달서구|동구|남구|북구|서구|달성군|경산시/.test(addrHay)) return false;
+            } else if (!addrHay.includes(guFilter)) {
+                return false;
+            }
+        }
         if (searchQ) {
             const propNo = typeof getPropertyDisplayNumber === 'function' ? String(getPropertyDisplayNumber(p)) : '';
             const hay = `${propNo} ${p.id || ''} ${p.title || ''} ${p.address || ''} ${p.category || ''}`.toLowerCase();
@@ -2644,6 +2763,9 @@ function renderDashboardPostsFromCache() {
         filtered.sort((a, b) => ((viewsMap[b.id]?.count || 0) - (viewsMap[a.id]?.count || 0)) || (Number(b.id || 0) - Number(a.id || 0)));
     } else if (sortMode === 'likes') {
         filtered.sort((a, b) => ((likesMap[b.id] || 0) - (likesMap[a.id] || 0)) || ((viewsMap[b.id]?.count || 0) - (viewsMap[a.id]?.count || 0)));
+    } else if (sortMode === 'propno_desc') {
+        const getNum = (x) => Number(String(typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(x) : '0').replace(/[^0-9]/g, '')) || 0;
+        filtered.sort((a, b) => getNum(b) - getNum(a));
     } else if (sortMode === 'oldest') {
         filtered.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
     } else {
@@ -2677,6 +2799,17 @@ function renderDashboardPostsFromCache() {
         if (showAllBtn) showAllBtn.classList.toggle('hidden', !hasMore);
     }
 
+    const renderIssueBadges = (pid) => {
+        const list = issueMap.get(pid) || [];
+        if (list.length === 0) return '';
+        return list.map(it => {
+            const cls = it.tone === 'amber'
+                ? 'bg-amber-50 text-amber-800 border-amber-300'
+                : 'bg-rose-50 text-rose-700 border-rose-300';
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${cls}" title="${escAdminHtml(it.tip || it.label)}">⚠️ ${escAdminHtml(it.label)}</span>`;
+        }).join(' ');
+    };
+
     // Mobile Cards View
     if (postsMobileContainer) {
         postsMobileContainer.innerHTML = visible.map((post) => {
@@ -2686,6 +2819,7 @@ function renderDashboardPostsFromCache() {
             const lCount = likesMap[pid] || 0;
             const isPriv = post.isPrivate === true;
             const checked = _selectedPostIds.has(pid);
+            const issueBadgesHtml = renderIssueBadges(pid);
             const statusBadge = isPriv
                 ? `<span class="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
                 : `<span class="bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
@@ -2714,8 +2848,8 @@ function renderDashboardPostsFromCache() {
                         <h4 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white hover:text-blue-600 leading-snug">
                             ${escAdminHtml(post.title || '')}
                         </h4>
-                        <div class="text-xs text-slate-400 mt-1 flex items-center justify-between font-medium">
-                            <span>${escAdminHtml(post.address || '')}</span>
+                        <div class="text-xs text-slate-400 mt-1 flex items-center justify-between gap-2 font-medium flex-wrap">
+                            <span class="flex items-center gap-1 flex-wrap">${escAdminHtml(post.address || '')} ${issueBadgesHtml}</span>
                             <span>${escAdminHtml(post.date || '')}</span>
                         </div>
                     </a>
@@ -2757,6 +2891,7 @@ function renderDashboardPostsFromCache() {
             const lCount = likesMap[pid] || 0;
             const isPriv = post.isPrivate === true;
             const checked = _selectedPostIds.has(pid);
+            const issueBadgesHtml = renderIssueBadges(pid);
             const statusBadge = isPriv
                 ? `<span class="bg-gray-200 text-gray-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
                 : `<span class="bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
@@ -2785,7 +2920,7 @@ function renderDashboardPostsFromCache() {
                             ${escAdminHtml(post.title || '')}
                         </a>
                         ${isPriv ? '<span class="ml-1 text-xs text-gray-500 font-normal whitespace-nowrap">(비공개)</span>' : ''}
-                        ${post.address ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate">${escAdminHtml(post.address)}</div>` : ''}
+                        ${(post.address || issueBadgesHtml) ? `<div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap"><span class="truncate">${escAdminHtml(post.address || '')}</span>${issueBadgesHtml}</div>` : ''}
                     </td>
                     <td class="px-2 py-3 text-center font-bold text-xs whitespace-nowrap w-24">
                         <div class="flex flex-col items-center gap-0.5">

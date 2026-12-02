@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261129_v269");
+console.log("Antigravity db.js version: 20261202_v270");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261129_v269";
+const APP_VERSION = "20261202_v270";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -452,11 +452,189 @@ async function commitPostsToGithub(config, mutatorFn, commitMessage) {
   throw lastErr || new Error('GitHub 저장에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.');
 }
 
+// =========================================================================
+// 📍 대구·경북 표준 행정주소 정규화 유틸 (시/도 + 구/군 + 법정동/읍/면)
+// =========================================================================
+const DAEGU_GU_SET = new Set(['중구', '동구', '서구', '남구', '북구', '수성구', '달서구', '달성군', '군위군']);
+const GYEONGBUK_SIGUN_SET = new Set([
+  '경산시', '칠곡군', '구미시', '포항시', '경주시', '영천시', '김천시', '안동시', '상주시', '문경시',
+  '영주시', '청도군', '고령군', '성주군', '의성군', '영덕군', '울진군', '예천군', '봉화군', '청송군', '영양군', '울릉군'
+]);
+
+const DAEGU_GYEONGBUK_DONG_PREFIX = (() => {
+  const map = {};
+  const addList = (prefix, list) => {
+    for (const item of list) map[item] = prefix;
+  };
+  addList('대구광역시 중구', [
+    '동인동', '동인동1가', '동인동2가', '동인동3가', '동인동4가',
+    '삼덕동', '삼덕동1가', '삼덕동2가', '삼덕동3가',
+    '봉산동', '대봉동', '남산동', '덕산동', '계산동', '계산동1가', '계산동2가',
+    '동산동', '교동', '공평동', '수동', '남일동', '문화동', '사일동', '상덕동', '상서동',
+    '서내동', '서야동', '수창동', '완전동', '용덕동', '인교동', '장관동', '전동', '포정동',
+    '하서동', '향촌동', '화전동', '달성동', '대신동', '대안동', '동일동', '북내동',
+    '종로1가', '종로2가', '태평로1가', '태평로2가', '태평로3가',
+    '북성로1가', '북성로2가', '서성로1가', '서성로2가', '서문로1가', '서문로2가',
+    '동성로', '동성로1가', '동성로2가', '동성로3가', '시장북로', '남성로'
+  ]);
+  addList('대구광역시 동구', [
+    '신천동', '효목동', '신암동', '방촌동', '검사동', '지저동', '불로동', '봉무동',
+    '지묘동', '율하동', '용계동', '신서동', '동호동', '각산동', '대림동', '사복동',
+    '숙천동', '괴전동', '금강동', '내곡동', '능성동', '덕곡동', '도동', '도학동',
+    '둔산동', '매여동', '미곡동', '미대동', '백안동', '부동', '상매동', '서호동',
+    '신용동', '신평동', '용수동', '율암동', '입석동', '중대동', '진인동', '평광동', '내동'
+  ]);
+  addList('대구광역시 서구', [
+    '내당동', '비산동', '평리동', '중리동', '이현동', '원대동', '원대동1가', '원대동2가', '원대동3가', '상리동'
+  ]);
+  addList('대구광역시 남구', [
+    '봉덕동', '대명동', '이천동'
+  ]);
+  addList('대구광역시 북구', [
+    '침산동', '산격동', '복현동', '검단동', '대현동', '칠성동', '칠성동1가', '칠성동2가',
+    '노원동', '노원동1가', '노원동2가', '노원동3가', '태전동', '구암동', '관음동', '읍내동',
+    '동천동', '국우동', '동변동', '서변동', '연경동', '고성동', '고성동1가', '고성동2가', '고성동3가',
+    '매천동', '팔달동', '학정동', '사수동', '금호동', '조야동', '노곡동', '도남동', '무태동'
+  ]);
+  addList('대구광역시 수성구', [
+    '범어동', '만촌동', '수성동', '수성동1가', '수성동2가', '수성동3가', '수성동4가',
+    '황금동', '중동', '상동', '파동', '두산동', '지산동', '범물동', '시지동', '신매동',
+    '사월동', '욱수동', '매호동', '노변동', '연호동', '대흥동', '고모동', '가천동',
+    '성동', '내환동', '고산동', '고산1동', '고산2동', '고산3동'
+  ]);
+  addList('대구광역시 달서구', [
+    '대곡동', '상인동', '진천동', '월성동', '유천동', '도원동', '송현동', '성당동',
+    '감삼동', '본리동', '본동', '장기동', '용산동', '이곡동', '신당동', '호산동',
+    '파호동', '호림동', '갈산동', '죽전동', '두류동', '대천동', '월암동', '장동'
+  ]);
+  addList('대구광역시 달성군', [
+    '다사읍', '화원읍', '옥포읍', '논공읍', '현풍읍', '유가읍', '구지면', '가창면', '하빈면'
+  ]);
+  addList('대구광역시 달성군 다사읍', ['세천리', '서재리', '매곡리', '죽곡리', '문양리', '방천리', '부곡리', '이천리', '박곡리', '입실리']);
+  addList('대구광역시 달성군 화원읍', ['명곡리', '천내리', '설화리', '구라리', '성산리', '본리리']);
+  addList('대구광역시 달성군 옥포읍', ['교항리', '강림리', '기세리', '신당리', '간경리', '김흥리']);
+  addList('대구광역시 군위군', ['군위읍', '소보면', '효령면', '부계면', '우보면', '의흥면', '산성면', '삼국유사면']);
+  addList('경상북도 경산시', [
+    '옥산동', '정평동', '중방동', '중산동', '사정동', '사동', '임당동', '대동', '조영동',
+    '압량읍', '하양읍', '진량읍', '와촌면', '자인면', '용성면', '남산면', '남천면',
+    '계양동', '백천동', '옥곡동', '삼북동', '서상동', '대평동', '신교동', '상방동',
+    '평산동', '유곡동', '여천동', '갑제동', '대정동', '남방동', '삼남동', '삼풍동', '압량면'
+  ]);
+  addList('경상북도 칠곡군', ['왜관읍', '북삼읍', '석적읍', '동명면', '가산면', '지천면', '약목면', '기산면']);
+  addList('경상북도 구미시', ['원평동', '형곡동', '옥계동', '인동동', '진평동', '선산읍', '고아읍', '산동읍', '봉곡동', '도량동', '사곡동', '상모동']);
+  addList('경상북도 영천시', ['금호읍', '청통면', '신녕면', '완산동', '야사동', '문내동', '문외동']);
+  addList('경상북도 청도군', ['청도읍', '화양읍', '풍각면', '이서면', '각북면', '각남면']);
+  addList('경상북도 고령군', ['대가야읍', '다산면', '성산면', '개진면', '우곡면']);
+  addList('경상북도 성주군', ['성주읍', '선남면', '초전면', '용암면', '월항면']);
+  return map;
+})();
+
+function isStandardListingAddress(addr) {
+  const s = String(addr || '').trim();
+  if (!s) return false;
+  return /^(?:대구광역시\s+(?:중구|동구|서구|남구|북구|수성구|달서구|달성군|군위군)\s+\S+|(?:경상북도|경상남도|충청북도|충청남도|전라북도|전라남도|강원특별자치도|전북특별자치도|제주특별자치도|경기도)\s+\S+[시군]\s+\S+|(?:서울특별시|부산광역시|인천광역시|광주광역시|대전광역시|울산광역시)\s+\S+[구군]\s+\S+|세종특별자치시\s+\S+)/.test(s);
+}
+
+function normalizeDaeguGyeongbukAddress(rawAddr, options = {}) {
+  let s = String(rawAddr || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+
+  // Already standard full address — just clean minor redundant spaces
+  if (isStandardListingAddress(s)) {
+    return s;
+  }
+
+  // Normalize shorthand metro/province prefixes first
+  s = s.replace(/^대구시\s+/, '대구광역시 ')
+       .replace(/^대구직할시\s+/, '대구광역시 ')
+       .replace(/^대구\s+/, '대구광역시 ')
+       .replace(/^경북\s+/, '경상북도 ')
+       .replace(/^경남\s+/, '경상남도 ');
+
+  if (isStandardListingAddress(s)) {
+    return s;
+  }
+
+  const coords = Array.isArray(options.coords) && options.coords.length === 2 ? options.coords : null;
+  const titleHint = String(options.titleHint || '');
+
+  // Case 1: Starts with a Daegu 구/군 (e.g. "수성구 대흥동", "달서구 죽전동", "중구 수동")
+  const tokens = s.split(' ');
+  if (DAEGU_GU_SET.has(tokens[0])) {
+    return `대구광역시 ${s}`;
+  }
+
+  // Case 2: Starts with a Gyeongbuk 시/군 (e.g. "경산시 중방동", "칠곡군 왜관읍")
+  if (GYEONGBUK_SIGUN_SET.has(tokens[0])) {
+    return `경상북도 ${s}`;
+  }
+
+  // Case 3: "대구광역시 월성동" (has 시 but missing 구/군!)
+  const strippedCity = s.replace(/^(?:대구광역시|경상북도)\s+/, '').trim();
+  const strippedTokens = strippedCity.split(' ');
+  const firstDong = strippedTokens[0];
+
+  // Disambiguate rare shared 동 names using coordinates or titleHint
+  let matchedPrefix = '';
+  if (firstDong === '이천동') {
+    if (titleHint.includes('수성구') || (coords && Number(coords[1]) >= 128.635)) {
+      matchedPrefix = '대구광역시 수성구';
+    } else {
+      matchedPrefix = '대구광역시 남구';
+    }
+  } else if (firstDong === '삼덕동') {
+    if (titleHint.includes('수성구') || (coords && Number(coords[1]) >= 128.66)) {
+      matchedPrefix = '대구광역시 수성구';
+    } else {
+      matchedPrefix = '대구광역시 중구';
+    }
+  } else if (firstDong === '도원동') {
+    if (titleHint.includes('중구') && !titleHint.includes('달서구')) {
+      matchedPrefix = '대구광역시 중구';
+    } else {
+      matchedPrefix = '대구광역시 달서구';
+    }
+  } else if (DAEGU_GYEONGBUK_DONG_PREFIX[firstDong]) {
+    matchedPrefix = DAEGU_GYEONGBUK_DONG_PREFIX[firstDong];
+  } else {
+    // Try base dong without 가 (e.g. "수성동2가" already in map, fallback for others)
+    const baseDong = firstDong.replace(/[0-9]+가$/, '');
+    if (baseDong !== firstDong && DAEGU_GYEONGBUK_DONG_PREFIX[baseDong]) {
+      matchedPrefix = DAEGU_GYEONGBUK_DONG_PREFIX[baseDong];
+    }
+  }
+
+  if (matchedPrefix) {
+    // Prevent duplicate 읍/면 token (e.g. prefix "대구광역시 달성군 다사읍" + "다사읍 세천리")
+    const prefixParts = matchedPrefix.split(' ');
+    const lastPrefixToken = prefixParts[prefixParts.length - 1];
+    if (strippedTokens[0] === lastPrefixToken) {
+      return `${prefixParts.slice(0, -1).join(' ')} ${strippedCity}`;
+    }
+    return `${matchedPrefix} ${strippedCity}`;
+  }
+
+  // Case 4: Fallback — infer 구/시 from titleHint if rawAddr is a standalone 동/읍/면/리
+  if (titleHint && /^[가-힣0-9]+(?:동|동[0-9]가|로[0-9]가|읍|면|리)(?:\s|$)/.test(strippedCity)) {
+    const mGu = titleHint.match(/(수성구|달서구|달성군|군위군|중구|동구|서구|남구|북구|경산시|칠곡군|구미시|영천시|청도군|고령군|성주군)/);
+    if (mGu) {
+      const g = mGu[1];
+      if (DAEGU_GU_SET.has(g)) return `대구광역시 ${g} ${strippedCity}`;
+      if (GYEONGBUK_SIGUN_SET.has(g)) return `경상북도 ${g} ${strippedCity}`;
+    }
+  }
+
+  return s;
+}
+
 async function savePost(postData) {
   const config = await loadConfig();
   const nowTs = Date.now();
   const isEdit = Boolean(postData.id);
   const newPostId = isEdit ? String(postData.id) : String(nowTs);
+  const normalizedAddr = postData.address
+    ? normalizeDaeguGyeongbukAddress(postData.address, { coords: postData.coordinates, titleHint: postData.title })
+    : '';
 
   const commitMsg = isEdit
     ? `feat: update post ${postData.id} [skip ci] [skip vercel]`
@@ -483,7 +661,7 @@ async function savePost(postData) {
       posts[idx].title = postData.title;
       posts[idx].category = postData.category;
       posts[idx].content = postData.content;
-      posts[idx].address = postData.address;
+      posts[idx].address = normalizedAddr;
       posts[idx].coordinates = postData.coordinates;
       if (postData.isPrivate !== undefined) posts[idx].isPrivate = postData.isPrivate === true;
       posts[idx].date = postData.date || posts[idx].date || new Date().toLocaleDateString('ko-KR').replace(/\.$/, '');
@@ -497,7 +675,7 @@ async function savePost(postData) {
         title: postData.title,
         category: postData.category,
         content: postData.content,
-        address: postData.address,
+        address: normalizedAddr,
         coordinates: postData.coordinates,
         isPrivate: postData.isPrivate === true,
         date: dateStr,
@@ -627,6 +805,33 @@ async function bulkSetPostsPrivate(ids, makePrivate) {
   }
 
   return { count: changedIds.length, changedIds };
+}
+
+async function bulkNormalizePostAddresses(ids = null) {
+  const idSet = Array.isArray(ids) && ids.length > 0 ? new Set(ids.map(x => String(x))) : null;
+  const config = await loadConfig();
+
+  const { changedList } = await commitPostsToGithub(config, (posts) => {
+    const changed = [];
+    for (const p of posts) {
+      if (!p) continue;
+      if (idSet && !idSet.has(String(p.id))) continue;
+      if (p.category && p.category !== '매물리스트') continue;
+      const before = String(p.address || '').trim();
+      if (!before) continue;
+      const after = normalizeDaeguGyeongbukAddress(before, { coords: p.coordinates, titleHint: p.title });
+      if (after && after !== before) {
+        p.address = after;
+        changed.push({ id: String(p.id), before, after });
+      }
+    }
+    if (changed.length === 0) {
+      return { posts, changedList: [], skipCommit: true };
+    }
+    return { posts, changedList: changed };
+  }, `fix: normalize ${idSet ? idSet.size : 'all'} listing addresses [skip ci] [skip vercel]`);
+
+  return { count: changedList.length, changedList };
 }
 
 function renderMarkdown(src) {
@@ -2074,6 +2279,10 @@ window.savePost = savePost;
 window.deletePost = deletePost;
 window.togglePostPrivate = togglePostPrivate;
 window.bulkSetPostsPrivate = bulkSetPostsPrivate;
+window.bulkNormalizePostAddresses = bulkNormalizePostAddresses;
+window.normalizeDaeguGyeongbukAddress = normalizeDaeguGyeongbukAddress;
+window.isStandardListingAddress = isStandardListingAddress;
+window.DAEGU_GYEONGBUK_DONG_PREFIX = DAEGU_GYEONGBUK_DONG_PREFIX;
 window.renderMarkdown = renderMarkdown;
 window.markdownToText = markdownToText;
 window.uploadImageFile = uploadImageFile;
@@ -4108,10 +4317,13 @@ window.resolveBriefingItemsMissingCoords = resolveBriefingItemsMissingCoords;
 // =========================================================================
 
 let _currentNaverBlogPost = null;
-let _currentNaverBlogSafetyMode = 'dual_guide'; // 'dual_guide' (🖥️ 보조모니터 보고 타이핑용 서술 대본 + 사진 위치 가이드 — 기본값) | 'skeleton' (핵심 뼈대만)
-let _currentNaverBlogLinkMode = 'text'; // 'text' (🛡️ 안전 텍스트 안내 - 클릭링크 0개) | 'single' (🔗 상세링크 1개만) | 'none' (🚫 안내 숨김)
+let _currentNaverBlogSafetyMode = 'dual_guide'; // 'dual_guide' | 'ready_paste' | 'skeleton'
+let _currentNaverBlogLinkMode = 'text'; // 'text' | 'single' | 'none'
+let _currentNaverBlogTone = 'field'; // 'field' (친근한 현장 답사형) | 'expert' (전문가 브리핑형)
 let _currentNaverBlogVariationSeed = 0;
 let _currentNaverBlogSelectedTitleIdx = 0;
+let _currentNaverBlogDisabledTags = new Set();
+let _currentNaverBlogCustomTags = [];
 let _lastGeneratedBlogData = null;
 
 const DAEGU_GEO_LANDMARKS = [
@@ -4126,30 +4338,36 @@ const DAEGU_GEO_LANDMARKS = [
     { name: '대구역네거리·대구역 인근', shortName: '대구역', lat: 35.8760, lng: 128.5960 },
     { name: '대구은행역·수성교 인근 달구벌대로변', shortName: '대구은행역', lat: 35.8599, lng: 128.6146 },
     { name: '수성네거리 인근 달구벌대로변', shortName: '수성네거리', lat: 35.8589, lng: 128.6186 },
-    { name: '범어네거리·범어역 인근 달구벌대로변', shortName: '범어네거리·범어역', lat: 35.8588, lng: 128.6256 },
+    { name: '범어네거리·범어역 인근 달구벌대로변', shortName: '범어역', lat: 35.8588, lng: 128.6256 },
     { name: '수성구청역 인근 달구벌대로변', shortName: '수성구청역', lat: 35.8583, lng: 128.6306 },
-    { name: '만촌네거리·만촌역 인근 달구벌대로변', shortName: '만촌네거리·만촌역', lat: 35.8576, lng: 128.6382 },
+    { name: '만촌네거리·만촌역 인근 달구벌대로변', shortName: '만촌역', lat: 35.8576, lng: 128.6382 },
     { name: '담티역 인근 달구벌대로변', shortName: '담티역', lat: 35.8571, lng: 128.6476 },
+    { name: '수성알파시티·대공원역 인근', shortName: '수성알파시티', lat: 35.8405, lng: 128.6850 },
+    { name: '고산역·시지 인근 달구벌대로변', shortName: '고산역', lat: 35.8415, lng: 128.6980 },
+    { name: '신매역·신매광장 인근 달구벌대로변', shortName: '신매역', lat: 35.8403, lng: 128.7058 },
+    { name: '사월역 인근 달구벌대로변', shortName: '사월역', lat: 35.8378, lng: 128.7165 },
     { name: '동성학교네거리 인근 대로변', shortName: '동성학교네거리', lat: 35.8550, lng: 128.6138 },
     { name: '수성시장네거리·수성시장역 인근', shortName: '수성시장역', lat: 35.8548, lng: 128.6102 },
     { name: '수성구민운동장역 인근', shortName: '수성구민운동장역', lat: 35.8505, lng: 128.6165 },
-    { name: '황금네거리·황금역 인근 동대구로변', shortName: '황금네거리·황금역', lat: 35.8458, lng: 128.6226 },
+    { name: '황금네거리·황금역 인근 동대구로변', shortName: '황금역', lat: 35.8458, lng: 128.6226 },
     { name: '두산오거리 인근 동대구로변', shortName: '두산오거리', lat: 35.8336, lng: 128.6231 },
-    { name: '수성못오거리·들안길 인근', shortName: '수성못·들안길', lat: 35.8295, lng: 128.6215 },
+    { name: '수성못오거리·들안길 인근', shortName: '수성못', lat: 35.8295, lng: 128.6215 },
     { name: '지산네거리·지산역 인근', shortName: '지산역', lat: 35.8256, lng: 128.6331 },
     { name: '범물네거리·범물역 인근', shortName: '범물역', lat: 35.8213, lng: 128.6401 },
     { name: '신천네거리·신천역 인근', shortName: '신천역', lat: 35.8722, lng: 128.6175 },
     { name: '동대구역네거리·동대구역 인근', shortName: '동대구역', lat: 35.8778, lng: 128.6285 },
     { name: '큰고개오거리·아양교역 인근', shortName: '아양교역', lat: 35.8855, lng: 128.6365 },
     { name: '율하역·율하네거리 인근', shortName: '율하역', lat: 35.8662, lng: 128.6930 },
-    { name: '두류네거리·두류역 인근 달구벌대로변', shortName: '두류네거리·두류역', lat: 35.8576, lng: 128.5562 },
+    { name: '안심역·신서혁신도시 인근', shortName: '안심역', lat: 35.8700, lng: 128.7325 },
+    { name: '두류네거리·두류역 인근 달구벌대로변', shortName: '두류역', lat: 35.8576, lng: 128.5562 },
     { name: '감삼네거리·감삼역 인근 달구벌대로변', shortName: '감삼역', lat: 35.8549, lng: 128.5488 },
-    { name: '죽전네거리·죽전역 인근 달구벌대로변', shortName: '죽전네거리·죽전역', lat: 35.8531, lng: 128.5378 },
+    { name: '죽전네거리·죽전역 인근 달구벌대로변', shortName: '죽전역', lat: 35.8531, lng: 128.5378 },
     { name: '용산역 인근', shortName: '용산역', lat: 35.8515, lng: 128.5260 },
     { name: '성서산업단지역 인근', shortName: '성서산업단지역', lat: 35.8513, lng: 128.5045 },
     { name: '계명대역 인근 달구벌대로변', shortName: '계명대역', lat: 35.8520, lng: 128.4870 },
+    { name: '다사역·세천지구 인근', shortName: '다사역', lat: 35.8685, lng: 128.4580 },
     { name: '본리네거리 인근 대로변', shortName: '본리네거리', lat: 35.8388, lng: 128.5380 },
-    { name: '상인네거리·상인역 인근 월배로변', shortName: '상인네거리·상인역', lat: 35.8188, lng: 128.5376 },
+    { name: '상인네거리·상인역 인근 월배로변', shortName: '상인역', lat: 35.8188, lng: 128.5376 },
     { name: '월배역 인근 월배로변', shortName: '월배역', lat: 35.8135, lng: 128.5322 },
     { name: '진천네거리·진천역 인근', shortName: '진천역', lat: 35.8080, lng: 128.5265 },
     { name: '대곡역 인근', shortName: '대곡역', lat: 35.8015, lng: 128.5135 },
@@ -4166,7 +4384,7 @@ const DAEGU_GEO_LANDMARKS = [
     { name: '내당네거리·내당역 인근 달구벌대로변', shortName: '내당역', lat: 35.8602, lng: 128.5635 },
     { name: '청라언덕역·신남네거리 인근 달구벌대로변', shortName: '청라언덕역', lat: 35.8655, lng: 128.5815 },
     { name: '서문시장역 인근 대로변', shortName: '서문시장역', lat: 35.8691, lng: 128.5818 },
-    { name: '달성네거리·달성공원역 인근', shortName: '달성네거리', lat: 35.8732, lng: 128.5800 },
+    { name: '달성네거리·달성공원역 인근', shortName: '달성공원역', lat: 35.8732, lng: 128.5800 },
     { name: '태평네거리 인근 태평로변', shortName: '태평네거리', lat: 35.8768, lng: 128.5872 },
     { name: '북구청네거리·북구청역 인근', shortName: '북구청역', lat: 35.8842, lng: 128.5825 },
     { name: '원대오거리·원대역 인근', shortName: '원대오거리', lat: 35.8810, lng: 128.5735 },
@@ -4178,6 +4396,7 @@ const DAEGU_GEO_LANDMARKS = [
     { name: '칠곡네거리·구암역 인근', shortName: '구암역', lat: 35.9365, lng: 128.5555 },
     { name: '팔거역·동천역(칠곡3지구) 인근', shortName: '팔거역', lat: 35.9435, lng: 128.5615 },
     { name: '정평역 인근 달구벌대로변', shortName: '정평역', lat: 35.8342, lng: 128.7185 },
+    { name: '펜타힐즈·중산·옥산 상권 인근', shortName: '펜타힐즈', lat: 35.8260, lng: 128.7240 },
     { name: '임당역·임당네거리 인근', shortName: '임당역', lat: 35.8315, lng: 128.7325 },
     { name: '영남대역 인근 대학로변', shortName: '영남대역', lat: 35.8285, lng: 128.7495 }
 ];
@@ -4214,7 +4433,22 @@ function findNearestDaeguLandmarkByCoords(coords) {
 
 function extractNaverBlogSpecs(post) {
     if (!post) return null;
-    const fullRawContent = String(post.content || '')
+    const rawHtmlOrMd = String(post.content || '');
+
+    // Extract actual uploaded photo URLs (converted to fast jsDelivr CDN for preview thumbnails)
+    const imageUrls = [];
+    const seenImg = new Set();
+    const addImgUrl = (u) => {
+        const clean = String(u || '').trim().replace(/raw\.githubusercontent\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/main\//g, 'cdn.jsdelivr.net/gh/$1/$2@main/');
+        if (clean && /^https?:\/\//i.test(clean) && !seenImg.has(clean)) {
+            seenImg.add(clean);
+            imageUrls.push(clean);
+        }
+    };
+    for (const m of rawHtmlOrMd.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) addImgUrl(m[1]);
+    for (const m of rawHtmlOrMd.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) addImgUrl(m[1]);
+
+    const fullRawContent = rawHtmlOrMd
         .replace(/<style[\s\S]*?<\/style>/gi, '')
         .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
         .replace(/<br\s*\/?>/gi, '\n')
@@ -4227,12 +4461,6 @@ function extractNaverBlogSpecs(post) {
 
     const title = String(post.title || '').replace(/\s+/g, ' ').trim();
     const propNo = (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : '') || String(post.id || '').slice(-4);
-    const fullText = `${post.address || ''} ${title} ${rawContent}`;
-
-    const mGu = fullText.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시)/);
-    const mDong = fullText.match(/([가-힣]{2,6}(?:동[0-9]*가?|읍|면))/);
-    const gu = mGu ? mGu[1] : '수성구';
-    const dong = mDong ? mDong[1] : '';
 
     const getField = (regex) => {
         const m = rawContent.match(regex);
@@ -4240,8 +4468,54 @@ function extractNaverBlogSpecs(post) {
     };
 
     const locField = getField(/(?:소재지|위치|주소)\s*:\s*([^\n]+)/i);
-    const cleanAddr = (locField || post.address || `대구광역시 ${gu} ${dong}`).replace(/\s+/g, ' ').trim();
-    const shortLoc = cleanAddr.replace('대구광역시', '대구').trim();
+    const rawAddrSource = String(post.address || locField || '').replace(/\s+/g, ' ').trim();
+    const normalizedAddr = (typeof normalizeDaeguGyeongbukAddress === 'function')
+        ? normalizeDaeguGyeongbukAddress(rawAddrSource, { coords: post.coordinates, titleHint: title })
+        : rawAddrSource;
+
+    const fullText = `${normalizedAddr} ${post.address || ''} ${title} ${rawContent}`;
+
+    // Parse exact 시/도, 구/시/군, 법정동/읍/면/리 (properly separating 대구 vs 경산 vs 경북 시군!)
+    const isGyeongsan = /경산시|경산\s|경산상가|경산사무실|경산건물|옥산동|정평동|중방동|중산동|사정동|임당역|영남대역|펜타힐즈/.test(`${normalizedAddr} ${title}`);
+    const mGbCity = `${normalizedAddr} ${title}`.match(/(경산시|칠곡군|구미시|포항시|경주시|영천시|김천시|안동시|상주시|문경시|청도군|고령군|성주군)/);
+    const mDaeguGu = `${normalizedAddr} ${title}`.match(/(수성구|달서구|달성군|군위군|중구|동구|서구|남구|북구)/);
+
+    let sido = '대구광역시';
+    let cityShort = '대구';
+    let gu = mDaeguGu ? mDaeguGu[1] : '수성구';
+
+    if (mGbCity) {
+        sido = '경상북도';
+        gu = mGbCity[1];
+        cityShort = gu.replace(/[시군]$/, '');
+    } else if (isGyeongsan) {
+        sido = '경상북도';
+        gu = '경산시';
+        cityShort = '경산';
+    } else if (normalizedAddr.startsWith('경상북도')) {
+        sido = '경상북도';
+        cityShort = gu.replace(/[시군]$/, '') || '경북';
+    }
+
+    // Extract dong/eup/myeon/ri from normalizedAddr FIRST so body mentions don't pollute dong!
+    const addrDongMatch = normalizedAddr.match(/([가-힣]{1,6}(?:동[0-9]가|로[0-9]가|동|읍|면|리))(?:\s|$)/g);
+    let dong = '';
+    let eup = '';
+    if (addrDongMatch && addrDongMatch.length > 0) {
+        const cleanedTokens = addrDongMatch.map(x => x.trim()).filter(x => !/^(?:광역시|특별시|경상북도|경상남도|대구시)$/.test(x));
+        const eupTok = cleanedTokens.find(x => /(?:읍|면)$/.test(x));
+        const dongOrRiTok = cleanedTokens.find(x => /(?:동[0-9]가|로[0-9]가|동|리)$/.test(x));
+        if (eupTok) eup = eupTok;
+        dong = dongOrRiTok || eupTok || '';
+    }
+    if (!dong) {
+        const mDongFallback = `${post.address || ''} ${title}`.match(/([가-힣]{2,6}(?:동[0-9]*가?|읍|면|리))/);
+        dong = mDongFallback ? mDongFallback[1] : '';
+    }
+    // Search-friendly dong (e.g., "수성동2가" -> "수성동", "동인동2가" -> "동인동", "세천리" -> "다사 세천리" or "다사읍")
+    const dongSearch = dong.replace(/[0-9]+가$/, '');
+    const cleanAddr = normalizedAddr || (sido === '대구광역시' ? `대구광역시 ${gu} ${dong}`.trim() : `${sido} ${gu} ${dong}`.trim());
+    const shortLoc = cleanAddr.replace('대구광역시 ', '대구 ').replace('경상북도 ', '').trim();
 
     const deposit = getField(/보증금\s*:\s*([^\n]+)/i);
     const rent = getField(/(?:월세|임대료)\s*:\s*([^\n]+)/i);
@@ -4251,17 +4525,67 @@ function extractNaverBlogSpecs(post) {
     const isNoKeyMoney = /무권리|권리금\s*없음|권리금\s*0/.test(fullText);
     if (!keyMoney) keyMoney = isNoKeyMoney ? '무권리 (권리금 없음)' : '현장 협의';
 
-    const trade = (/매매/.test(title) || salePrice) ? '매매' : '임대';
-    let mainType = '상가';
-    if (/사무실/.test(title)) mainType = '사무실';
-    else if (/병의원|병원|의원/.test(title)) mainType = '병의원';
-    else if (/학원|교습소/.test(title)) mainType = '학원·교육시설';
-    else if (/빌딩|건물/.test(title) && trade === '매매') mainType = '수익형 빌딩·상가건물';
-    else if (/공장|창고/.test(title)) mainType = '공장·창고';
-    else if (/상가/.test(title)) mainType = '상가';
-    else if (/사무실/.test(rawContent)) mainType = '사무실';
+    const yieldMatch = fullText.match(/수익률\s*[:：]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:%|프로)/);
+    const yieldRate = yieldMatch ? `${yieldMatch[1]}%` : '';
 
-    // Extract ONLY property info lines from 🏢매물정보🏢 block FIRST (starting AFTER 매물정보 heading so top 📢 promo banners NEVER truncate it!)
+    const trade = (/매매/.test(title) || Boolean(salePrice)) ? '매매' : '임대';
+
+    // Determine primary type & specific archetype (office / food / medical_edu / retail / sale)
+    const isFood = /식당|음식점|고기집|카페|베이커리|브런치|주점|호프|치킨|분식|밀키트|요식업/.test(title);
+    const isMedical = /병원|의원|한의원|치과|내과|피부과|약국|물리치료|클리닉/.test(title);
+    const isEdu = /학원|교습소|공부방|독서실|스터디카페/.test(title);
+    const isBeautyFit = /뷰티샵|미용실|네일|피부관리|에스테틱|필라테스|PT샵|헬스|운동시설|체육시설|공방|플랜트샵|연습실/.test(title);
+    const isOfficeTitle = /사무실|오피스|사옥/.test(title);
+    const isBuildingTitle = /빌딩|건물|상가주택|신축부지|통상가|통건물|주차장빌딩/.test(title);
+    const isFactoryTitle = /공장|창고|지식산업센터/.test(title);
+
+    let mainType = '상가';
+    let archetype = 'retail';
+    if (trade === '매매') {
+        archetype = 'sale';
+        if (/상가주택/.test(title)) mainType = '상가주택';
+        else if (/꼬마빌딩|빌딩\s*매매|주차장빌딩/.test(title)) mainType = '꼬마빌딩';
+        else if (/건물\s*매매|상가건물|통상가|통건물|사옥|신축부지/.test(title)) mainType = '상가건물';
+        else if (isFactoryTitle) mainType = '지식산업센터·공장';
+        else mainType = '상가';
+    } else if (isFood) {
+        archetype = 'food';
+        mainType = /카페|브런치/.test(title) && !/식당|음식점/.test(title) ? '카페 상가' : '식당 상가';
+    } else if (isMedical) {
+        archetype = 'medical_edu';
+        mainType = '병의원 상가';
+    } else if (isEdu) {
+        archetype = 'medical_edu';
+        mainType = '학원 상가';
+    } else if (isBeautyFit && !isOfficeTitle) {
+        archetype = 'medical_edu';
+        mainType = '뷰티·상가';
+    } else if (isOfficeTitle) {
+        archetype = 'office';
+        mainType = '사무실';
+    } else if (isFactoryTitle) {
+        archetype = 'retail';
+        mainType = '공장·창고';
+    } else if (/상가/.test(title)) {
+        archetype = 'retail';
+        mainType = '상가';
+    } else if (/사무실/.test(rawContent)) {
+        archetype = 'office';
+        mainType = '사무실';
+    }
+
+    // Concise search-friendly type word for titles & keywords (e.g., '사무실', '상가', '건물', '식당', '병의원')
+    const shortTypeWord = mainType.includes('사무실') ? '사무실'
+        : (mainType.includes('꼬마빌딩') ? '꼬마빌딩'
+        : (mainType.includes('상가주택') ? '상가주택'
+        : (mainType.includes('건물') ? '건물'
+        : (mainType.includes('식당') ? '식당 상가'
+        : (mainType.includes('카페') ? '카페 상가'
+        : (mainType.includes('병의원') ? '병의원'
+        : (mainType.includes('학원') ? '학원'
+        : '상가')))))));
+
+    // Extract ONLY property info lines from 🏢매물정보🏢 block FIRST
     let propInfoSection = rawContent;
     const infoHeaderMatch = rawContent.match(/🏢?\s*매물\s*정보\s*🏢?/);
     if (infoHeaderMatch) {
@@ -4282,7 +4606,6 @@ function extractNaverBlogSpecs(post) {
         const line = infoLines[i].trim();
         if (line.startsWith('✅')) {
             let cleanLine = line.replace(/^✅\s*/, '').replace(/：/g, ':').trim();
-            // If next line is a parenthetical continuation like "(중개의뢰인이 알려준 면적으로...)", merge it
             if (i + 1 < infoLines.length) {
                 const nextLine = infoLines[i + 1].trim();
                 if (nextLine.startsWith('(') && !nextLine.startsWith('✅')) {
@@ -4296,7 +4619,6 @@ function extractNaverBlogSpecs(post) {
         }
     }
 
-    // Parse supply/contract area & exclusive area separately so BOTH are preserved accurately!
     const getInfoField = (regex) => {
         const mInfo = propInfoSection.match(regex);
         if (mInfo) return mInfo[1].trim();
@@ -4316,16 +4638,20 @@ function extractNaverBlogSpecs(post) {
     const supplyAreaRaw = getInfoField(/공급\s*면적\s*:\s*([^\n]+)/i);
     const contractAreaRaw = getInfoField(/계약\s*면적\s*:\s*([^\n]+)/i);
     const exclusiveAreaRaw = getInfoField(/전용\s*면적\s*:\s*([^\n]+)/i);
+    const landAreaRaw = getInfoField(/대지\s*면적\s*:\s*([^\n]+)/i);
+    const totalFloorAreaRaw = getInfoField(/연면적\s*:\s*([^\n]+)/i);
     const genericAreaRaw = getInfoField(/(?:^|\n)\s*(?:✅\s*)?(?:면적|평수)\s*:\s*([^\n]+)/i);
 
     const supplyAreaSpec = parseAreaSpec(supplyAreaRaw || contractAreaRaw);
     const exclusiveAreaSpec = parseAreaSpec(exclusiveAreaRaw);
+    const landAreaSpec = parseAreaSpec(landAreaRaw);
+    const totalFloorAreaSpec = parseAreaSpec(totalFloorAreaRaw);
     const genericAreaSpec = parseAreaSpec(genericAreaRaw);
 
     const primaryAreaSpec = exclusiveAreaSpec.raw
         ? exclusiveAreaSpec
-        : (genericAreaSpec.raw ? genericAreaSpec : supplyAreaSpec);
-    const rawArea = primaryAreaSpec.raw || getField(/(?:전용면적|공급면적|계약면적|면적|평수)\s*:\s*([^\n]+)/i);
+        : (totalFloorAreaSpec.raw ? totalFloorAreaSpec : (genericAreaSpec.raw ? genericAreaSpec : (supplyAreaSpec.raw ? supplyAreaSpec : landAreaSpec)));
+    const rawArea = primaryAreaSpec.raw || getField(/(?:전용면적|공급면적|계약면적|연면적|대지면적|면적|평수)\s*:\s*([^\n]+)/i);
     let pyeongNum = primaryAreaSpec.pyeong;
     let m2Num = primaryAreaSpec.m2;
     if (!pyeongNum && !m2Num) {
@@ -4336,15 +4662,14 @@ function extractNaverBlogSpecs(post) {
         if (!pyeongNum && m2Num > 0) pyeongNum = Math.round((m2Num / 3.3058) * 100) / 100;
     }
 
-    // Separate Total Floor (총 층수) and Current Floor (해당 층수)
     const totalFloor = getInfoField(/총\s*층\s*수?\s*:\s*([^\n]+)/i);
     const currentFloor = getInfoField(/해당\s*층\s*수?\s*:\s*([^\n]+)/i)
         || getInfoField(/(?<!총\s*)층\s*수?\s*:\s*([^\n]+)/i)
-        || ((title.match(/([0-9]+층|지하[0-9]+층|1층)/) || [])[1] || '상세 문의');
+        || ((title.match(/([0-9]+층|지하[0-9]+층|1층|통건물)/) || [])[1] || '상세 문의');
     const floor = currentFloor;
 
     const parking = getInfoField(/주차\s*:\s*([^\n]+)/i) || (/주차/.test(title) ? '주차 편리 (전용 주차공간 확보)' : '건물 내 주차 가능');
-    const usage = getInfoField(/(?:중개대상물\s*종류|건축물\s*용도|용도)\s*:\s*([^\n]+)/i) || (mainType === '사무실' ? '업무시설 / 근린생활시설' : '근린생활시설');
+    const usage = getInfoField(/(?:중개대상물\s*종류|건축물\s*용도|용도)\s*:\s*([^\n]+)/i) || (archetype === 'office' ? '업무시설 / 근린생활시설' : '근린생활시설');
     const direction = getInfoField(/방향\s*:\s*([^\n]+)/i);
     const moveIn = getInfoField(/(?:입주\s*가능일|입주시기|입주)\s*:\s*([^\n]+)/i) || (/즉시/.test(fullText) ? '즉시 입주 가능 (상호 협의)' : '상호 협의 가능');
     const approvalDate = getInfoField(/(?:사용승인일|준공일)\s*:\s*([^\n]+)/i);
@@ -4352,7 +4677,12 @@ function extractNaverBlogSpecs(post) {
     const elevator = getInfoField(/엘리베이터\s*:\s*([^\n]+)/i) || (/엘리베이터|승강기|엘베/.test(fullText) ? '승강기(엘리베이터) 운행 중' : '');
     const customRecBiz = getField(/추천\s*업종\s*:\s*([^\n]+)/i);
 
-    // Extract feature bullets (🔎 lines at the start of a line ONLY — never match hyphens in phone/registration numbers!)
+    const hvacMatch = fullText.match(/(천장형\s*냉난방기\s*[0-9]*대?|시스템\s*에어컨\s*[0-9]*대?|냉난방기\s*완비|에어컨\s*[0-9]*대)/);
+    const hvacInfo = hvacMatch ? hvacMatch[1].replace(/\s+/g, ' ') : '';
+    const fixedParkMatch = fullText.match(/고정주차\s*([0-9]+\s*대)/);
+    const fixedParkInfo = fixedParkMatch ? `고정주차 ${fixedParkMatch[1]}` : '';
+
+    // Extract feature bullets
     const featMatches = [...rawContent.matchAll(/(?:^|\n)\s*(?:🔎|▶|•|✔|✓|★)\s*([^\n]+)/g)]
         .map(m => m[1].trim())
         .filter(line => {
@@ -4363,31 +4693,47 @@ function extractNaverBlogSpecs(post) {
             return true;
         });
 
-    // Determine exact location landmark using:
-    // 1) Map coordinates (post.coordinates) -> nearest Daegu intersection (예: 봉산육거리 인근 대로변, 동성학교네거리 인근 대로변)
-    // 2) Building name in title (예: 제일에스타워, 동양생명빌딩)
-    // 3) Explicit intersection/station in title or ⭐매물특징⭐ (excluding专家인사이트 / 주요중개 이력!)
     const coordLandmark = findNearestDaeguLandmarkByCoords(post.coordinates);
-    const bldgMatch = title.match(/([가-힣A-Za-z0-9]{2,12}(?:타워[A-Za-z0-9]*|빌딩|스퀘어))/);
-    const bldgName = bldgMatch ? bldgMatch[1] : '';
+    const bldgMatch = title.match(/([가-힣A-Za-z0-9]{2,14}(?:타워[A-Za-z0-9]*|빌딩|스퀘어|메디타워|센트레빌|디센터))/);
+    const rawBldgName = bldgMatch ? bldgMatch[1] : '';
+    const bldgName = /^(?:주차장빌딩|꼬마빌딩|상가빌딩|메디컬빌딩|오피스빌딩|신축빌딩|근생빌딩|수익형빌딩|전용빌딩)$/.test(rawBldgName) ? '' : rawBldgName;
 
     const titleAndFeaturesText = `${title} ${featMatches.join(' ')}`;
     const intersectionMatch = titleAndFeaturesText.match(/([가-힣]{2,6}(?:네거리|오거리|육거리|삼거리|교차로))/);
-    const stationRegex = /(반월당역|범어역|대구은행역|수성구청역|만촌역|담티역|연호역|대공원역|고산역|신매역|사월역|정평역|임당역|영남대역|동대구역|대구역|중앙로역|명덕역|교대역|영대병원역|현충로역|안지랑역|대명역|서부정류장역|송현역|월촌역|상인역|월배역|진천역|대곡역|화원역|설화명곡역|신천역|칠성시장역|내당역|반고개역|청라언덕역|경대병원역|수성시장역|수성구민운동장역|황금역|어린이세상역|지산역|범물역|용지역|두류역|감삼역|죽전역|용산역|이곡역|성서산업단지역|계명대역|강창역|대실역|문양역|아양교역|동촌역|해안역|방촌역|용계역|율하역|신기역|반야월역|각산역|안심역|서대구역|칠곡경대병원역|팔거역|동천역|칠곡운암역|구암역|태전역|매천역|매천시장역|팔달역|공단역|만평역|팔달시장역|원대역|북구청역|달성공원역|서문시장역|남산역|건들바위역|대봉교역)/;
+    const stationRegex = /(반월당역|범어역|대구은행역|수성구청역|만촌역|담티역|연호역|대공원역|고산역|신매역|사월역|정평역|임당역|영남대역|동대구역|대구역|중앙로역|명덕역|교대역|영대병원역|현충로역|안지랑역|대명역|서부정류장역|송현역|월촌역|상인역|월배역|진천역|대곡역|화원역|설화명곡역|신천역|칠성시장역|내당역|반고개역|청라언덕역|경대병원역|수성시장역|수성구민운동장역|황금역|어린이세상역|지산역|범물역|용지역|두류역|감삼역|죽전역|용산역|이곡역|성서산업단지역|계명대역|강창역|대실역|문양역|아양교역|동촌역|해안역|방촌역|용계역|율하역|신기역|반야월역|각산역|안심역|서대구역|칠곡경대병원역|팔거역|동천역|칠곡운암역|구암역|태전역|매천역|매천시장역|팔달역|공단역|만평역|팔달시장역|원대역|북구청역|달성공원역|서문시장역|남산역|건들바위역|대봉교역|다사역|경산역|대구한의대학교병원역)/;
     const stationInTitleOrFeat = titleAndFeaturesText.match(stationRegex);
+
+    // High-search local hot-spot detection
+    const hotSpotList = [
+        '수성알파시티', '알파시티', '동성로', '반월당', '수성못', '들안길', '펜타힐즈', '옥산2지구',
+        '달구벌대로', '국채보상로', '국채보상공원', '동대구로', '신천대로', '법원', '서부시장', '신천시장',
+        '목련시장', '영선시장', '계명대학교', '경북대학교병원', '대구스타디움', '어린이세상', '동촌유원지',
+        '효성병원', '수성보건소', '성서이마트', '동화지구', '서구청', '신서혁신도시', '통신골목', '2.28공원'
+    ];
+    const detectedHotSpots = hotSpotList.filter(hs => titleAndFeaturesText.includes(hs));
 
     let landmark = '';
     let shortLandmark = '';
+    const stationName = stationInTitleOrFeat ? stationInTitleOrFeat[1] : (coordLandmark && /역$/.test(coordLandmark.shortName) ? coordLandmark.shortName : '');
 
-    if (intersectionMatch) {
-        shortLandmark = intersectionMatch[1];
-        landmark = `${intersectionMatch[1]} 인근 대로변${bldgName ? ` (${bldgName})` : ''}`;
+    if (detectedHotSpots.includes('수성알파시티') || detectedHotSpots.includes('알파시티')) {
+        shortLandmark = '수성알파시티';
+        landmark = `수성알파시티 인근${bldgName ? ` (${bldgName})` : ''}`;
+    } else if (detectedHotSpots.includes('펜타힐즈')) {
+        shortLandmark = '펜타힐즈';
+        landmark = `펜타힐즈 상권 인근${bldgName ? ` (${bldgName})` : ''}`;
     } else if (stationInTitleOrFeat) {
         shortLandmark = stationInTitleOrFeat[1];
         landmark = `${stationInTitleOrFeat[1]} 인근${bldgName ? ` (${bldgName})` : ''}`;
+    } else if (intersectionMatch) {
+        shortLandmark = intersectionMatch[1];
+        landmark = `${intersectionMatch[1]} 인근 대로변${bldgName ? ` (${bldgName})` : ''}`;
     } else if (coordLandmark) {
         shortLandmark = coordLandmark.shortName;
         landmark = `${coordLandmark.name}${bldgName ? ` (${bldgName})` : ''}`;
+    } else if (detectedHotSpots.length > 0) {
+        shortLandmark = detectedHotSpots[0];
+        landmark = `${detectedHotSpots[0]} 인근${bldgName ? ` (${bldgName})` : ''}`;
     } else if (bldgName) {
         shortLandmark = bldgName;
         landmark = `${dong || gu} 대로변 (${bldgName})`;
@@ -4397,10 +4743,14 @@ function extractNaverBlogSpecs(post) {
     }
 
     const highlights = [];
-    if (isNoKeyMoney) highlights.push('무권리');
-    if (/인테리어|시설완비|시설 완비/.test(fullText)) highlights.push('인테리어 완비');
+    if (trade === '매매' && yieldRate) highlights.push(`수익률 ${yieldRate}`);
+    if (isNoKeyMoney && trade === '임대') highlights.push('무권리');
+    if (/인테리어|시설완비|시설 완비|올수리/.test(fullText)) highlights.push('인테리어 완비');
     if (/초역세권|역세권/.test(titleAndFeaturesText) || stationInTitleOrFeat) highlights.push('역세권');
-    if (/고정주차|주차편리|주차 편리/.test(titleAndFeaturesText)) highlights.push('주차 편리');
+    if (fixedParkInfo) highlights.push(fixedParkInfo);
+    else if (/주차편리|주차 편리|주차완비|주차 매우/.test(titleAndFeaturesText)) highlights.push('주차 편리');
+    if (/코너/.test(titleAndFeaturesText)) highlights.push('코너 가시성');
+    if (/명도가능|명도 가능/.test(titleAndFeaturesText)) highlights.push('명도 가능');
     if (/렌트프리/.test(titleAndFeaturesText)) highlights.push('렌트프리 협의');
     if (/1층/.test(currentFloor) || /1층/.test(title)) highlights.push('1층 매장');
     if (highlights.length === 0) highlights.push('대로변 핵심입지');
@@ -4409,15 +4759,22 @@ function extractNaverBlogSpecs(post) {
         id: post.id,
         propNo,
         title,
+        sido,
+        cityShort,
         gu,
         dong,
+        dongSearch,
+        eup,
         cleanAddr,
         shortLoc,
         trade,
         mainType,
+        shortTypeWord,
+        archetype,
         deposit,
         rent,
         salePrice,
+        yieldRate,
         maintFee,
         keyMoney,
         isNoKeyMoney,
@@ -4427,12 +4784,18 @@ function extractNaverBlogSpecs(post) {
         supplyAreaRaw,
         contractAreaRaw,
         exclusiveAreaRaw,
+        landAreaRaw,
+        totalFloorAreaRaw,
         supplyAreaSpec,
         exclusiveAreaSpec,
+        landAreaSpec,
+        totalFloorAreaSpec,
         floor,
         currentFloor,
         totalFloor,
         parking,
+        fixedParkInfo,
+        hvacInfo,
         usage,
         direction,
         moveIn,
@@ -4444,9 +4807,165 @@ function extractNaverBlogSpecs(post) {
         featMatches,
         landmark,
         shortLandmark,
+        stationName,
+        detectedHotSpots,
         bldgName,
-        highlights
+        highlights,
+        imageUrls
     };
+}
+
+function buildNaverBlogSmartTags(sp) {
+    // Districts that exist in multiple Korean cities (서울/부산/인천/대전/울산/광주) — NEVER output standalone!
+    const AMBIGUOUS_GU = new Set(['중구', '동구', '서구', '남구', '북구']);
+    const UNIQUE_DAEGU_GU = new Set(['수성구', '달서구', '달성군', '군위군']);
+    // Unmistakably Daegu/Gyeongsan local names that real users also search without city prefix
+    const UNIQUE_LOCAL_NAMES = new Set([
+        '범어동', '만촌동', '황금동', '두산동', '수성동', '수성못', '들안길', '동성로', '반월당',
+        '반월당역', '수성알파시티', '알파시티', '죽전동', '두류동', '감삼동', '상인동', '진천동',
+        '동대구역', '범어역', '수성구청역', '만촌역', '황금역', '두류역', '죽전역', '상인역',
+        '진천역', '감삼역', '임당역', '정평역', '영남대역', '펜타힐즈', '경대병원역', '수성시장역',
+        '대구은행역', '고산역', '신매역', '서문시장', '달구벌대로', '수성구', '달서구', '달성군', '경산시'
+    ]);
+
+    const city = sp.cityShort || '대구'; // '대구', '경산', '구미' ...
+    const isDaegu = city === '대구';
+    const gu = sp.gu || '';
+    const guClean = gu.replace(/시$/, ''); // '경산시' -> '경산'
+    const guWithCity = isDaegu ? `대구${gu}` : guClean;
+    const dongBase = (sp.dongSearch || sp.dong || '').replace(/\s+/g, '');
+    const eupBase = (sp.eup || '').replace(/\s+/g, '');
+    const trade = sp.trade; // '임대' | '매매'
+
+    const tags = [];
+    const addTag = (raw) => {
+        let t = String(raw || '').replace(/[#,\s·/()]/g, '').trim();
+        if (!t || t.length < 3 || t.length > 22) return;
+        // HARD SAFETY GUARD: Never allow ambiguous standalone 중구/동구/서구/남구/북구 without 대구 prefix!
+        if (/^(?:중구|동구|서구|남구|북구)/.test(t)) {
+            t = `대구${t}`;
+        }
+        // Prevent ugly duplicates like 대구대구... or 경산경산...
+        t = t.replace(/^(대구){2,}/, '대구').replace(/^(경산){2,}/, '경산');
+        if (!tags.includes(t)) tags.push(t);
+    };
+
+    const primaryNoun = sp.archetype === 'office' ? '사무실'
+        : (sp.archetype === 'sale' ? (sp.mainType.includes('건물') || sp.mainType.includes('빌딩') ? '건물' : '상가')
+        : '상가');
+    const secondaryNoun = sp.archetype === 'office' ? '상가' : (sp.archetype === 'sale' ? '상가' : '사무실');
+
+    // 1. Tier 1: Exact High-Intent Local Search Queries (always city-qualified!)
+    addTag(`${guWithCity}${primaryNoun}${trade}`); // 예: 대구중구사무실임대, 대구수성구사무실임대, 경산상가임대
+    if (dongBase) {
+        addTag(`${city}${dongBase}${primaryNoun}${trade}`); // 예: 대구대흥동사무실임대, 대구동인동사무실임대, 경산옥산동상가임대
+    }
+    if (eupBase && eupBase !== dongBase) {
+        addTag(`${city}${eupBase}${primaryNoun}${trade}`); // 예: 대구다사읍건물매매
+    }
+    // For uniquely recognizable Daegu/Gyeongsan gu/dong, also include the high-volume natural form
+    if (isDaegu && UNIQUE_DAEGU_GU.has(gu)) {
+        addTag(`${gu}${primaryNoun}${trade}`); // 예: 수성구사무실임대, 달서구상가임대
+    }
+    if (dongBase && UNIQUE_LOCAL_NAMES.has(dongBase)) {
+        addTag(`${dongBase}${primaryNoun}${trade}`); // 예: 범어동사무실임대, 만촌동상가임대
+    }
+
+    // 2. Tier 2: Station / Hot-Spot / Commercial District Keywords (what real seekers actually type!)
+    if (sp.stationName) {
+        const stTag = UNIQUE_LOCAL_NAMES.has(sp.stationName) ? sp.stationName : `${city}${sp.stationName}`;
+        addTag(`${stTag}${primaryNoun}${trade}`); // 예: 범어역사무실임대, 반월당역상가임대, 임당역상가임대
+    }
+    const cleanHotSpot = (sp.detectedHotSpots || []).find(h => h.length >= 2 && h.length <= 7);
+    if (cleanHotSpot) {
+        const hsCore = cleanHotSpot.replace(/[.\s]/g, '');
+        const hsTag = UNIQUE_LOCAL_NAMES.has(hsCore) ? hsCore : `${city}${hsCore}`;
+        addTag(`${hsTag}${primaryNoun}${trade}`); // 예: 수성알파시티사무실임대, 펜타힐즈상가임대, 들안길상가임대
+    }
+    if (sp.shortLandmark && !/대로변|중심상권/.test(sp.shortLandmark)) {
+        const lmCore = sp.shortLandmark.replace(/[·\s()]/g, '');
+        if (lmCore && lmCore !== sp.stationName && lmCore !== cleanHotSpot) {
+            const lmTag = UNIQUE_LOCAL_NAMES.has(lmCore) ? lmCore : `${city}${lmCore}`;
+            addTag(`${lmTag}${primaryNoun}`);
+        }
+    }
+
+    // 3. Tier 3: Archetype-Specific Business / Buyer Intent Keywords (NO wrong cross-type spam!)
+    if (sp.archetype === 'sale') {
+        addTag(`${city}상가매매`);
+        if (sp.mainType === '꼬마빌딩' || sp.mainType === '상가건물' || sp.mainType === '상가주택') {
+            addTag(`${city}건물매매`);
+        }
+        if (/꼬마빌딩|빌딩매매|통상가|통건물|주차장빌딩/.test(sp.title)) addTag(`${city}꼬마빌딩매매`);
+        else if (/상가주택/.test(sp.title)) addTag(`${city}상가주택매매`);
+        else addTag(`${city}수익형부동산`);
+        if (/사옥/.test(sp.title)) addTag(`${city}사옥매매`);
+        if (sp.yieldRate) addTag(`${city}수익형상가매매`);
+    } else if (sp.archetype === 'food') {
+        addTag(`${city}식당임대`);
+        addTag(`${city}음식점임대`);
+        addTag(`${guWithCity}식당임대`);
+        if (/카페|브런치/.test(sp.title)) addTag(`${city}카페임대`);
+        if (/1층/.test(sp.currentFloor) || /1층/.test(sp.title)) addTag(`${city}1층상가임대`);
+        addTag(`${city}상가임대`);
+    } else if (sp.archetype === 'medical_edu') {
+        if (/병원|의원|한의원|치과|내과|클리닉/.test(sp.title)) {
+            addTag(`${city}병원임대`);
+            addTag(`${city}병의원임대`);
+        } else if (/학원|교습소/.test(sp.title)) {
+            addTag(`${city}학원임대`);
+            addTag(`${guWithCity}학원임대`);
+        } else {
+            addTag(`${city}뷰티샵임대`);
+        }
+        addTag(`${city}상가임대`);
+        if (sp.isNoKeyMoney) addTag(`${city}무권리상가`);
+    } else if (sp.archetype === 'office') {
+        addTag(`${city}사무실임대`);
+        addTag(`${guWithCity}상가임대`);
+        if (sp.isNoKeyMoney) addTag(`${city}무권리사무실`);
+        if (sp.pyeongNum >= 100) {
+            addTag(`${city}대형사무실임대`);
+        } else if (sp.pyeongNum >= 10) {
+            const band = Math.floor(sp.pyeongNum / 10) * 10;
+            addTag(`${city}${band}평대사무실`);
+        }
+        if (/주차/.test(sp.title) || sp.fixedParkInfo) addTag(`${city}주차편한사무실`);
+        if (/인테리어|시설완비/.test(sp.title)) addTag(`${city}인테리어사무실`);
+    } else {
+        addTag(`${city}상가임대`);
+        if (sp.isNoKeyMoney) addTag(`${city}무권리상가`);
+        if (/1층/.test(sp.currentFloor) || /1층/.test(sp.title)) addTag(`${city}1층상가임대`);
+        if (/코너/.test(sp.title)) addTag(`${city}코너상가임대`);
+        if (sp.pyeongNum >= 100) {
+            addTag(`${city}대형상가임대`);
+        } else if (sp.pyeongNum >= 10) {
+            const band = Math.floor(sp.pyeongNum / 10) * 10;
+            addTag(`${city}${band}평대상가`);
+        }
+        if (secondaryNoun === '사무실' && /사무실/.test(sp.title)) addTag(`${guWithCity}사무실임대`);
+    }
+
+    // For Gyeongsan / Gyeongbuk listings, add bridge keyword because Daegu seekers also search 경산!
+    if (!isDaegu) {
+        addTag(`대구경산${primaryNoun}${trade}`);
+    }
+
+    // 4. Tier 4: District Real Estate & Brand Authority (2~3 tags, NEVER hardcode 수성구 on other districts!)
+    addTag(`${isDaegu ? (UNIQUE_DAEGU_GU.has(gu) ? gu : `대구${gu}`) : city}부동산`);
+    addTag(`${city}${sp.archetype === 'office' ? '사무실' : '상가'}전문부동산`);
+    addTag('최가네부동산');
+
+    // Keep optimal Naver SmartBlock range: 12~14 focused high-intent tags
+    return tags.slice(0, 14);
+}
+
+function trimNaverTitle(raw, maxLen = 44) {
+    const s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= maxLen) return s;
+    const cut = s.slice(0, maxLen);
+    const spIdx = cut.lastIndexOf(' ');
+    return (spIdx >= maxLen - 12 ? cut.slice(0, spIdx) : cut).replace(/[,·\-([\]\s]+$/, '').trim();
 }
 
 function buildNaverBlogContent(post, options = {}) {
@@ -4455,7 +4974,7 @@ function buildNaverBlogContent(post, options = {}) {
 
     const safetyMode = options.safetyMode || _currentNaverBlogSafetyMode || 'dual_guide';
     const linkMode = options.linkMode || _currentNaverBlogLinkMode || 'text';
-    const incTypingPrompts = options.incTypingPrompts !== false;
+    const tone = options.tone || _currentNaverBlogTone || 'field';
     const incPhotoGuide = options.incPhotoGuide !== false;
     const incM2 = options.incM2 !== false;
     const incLegalFooter = options.incLegalFooter !== false;
@@ -4480,48 +4999,166 @@ function buildNaverBlogContent(post, options = {}) {
     const shortPyeong = sp.exclusiveAreaSpec && sp.exclusiveAreaSpec.pyeong > 0
         ? `전용 ${Math.round(sp.exclusiveAreaSpec.pyeong)}평`
         : (sp.pyeongNum > 0 ? `${Math.round(sp.pyeongNum)}평` : '');
-    const hlStr = sp.highlights.slice(0, 2).join(' ');
 
-    const locPrefix = sp.dong ? `대구 ${sp.gu} ${sp.dong}` : `대구 ${sp.gu}`;
+    // Region display strings (correctly handles 대구 vs 경산!)
+    const isDaegu = sp.cityShort === '대구';
+    const guDisplay = isDaegu ? sp.gu : ''; // For 경산시, cityShort is already '경산', avoid '경산 경산시'
+    const dongShow = sp.dong || '';
+    const dongSearch = sp.dongSearch || dongShow;
+    const locPrefix = isDaegu
+        ? (dongShow ? `대구 ${sp.gu} ${dongShow}` : `대구 ${sp.gu}`)
+        : (dongShow ? `${sp.cityShort} ${dongShow}` : `${sp.cityShort}`);
+    const locSearchPrefix = isDaegu
+        ? (dongSearch ? `대구 ${sp.gu} ${dongSearch}` : `대구 ${sp.gu}`)
+        : (dongSearch ? `${sp.cityShort} ${dongSearch}` : `${sp.cityShort}`);
+
+    // Target Main Keyword & Sub Keywords for Naver SmartBlock!
+    const kwNoun = sp.archetype === 'office' ? '사무실'
+        : (sp.archetype === 'sale' ? (sp.mainType.includes('건물') || sp.mainType.includes('빌딩') ? '건물' : '상가')
+        : '상가');
+    const mainKeyword = `${locSearchPrefix} ${kwNoun} ${sp.trade}`.replace(/\s+/g, ' ').trim();
+    const shortMainKeyword = dongSearch
+        ? `${sp.cityShort} ${dongSearch} ${kwNoun} ${sp.trade}`.replace(/\s+/g, ' ').trim()
+        : mainKeyword;
+    const subKeywords = [
+        sp.stationName ? `${sp.stationName} ${kwNoun} ${sp.trade}` : (sp.shortLandmark && !/대로변|중심상권/.test(sp.shortLandmark) ? `${sp.shortLandmark} ${kwNoun} ${sp.trade}` : ''),
+        sp.pyeongNum >= 100 ? `${sp.cityShort} 대형 ${kwNoun} ${sp.trade}` : (sp.pyeongNum >= 10 ? `${sp.cityShort} ${Math.floor(sp.pyeongNum / 10) * 10}평대 ${kwNoun} ${sp.trade}` : ''),
+        sp.trade === '임대' && sp.isNoKeyMoney ? `${sp.cityShort} 무권리 ${kwNoun}` : (sp.trade === '매매' && sp.yieldRate ? `${sp.cityShort} 수익형 ${kwNoun} 매매` : ''),
+        `${isDaegu ? `대구 ${sp.gu}` : sp.cityShort} ${kwNoun} ${sp.trade}`
+    ].filter((v, idx, arr) => v && v !== mainKeyword && arr.indexOf(v) === idx).slice(0, 4);
+
     const hasSpecificLandmark = sp.landmark && !sp.landmark.includes(sp.dong || sp.gu);
-    const lmTitlePart = hasSpecificLandmark ? `${sp.landmark} ` : '';
+    const lmTitlePart = (sp.stationName || (sp.shortLandmark && !/대로변|중심상권/.test(sp.shortLandmark) ? sp.shortLandmark : '')) || '';
     const lmParenPart = hasSpecificLandmark ? ` (${sp.landmark})` : '';
     const floorSummaryStr = sp.totalFloor && sp.currentFloor && sp.totalFloor !== sp.currentFloor
-        ? `${sp.currentFloor} (총 층수 ${sp.totalFloor})`
+        ? `${sp.currentFloor} (총 ${sp.totalFloor})`
         : (sp.currentFloor || sp.floor || '상세 문의');
 
-    // 3 Recommended Human-Style SEO Titles for Naver Blog
-    const titleOptions = [
-        `${locPrefix} ${sp.mainType} ${sp.trade}, ${lmTitlePart}${shortPyeong ? `${shortPyeong} ` : ''}${hlStr} 현장 다녀왔습니다 (매물번호 ${sp.propNo})`,
-        `[${locPrefix} ${sp.mainType} ${sp.trade}] ${shortPyeong ? `${shortPyeong} ` : ''}${lmTitlePart}${hlStr} 실매물 정리 (#${sp.propNo})`,
-        `대구 ${sp.dong || sp.gu} ${lmTitlePart}${shortPyeong ? `${shortPyeong}대 ` : ''}${sp.mainType} ${sp.trade} 주차·내부·조건 안내 (NO.${sp.propNo})`
-    ];
+    // Concise price hook for titles & summaries (strips 부가세별도/포함/협의 noise cleanly)
+    const compactMoney = (v) => {
+        const s = String(v || '')
+            .replace(/\(.*?\)/g, '')
+            .replace(/부가세\s*(?:별도|포함)?/g, '')
+            .replace(/별도|포함|협의|가능|부터|이상|VAT/gi, '')
+            .replace(/만원/g, '만')
+            .replace(/억원/g, '억')
+            .replace(/원/g, '')
+            .replace(/\s+/g, '')
+            .trim();
+        const m = s.match(/([0-9.,]+억(?:[0-9.,]+만?)?|[0-9.,]+천만?|[0-9.,]+만)/);
+        return m ? m[1] : s.slice(0, 8);
+    };
+    let priceSummaryLine = '';
+    let priceShortHook = '';
+    if (sp.trade === '매매') {
+        priceSummaryLine = sp.salePrice ? `매매가 ${sp.salePrice}${sp.yieldRate ? ` (수익률 ${sp.yieldRate})` : ''}` : '매매가 별도 협의';
+        priceShortHook = sp.yieldRate ? `수익률 ${sp.yieldRate}` : (sp.salePrice ? `매매 ${compactMoney(sp.salePrice)}` : '수익형 매매');
+    } else {
+        const rentC = compactMoney(sp.rent);
+        priceSummaryLine = (sp.deposit || sp.rent)
+            ? `보증금 ${sp.deposit || '협의'} / 월세 ${sp.rent || '협의'}${sp.maintFee ? ` (관리비 ${sp.maintFee})` : ''}`
+            : '보증금·월세 상세 협의';
+        priceShortHook = rentC ? `월 ${rentC}` : (sp.isNoKeyMoney ? '무권리' : '실속 임대');
+    }
 
+    // Recommend business types
+    let recBiz = '법인 지사, 일반 사무실, 세무·법무·설계 등 전문직 오피스, 고객 상담실';
+    let bizShortTitle = '사무실';
+    if (sp.archetype === 'sale') {
+        recBiz = '사옥 직접 사용, 안정적 임대수익형 투자, 메디컬·프랜차이즈 건물 투자';
+        bizShortTitle = /사옥/.test(sp.title) ? '사옥·건물' : (/상가주택/.test(sp.title) ? '상가주택' : '수익형 건물');
+    } else if (sp.archetype === 'food') {
+        recBiz = '일반음식점, 프랜차이즈 식당, 카페·브런치, 베이커리 등 외식 업종';
+        bizShortTitle = /카페/.test(sp.title) && !/식당|음식점/.test(sp.title) ? '카페 상가' : '식당·음식점';
+    } else if (sp.archetype === 'medical_edu') {
+        if (/병원|의원|한의원|치과|내과/.test(sp.title)) {
+            recBiz = '병의원·한의원·치과·클리닉 및 대형 오피스';
+            bizShortTitle = '병의원·한의원';
+        } else if (/학원|교습소/.test(sp.title)) {
+            recBiz = '학원·교습소·스터디카페·교육원';
+            bizShortTitle = '학원·교습소';
+        } else {
+            recBiz = '뷰티샵·미용실·필라테스·PT샵·공방 등 전문 매장';
+            bizShortTitle = '뷰티·전문매장';
+        }
+    } else if (sp.archetype === 'retail') {
+        recBiz = '판매점, 쇼룸, 프랜차이즈 매장, 카페·음식점 등 근린생활 업종 전반';
+        bizShortTitle = /1층/.test(sp.currentFloor) ? '1층 대로변 상가' : '근린상가';
+    }
+    if (sp.customRecBiz) recBiz = sp.customRecBiz;
+
+    const hook1 = sp.highlights.slice(0, 2).join(' · ');
+    const hook2 = sp.highlights[0] || '실매물';
+
+    // 5 Naver SmartBlock High-CTR Titles (28~44자 optimal mobile length!)
+    const rawTitleCandidates = [
+        {
+            badge: 'A형 · 세부키워드 1페이지 공략',
+            desc: '검색 경쟁이 낮은 지역+동 핵심키워드 전면 배치',
+            text: trimNaverTitle(`${mainKeyword} ${shortPyeong} ${hook1}`, 44)
+        },
+        {
+            badge: 'B형 · 역세권·상권 검색형',
+            desc: '역/상권명 검색 유입 + 현장 답사 클릭 유도',
+            text: trimNaverTitle(`${lmTitlePart ? `${isDaegu && /^(중구|동구|서구|남구|북구)/.test(lmTitlePart) ? '대구 ' : ''}${lmTitlePart}` : locSearchPrefix} ${kwNoun} ${sp.trade}, ${shortPyeong} ${hook1} 실사 후기`, 44)
+        },
+        {
+            badge: 'C형 · 조건·가격 클릭유도형',
+            desc: '가격/수익률·평수·주차 정보를 제목에 바로 노출',
+            text: trimNaverTitle(`${shortMainKeyword} ${shortPyeong} ${priceShortHook} ${sp.fixedParkInfo || (sp.isNoKeyMoney && sp.trade === '임대' ? '무권리' : '주차·내부 정리')}`, 44)
+        },
+        {
+            badge: 'D형 · 업종 특화 타겟형',
+            desc: '실제 창업·개원·투자 수요자 맞춤 검색어 공략',
+            text: trimNaverTitle(`${locSearchPrefix} ${bizShortTitle} ${sp.trade} ${shortPyeong} ${hook2} 추천`, 44)
+        },
+        {
+            badge: 'E형 · 광역 키워드 + 매물번호형',
+            desc: '대표 지역 키워드 + 매물번호 기억 유도',
+            text: trimNaverTitle(`${sp.cityShort} ${kwNoun} ${sp.trade} ${guDisplay ? `${guDisplay} ` : ''}${dongSearch} ${shortPyeong} (#${sp.propNo})`, 44)
+        }
+    ];
+    const titleObjects = rawTitleCandidates;
+    const titleOptions = rawTitleCandidates.map(t => t.text);
     const selectedTitle = titleOptions[_currentNaverBlogSelectedTitleIdx] || titleOptions[0];
 
-    // Recommend business types based on property traits (prioritizing broker's customRecBiz if present)
-    let recBiz = '법인 지사, 일반 사무실, 세무·법무·설계 등 전문직 오피스, 고객 상담실';
-    if (sp.mainType.includes('병의원') || /병원|의원|클리닉/.test(sp.title)) {
-        recBiz = '병의원·클리닉 및 중대형 사무실';
-    } else if (sp.mainType.includes('학원') || /학원|교습소/.test(sp.title)) {
-        recBiz = '학원·교습소·교육원 및 연구실';
-    } else if (sp.mainType === '상가' || /1층|식당|카페/.test(sp.title)) {
-        recBiz = '음식점, 카페, 판매점, 쇼룸 등 근린생활 업종 전반';
+    // Smart High-Intent Hashtags (12~14 focused tags, ZERO ambiguous 중구/서구/남구/북구 standalone tags!)
+    const generatedTags = buildNaverBlogSmartTags(sp);
+    const allTags = [...generatedTags];
+    for (const ct of (_currentNaverBlogCustomTags || [])) {
+        const cleanCt = String(ct || '').replace(/[#,\s]/g, '').trim();
+        if (cleanCt && !allTags.includes(cleanCt)) allTags.push(cleanCt);
     }
-    if (sp.customRecBiz) {
-        recBiz = sp.customRecBiz;
-    }
+    const activeTags = allTags.filter(t => !_currentNaverBlogDisabledTags.has(t));
+    const hashtagStr = activeTags.map(t => `#${t}`).join(' ');
+    const commaTagStr = activeTags.join(', ');
+
+    // Archetype-Aware SEO Photo Captions (Naver indexes photo captions!)
+    const photoCaptions = sp.archetype === 'sale' ? [
+        `${locSearchPrefix} ${sp.shortTypeWord} 매매 건물 외관 및 전면 도로 현황 (${lmTitlePart || dongSearch})`,
+        `${locSearchPrefix} ${sp.shortTypeWord} 내부 및 임차 공간 실사 (매물번호 ${sp.propNo})`,
+        `${locSearchPrefix} 건물 진입로·주차장 및 주변 상권 인프라`
+    ] : (sp.archetype === 'food' || sp.archetype === 'retail' ? [
+        `${mainKeyword} 건물 외관 및 1층 대로변 가시성 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} ${shortPyeong} 내부 홀·주방·인테리어 실사`,
+        `${locSearchPrefix} 매장 출입구·주차장 및 주변 유동인구 상권`
+    ] : [
+        `${mainKeyword} 건물 외관 및 진입로 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} ${shortPyeong} 메인 홀·채광·인테리어 실사`,
+        `${locSearchPrefix} 룸·화장실·엘리베이터 및 주차장 여건`
+    ]);
 
     const detailFeatures = sp.featMatches.length > 0
         ? sp.featMatches
         : [
-            `${locPrefix} (${sp.landmark}) 인근에 위치해 접근성이 우수합니다.`,
-            `면적 ${pyeongStr} 규모로 공간 활용도가 좋습니다.`,
-            `${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건입니다.' : '내부 시설 상태가 깔끔하게 유지되어 있습니다.'}`,
+            `${locPrefix}${lmParenPart} 위치로 차량 및 대중교통 접근성이 뛰어납니다.`,
+            `면적 ${pyeongStr} (${floorSummaryStr}) 규모로 실사용 효율이 높습니다.`,
+            sp.trade === '매매'
+                ? `${priceSummaryLine} 조건의 실투자·사옥 겸용 매물입니다.`
+                : `${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건이라 초기 창업·이전 비용 부담을 크게 줄일 수 있습니다.' : '내부 시설 및 인테리어 컨디션이 양호해 빠른 입주가 가능합니다.'}`,
             `주차 여건 : ${sp.parking}`
         ];
 
-    // Helper: enrich statutory area lines with ㎡ (or 평) when incM2 (평·㎡ 병기) is checked
     const formatStatutoryLine = (line) => {
         if (!incM2) return line;
         if (/^(?:공급\s*면적|전용\s*면적|계약\s*면적|대지\s*면적|건축\s*면적|연면적|면적)\s*:/.test(line)) {
@@ -4531,16 +5168,14 @@ function buildNaverBlogContent(post, options = {}) {
                 return line.replace(/([0-9]+(?:\.[0-9]+)?)\s*평/, (full, numStr) => {
                     const pVal = parseFloat(numStr);
                     if (isNaN(pVal) || pVal <= 0) return full;
-                    const m2Val = Math.round(pVal * 3.3058 * 100) / 100;
-                    return `${full} (${m2Val}㎡)`;
+                    return `${full} (${Math.round(pVal * 3.3058 * 100) / 100}㎡)`;
                 });
             }
             if (hasM2 && !hasPyeong) {
                 return line.replace(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)/i, (full, numStr) => {
                     const mVal = parseFloat(numStr);
                     if (isNaN(mVal) || mVal <= 0) return full;
-                    const pVal = Math.round((mVal / 3.3058) * 100) / 100;
-                    return `${full} (약 ${pVal}평)`;
+                    return `${full} (약 ${Math.round((mVal / 3.3058) * 100) / 100}평)`;
                 });
             }
         }
@@ -4548,6 +5183,8 @@ function buildNaverBlogContent(post, options = {}) {
     };
 
     const fallbackAreaLines = [];
+    if (sp.landAreaSpec && sp.landAreaSpec.raw) fallbackAreaLines.push(formatStatutoryLine(`대지면적 : ${sp.landAreaSpec.raw}`));
+    if (sp.totalFloorAreaSpec && sp.totalFloorAreaSpec.raw) fallbackAreaLines.push(formatStatutoryLine(`연면적 : ${sp.totalFloorAreaSpec.raw}`));
     if (sp.supplyAreaSpec && sp.supplyAreaSpec.raw) {
         const sLabel = (sp.contractAreaRaw && !sp.supplyAreaRaw) ? '계약면적' : '공급면적';
         fallbackAreaLines.push(formatStatutoryLine(`${sLabel} : ${sp.supplyAreaSpec.raw}`));
@@ -4555,11 +5192,8 @@ function buildNaverBlogContent(post, options = {}) {
     if (sp.exclusiveAreaSpec && sp.exclusiveAreaSpec.raw) {
         fallbackAreaLines.push(formatStatutoryLine(`전용면적 : ${sp.exclusiveAreaSpec.raw}`));
     }
-    if (fallbackAreaLines.length === 0) {
-        fallbackAreaLines.push(`면적 : ${pyeongStr}`);
-    }
+    if (fallbackAreaLines.length === 0) fallbackAreaLines.push(`면적 : ${pyeongStr}`);
 
-    // Verbatim statutory disclosure block (매물정보 lines only — preserves BOTH 공급면적 & 전용면적 + all 18+ statutory fields!)
     const statutoryDisclosureList = (Array.isArray(sp.statutoryLines) && sp.statutoryLines.length >= 4)
         ? sp.statutoryLines.map(formatStatutoryLine)
         : [
@@ -4586,241 +5220,138 @@ function buildNaverBlogContent(post, options = {}) {
 
     const detailUrl = `https://www.choi114.com/news-detail?id=${encodeURIComponent(String(sp.id))}`;
 
-    // Generate 18 SEO Hashtags for Naver Blog
-    const cleanDong = sp.dong.replace(/[0-9]+가$/, '동');
-    const cleanShortLm = (sp.shortLandmark || '').replace(/[·\s()]/g, '');
-    const rawTags = [
-        `대구${sp.mainType.replace(/·.*$/, '')}${sp.trade}`,
-        `대구상가${sp.trade}`,
-        `대구사무실${sp.trade}`,
-        `${sp.gu}상가${sp.trade}`,
-        `${sp.gu}사무실${sp.trade}`,
-        sp.dong ? `${sp.dong}상가${sp.trade}` : '',
-        sp.dong ? `${sp.dong}사무실${sp.trade}` : '',
-        cleanDong && cleanDong !== sp.dong ? `${cleanDong}사무실` : '',
-        cleanShortLm ? `대구${cleanShortLm}` : '',
-        sp.bldgName ? sp.bldgName.replace(/\s+/g, '') : '',
-        sp.pyeongNum >= 10 ? `대구${Math.floor(sp.pyeongNum / 10) * 10}평대${sp.mainType.replace(/·.*$/, '')}` : '',
-        sp.pyeongNum >= 10 && sp.gu ? `${sp.gu}${Math.floor(sp.pyeongNum / 10) * 10}평대사무실` : '',
-        sp.isNoKeyMoney ? '대구무권리상가' : '',
-        sp.isNoKeyMoney ? '대구무권리사무실' : '',
-        '대구상가전문부동산',
-        '대구사무실전문부동산',
-        '수성구부동산',
-        '최가네부동산',
-        '공인중개사최이명'
-    ].filter(Boolean);
-    const uniqueTags = [...new Set(rawTags)].slice(0, 18);
-    const hashtagStr = uniqueTags.map(t => `#${t}`).join(' ');
-    const commaTagStr = uniqueTags.join(', ');
-
-    // Anti-Similarity Varied Sentence Pools (8 x 8 x 8 x 8 = 4,096 combinations so no two posts share boilerplate!)
-    const greetingPool = [
-        `안녕하세요. 대구 상가·사무실 중개 전문 최가네부동산 최이명 소장입니다.`,
-        `반갑습니다. 대구 상가·오피스 현장을 발로 뛰는 최가네부동산 대표 공인중개사 최이명입니다.`,
-        `안녕하세요, 대구 전 지역 사업장·사무실 실매물을 직접 확인해 전해드리는 최가네부동산 최이명 소장입니다.`,
-        `안녕하세요. 대구 상가와 사무실 임대·매매를 전문으로 다루는 최가네부동산 공인중개사 최이명입니다.`,
-        `반갑습니다! 대구 상가·사무실 현장 브리핑을 전해드리는 최가네부동산 최이명 대표소장입니다.`,
-        `안녕하세요. 대구에서 상가·오피스·수익형 부동산을 전문 중개하고 있는 최가네부동산 최이명입니다.`,
-        `안녕하세요. 대표님들의 사업장 이전을 꼼꼼하게 돕는 대구 최가네부동산 최이명 공인중개사입니다.`,
-        `반갑습니다. 대구 상가·사무실 알짜 실매물을 현장에서 직접 점검해 소개하는 최가네부동산 최이명 소장입니다.`
+    // =========================================================================
+    // Tone-Aware & Archetype-Aware D.I.A.+ Narrative Pools (Anti-Similarity!)
+    // =========================================================================
+    const greetingPool = tone === 'expert' ? [
+        `안녕하세요. 대구·경산 상가·사무실·수익형 부동산 전문 최가네부동산 최이명 대표 공인중개사입니다.`,
+        `반갑습니다. 현장 실사 데이터 기반으로 실매물만 엄선해 브리핑하는 대구 최가네부동산 최이명 소장입니다.`,
+        `안녕하세요. 대표님들의 성공적인 사업장 이전과 수익형 투자를 돕는 최가네부동산 최이명입니다.`,
+        `반갑습니다. 대구 전 지역 상가·오피스·빌딩 중개 전문 최가네부동산 공인중개사 최이명입니다.`
+    ] : [
+        `안녕하세요! 오늘도 대구·경산 현장을 직접 발로 뛰며 실매물 소식을 전해드리는 최가네부동산 최이명 소장입니다.`,
+        `반갑습니다. 직접 문 열고 내부 컨디션과 주차 동선까지 확인한 매물만 소개하는 최가네부동산 최이명입니다.`,
+        `안녕하세요, 대표님들께 꼭 맞는 사업장을 찾아드리기 위해 오늘도 현장을 다녀온 최가네부동산 최이명 소장입니다.`,
+        `반갑습니다! 대구 상가·사무실 실매물 현장 브리핑을 전해드리는 최가네부동산 최이명 대표입니다.`
     ];
 
-    const summaryLinePool = [
-        `오늘 안내해 드릴 매물은 ${locPrefix}${lmParenPart}에 위치한 ${pyeongStr} 규모의 ${sp.mainType} ${sp.trade} 실매물(매물번호 ${sp.propNo}번)입니다.`,
-        `이번에 현장을 다녀와 정리한 곳은 ${locPrefix}, ${sp.landmark}에 자리한 ${pyeongStr} ${sp.mainType} ${sp.trade} 매물(매물번호 ${sp.propNo}번)입니다.`,
-        `오늘 소개해 드리는 매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart}에서 바로 살펴보실 수 있는 ${pyeongStr} 규모의 ${sp.mainType} ${sp.trade} 공간입니다.`,
-        `이번 포스팅에서는 ${locPrefix} (${sp.landmark}) 현장에서 직접 확인한 ${pyeongStr} ${sp.mainType} ${sp.trade} 매물(매물번호 ${sp.propNo}번) 소식을 전해드립니다.`,
-        `오늘 함께 살펴볼 곳은 ${locPrefix}${lmParenPart}에 자리 잡고 있는 ${pyeongStr} 규모의 ${sp.mainType} ${sp.trade}(매물번호 ${sp.propNo}번)입니다.`,
-        `현장에서 직접 사진을 찍고 조건을 체크해 온 ${locPrefix} ${sp.landmark} ${pyeongStr} ${sp.mainType} ${sp.trade} 매물(NO.${sp.propNo})을 정리해 드립니다.`,
-        `오늘 정리해 드릴 매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart}에서 깔끔한 컨디션을 찾으시는 분들께 알맞은 ${pyeongStr} ${sp.mainType} ${sp.trade}입니다.`,
-        `이번에 소개할 공간은 ${locPrefix} (${sp.landmark})에 위치한 ${pyeongStr} 규모의 ${sp.mainType} ${sp.trade} 실매물(매물번호 ${sp.propNo}번)입니다.`
+    const introHookPool = [
+        `최근 ${mainKeyword} 조건을 찾으시는 대표님들의 문의가 꾸준히 이어지고 있습니다.\n오늘 소개해 드릴 매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart}에 위치한 ${pyeongStr} 규모의 ${sp.shortTypeWord} ${sp.trade} 실매물입니다.`,
+        `요즘 ${mainKeyword} 매물 중에서도 입지와 내부 상태를 모두 만족하는 곳을 찾기가 쉽지 않은데요.\n직접 현장을 점검하고 온 매물번호 ${sp.propNo}번(${pyeongStr}, ${floorSummaryStr})은 ${hook1} 장점이 뚜렷해 자신 있게 정리해 드립니다.`,
+        `${mainKeyword} 알아보시면서 주차나 초기 비용 때문에 고민이 많으셨다면 오늘 포스팅을 끝까지 확인해 보세요.\n${locPrefix} (${sp.landmark}) 현장에서 직접 촬영해 온 ${pyeongStr} ${sp.shortTypeWord} ${sp.trade}(매물번호 ${sp.propNo}번) 핵심 조건을 알기 쉽게 정리했습니다.`,
+        `오늘 현장 답사를 다녀온 곳은 ${mainKeyword} 수요가 탄탄한 ${locPrefix}${lmParenPart}입니다.\n${pyeongStr} 면적에 ${priceSummaryLine} 조건으로 나와 있어 실수요자분들의 관심이 빠르게 모이는 매물번호 ${sp.propNo}번입니다.`
     ];
 
-    const locationLinePool = [
-        `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 위치해 차량 및 대중교통 동선이 편리합니다.`,
-        `${sp.cleanAddr} (${sp.landmark})에 자리하고 있어 내방객이 찾아오거나 위치를 안내하기에 수월한 입지입니다.`,
-        `위치는 ${sp.cleanAddr}, ${sp.landmark} 인근으로 주변 도로 여건과 생활·업무 인프라가 잘 갖춰진 구역입니다.`,
-        `${sp.cleanAddr} 일대 ${sp.landmark}에 접해 있어 출퇴근 접근성과 대외 가시성을 고루 갖춘 위치입니다.`,
-        `해당 매물은 ${sp.cleanAddr} (${sp.landmark})에 위치하며, 인근 편의시설과 교통망 이용이 수월합니다.`,
-        `${sp.cleanAddr}, ${sp.landmark} 쪽에 자리 잡아 직원 출퇴근과 외부 거래처 방문 모두 무리가 없는 위치입니다.`,
-        `입지는 ${sp.cleanAddr} (${sp.landmark})이며, 대로변과 인접해 처음 오시는 분들도 쉽게 찾으실 수 있습니다.`,
-        `${sp.cleanAddr} 내 ${sp.landmark}에 위치해 있어 실사용 만족도가 꾸준히 높은 구역입니다.`
+    const locNarrativeByType = {
+        sale: [
+            `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 자리해 유동인구와 차량 접근성이 모두 우수합니다.\n건물 매매에서 가장 중요한 요소는 장기적인 공실 방어력과 배후 수요인데, 인근 상권과 교통망이 탄탄해 안정적인 보유 가치가 돋보이는 자리입니다.`,
+            `${sp.cleanAddr} (${sp.landmark}) 핵심 라인에 위치해 있어 처음 방문하는 고객이나 임차인 모두 위치를 쉽게 파악할 수 있습니다.\n주변 도로 여건과 생활·업무 인프라가 고르게 형성되어 있어 사옥 활용은 물론 임대수익형 보유 자산으로도 경쟁력이 높습니다.`
+        ],
+        food: [
+            `소재지는 ${sp.cleanAddr}, ${sp.landmark} 인근으로 점심·저녁 시간대 유동인구와 배후 상권이 탄탄하게 받쳐주는 자리입니다.\n외식업이나 매장은 지나가는 손님 눈에 얼마나 잘 띄느냐가 매출을 좌우하는데, 진입 동선과 가시성이 좋아 간판 노출 효과를 톡톡히 보실 수 있습니다.`,
+            `${sp.cleanAddr} (${sp.landmark}) 라인에 자리 잡아 인근 직장인과 주거 수요를 동시에 흡수하기 좋은 입지입니다.\n차량 방문 손님도 쉽게 진입할 수 있는 도로 여건이라 단골 손님 확보와 배달·포장 동선 모두 무리가 없습니다.`
+        ],
+        medical_edu: [
+            `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}와 인접해 내방객과 수강생·환자분들이 대중교통과 자차로 오시기 매우 수월합니다.\n주변 주거 단지와 생활 상권이 잘 형성되어 있어 꾸준한 고정 수요를 기대할 수 있는 알짜 입지입니다.`,
+            `${sp.cleanAddr} (${sp.landmark}) 인근에 위치해 안내하기 쉽고 초행길 방문객도 헤매지 않고 찾을 수 있습니다.\n특히 ${sp.elevator ? '승강기 운행과 ' : ''}깔끔한 건물 외관 덕분에 신뢰감이 중요한 업종에 잘 어울리는 환경입니다.`
+        ],
+        office: [
+            `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 위치해 직원분들 출퇴근은 물론 외부 거래처 내방 동선이 무척 편리합니다.\n인근에 은행·식당·편의시설 등 업무 지원 인프라가 잘 갖춰져 있어 실제 근무 만족도가 높게 형성되는 구역입니다.`,
+            `${sp.cleanAddr} (${sp.landmark}) 대로변 접근성이 우수해 법인 지사나 전문직 사무실로 위치를 안내하기에 깔끔한 입지입니다.\n주요 간선도로와 대중교통 이용이 수월해 대구 전역으로 이동하는 외근이 잦은 업종에도 잘 맞습니다.`
+        ],
+        retail: [
+            `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 자리해 보행자 가시성과 차량 접근성을 고루 갖추었습니다.\n주변으로 상권과 생활 인프라가 안정적으로 형성되어 있어 오픈 초기 홍보 부담을 덜 수 있는 위치입니다.`,
+            `${sp.cleanAddr} (${sp.landmark}) 인근으로 유동 동선이 자연스럽게 이어지는 입지입니다.\n외관 관리 상태가 깔끔하고 주변 도로 진입이 수월해 고객 응대가 많은 업종에 적합합니다.`
+        ]
+    };
+
+    const interiorNarrativeByType = {
+        sale: [
+            `건물 외관과 내부 관리 상태를 꼼꼼히 둘러보았습니다. ${pyeongStr} (${floorSummaryStr}) 규모로 구성되어 있으며, 전체적인 유지·보수 상태가 양호합니다.\n${sp.yieldRate ? `현재 수익률 ${sp.yieldRate} 수준으로 안정적인 임대 현금흐름이 형성되어 있으며, ` : ''}실사용과 투자 목적을 모두 검토하실 수 있는 알짜 구조입니다.`,
+            `현장에서 직접 확인한 내부 동선과 공간 활용도가 뛰어납니다. ${pyeongStr} 규모에 ${floorSummaryStr} 구성으로 되어 있어 층별 활용성이 높습니다.\n${/명도/.test(sp.title) ? '명도 협의가 가능한 조건이라 사옥 이전이나 리모델링 계획이 있으신 대표님께 특히 추천드립니다.' : '주변 시세 대비 경쟁력 있는 조건이라 실물 답사를 통해 가치를 직접 확인해 보시길 권해드립니다.'}`
+        ],
+        food: [
+            `실내로 들어서자마자 느껴지는 개방감과 홀 동선이 인상적입니다. ${pyeongStr} (${floorSummaryStr}) 공간으로 테이블 배치와 주방·카운터 동선을 효율적으로 꾸리기 좋습니다.\n${sp.isNoKeyMoney ? '특히 권리금이 없는 무권리 조건이라 초기 창업 자금을 인테리어와 마케팅에 집중하실 수 있습니다.' : '기존 시설 상태가 잘 유지되어 있어 큰 철거 부담 없이 업종에 맞게 빠르게 세팅하시기 좋습니다.'}`,
+            `${floorSummaryStr}에 위치한 ${pyeongStr} 매장 내부입니다. ${sp.hvacInfo ? `${sp.hvacInfo} 등 기본 설비가 갖추어져 있고, ` : ''}전체적으로 깔끔하게 정돈되어 있습니다.\n채광과 환기 여건이 양호해 손님들이 쾌적하게 머물다 갈 수 있는 매장 분위기를 연출하기 좋습니다.`
+        ],
+        medical_edu: [
+            `내부 메인 홀과 룸 구획 상태를 직접 체크했습니다. ${pyeongStr} (${floorSummaryStr}) 면적이라 대기실·상담실·진료실(또는 강의실)을 알차게 나누기 좋습니다.\n${sp.hvacInfo ? `${sp.hvacInfo} 설비와 ` : ''}깔끔한 바닥·천장 마감 덕분에 입주 공사 기간과 초기 시설비를 크게 아낄 수 있는 컨디션입니다.`,
+            `${floorSummaryStr} ${pyeongStr} 공간으로, 기둥 간섭이 적고 전체적인 개방감이 우수합니다.\n${sp.isNoKeyMoney ? '별도 권리금 없는 무권리 조건이라 초기 개원·개원 준비 부담이 확 줄어듭니다.' : '시설 컨디션이 깔끔해 집기 세팅 후 빠르게 영업을 시작하실 수 있습니다.'}`
+        ],
+        office: [
+            `내부 메인 업무 공간과 채광, 천장 컨디션을 직접 촬영했습니다. ${pyeongStr} (${floorSummaryStr}) 규모로 반듯하게 빠져 있어 책상 배치와 회의실·대표실 구획이 무척 수월합니다.\n${sp.hvacInfo ? `${sp.hvacInfo}가 설치되어 있고 ` : ''}${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건이라 초기 이전 비용을 합리적으로 절감하실 수 있습니다.' : '전반적인 관리 상태가 쾌적해 입주 후 바로 업무를 시작하기 좋습니다.'}`,
+            `직접 문을 열고 확인한 실내 개방감과 동선이 깔끔한 ${shortMainKeyword} 현장입니다.\n${pyeongStr} 면적(${floorSummaryStr})에 ${sp.direction ? `${sp.direction} 채광과 ` : ''}정돈된 마감 상태 덕분에 사진보다 실물로 보셨을 때 만족도가 훨씬 높습니다.`
+        ],
+        retail: [
+            `실내 메인 공간은 ${pyeongStr} (${floorSummaryStr}) 규모로 군더더기 없이 반듯하게 빠져 있어 업종별 레이아웃 구성이 편리합니다.\n${sp.hvacInfo ? `${sp.hvacInfo} 등 기본 설비가 뒷받침되어 있고, ` : ''}${sp.isNoKeyMoney ? '무권리 조건으로 초기 부담을 낮춘 실속 매물입니다.' : '깔끔한 컨디션이라 손볼 곳이 적습니다.'}`,
+            `현장에서 확인한 내부 개방감과 채광 상태가 우수합니다. ${pyeongStr} (${floorSummaryStr}) 면적을 구석구석 알차게 쓰실 수 있는 구조입니다.\n${sp.isNoKeyMoney ? '권리금 부담이 없어 첫 창업이나 확장 이전을 준비하시는 대표님께 알맞습니다.' : '내부 컨디션이 잘 관리되어 있어 빠른 오픈 일정에 맞추기 좋습니다.'}`
+        ]
+    };
+
+    const facilityNarrativePool = [
+        `주차 및 공용부 여건도 꼼꼼하게 확인했습니다. 주차는 [${sp.parking}] 조건이며, ${sp.restroom}${sp.elevator ? `, ${sp.elevator}` : ''}까지 잘 갖춰져 있습니다.\n조건은 ${priceSummaryLine}이며 입주 시기는 [${sp.moveIn}] 가능합니다.`,
+        `실사용에서 가장 체감이 큰 부분이 주차와 공용 시설인데요. 이 매물은 [${sp.parking}] 여건에 ${sp.restroom} 구조로 대표님과 방문객 모두 편하게 이용하실 수 있습니다.\n현재 ${priceSummaryLine}, 입주는 [${sp.moveIn}] 조건으로 협의 가능합니다.`,
+        `부대시설과 임대·매매 조건을 함께 정리해 드립니다. 주차는 [${sp.parking}] 가능하고 ${sp.elevator ? `${sp.elevator}으로 층간 이동도 수월합니다.` : '건물 공용부 관리가 깔끔합니다.'}\n금액 조건은 ${priceSummaryLine}이며, 세부 조율 사항은 현장 미팅 시 최선을 다해 협의해 드립니다.`
     ];
 
-    const conditionLinePool = [
-        `전체 면적은 ${pyeongStr}, 해당 층수는 ${floorSummaryStr}이며 ${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건이라 초기 부담을 줄이실 수 있습니다.' : '내부 관리 상태가 양호해 입주 준비가 수월합니다.'}`,
-        `면적 규모는 ${pyeongStr}(해당층 ${floorSummaryStr})이고, ${sp.isNoKeyMoney ? '무권리 매물로 초기 시설비 부담 없이 입주하실 수 있습니다.' : '공간 구획이 잘 잡혀 있어 활용도가 높습니다.'}`,
-        `${pyeongStr} 규모에 ${floorSummaryStr}에 해당하며, 주차는 [${sp.parking}] 여건을 갖추고 있습니다.`,
-        `해당 층수는 ${floorSummaryStr}, 면적은 ${pyeongStr}이며 ${sp.isNoKeyMoney ? '별도 권리금 없이 진행 가능한 실속형 매물입니다.' : '채광과 내부 동선이 깔끔하게 정돈되어 있습니다.'}`,
-        `면적 기준 ${pyeongStr}(${floorSummaryStr}) 규모로, 입주 시기는 [${sp.moveIn}] 조건입니다.`,
-        `규모는 ${pyeongStr}, 층수는 ${floorSummaryStr}이며 ${sp.isNoKeyMoney ? '무권리 조건에 내부 컨디션이 잘 갖춰져 있습니다.' : '업종에 맞춰 바로 세팅하기 좋은 구조입니다.'}`,
-        `${floorSummaryStr}에 위치한 ${pyeongStr} 공간으로, 주차(${sp.parking}) 및 기본 설비가 잘 뒷받침되어 있습니다.`,
-        `면적 ${pyeongStr} / ${floorSummaryStr} 구성이며, ${sp.isNoKeyMoney ? '권리금 부담 없는 무권리 매물입니다.' : '실물 컨디션을 현장에서 직접 보시면 더욱 만족하실 공간입니다.'}`
+    // Q&A 3 items (huge booster for Naver D.I.A.+ dwell time & AI Snippet!)
+    const qaItems = sp.trade === '매매' ? [
+        {
+            q: `Q1. ${shortMainKeyword} 매매가와 수익률 조건은 어떻게 되나요?`,
+            a: `현재 ${priceSummaryLine} 조건으로 진행 중이며, 세부 임대차 현황과 수익률 내역은 현장 미팅 시 투명하게 안내해 드립니다.`
+        },
+        {
+            q: `Q2. 주차와 건물 관리 상태, 명도 가능 여부는 어떤가요?`,
+            a: `주차는 [${sp.parking}] 여건이며 ${sp.elevator ? `${sp.elevator}이 운행 중입니다.` : '건물 내외부 관리 상태가 양호합니다.'} ${/명도/.test(sp.title) ? '직접 사용을 위한 명도 협의도 가능합니다.' : `입주 및 인수 일정은 [${sp.moveIn}] 기준으로 조율 가능합니다.`}`
+        },
+        {
+            q: `Q3. 어떤 용도나 투자자분께 추천하시나요?`,
+            a: `${recBiz} 목적의 대표님께 추천드리며, ${locSearchPrefix} 인근 비교 매물과 함께 현장 투어로 꼼꼼히 비교해 드립니다.`
+        }
+    ] : [
+        {
+            q: `Q1. ${shortMainKeyword} 초기 비용(보증금·월세·권리금) 부담은 어느 정도인가요?`,
+            a: `${priceSummaryLine} 조건이며, 권리금은 [${sp.keyMoney}]입니다. 업종과 계약 기간에 따른 조건 협의는 현장에서 적극 도와드립니다.`
+        },
+        {
+            q: `Q2. 주차 여건과 대중교통 접근성은 괜찮은가요?`,
+            a: `${sp.landmark} 위치로 접근성이 좋고, 주차는 [${sp.parking}] 조건입니다. ${sp.elevator ? `${sp.elevator}도 갖추어져 있어` : '진입 동선이 편리해'} 직원과 방문객 모두 편하게 오실 수 있습니다.`
+        },
+        {
+            q: `Q3. 바로 입주가 가능한가요? 어떤 업종에 잘 맞을까요?`,
+            a: `입주 시기는 [${sp.moveIn}] 가능하며, 추천 업종은 [${recBiz}]입니다. 원하시는 날짜에 맞춰 바로 현장 안내해 드립니다.`
+        }
     ];
 
-    const closingLinePool = [
-        `현장 답사나 조건 조율이 필요하시면 매물번호 [${sp.propNo}번]을 말씀해 주시면 빠르게 안내해 드리겠습니다.`,
-        `보증금·월세 조정이나 입주 일정 등 세부 조건은 현장에서 직접 보시면서 편하게 상의해 보세요.`,
-        `${locPrefix} 인근에서 ${pyeongStr} 규모의 ${sp.mainType}을 찾고 계신다면 매물번호 ${sp.propNo}번 현장을 직접 확인해 보시길 권해드립니다.`,
-        `궁금하신 사항이나 현장 방문 예약은 아래 연락처로 매물번호 ${sp.propNo}번을 알려주시면 상세히 설명해 드리겠습니다.`,
-        `실제 공간감과 주차 동선은 현장에서 직접 보시는 것이 가장 정확합니다. 언제든 편하게 문의 주세요.`,
-        `대표님의 업종과 예산에 맞춘 조건 협의까지 최가네부동산이 꼼꼼하게 도와드리겠습니다.`,
-        `오늘 보신 ${sp.propNo}번 매물 외에도 인근 비교 매물을 함께 안내해 드릴 수 있으니 편하게 연락 주시기 바랍니다.`,
-        `입주 시기나 렌트프리 등 구체적인 협의 사항은 현장 미팅 시 최선을 다해 조율해 드리겠습니다.`
+    const closingPool = [
+        `지금까지 ${mainKeyword} 실매물(매물번호 ${sp.propNo}번) 현장을 상세히 안내해 드렸습니다.\n사진만으로는 공간감과 채광, 주차 동선을 100% 느끼기 어려우니 편하신 시간에 연락 주시면 현장에서 직접 보여드리겠습니다.`,
+        `오늘 소개해 드린 ${mainKeyword} (매물번호 ${sp.propNo}번) 외에도 인근에 아직 올리지 못한 알짜 비교 매물들을 다수 보유하고 있습니다.\n대표님의 업종·평수·예산만 알려주시면 최적의 매물 3~4곳을 한 번에 비교 브리핑해 드리겠습니다.`,
+        `${mainKeyword} 알아보실 때 가장 중요한 것은 정확한 조건 확인과 빠른 현장 답사입니다.\n매물번호 [${sp.propNo}번]을 말씀해 주시면 즉시 확인 가능한 시간과 조건 협의 가능 범위까지 솔직하게 안내해 드리겠습니다.`
     ];
-
-    const specHeadingText = '중개대상물 정보\n(포스팅 현시점, 건축물대장상 정보)';
-    const sectionTitleSets = [
-        { feat: `[ 현장 핵심 특징 (매물번호 ${sp.propNo}번) ]`, spec: specHeadingText, rec: `[ 추천 업종 및 상담 안내 ]` },
-        { feat: `■ 현장 체크 포인트 (NO.${sp.propNo})`, spec: specHeadingText, rec: `■ 추천 업종 및 현장 문의` },
-        { feat: `✔ 매물번호 ${sp.propNo}번 주요 특징`, spec: specHeadingText, rec: `✔ 추천 업종 및 브리핑 마무리` },
-        { feat: `◈ 입지 및 내부 핵심 포인트`, spec: specHeadingText, rec: `◈ 추천 업종 및 관람 안내` }
-    ];
-    const secTitles = pick(sectionTitleSets, 2);
 
     const greetingLine = pick(greetingPool, 0);
-    const summaryLine = pick(summaryLinePool, 1);
-    const locationLine = pick(locationLinePool, 3);
-    const conditionLine = pick(conditionLinePool, 5);
-    const closingLine = pick(closingLinePool, 7);
+    const introHook = pick(introHookPool, 1);
+    const locNarrative = pick(locNarrativeByType[sp.archetype] || locNarrativeByType.retail, 2);
+    const interiorNarrative = pick(interiorNarrativeByType[sp.archetype] || interiorNarrativeByType.retail, 3);
+    const facilityNarrative = pick(facilityNarrativePool, 4);
+    const closingLine = pick(closingPool, 5);
 
-    // Extra narrative lines for each photo block in Dual-Monitor Typing Guide mode
-    const photo1SubPool = [
-        `외관과 진입로부터 살펴보겠습니다. 큰 대로변에서 바로 진입할 수 있는 위치라 처음 방문하시는 고객분들이나 거래처에서도 헤매지 않고 찾아오실 수 있습니다.`,
-        `건물 외관과 주출입구 모습입니다. 도로변 가시성이 좋고 건물 관리가 깔끔하게 되어 있어 입주 후 방문객들에게 신뢰감을 주기 좋은 환경입니다.`,
-        `대로변에서 바라본 건물 외관입니다. 주변으로 버스정류장과 주요 도로망이 잘 연결되어 있어 직원분들 출퇴근은 물론 차량 이동이 무척 수월합니다.`,
-        `현장 입구와 주변 도로 여건입니다. 인근에 은행과 편의시설, 상권 인프라가 잘 형성되어 있어 실제로 근무해 보시면 생활 편의성이 뛰어난 곳입니다.`
-    ];
-    const photo2SubPool = [
-        `내부로 들어와 메인 홀과 전체적인 공간 구성을 찍어보았습니다. 기둥 간섭 없이 반듯하게 빠져 있어 책상 배치나 동선 구획이 참 수월합니다.`,
-        `실내 메인 공간과 채광, 천장 컨디션입니다. 전체적으로 깔끔하게 관리되어 있어서 입주 시 초기 인테리어 비용과 공사 기간을 크게 아끼실 수 있습니다.`,
-        `현장에서 직접 문을 열고 촬영한 내부 모습입니다. 사진으로 보는 것보다 실제 층고와 개방감이 훨씬 좋아서 현장에서 보시면 더욱 마음에 드실 공간입니다.`,
-        `내부 바닥과 벽면, 천장 냉난방 설비 등 기본 시설 상태입니다. 별도의 큰 손질 없이 업종에 맞춘 집기류만 세팅해 바로 업무를 시작하시기 좋습니다.`
-    ];
-    const photo3SubPool = [
-        `안쪽 공간과 부대시설, 화장실 및 주차장 여건도 꼼꼼히 확인했습니다. 주차는 [${sp.parking}] 조건이라 대표님과 직원, 방문 차량 모두 편리하게 이용하실 수 있습니다.`,
-        `복도와 화장실, 엘리베이터 및 주차 공간 모습입니다. 공용부 관리가 깨끗하게 이루어지고 있으며 주차 동선도 여유롭게 확보되어 있습니다.`,
-        `세부 공간 및 주차장 사진입니다. 상가나 사무실을 구할 때 가장 신경 쓰이는 부분이 주차와 공용 시설인데, 이 매물은 그 부분에서 만족도가 높습니다.`,
-        `나머지 내부 구석구석과 공용 시설, 주차장까지 살펴보았습니다. 즉시 입주 및 일정 조율이 가능해 원하시는 시기에 맞춰 수월하게 이전하실 수 있습니다.`
-    ];
-
-    const photo1Narrative = pick(photo1SubPool, 1);
-    const photo2Narrative = pick(photo2SubPool, 2);
-    const photo3Narrative = pick(photo3SubPool, 3);
-
-    // Build Plain Text Content (Dual-Monitor Typing Script & Photo Placement Guide)
-    const lines = [];
-    lines.push(`추천 제목: ${selectedTitle}`);
-    lines.push('');
-
-    if (safetyMode === 'dual_guide') {
-        // 🖥️ 보조 모니터용 서술형 타이핑 대본 & 📸 사진 넣을 위치 가이드 (기본값)
-        lines.push(`━━━ [1단계 : 첫 인사말 & 매물 소개 (보면서 내 말투로 타이핑)] ━━━`);
-        lines.push(greetingLine);
-        lines.push('');
-        lines.push(summaryLine);
-        lines.push('');
-        if (incPhotoGuide) {
-            lines.push(`📸 [사진 넣을 위치 ① : 여기에 건물 외관 · 대로변 · 입구 사진 1~2장을 넣으세요]`);
-            lines.push(`📍 [네이버 지도 넣을 위치 : 에디터 상단 '장소(지도)' 버튼 눌러 '${sp.shortLandmark || sp.dong || sp.gu}' 지도 1개 첨부]`);
-            lines.push('');
-        }
-        lines.push(`━━━ [2단계 : 사진 ① 아래에 보면서 타이핑할 입지·교통 설명] ━━━`);
-        lines.push(locationLine);
-        lines.push('');
-        lines.push(photo1Narrative);
-        lines.push('');
-        if (incPhotoGuide) {
-            lines.push(`📸 [사진 넣을 위치 ② : 여기에 내부 메인 홀 · 채광 · 천장 냉난방기 · 인테리어 사진 3~4장을 넣으세요]`);
-            lines.push('');
-        }
-        lines.push(`━━━ [3단계 : 사진 ② 아래에 보면서 타이핑할 내부 컨디션 & 현장 특징] ━━━`);
-        lines.push(photo2Narrative);
-        lines.push('');
-        lines.push(secTitles.feat);
-        detailFeatures.forEach((ft) => {
-            lines.push(`• ${ft}`);
-        });
-        lines.push('');
-        lines.push(conditionLine);
-        lines.push('');
-        if (incPhotoGuide) {
-            lines.push(`📸 [사진 넣을 위치 ③ : 여기에 룸 공간 · 탕비실 · 복도/화장실 · 주차장 사진 2~3장을 넣으세요]`);
-            lines.push('');
-        }
-        lines.push(`━━━ [4단계 : 사진 ③ 아래에 보면서 타이핑할 부대시설·추천업종·마무리] ━━━`);
-        lines.push(photo3Narrative);
-        lines.push('');
-        lines.push(`• 추천 업종 : ${recBiz}`);
-        lines.push('');
-        lines.push(closingLine);
-        lines.push('');
-        lines.push(`==================================================`);
-        lines.push(`👇 [여기부터 아래는 직접 타이핑하지 마세요!]`);
-        lines.push(`👇 [하단 초록색 버튼 '📌 매물정보 표(18항목) + 중개사 명함 한 번에 복사' 눌러서 Ctrl+V 붙여넣기!]`);
-        lines.push(`==================================================`);
-        lines.push('');
-        lines.push(secTitles.spec);
-        lines.push(`• 매물번호 : ${sp.propNo}번`);
-        statutoryDisclosureList.forEach(item => {
-            lines.push(`• ${item}`);
-        });
-        lines.push('');
-    } else {
-        // 🛡️ 핵심 뼈대만 보기 모드
-        lines.push(greetingLine);
-        lines.push('');
-        if (incTypingPrompts) {
-            lines.push(`✍️ [직접 타이핑 ① : 오늘 날씨나 현장 다녀온 짧은 인사말 1~2줄을 직접 타이핑해 주세요]`);
-            lines.push('');
-        }
-        lines.push(summaryLine);
-        lines.push('');
-        if (incPhotoGuide) {
-            lines.push('📸 [사진 넣을 위치 ① : 건물 외관이나 대로변·입구 사진 1~2장]');
-            lines.push('');
-        }
-        lines.push(secTitles.feat);
-        lines.push('');
-        detailFeatures.forEach((ft) => {
-            lines.push(`• ${ft}`);
-        });
-        lines.push('');
-        if (incTypingPrompts) {
-            lines.push(`✍️ [직접 타이핑 ② : 사진 보시면서 현장에서 느낀 장점(주차, 채광, 내부 구조 등) 2~3줄을 직접 적어주세요]`);
-            lines.push('');
-        }
-        if (incPhotoGuide) {
-            lines.push('📸 [사진 넣을 위치 ② : 내부 홀·인테리어·룸·화장실·주차장 사진 4~6장]');
-            lines.push('');
-        }
-        lines.push(secTitles.spec);
-        lines.push('');
-        lines.push(`• 매물번호 : ${sp.propNo}번`);
-        statutoryDisclosureList.forEach(item => {
-            lines.push(`• ${item}`);
-        });
-        lines.push('');
-        lines.push(secTitles.rec);
-        lines.push('');
-        lines.push(`• 추천 업종 : ${recBiz}`);
-        lines.push('');
-        lines.push(closingLine);
-        lines.push('');
-    }
+    const quoteH1 = `❝ 1. ${locSearchPrefix} 입지 및 주변 상권·교통 동선 ❞`;
+    const quoteH2 = `❝ 2. ${shortPyeong ? `${shortPyeong} ` : ''}실제 내부 컨디션 및 현장 핵심 특징 ❞`;
+    const quoteH3 = `❝ 3. 주차·부대시설 및 ${sp.trade === '매매' ? '매매' : '임대'} 조건 체크 ❞`;
+    const quoteH4 = `❝ 4. 손님들이 자주 묻는 핵심 Q&A 3가지 ❞`;
+    const specHeadingText = '중개대상물 정보\n(포스팅 현시점, 건축물대장상 정보)';
 
     // Homepage guidance according to Link Safety Mode
     const homepageTextLines = [];
     if (linkMode === 'text') {
         homepageTextLines.push('----------------------------------------');
-        homepageTextLines.push(`• 본 매물(매물번호 ${sp.propNo}번)의 고화질 전체 사진과 상세 위치 지도는 네이버에서 [ 최가네부동산 ]을 검색하시거나, 인터넷 주소창에 [ choi114.com ] 입력 후 매물번호 [${sp.propNo}]번을 검색하시면 바로 보실 수 있습니다.`);
+        homepageTextLines.push(`• 본 매물(매물번호 ${sp.propNo}번)의 고화질 전체 사진과 위치 지도는 네이버에서 [ 최가네부동산 ]을 검색하시거나, 주소창에 [ choi114.com ] 입력 후 매물번호 [${sp.propNo}]번을 검색하시면 바로 확인하실 수 있습니다.`);
     } else if (linkMode === 'single') {
         homepageTextLines.push('----------------------------------------');
         homepageTextLines.push(`• 매물번호 ${sp.propNo}번 전체 사진 & 위치 지도 바로보기 :`);
         homepageTextLines.push(`${detailUrl}`);
     }
-    homepageTextLines.forEach(l => lines.push(l));
 
     const legalFooterTextLines = [
         '🏢 최가네부동산공인중개사사무소',
@@ -4830,18 +5361,151 @@ function buildNaverBlogContent(post, options = {}) {
         '• 등록번호 : 제27260-2024-00085호 • 매수신청대리인 등록번호 : 12-25-21'
     ];
 
+    // Build Plain Text according to selected Mode ('dual_guide' | 'ready_paste' | 'skeleton')
+    const lines = [];
+    if (safetyMode === 'dual_guide') {
+        lines.push(`추천 제목: ${selectedTitle}`);
+        lines.push(`목표 메인 키워드: ${mainKeyword} (본문에 4~6회 자연 분산 배치됨)`);
+        lines.push('');
+        lines.push(`━━━ [1단계 : 첫 인사말 & 핵심 요약 (보면서 내 말투로 타이핑)] ━━━`);
+        lines.push(greetingLine);
+        lines.push('');
+        lines.push(introHook);
+        lines.push('');
+        if (incPhotoGuide) {
+            lines.push(`📸 [사진 넣을 위치 ① : 대표사진 포함 외관 · 대로변 · 진입로 사진 2~3장]`);
+            lines.push(`   ↳ 사진 설명(캡션) 입력 추천: ${photoCaptions[0]}`);
+            lines.push(`📍 [네이버 지도 첨부 : 에디터 상단 '장소' 버튼 → '${sp.cleanAddr}' 또는 '${sp.shortLandmark}' 지도 1개 첨부]`);
+            lines.push('');
+        }
+        lines.push(`━━━ [2단계 : 인용구 소제목① 넣고 입지·상권 설명 타이핑] ━━━`);
+        lines.push(quoteH1);
+        lines.push('');
+        lines.push(locNarrative);
+        lines.push('');
+        if (incPhotoGuide) {
+            lines.push(`📸 [사진 넣을 위치 ② : 내부 메인 홀 · 채광 · 인테리어 · 설비 사진 4~5장]`);
+            lines.push(`   ↳ 사진 설명(캡션) 입력 추천: ${photoCaptions[1]}`);
+            lines.push('');
+        }
+        lines.push(`━━━ [3단계 : 인용구 소제목② 넣고 내부 특징 타이핑] ━━━`);
+        lines.push(quoteH2);
+        lines.push('');
+        lines.push(interiorNarrative);
+        lines.push('');
+        detailFeatures.forEach((ft) => lines.push(`✔ ${ft}`));
+        lines.push('');
+        if (incPhotoGuide) {
+            lines.push(`📸 [사진 넣을 위치 ③ : 룸·화장실·엘리베이터·주차장 사진 2~3장]`);
+            lines.push(`   ↳ 사진 설명(캡션) 입력 추천: ${photoCaptions[2]}`);
+            lines.push('');
+        }
+        lines.push(`━━━ [4단계 : 인용구 소제목③·④ 주차/조건 & Q&A 마무리] ━━━`);
+        lines.push(quoteH3);
+        lines.push('');
+        lines.push(facilityNarrative);
+        lines.push('');
+        lines.push(quoteH4);
+        lines.push('');
+        qaItems.forEach((qa) => {
+            lines.push(qa.q);
+            lines.push(`→ ${qa.a}`);
+            lines.push('');
+        });
+        lines.push(`• 추천 업종 : ${recBiz}`);
+        lines.push('');
+        lines.push(closingLine);
+        lines.push('');
+        lines.push(`==================================================`);
+        lines.push(`👇 [여기 아래는 직접 치지 마세요! 하단 초록 버튼 '📌 스펙 표 + 명함 복사'로 Ctrl+V!]`);
+        lines.push(`==================================================`);
+        lines.push('');
+        lines.push(specHeadingText);
+        lines.push(`• 매물번호 : ${sp.propNo}번`);
+        statutoryDisclosureList.forEach(item => lines.push(`• ${item}`));
+        lines.push('');
+    } else if (safetyMode === 'ready_paste') {
+        // Clean publication-ready text (ZERO instruction brackets — paste into SmartEditor ONE and tweak 2~3 words + drop photos!)
+        lines.push(greetingLine);
+        lines.push('');
+        lines.push(introHook);
+        lines.push('');
+        lines.push(quoteH1);
+        lines.push('');
+        lines.push(locNarrative);
+        lines.push('');
+        lines.push(quoteH2);
+        lines.push('');
+        lines.push(interiorNarrative);
+        lines.push('');
+        detailFeatures.forEach((ft) => lines.push(`✔ ${ft}`));
+        lines.push('');
+        lines.push(quoteH3);
+        lines.push('');
+        lines.push(facilityNarrative);
+        lines.push('');
+        lines.push(quoteH4);
+        lines.push('');
+        qaItems.forEach((qa) => {
+            lines.push(qa.q);
+            lines.push(`→ ${qa.a}`);
+            lines.push('');
+        });
+        lines.push(`• 추천 업종 : ${recBiz}`);
+        lines.push('');
+        lines.push(closingLine);
+        lines.push('');
+        lines.push(specHeadingText);
+        lines.push(`• 매물번호 : ${sp.propNo}번`);
+        statutoryDisclosureList.forEach(item => lines.push(`• ${item}`));
+        lines.push('');
+    } else {
+        // 🛡️ 핵심 뼈대만 보기 모드
+        lines.push(`추천 제목: ${selectedTitle}`);
+        lines.push('');
+        lines.push(greetingLine);
+        lines.push('');
+        lines.push(`✍️ [직접 타이핑 ① : 오늘 현장 분위기나 ${mainKeyword} 첫인상 2줄 작성]`);
+        lines.push('');
+        if (incPhotoGuide) {
+            lines.push(`📸 [사진 ① : 외관·대로변 2장 + 캡션: ${photoCaptions[0]}]`);
+            lines.push(`📍 [네이버 지도 : '${sp.cleanAddr}' 1개 첨부]`);
+            lines.push('');
+        }
+        lines.push(quoteH2);
+        detailFeatures.forEach((ft) => lines.push(`✔ ${ft}`));
+        lines.push('');
+        lines.push(`✍️ [직접 타이핑 ② : 내부 채광·구조·주차 등 소장님 현장 소감 2~3줄 작성]`);
+        lines.push('');
+        if (incPhotoGuide) {
+            lines.push(`📸 [사진 ② : 내부·룸·화장실·주차장 5~7장 + 캡션: ${photoCaptions[1]}]`);
+            lines.push('');
+        }
+        lines.push(specHeadingText);
+        lines.push(`• 매물번호 : ${sp.propNo}번`);
+        statutoryDisclosureList.forEach(item => lines.push(`• ${item}`));
+        lines.push('');
+        lines.push(`• 추천 업종 : ${recBiz}`);
+        lines.push('');
+        lines.push(closingLine);
+        lines.push('');
+    }
+
+    homepageTextLines.forEach(l => lines.push(l));
     if (incLegalFooter) {
         lines.push('----------------------------------------');
         legalFooterTextLines.forEach(l => lines.push(l));
     }
-
     lines.push('');
-    lines.push(`${hashtagStr}`);
+    lines.push(hashtagStr);
 
     const plainText = lines.join('\n');
 
-    // Build Clean Table-Only HTML (for [📊 매물정보 표(18항목)만 복사])
+    // HTML builders for SmartEditor ONE 1-click rich paste
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const nlToP = (txt) => String(txt || '').split('\n').filter(Boolean).map(p => `<p style="line-height:1.85;margin:0 0 10px 0;font-size:15px;color:#222222;">${esc(p)}</p>`).join('\n');
+    const quoteHtml = (heading) => `<blockquote style="border-left:4px solid #03c75a;padding:10px 14px;margin:22px 0 14px 0;background-color:#f4fbf7;font-size:16px;font-weight:bold;color:#111111;">${esc(heading.replace(/^❝\s*|\s*❞$/g, ''))}</blockquote>`;
+
     const statutoryTableRowsHtml = [
         `<tr>
           <td style="width:30%;padding:9px 12px;background-color:#f7f7f7;border:1px solid #dedede;color:#333333;font-weight:bold;">매물번호</td>
@@ -4861,7 +5525,6 @@ function buildNaverBlogContent(post, options = {}) {
     const tableOnlyHtml = `<table style="width:100%;border-collapse:collapse;margin:10px 0 20px 0;font-size:15px;border:1px solid #dedede;"><tbody>${statutoryTableRowsHtml}</tbody></table>`;
     const tableOnlyText = [`• 매물번호 : ${sp.propNo}번`, ...statutoryDisclosureList.map(item => `• ${item}`)].join('\n');
 
-    // Build Legal Footer Only HTML & Text
     const footerOnlyText = legalFooterTextLines.join('\n');
     const footerOnlyHtml = [
         `<p><b>🏢 최가네부동산공인중개사사무소</b></p>`,
@@ -4871,14 +5534,14 @@ function buildNaverBlogContent(post, options = {}) {
         `<p>• 등록번호 : 제27260-2024-00085호 • 매수신청대리인 등록번호 : 12-25-21</p>`
     ].join('\n');
 
-    // Build [📌 복붙 100% 안전: 매물정보 표(18항목) + 홈페이지 안내 + 중개사 명함] Combined HTML & Text!
-    const specAndFooterHtmlParts = [];
-    specAndFooterHtmlParts.push(`<p><b>중개대상물 정보</b><br>(포스팅 현시점, 건축물대장상 정보)</p>`);
-    specAndFooterHtmlParts.push(tableOnlyHtml);
-    specAndFooterHtmlParts.push(`<p><br></p>`);
+    const specAndFooterHtmlParts = [
+        `<p><b>중개대상물 정보</b><br>(포스팅 현시점, 건축물대장상 정보)</p>`,
+        tableOnlyHtml,
+        `<p><br></p>`
+    ];
     if (linkMode === 'text') {
         specAndFooterHtmlParts.push(`<p>----------------------------------------</p>`);
-        specAndFooterHtmlParts.push(`<p>• 본 매물(매물번호 ${esc(sp.propNo)}번)의 고화질 전체 사진과 상세 위치 지도는 네이버에서 [ 최가네부동산 ]을 검색하시거나, 인터넷 주소창에 [ choi114.com ] 입력 후 매물번호 [${esc(sp.propNo)}]번을 검색하시면 바로 보실 수 있습니다.</p><p><br></p>`);
+        specAndFooterHtmlParts.push(`<p>• 본 매물(매물번호 ${esc(sp.propNo)}번)의 고화질 전체 사진과 위치 지도는 네이버에서 [ 최가네부동산 ]을 검색하시거나, 주소창에 [ choi114.com ] 입력 후 매물번호 [${esc(sp.propNo)}]번을 검색하시면 바로 확인하실 수 있습니다.</p><p><br></p>`);
     } else if (linkMode === 'single') {
         specAndFooterHtmlParts.push(`<p>----------------------------------------</p>`);
         specAndFooterHtmlParts.push(`<p>• 매물번호 ${esc(sp.propNo)}번 전체 사진 &amp; 위치 지도 바로보기 :<br><a href="${esc(detailUrl)}" target="_blank">${esc(detailUrl)}</a></p><p><br></p>`);
@@ -4890,7 +5553,7 @@ function buildNaverBlogContent(post, options = {}) {
     const specAndFooterHtml = specAndFooterHtmlParts.join('\n');
 
     const specAndFooterTextParts = [
-        secTitles.spec,
+        specHeadingText,
         '',
         tableOnlyText,
         '',
@@ -4899,40 +5562,155 @@ function buildNaverBlogContent(post, options = {}) {
     ];
     const specAndFooterText = specAndFooterTextParts.join('\n');
 
+    // Full Rich HTML for 1-click SmartEditor ONE paste (ready_paste mode — clean, zero instruction markers!)
+    const fullReadyHtml = [
+        nlToP(greetingLine),
+        nlToP(introHook),
+        `<p><br></p>`,
+        quoteHtml(quoteH1),
+        nlToP(locNarrative),
+        `<p><br></p>`,
+        quoteHtml(quoteH2),
+        nlToP(interiorNarrative),
+        ...detailFeatures.map(ft => `<p style="line-height:1.8;margin:0 0 6px 0;font-size:15px;color:#222222;">✔ ${esc(ft)}</p>`),
+        `<p><br></p>`,
+        quoteHtml(quoteH3),
+        nlToP(facilityNarrative),
+        `<p><br></p>`,
+        quoteHtml(quoteH4),
+        ...qaItems.map(qa => `<p style="line-height:1.75;margin:10px 0 4px 0;font-size:15px;font-weight:bold;color:#028a3d;">${esc(qa.q)}</p><p style="line-height:1.8;margin:0 0 10px 0;font-size:15px;color:#333333;">→ ${esc(qa.a)}</p>`),
+        `<p style="line-height:1.8;margin:12px 0;font-size:15px;"><b>• 추천 업종 :</b> ${esc(recBiz)}</p>`,
+        nlToP(closingLine),
+        `<p><br></p>`,
+        specAndFooterHtml
+    ].join('\n');
+
+    const fullReadyText = [
+        greetingLine, '', introHook, '',
+        quoteH1, '', locNarrative, '',
+        quoteH2, '', interiorNarrative, '',
+        ...detailFeatures.map(ft => `✔ ${ft}`), '',
+        quoteH3, '', facilityNarrative, '',
+        quoteH4, '',
+        ...qaItems.flatMap(qa => [qa.q, `→ ${qa.a}`, '']),
+        `• 추천 업종 : ${recBiz}`, '',
+        closingLine, '',
+        specAndFooterText
+    ].join('\n');
+
     return {
         specs: sp,
+        mainKeyword,
+        shortMainKeyword,
+        subKeywords,
+        titleObjects,
         titleOptions,
         selectedTitle,
         plainText,
+        fullReadyHtml,
+        fullReadyText,
         tableOnlyHtml,
         tableOnlyText,
         footerOnlyHtml,
         footerOnlyText,
         specAndFooterHtml,
         specAndFooterText,
+        photoCaptions,
+        allTags,
+        activeTags,
         hashtagStr,
         commaTagStr
     };
 }
 window.buildNaverBlogContent = buildNaverBlogContent;
 
+function evaluateNaverBlogSeoScore(bodyText, gen) {
+    if (!gen) return { score: 0, checks: [] };
+    const cleanBody = String(bodyText || '')
+        .replace(/━━━[^\n]*━━━/g, '')
+        .replace(/📸[^\n]*/g, '')
+        .replace(/📍[^\n]*/g, '')
+        .replace(/👇[^\n]*/g, '')
+        .replace(/={5,}/g, '')
+        .replace(/추천 제목:[^\n]*/g, '')
+        .replace(/목표 메인 키워드:[^\n]*/g, '')
+        .replace(/#[^\s#]+/g, '');
+    const charsNoSpace = cleanBody.replace(/\s+/g, '').length;
+    const titleLen = (gen.selectedTitle || '').length;
+
+    // Count main keyword & core local+trade phrases
+    const kwTokens = [gen.mainKeyword, gen.shortMainKeyword].filter(Boolean);
+    const bodyLower = cleanBody.replace(/\s+/g, '');
+    const mainNoSpace = (gen.mainKeyword || '').replace(/\s+/g, '');
+    const shortNoSpace = (gen.shortMainKeyword || '').replace(/\s+/g, '');
+    const countSub = (str, sub) => {
+        if (!sub) return 0;
+        let c = 0, pos = 0;
+        while ((pos = str.indexOf(sub, pos)) !== -1) { c++; pos += sub.length; }
+        return c;
+    };
+    const kwCount = mainNoSpace === shortNoSpace
+        ? countSub(bodyLower, mainNoSpace)
+        : countSub(bodyLower, mainNoSpace) + countSub(bodyLower, shortNoSpace);
+
+    const activeTags = gen.activeTags || [];
+    const hasAmbiguousTag = activeTags.some(t => /^(?:중구|동구|서구|남구|북구)/.test(t));
+    const linkCount = (cleanBody.match(/https?:\/\//gi) || []).length;
+
+    const checks = [
+        {
+            label: `본문 ${charsNoSpace.toLocaleString()}자`,
+            ok: charsNoSpace >= 900 && charsNoSpace <= 2800,
+            pts: charsNoSpace >= 900 && charsNoSpace <= 2800 ? 25 : (charsNoSpace >= 600 ? 15 : 5),
+            tip: charsNoSpace >= 900 ? 'D.I.A.+ 적정 분량' : '900자 이상 권장'
+        },
+        {
+            label: `제목 ${titleLen}자`,
+            ok: titleLen >= 24 && titleLen <= 44,
+            pts: titleLen >= 24 && titleLen <= 44 ? 20 : 12,
+            tip: titleLen <= 44 ? '모바일 잘림 없음' : '44자 이하 권장'
+        },
+        {
+            label: `핵심키워드 ${kwCount}회`,
+            ok: kwCount >= 3 && kwCount <= 8,
+            pts: kwCount >= 3 && kwCount <= 8 ? 20 : (kwCount >= 1 && kwCount <= 10 ? 12 : 5),
+            tip: kwCount > 8 ? '과다 반복 주의' : (kwCount >= 3 ? '황금 반복 구간' : '본문에 3~6회 권장')
+        },
+        {
+            label: `태그 ${activeTags.length}개${hasAmbiguousTag ? '(지역모호)' : '·지역정확'}`,
+            ok: !hasAmbiguousTag && activeTags.length >= 8 && activeTags.length <= 16,
+            pts: (!hasAmbiguousTag && activeTags.length >= 8 && activeTags.length <= 16) ? 20 : 10,
+            tip: hasAmbiguousTag ? '중구·서구 등 단독 태그 주의' : '대구/경산 지역 명확'
+        },
+        {
+            label: linkCount === 0 ? '외부링크 0개(안전)' : `외부링크 ${linkCount}개`,
+            ok: linkCount === 0,
+            pts: linkCount === 0 ? 15 : (linkCount === 1 ? 10 : 0),
+            tip: linkCount === 0 ? '저품질 위험 0%' : '클릭링크 최소화 권장'
+        }
+    ];
+    const score = checks.reduce((s, c) => s + c.pts, 0);
+    return { score, checks, charsNoSpace, kwCount };
+}
+
 function ensureNaverBlogModalInDom() {
     if (document.getElementById('naver-blog-seo-modal')) return;
     const modalWrap = document.createElement('div');
     modalWrap.id = 'naver-blog-seo-modal';
-    modalWrap.className = 'fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-[9999] hidden';
+    modalWrap.className = 'fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 z-[9999] hidden';
     modalWrap.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[93vh] overflow-y-auto space-y-3.5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[94vh] overflow-y-auto space-y-3.5">
+            <!-- Header -->
             <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div>
                     <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#03c75a] text-white text-[11px] font-black mb-1">
-                        <span>🖥️ 보조모니터 타이핑 대본(사진위치 포함) + 📌 법정 스펙 표·명함 원클릭 복사</span>
+                        <span>🚀 네이버 스마트블록 · D.I.A.+ · C-Rank 상위노출 최적화 V2</span>
                     </div>
                     <h3 class="text-base sm:text-xl font-black text-slate-900 dark:text-white" id="nb-modal-heading">
-                        네이버 블로그 지수 100% 보호 (서술형 타이핑 가이드 &amp; 스펙·명함 붙여넣기)
+                        네이버 블로그 상위노출 원고 생성기
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        서술형 문장과 사진 위치는 옆 모니터로 보면서 조금씩 바꿔 타이핑하시고, <b>매물정보 18항목 표 + 중개사 명함 + 태그</b>는 하단 버튼으로 1초 만에 붙여넣으세요!
+                        매물 유형(사무실·식당·병의원·매매)과 지역(대구·경산)에 맞춘 <b>실검색 제목 5종 · 모호함 없는 지역 태그 · Q&amp;A · 사진 캡션 · 18항목 법정표</b>를 한 번에 생성합니다.
                     </p>
                 </div>
                 <button type="button" onclick="closeNaverBlogGeneratorModal()" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
@@ -4940,50 +5718,59 @@ function ensureNaverBlogModalInDom() {
                 </button>
             </div>
 
-            <!-- 🛡️ 듀얼 모니터 황금 작업 순서 안내 배너 -->
-            <div class="bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl p-3 text-xs text-amber-950 dark:text-amber-200 space-y-1">
-                <div class="font-black text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                    <span>🖥️ 대표님 전용 듀얼 모니터 블로그 작성 황금 순서 (저품질·유사문서 위험 0%)</span>
+            <!-- Live Naver SEO Scoreboard + Target Keywords -->
+            <div class="bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="font-black text-emerald-950 dark:text-emerald-200">🎯 공략 메인 키워드:</span>
+                        <span id="nb-main-kw-badge" class="px-2 py-0.5 rounded-md bg-[#03c75a] text-white font-black text-xs"></span>
+                        <span id="nb-sub-kw-list" class="flex flex-wrap items-center gap-1"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[11px] font-extrabold text-slate-600 dark:text-slate-300">상위노출 점수</span>
+                        <span id="nb-seo-score-pill" class="px-2.5 py-0.5 rounded-full bg-[#03c75a] text-white font-black text-xs">100점</span>
+                    </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11.5px] font-bold leading-snug pt-0.5">
-                    <div>1️⃣ <b>서술형 본문 + 사진 배치</b>: 아래 3번 창을 옆 모니터에 띄워놓고 <b>📸 사진 넣을 위치 ①·②·③</b>에 맞춰 사진을 넣으며 내 말투로 조금씩 수정해 타이핑하세요.</div>
-                    <div>2️⃣ <b>네이버 지도 1개 첨부</b>: 사진 ① 밑에서 블로그 에디터 상단 <b>[장소(지도)]</b> 버튼으로 매물 동네 지도를 1개 넣으세요.</div>
-                    <div>3️⃣ <b>스펙 표(18항목) + 명함 붙여넣기</b>: 본문 타이핑이 끝나면 맨 아래 <b>[📌 매물정보 표(18항목) + 중개사 명함 한 번에 복사]</b> 버튼을 눌러 Ctrl+V 하세요.</div>
-                    <div>4️⃣ <b>해시태그 붙여넣기</b>: 4번의 <b>[쉼표(,) 태그 복사]</b> 또는 <b>[#해시태그 복사]</b>를 눌러 태그 입력창에 Ctrl+V 하시면 끝납니다!</div>
-                </div>
+                <div id="nb-seo-check-pills" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
             </div>
 
-            <!-- 1. Recommended SEO Titles (3 choices) -->
-            <div class="bg-emerald-50/70 dark:bg-slate-800/80 border border-emerald-200 dark:border-slate-700 rounded-xl p-3 space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-emerald-950 dark:text-emerald-300">1. 네이버 블로그 상위노출 추천 제목 3종 (보면서 타이핑하거나 복사 후 단어 1~2개 수정)</span>
+            <!-- 1. Recommended SEO Titles (5 choices) -->
+            <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-900 dark:text-white">1. 네이버 상위노출 추천 제목 5종 (모바일 44자 이내 · 잘림 방지)</span>
+                    <span class="text-[11px] font-bold text-emerald-700">클릭하면 본문에 반영됩니다</span>
                 </div>
                 <div id="nb-title-options-box" class="space-y-1.5"></div>
             </div>
 
-            <!-- 2. Safety Mode, Link Safety & Options -->
+            <!-- 2. Writing Mode, Tone, Link Safety & Options -->
             <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mr-1">2. 대본 보기 방식:</span>
-                        <button type="button" onclick="setNaverBlogSafetyMode('dual_guide')" data-nbsafety="dual_guide" class="px-2.5 py-1.5 rounded-lg bg-[#03c75a] text-white text-xs font-extrabold cursor-pointer">🖥️ 보조모니터 타이핑 대본 + 📸 사진 넣을 위치 안내 (기본)</button>
-                        <button type="button" onclick="setNaverBlogSafetyMode('skeleton')" data-nbsafety="skeleton" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer">🛡️ 짧은 요약 뼈대만 보기</button>
-                        <button type="button" onclick="shuffleNaverBlogVariation()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold cursor-pointer flex items-center gap-1" title="클릭할 때마다 서술형 대본의 인사말·입지·내부 설명 문장이 새로운 표현으로 바뀝니다">
-                            <span>🎲 서술형 문장 표현 새로고침</span>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mr-0.5">2. 원고 모드:</span>
+                        <button type="button" onclick="setNaverBlogSafetyMode('dual_guide')" data-nbsafety="dual_guide" class="px-2.5 py-1.5 rounded-lg bg-[#03c75a] text-white text-xs font-extrabold cursor-pointer">🖥️ 듀얼모니터 타이핑 대본 (안전 최상)</button>
+                        <button type="button" onclick="setNaverBlogSafetyMode('ready_paste')" data-nbsafety="ready_paste" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer">✨ 완성형 원고 (복붙 후 2~3줄 수정)</button>
+                        <button type="button" onclick="setNaverBlogSafetyMode('skeleton')" data-nbsafety="skeleton" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer">🛡️ 짧은 뼈대만</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="setNaverBlogTone('field')" data-nbtone="field" class="px-2 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold cursor-pointer">현장답사형</button>
+                        <button type="button" onclick="setNaverBlogTone('expert')" data-nbtone="expert" class="px-2 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11px] font-bold cursor-pointer">전문가브리핑형</button>
+                        <button type="button" onclick="shuffleNaverBlogVariation()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11.5px] font-extrabold cursor-pointer flex items-center gap-1" title="인사말·입지·내부·마무리 문체를 새롭게 조합합니다">
+                            <span>🎲 문장 새로고침</span>
                         </button>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mr-1">스펙 하단 홈페이지 안내:</span>
-                        <button type="button" onclick="setNaverBlogLinkMode('text')" data-nblink="text" class="px-2.5 py-1 rounded-lg bg-[#03c75a] text-white text-[11.5px] font-extrabold cursor-pointer">🛡️ 안전 텍스트 안내 (클릭링크 0개 · 저품질 방지)</button>
-                        <button type="button" onclick="setNaverBlogLinkMode('single')" data-nblink="single" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11.5px] font-bold cursor-pointer">🔗 상세 링크 1개만</button>
-                        <button type="button" onclick="setNaverBlogLinkMode('none')" data-nblink="none" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11.5px] font-bold cursor-pointer">🚫 홈페이지 언급 안 함</button>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mr-0.5">홈페이지 안내:</span>
+                        <button type="button" onclick="setNaverBlogLinkMode('text')" data-nblink="text" class="px-2.5 py-1 rounded-lg bg-[#03c75a] text-white text-[11px] font-extrabold cursor-pointer">🛡️ 안전 텍스트만 (클릭링크 0개 · 추천)</button>
+                        <button type="button" onclick="setNaverBlogLinkMode('single')" data-nblink="single" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11px] font-bold cursor-pointer">🔗 링크 1개</button>
+                        <button type="button" onclick="setNaverBlogLinkMode('none')" data-nblink="none" class="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11px] font-bold cursor-pointer">🚫 생략</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200">
                         <label class="flex items-center gap-1 cursor-pointer">
                             <input type="checkbox" id="nb-opt-photo" checked onchange="refreshNaverBlogModalContent()" class="rounded text-[#03c75a]" />
-                            <span>📸 사진·지도 위치 표시</span>
+                            <span>📸 사진·캡션·지도 가이드</span>
                         </label>
                         <label class="flex items-center gap-1 cursor-pointer">
                             <input type="checkbox" id="nb-opt-m2" checked onchange="refreshNaverBlogModalContent()" class="rounded text-[#03c75a]" />
@@ -4991,52 +5778,74 @@ function ensureNaverBlogModalInDom() {
                         </label>
                         <label class="flex items-center gap-1 cursor-pointer">
                             <input type="checkbox" id="nb-opt-legal" checked onchange="refreshNaverBlogModalContent()" class="rounded text-[#03c75a]" />
-                            <span>⚖️ 중개사 명함 포함</span>
+                            <span>⚖️ 중개사 명함</span>
                         </label>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. Dual-Monitor Narrative Typing Script & Photo Guide -->
+            <!-- 2.5 Photo Preview Strip & SEO Captions -->
+            <div id="nb-photos-panel" class="hidden bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-200">📷 등록된 매물 실사진 참고 (<span id="nb-photos-count">0</span>장 · 클릭 시 원본 보기)</span>
+                    <button type="button" onclick="copyNaverBlogPhotoCaptions()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold cursor-pointer">📝 SEO 사진 설명(캡션) 3종 복사</button>
+                </div>
+                <div id="nb-photos-strip" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+            </div>
+
+            <!-- 3. Editor / Typing Script -->
             <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-extrabold text-slate-800 dark:text-slate-200">3. 🖥️ 보조 모니터용 서술형 타이핑 대본 &amp; 📸 사진 배치 가이드 (이 창을 보면서 조금씩 수정해 타이핑하세요)</label>
-                    <span id="nb-char-count-badge" class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">듀얼모니터 타이핑 가이드</span>
+                <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-extrabold text-slate-800 dark:text-slate-200" id="nb-textarea-label">3. 🖥️ 보조 모니터용 상위노출 타이핑 대본 (직접 수정해도 실시간 SEO 점수가 갱신됩니다)</label>
+                    <span id="nb-char-count-badge" class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0"></span>
                 </div>
-                <textarea id="nb-plain-textarea" rows="13" class="w-full rounded-xl border-slate-300 bg-white dark:bg-slate-950 text-xs sm:text-[13px] leading-relaxed font-medium text-slate-800 dark:text-slate-100 p-3.5 focus:ring-[#03c75a] focus:border-[#03c75a]"></textarea>
+                <textarea id="nb-plain-textarea" rows="13" oninput="updateNaverBlogLiveScoreOnly()" class="w-full rounded-xl border-slate-300 bg-white dark:bg-slate-950 text-xs sm:text-[13px] leading-relaxed font-medium text-slate-800 dark:text-slate-100 p-3.5 focus:ring-[#03c75a] focus:border-[#03c75a]"></textarea>
             </div>
 
-            <!-- 4. Hashtags Box (Ctrl+V Safe) -->
-            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                    <div class="text-[11px] font-extrabold text-slate-500 mb-0.5">4. [붙여넣기 안전 100%] 네이버 블로그 태그 입력창용 추천 해시태그 (18개)</div>
-                    <div id="nb-tags-preview" class="text-xs font-bold text-[#03c75a] truncate"></div>
+            <!-- 4. Smart Local Hashtags (Interactive Chips — Zero Ambiguous District Tags!) -->
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-extrabold text-slate-800 dark:text-slate-200">4. 🏷️ 실검색 최적화 해시태그 (<span id="nb-active-tags-count">0</span>개 · 클릭해서 빼거나 추가 가능)</div>
+                        <div class="text-[11px] text-slate-500">중구·서구·남구·북구·동구 등 타 도시와 겹치는 지역은 자동으로 <b>대구</b>를 붙여 정확한 지역 검색자만 유입시킵니다.</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="copyNaverBlogTags('hash')" class="px-3 py-1.5 rounded-lg bg-[#03c75a] hover:bg-[#02b350] text-white text-xs font-extrabold cursor-pointer">#해시태그 복사</button>
+                        <button type="button" onclick="copyNaverBlogTags('comma')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-extrabold cursor-pointer">쉼표(,) 태그 복사</button>
+                    </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="copyNaverBlogTags('hash')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-extrabold cursor-pointer">#해시태그 복사</button>
-                    <button type="button" onclick="copyNaverBlogTags('comma')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-extrabold cursor-pointer">쉼표(,) 태그 복사</button>
+                <div id="nb-tags-chips" class="flex flex-wrap items-center gap-1.5"></div>
+                <div class="flex items-center gap-1.5 pt-1">
+                    <input type="text" id="nb-custom-tag-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomNaverBlogTag();}" placeholder="추가할 태그 입력 (예: 대구범어동오피스, 수성알파시티) 후 Enter..." class="flex-1 rounded-lg border-slate-300 bg-white dark:bg-slate-900 text-xs font-bold px-2.5 py-1.5 focus:ring-[#03c75a] focus:border-[#03c75a]" />
+                    <button type="button" onclick="addCustomNaverBlogTag()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold cursor-pointer shrink-0">+ 태그 추가</button>
                 </div>
             </div>
 
-            <!-- 5. 100% Safe Spec & Legal Footer Paste Buttons -->
+            <!-- 5. 1-Click Copy Action Buttons -->
             <div class="bg-emerald-50/80 dark:bg-emerald-950/30 p-3 rounded-xl border-2 border-[#03c75a] space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black text-emerald-950 dark:text-emerald-200">5. 📌 [붙여넣기 100% 안전] 숫자·법정 스펙 데이터 (매물정보 18항목 표 + 중개사 명함) 원클릭 복사</span>
-                    <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">일일이 치지 말고 Ctrl+V로 붙여넣으세요!</span>
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span class="text-xs font-black text-emerald-950 dark:text-emerald-200">5. 📌 네이버 스마트에디터 ONE 원클릭 서식 복사</span>
+                    <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">완성 원고 붙여넣기 후 내 말투로 2~3줄만 수정 + 사진 삽입하시면 저품질 위험 없이 상위노출됩니다!</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                    <button type="button" onclick="copyNaverBlogSpecAndFooterHtml()" class="sm:col-span-6 py-3.5 px-3 rounded-xl bg-[#03c75a] hover:bg-[#02b350] text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition">
-                        <span class="material-symbols-outlined text-[19px]">fact_check</span>
-                        <span>📌 매물정보 표(18항목) + 중개사 명함 한 번에 복사 (추천)</span>
+                    <button type="button" onclick="copyNaverBlogFullHtml()" class="sm:col-span-5 py-3 px-3 rounded-xl bg-[#03c75a] hover:bg-[#02b350] text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                        <span>📋 완성 원고 전체 서식 복사 (인용구+Q&amp;A+표+명함)</span>
                     </button>
-                    <button type="button" onclick="copyNaverBlogTableOnly()" class="sm:col-span-3 py-3.5 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-sm cursor-pointer transition">
+                    <button type="button" onclick="copyNaverBlogSpecAndFooterHtml()" class="sm:col-span-4 py-3 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-sm cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[17px]">fact_check</span>
+                        <span>📌 스펙 표(18항목) + 명함만 복사</span>
+                    </button>
+                    <button type="button" onclick="copyNaverBlogTableOnly()" class="sm:col-span-3 py-3 px-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition">
                         <span class="material-symbols-outlined text-[17px]">table_chart</span>
-                        <span>📊 표(18항목)만 복사</span>
+                        <span>📊 표만 복사</span>
                     </button>
-                    <button type="button" onclick="copyNaverBlogFooterOnly()" class="sm:col-span-3 py-3.5 px-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition">
-                        <span class="material-symbols-outlined text-[17px]">badge</span>
-                        <span>🏢 중개사 명함만 복사</span>
-                    </button>
+                </div>
+                <div class="text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-2 border border-emerald-200/80 flex flex-wrap gap-x-4 gap-y-1">
+                    <span>✅ <b>상위노출 팁①</b> 사진 최소 7~10장을 글 사이사이에 배치 (대표사진은 가로형 밝은 컷)</span>
+                    <span>✅ <b>팁②</b> 네이버 지도(장소) 1개 필수 첨부</span>
+                    <span>✅ <b>팁③</b> 사진 아래 설명(캡션)에 지역 키워드 1회 입력</span>
+                    <span>✅ <b>팁④</b> 발행 직후 1시간 내 잦은 수정 금지</span>
                 </div>
             </div>
         </div>
@@ -5064,6 +5873,8 @@ async function openNaverBlogGeneratorModal(postOrId) {
     _currentNaverBlogPost = targetPost;
     _currentNaverBlogSelectedTitleIdx = 0;
     _currentNaverBlogVariationSeed = 0;
+    _currentNaverBlogDisabledTags = new Set();
+    _currentNaverBlogCustomTags = [];
     const modal = document.getElementById('naver-blog-seo-modal');
     if (modal) modal.classList.remove('hidden');
     refreshNaverBlogModalContent();
@@ -5089,13 +5900,26 @@ function setNaverBlogSafetyMode(mode) {
 }
 window.setNaverBlogSafetyMode = setNaverBlogSafetyMode;
 
+function setNaverBlogTone(tone) {
+    _currentNaverBlogTone = tone;
+    document.querySelectorAll('#naver-blog-seo-modal button[data-nbtone]').forEach(btn => {
+        if (btn.getAttribute('data-nbtone') === tone) {
+            btn.className = 'px-2 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold cursor-pointer';
+        } else {
+            btn.className = 'px-2 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11px] font-bold cursor-pointer';
+        }
+    });
+    refreshNaverBlogModalContent();
+}
+window.setNaverBlogTone = setNaverBlogTone;
+
 function setNaverBlogLinkMode(mode) {
     _currentNaverBlogLinkMode = mode;
     document.querySelectorAll('#naver-blog-seo-modal button[data-nblink]').forEach(btn => {
         if (btn.getAttribute('data-nblink') === mode) {
-            btn.className = 'px-2.5 py-1 rounded-lg bg-[#03c75a] text-white text-[11.5px] font-extrabold cursor-pointer';
+            btn.className = 'px-2.5 py-1 rounded-lg bg-[#03c75a] text-white text-[11px] font-extrabold cursor-pointer';
         } else {
-            btn.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11.5px] font-bold cursor-pointer';
+            btn.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-300 text-[11px] font-bold cursor-pointer';
         }
     });
     refreshNaverBlogModalContent();
@@ -5106,7 +5930,7 @@ function shuffleNaverBlogVariation() {
     _currentNaverBlogVariationSeed = (_currentNaverBlogVariationSeed + 1) % 64;
     refreshNaverBlogModalContent();
     if (typeof showToast === 'function') {
-        showToast('🎲 서술형 타이핑 대본의 인사말·입지·내부 설명 문장이 새로운 표현으로 바뀌었습니다!');
+        showToast('🎲 인사말·입지·내부·마무리 표현이 새롭게 조합되었습니다!');
     }
 }
 window.shuffleNaverBlogVariation = shuffleNaverBlogVariation;
@@ -5132,9 +5956,65 @@ function copySingleNaverBlogTitle(idx, ev) {
 }
 window.copySingleNaverBlogTitle = copySingleNaverBlogTitle;
 
+function toggleNaverBlogTag(tag) {
+    if (_currentNaverBlogDisabledTags.has(tag)) {
+        _currentNaverBlogDisabledTags.delete(tag);
+    } else {
+        _currentNaverBlogDisabledTags.add(tag);
+    }
+    refreshNaverBlogModalContent();
+}
+window.toggleNaverBlogTag = toggleNaverBlogTag;
+
+function addCustomNaverBlogTag() {
+    const inp = document.getElementById('nb-custom-tag-input');
+    if (!inp) return;
+    const raw = inp.value.trim();
+    if (!raw) return;
+    const parts = raw.split(/[,\s#]+/).map(s => s.trim()).filter(Boolean);
+    for (let t of parts) {
+        if (/^(?:중구|동구|서구|남구|북구)/.test(t)) t = '대구' + t;
+        _currentNaverBlogDisabledTags.delete(t);
+        if (!_currentNaverBlogCustomTags.includes(t)) _currentNaverBlogCustomTags.push(t);
+    }
+    inp.value = '';
+    refreshNaverBlogModalContent();
+}
+window.addCustomNaverBlogTag = addCustomNaverBlogTag;
+
+function updateNaverBlogLiveScoreOnly() {
+    if (!_lastGeneratedBlogData) return;
+    const ta = document.getElementById('nb-plain-textarea');
+    const txt = ta ? ta.value : _lastGeneratedBlogData.plainText;
+    const evalRes = evaluateNaverBlogSeoScore(txt, _lastGeneratedBlogData);
+
+    const scorePill = document.getElementById('nb-seo-score-pill');
+    if (scorePill) {
+        scorePill.textContent = `${evalRes.score}점 / 100점`;
+        scorePill.className = evalRes.score >= 85
+            ? 'px-2.5 py-0.5 rounded-full bg-[#03c75a] text-white font-black text-xs'
+            : (evalRes.score >= 65
+                ? 'px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-black text-xs'
+                : 'px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-xs');
+    }
+    const pillsEl = document.getElementById('nb-seo-check-pills');
+    if (pillsEl) {
+        pillsEl.innerHTML = evalRes.checks.map(c =>
+            `<span class="px-2 py-0.5 rounded-md border ${c.ok ? 'bg-white text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'}" title="${c.tip}">${c.ok ? '✓' : '△'} ${c.label}</span>`
+        ).join('');
+    }
+    const charBadge = document.getElementById('nb-char-count-badge');
+    if (charBadge) {
+        const modeLabel = _currentNaverBlogSafetyMode === 'dual_guide'
+            ? '🖥️ 듀얼모니터 대본'
+            : (_currentNaverBlogSafetyMode === 'ready_paste' ? '✨ 완성형 원고' : '🛡️ 요약 뼈대');
+        charBadge.textContent = `${modeLabel} · 본문 공백제외 ${evalRes.charsNoSpace.toLocaleString()}자`;
+    }
+}
+window.updateNaverBlogLiveScoreOnly = updateNaverBlogLiveScoreOnly;
+
 function refreshNaverBlogModalContent() {
     if (!_currentNaverBlogPost) return;
-    const incTypingPrompts = document.getElementById('nb-opt-typing')?.checked !== false;
     const incPhotoGuide = document.getElementById('nb-opt-photo')?.checked !== false;
     const incM2 = document.getElementById('nb-opt-m2')?.checked !== false;
     const incLegalFooter = document.getElementById('nb-opt-legal')?.checked !== false;
@@ -5142,7 +6022,7 @@ function refreshNaverBlogModalContent() {
     const gen = buildNaverBlogContent(_currentNaverBlogPost, {
         safetyMode: _currentNaverBlogSafetyMode,
         linkMode: _currentNaverBlogLinkMode,
-        incTypingPrompts,
+        tone: _currentNaverBlogTone,
         incPhotoGuide,
         incM2,
         incLegalFooter
@@ -5150,18 +6030,30 @@ function refreshNaverBlogModalContent() {
     if (!gen) return;
     _lastGeneratedBlogData = gen;
 
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const mainKwEl = document.getElementById('nb-main-kw-badge');
+    if (mainKwEl) mainKwEl.textContent = gen.mainKeyword;
+    const subKwEl = document.getElementById('nb-sub-kw-list');
+    if (subKwEl) {
+        subKwEl.innerHTML = (gen.subKeywords || []).map(k =>
+            `<span class="px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-900 text-[11px] font-bold">#${esc(k)}</span>`
+        ).join('');
+    }
+
     const titleBox = document.getElementById('nb-title-options-box');
     if (titleBox) {
-        const labels = ['A형(지역·평수 정석)', 'B형(핵심스펙 요약)', 'C형(손님 검색형)'];
-        titleBox.innerHTML = gen.titleOptions.map((t, idx) => {
+        titleBox.innerHTML = gen.titleObjects.map((obj, idx) => {
             const isSel = idx === _currentNaverBlogSelectedTitleIdx;
-            const safeT = String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const len = obj.text.length;
+            const lenOk = len >= 24 && len <= 44;
             return `
-                <div onclick="selectNaverBlogTitleIdx(${idx})" class="flex items-center justify-between gap-2 p-2 rounded-lg border cursor-pointer transition ${isSel ? 'bg-white border-[#03c75a] shadow-2xs' : 'bg-white/60 border-slate-200 hover:border-slate-300'}">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <input type="radio" name="nb_title_pick" ${isSel ? 'checked' : ''} class="text-[#03c75a]" />
-                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-black shrink-0">${labels[idx] || '추천'}</span>
-                        <span class="text-xs font-extrabold text-slate-900 truncate">${safeT}</span>
+                <div onclick="selectNaverBlogTitleIdx(${idx})" class="flex items-center justify-between gap-2 p-2 rounded-lg border cursor-pointer transition ${isSel ? 'bg-white border-[#03c75a] ring-1 ring-[#03c75a]/30 shadow-2xs' : 'bg-white/70 border-slate-200 hover:border-slate-300'}">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <input type="radio" name="nb_title_pick" ${isSel ? 'checked' : ''} class="text-[#03c75a] shrink-0" />
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-black shrink-0">${esc(obj.badge)}</span>
+                        <span class="text-xs font-extrabold text-slate-900 truncate" title="${esc(obj.text)}">${esc(obj.text)}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${lenOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${len}자</span>
                     </div>
                     <button type="button" onclick="copySingleNaverBlogTitle(${idx}, event)" class="px-2.5 py-1 rounded bg-[#03c75a] hover:bg-[#02b350] text-white text-[11px] font-extrabold shrink-0 cursor-pointer">제목 복사</button>
                 </div>
@@ -5169,112 +6061,139 @@ function refreshNaverBlogModalContent() {
         }).join('');
     }
 
+    // Photo preview strip
+    const photosPanel = document.getElementById('nb-photos-panel');
+    const photosStrip = document.getElementById('nb-photos-strip');
+    const photosCount = document.getElementById('nb-photos-count');
+    const imgs = (gen.specs && gen.specs.imageUrls) ? gen.specs.imageUrls : [];
+    if (photosPanel && photosStrip) {
+        if (imgs.length > 0) {
+            photosPanel.classList.remove('hidden');
+            if (photosCount) photosCount.textContent = String(imgs.length);
+            photosStrip.innerHTML = imgs.slice(0, 12).map((u, idx) => `
+                <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="relative shrink-0 w-16 h-12 rounded-lg overflow-hidden border border-slate-200 hover:border-[#03c75a] block bg-slate-100" title="사진 ${idx + 1} 원본 보기">
+                    <img src="${esc(u)}" alt="사진 ${idx + 1}" loading="lazy" class="w-full h-full object-cover" />
+                    <span class="absolute top-0.5 left-0.5 px-1 py-0 rounded bg-black/70 text-white text-[9px] font-black">${idx + 1}</span>
+                </a>
+            `).join('');
+        } else {
+            photosPanel.classList.add('hidden');
+        }
+    }
+
+    const labelEl = document.getElementById('nb-textarea-label');
+    if (labelEl) {
+        labelEl.textContent = _currentNaverBlogSafetyMode === 'ready_paste'
+            ? '3. ✨ 완성형 상위노출 원고 (그대로 복사 후 내 말투로 2~3줄만 수정하고 사진만 끼워 넣으세요)'
+            : (_currentNaverBlogSafetyMode === 'skeleton'
+                ? '3. 🛡️ 핵심 뼈대 가이드 (직접 타이핑 위주 · 초고속 작성용)'
+                : '3. 🖥️ 보조 모니터용 상위노출 타이핑 대본 (보면서 내 말투로 조금씩 수정해 타이핑하세요)');
+    }
+
     const ta = document.getElementById('nb-plain-textarea');
     if (ta) ta.value = gen.plainText;
 
-    const charBadge = document.getElementById('nb-char-count-badge');
-    if (charBadge) {
-        const len = gen.plainText.length;
-        const modeLabel = _currentNaverBlogSafetyMode === 'dual_guide' ? '🖥️ 보조모니터 서술 대본 + 사진가이드' : '🛡️ 요약 뼈대모드';
-        charBadge.textContent = `${modeLabel} · ${len.toLocaleString()}자`;
+    // Interactive Tag Chips
+    const chipsEl = document.getElementById('nb-tags-chips');
+    const activeCntEl = document.getElementById('nb-active-tags-count');
+    if (activeCntEl) activeCntEl.textContent = String(gen.activeTags.length);
+    if (chipsEl) {
+        chipsEl.innerHTML = gen.allTags.map(tag => {
+            const active = !_currentNaverBlogDisabledTags.has(tag);
+            const safeJsTag = tag.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `<button type="button" onclick="toggleNaverBlogTag('${safeJsTag}')" class="px-2 py-1 rounded-full text-[11.5px] font-extrabold border cursor-pointer transition ${active ? 'bg-emerald-50 text-[#028a3d] border-[#03c75a]/50 hover:bg-emerald-100' : 'bg-slate-100 text-slate-400 border-slate-200 line-through hover:bg-slate-200'}" title="${active ? '클릭하면 태그에서 제외' : '클릭하면 태그에 다시 포함'}">#${esc(tag)}</button>`;
+        }).join('');
     }
 
-    const tagsEl = document.getElementById('nb-tags-preview');
-    if (tagsEl) tagsEl.textContent = gen.hashtagStr;
+    updateNaverBlogLiveScoreOnly();
 }
 window.refreshNaverBlogModalContent = refreshNaverBlogModalContent;
 
-async function copyNaverBlogSpecAndFooterHtml() {
-    if (!_lastGeneratedBlogData) return;
+async function copyRichHtmlOrText(htmlStr, textStr, toastMsg) {
     try {
         if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-            const htmlBlob = new Blob([_lastGeneratedBlogData.specAndFooterHtml], { type: 'text/html' });
-            const textBlob = new Blob([_lastGeneratedBlogData.specAndFooterText], { type: 'text/plain' });
+            const htmlBlob = new Blob([htmlStr], { type: 'text/html' });
+            const textBlob = new Blob([textStr], { type: 'text/plain' });
             await navigator.clipboard.write([
-                new ClipboardItem({
-                    'text/html': htmlBlob,
-                    'text/plain': textBlob
-                })
+                new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob })
             ]);
-            if (typeof showToast === 'function') {
-                showToast('📌 [매물정보 18항목 표 + 중개사 법정 명함]이 한 번에 복사되었습니다! 서술형 타이핑 아래에 Ctrl+V로 붙여넣으세요.');
-            } else {
-                alert('📌 [매물정보 18항목 표 + 중개사 법정 명함]이 한 번에 복사되었습니다!\n블로그 에디터 하단에 Ctrl+V로 붙여넣으세요.');
-            }
+            if (typeof showToast === 'function') showToast(toastMsg);
+            else alert(toastMsg);
             return;
         }
     } catch (e) {}
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(_lastGeneratedBlogData.specAndFooterText);
+        await navigator.clipboard.writeText(textStr);
     }
+    if (typeof showToast === 'function') showToast(toastMsg);
+    else alert(toastMsg);
+}
+
+async function copyNaverBlogFullHtml() {
+    if (!_lastGeneratedBlogData) return;
+    await copyRichHtmlOrText(
+        _lastGeneratedBlogData.fullReadyHtml,
+        _lastGeneratedBlogData.fullReadyText,
+        '📋 완성 원고 전체(인용구+본문+Q&A+18항목 표+명함)가 복사되었습니다! 스마트에디터에 Ctrl+V 후 2~3줄만 수정하고 사진을 넣어주세요.'
+    );
+}
+window.copyNaverBlogFullHtml = copyNaverBlogFullHtml;
+
+async function copyNaverBlogSpecAndFooterHtml() {
+    if (!_lastGeneratedBlogData) return;
+    await copyRichHtmlOrText(
+        _lastGeneratedBlogData.specAndFooterHtml,
+        _lastGeneratedBlogData.specAndFooterText,
+        '📌 [매물정보 18항목 표 + 중개사 법정 명함]이 한 번에 복사되었습니다! 블로그 에디터 하단에 Ctrl+V 하세요.'
+    );
 }
 window.copyNaverBlogSpecAndFooterHtml = copyNaverBlogSpecAndFooterHtml;
 
 async function copyNaverBlogTableOnly() {
     if (!_lastGeneratedBlogData) return;
-    try {
-        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-            const htmlBlob = new Blob([_lastGeneratedBlogData.tableOnlyHtml], { type: 'text/html' });
-            const textBlob = new Blob([_lastGeneratedBlogData.tableOnlyText], { type: 'text/plain' });
-            await navigator.clipboard.write([
-                new ClipboardItem({
-                    'text/html': htmlBlob,
-                    'text/plain': textBlob
-                })
-            ]);
-            if (typeof showToast === 'function') {
-                showToast('📊 매물정보 표(18개 항목)만 깔끔하게 복사되었습니다! 블로그 본문 원하는 위치에 Ctrl+V로 붙여넣으세요.');
-            } else {
-                alert('📊 매물정보 표(18개 항목)만 복사되었습니다!\n블로그 에디터 원하는 위치에 Ctrl+V로 붙여넣으세요.');
-            }
-            return;
-        }
-    } catch (e) {}
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(_lastGeneratedBlogData.tableOnlyText);
-    }
+    await copyRichHtmlOrText(
+        _lastGeneratedBlogData.tableOnlyHtml,
+        _lastGeneratedBlogData.tableOnlyText,
+        '📊 매물정보 표(18개 항목)만 깔끔하게 복사되었습니다!'
+    );
 }
 window.copyNaverBlogTableOnly = copyNaverBlogTableOnly;
 
 async function copyNaverBlogFooterOnly() {
     if (!_lastGeneratedBlogData) return;
-    try {
-        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-            const htmlBlob = new Blob([_lastGeneratedBlogData.footerOnlyHtml], { type: 'text/html' });
-            const textBlob = new Blob([_lastGeneratedBlogData.footerOnlyText], { type: 'text/plain' });
-            await navigator.clipboard.write([
-                new ClipboardItem({
-                    'text/html': htmlBlob,
-                    'text/plain': textBlob
-                })
-            ]);
-            if (typeof showToast === 'function') {
-                showToast('🏢 최가네부동산 법정 의무 명시사항(명함 5줄)이 복사되었습니다! 글 맨 끝에 Ctrl+V로 붙여넣으세요.');
-            } else {
-                alert('🏢 최가네부동산 법정 의무 명시사항(명함 5줄)이 복사되었습니다!');
-            }
-            return;
-        }
-    } catch (e) {}
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(_lastGeneratedBlogData.footerOnlyText);
-    }
+    await copyRichHtmlOrText(
+        _lastGeneratedBlogData.footerOnlyHtml,
+        _lastGeneratedBlogData.footerOnlyText,
+        '🏢 최가네부동산 법정 의무 명시사항(명함 5줄)이 복사되었습니다!'
+    );
 }
 window.copyNaverBlogFooterOnly = copyNaverBlogFooterOnly;
+
+function copyNaverBlogPhotoCaptions() {
+    if (!_lastGeneratedBlogData || !_lastGeneratedBlogData.photoCaptions) return;
+    const text = _lastGeneratedBlogData.photoCaptions.map((c, i) => `[사진 ${i + 1} 설명] ${c}`).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+    }
+    if (typeof showToast === 'function') {
+        showToast('📝 SEO 사진 설명(캡션) 3종이 복사되었습니다! 사진 아래 설명란에 붙여넣으세요.');
+    } else {
+        alert(text);
+    }
+}
+window.copyNaverBlogPhotoCaptions = copyNaverBlogPhotoCaptions;
 
 function copyNaverBlogTags(mode = 'hash') {
     if (!_lastGeneratedBlogData) return;
     const str = mode === 'comma' ? _lastGeneratedBlogData.commaTagStr : _lastGeneratedBlogData.hashtagStr;
+    const cnt = (_lastGeneratedBlogData.activeTags || []).length;
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(str);
     }
     if (typeof showToast === 'function') {
-        showToast('🏷️ 네이버 블로그 추천 태그 18개가 복사되었습니다!');
+        showToast(`🏷️ 지역 최적화 네이버 태그 ${cnt}개가 복사되었습니다!`);
     } else {
-        alert('추천 태그가 복사되었습니다:\n' + str);
+        alert(`추천 태그 ${cnt}개가 복사되었습니다:\n` + str);
     }
 }
 window.copyNaverBlogTags = copyNaverBlogTags;
-
-
-

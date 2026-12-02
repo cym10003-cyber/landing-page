@@ -176,7 +176,7 @@
             <div>
                 <label for="address" class="block text-sm font-semibold text-ink mb-xs">매물 대략적 위치/주소 (선택)</label>
                 <div class="flex gap-xs mb-xs flex-wrap sm:flex-nowrap">
-                    <input type="text" id="address" class="block w-full border-hairline rounded-lg py-2.5 focus:ring-primary focus:border-primary text-sm bg-surface-container-low" placeholder="예: 대구광역시 달서구 대곡동 또는 장기동 555">
+                    <input type="text" id="address" class="block w-full border-hairline rounded-lg py-2.5 focus:ring-primary focus:border-primary text-sm bg-surface-container-low" placeholder="동 이름만 입력해도 자동 완성됩니다 (예: 대흥동 → 대구광역시 수성구 대흥동)">
                     <button type="button" id="search-address-btn" class="bg-primary-container text-white font-button text-xs px-md rounded-lg hover:bg-blue-mid shrink-0 flex items-center gap-xs cursor-pointer border-0 py-2">
                         <span class="material-symbols-outlined text-[16px]">search</span> 주소 검색
                     </button>
@@ -188,7 +188,7 @@
                 <div id="addr-suggestion-container" class="hidden text-xs mt-xs mb-sm text-primary">
                     추천 주소: <span id="addr-suggestion" class="underline cursor-pointer font-medium hover:text-blue-mid"></span> (클릭 시 적용)
                 </div>
-                <p class="text-muted text-[11px]">지도에서 핀을 직접 클릭하여 이동하거나 드래그하여 상세 위치를 조정할 수 있습니다.</p>
+                <p class="text-muted text-[11px]">동 이름만 입력하고 <b>주소 검색</b>을 누르거나 <b>지도를 클릭·드래그</b>하면 <b>대구광역시 ○○구 ○○동</b> 형식으로 자동 입력됩니다.</p>
             </div>
             <div>
                 <div class="flex justify-between items-center mb-xs">
@@ -340,7 +340,7 @@
 
             <div id="error-msg" class="hidden text-error text-sm font-medium"></div>
             <div class="flex flex-wrap justify-end gap-sm border-t border-hairline pt-lg mt-lg">
-                <button type="button" onclick="openNaverBlogGeneratorModal({ id: new URLSearchParams(window.location.search).get('id') || Date.now(), title: document.getElementById('title').value, category: document.getElementById('category').value, address: document.getElementById('address').value, content: document.getElementById('content').value })" class="bg-[#03c75a] hover:bg-[#02b350] text-white font-bold text-button px-lg py-3 rounded-lg min-h-[44px] flex items-center gap-xs cursor-pointer shadow-xs">
+                <button type="button" onclick="openNaverBlogGeneratorModal({ id: new URLSearchParams(window.location.search).get('id') || Date.now(), title: document.getElementById('title').value, category: document.getElementById('category').value, address: document.getElementById('address').value, content: document.getElementById('content').value, coordinates: window.__editorChosenCoords || null })" class="bg-[#03c75a] hover:bg-[#02b350] text-white font-bold text-button px-lg py-3 rounded-lg min-h-[44px] flex items-center gap-xs cursor-pointer shadow-xs">
                     <span class="material-symbols-outlined text-[18px]">article</span> 네이버 블로그 원고 생성
                 </button>
                 <button type="button" id="cancel-btn" class="bg-surface-container-high hover:bg-surface-dim text-ink font-button text-button px-lg py-3 rounded-lg min-h-[44px]">취소</button>
@@ -471,7 +471,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261129_v269"></script>
+<script src="db.js?v=20261202_v270"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     requireAdmin();
@@ -820,36 +820,83 @@ document.addEventListener('DOMContentLoaded', async () => {
     let editorMarker = null;
 
     function setupMarkerDrag(marker) {
-        marker.on('dragend', async (e) => {
+        marker.on('dragend', async () => {
             const latlng = marker.getLatLng();
             chosenCoords = [latlng.lat, latlng.lng];
             if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
             else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
-            reverseGeocode(latlng.lat, latlng.lng);
+            reverseGeocode(latlng.lat, latlng.lng, { autoApply: true });
         });
     }
 
-    async function reverseGeocode(lat, lng) {
+    let _prevAddrBeforeAutoFill = '';
+    async function reverseGeocode(lat, lng, opts = {}) {
+        const autoApply = opts.autoApply !== false;
+        const addrEl = document.getElementById('address');
+        const sugContainer = document.getElementById('addr-suggestion-container');
+        const sugSpan = document.getElementById('addr-suggestion');
+        const currentVal = (addrEl ? addrEl.value : '').trim();
+        const titleHint = (document.getElementById('title')?.value || '').trim();
+
         try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=ko&addressdetails=1&zoom=18&lat=${lat}&lon=${lng}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data) {
-                    const cleanAddr = formatNominatimAddress(data);
-                    const sugContainer = document.getElementById('addr-suggestion-container');
-                    const sugSpan = document.getElementById('addr-suggestion');
-                    sugSpan.innerText = cleanAddr;
-                    sugContainer.classList.remove('hidden');
-                    sugSpan.onclick = () => {
-                        const addrEl = document.getElementById('address');
+                    const cleanAddr = formatNominatimAddress(data, currentVal, [lat, lng], titleHint);
+                    if (!cleanAddr) return;
+
+                    // Keep user's explicit road/lot detail if it's already a standard address in the same 동; otherwise auto-fill!
+                    const isAlreadyStandardWithDetail = typeof isStandardListingAddress === 'function'
+                        && isStandardListingAddress(currentVal)
+                        && /\d+(?:-\d+)?(?:\s|$)/.test(currentVal.replace(/[0-9]+가/g, ''));
+                    const sameDong = currentVal && cleanAddr.split(' ').slice(0, 3).join(' ') === currentVal.split(' ').slice(0, 3).join(' ');
+
+                    if (autoApply && addrEl && !(isAlreadyStandardWithDetail && sameDong)) {
+                        _prevAddrBeforeAutoFill = currentVal;
                         addrEl.value = cleanAddr;
-                        sugContainer.classList.add('hidden');
-                        addrEl.dispatchEvent(new Event('input', { bubbles: true }));
-                    };
+                        if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                        else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
+                        if (sugContainer && sugSpan) {
+                            sugSpan.innerText = cleanAddr;
+                            sugContainer.innerHTML = `✅ 지도 위치로 표준 주소 자동 입력됨: <strong class="text-emerald-700">${cleanAddr.replace(/</g, '&lt;')}</strong>`
+                                + (_prevAddrBeforeAutoFill && _prevAddrBeforeAutoFill !== cleanAddr
+                                    ? ` <button type="button" id="addr-undo-btn" class="ml-1.5 underline text-slate-500 hover:text-slate-800 cursor-pointer">이전 값("${_prevAddrBeforeAutoFill.replace(/</g, '&lt;')}") 복원</button>`
+                                    : '');
+                            sugContainer.classList.remove('hidden');
+                            const undoBtn = document.getElementById('addr-undo-btn');
+                            if (undoBtn) {
+                                undoBtn.onclick = () => {
+                                    addrEl.value = _prevAddrBeforeAutoFill;
+                                    sugContainer.classList.add('hidden');
+                                    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                                };
+                            }
+                        }
+                    } else if (sugContainer && sugSpan) {
+                        sugContainer.innerHTML = `추천 표준 주소: <span id="addr-suggestion" class="underline cursor-pointer font-bold text-primary hover:text-blue-mid">${cleanAddr.replace(/</g, '&lt;')}</span> (클릭 시 적용)`;
+                        sugContainer.classList.remove('hidden');
+                        const newSpan = document.getElementById('addr-suggestion');
+                        if (newSpan && addrEl) {
+                            newSpan.onclick = () => {
+                                addrEl.value = cleanAddr;
+                                sugContainer.classList.add('hidden');
+                                if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                            };
+                        }
+                    }
                 }
             }
         } catch (err) {
             console.error("Reverse geocoding failed:", err);
+            // Offline/fallback: still normalize whatever partial dong the user typed!
+            if (autoApply && addrEl && currentVal && typeof normalizeDaeguGyeongbukAddress === 'function') {
+                const norm = normalizeDaeguGyeongbukAddress(currentVal, { coords: [lat, lng], titleHint });
+                if (norm && norm !== currentVal) {
+                    addrEl.value = norm;
+                    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+                }
+            }
         }
     }
 
@@ -867,7 +914,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
         else if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
-        reverseGeocode(lat, lng);
+        reverseGeocode(lat, lng, { autoApply: true });
     });
 
     const daeguDongMap = {
@@ -877,24 +924,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         '감삼동': [35.8540, 128.5410], '본리동': [35.8430, 128.5350], '본동': [35.8350, 128.5380], '장기동': [35.8510, 128.5260],
         '용산동': [35.8560, 128.5240], '이곡동': [35.8540, 128.5100], '신당동': [35.8540, 128.4900], '호산동': [35.8470, 128.4840],
         '파호동': [35.8500, 128.4770], '호림동': [35.8380, 128.4840], '갈산동': [35.8420, 128.5020], '죽전동': [35.8520, 128.5330],
-        '달서구': [35.8298, 128.5326],
+        '두류동': [35.8576, 128.5562], '대천동': [35.8125, 128.5160], '월암동': [35.8280, 128.5050], '달서구': [35.8298, 128.5326],
 
         // 수성구
+        '대흥동': [35.8405, 128.6850], '알파시티': [35.8405, 128.6850], '수성알파시티': [35.8405, 128.6850],
         '두산동': [35.8322, 128.6225], '범어동': [35.8589, 128.6320], '만촌동': [35.8640, 128.6470], '황금동': [35.8470, 128.6280],
-        '수성동': [35.8580, 128.6140], '중동': [35.8430, 128.6100], '상동': [35.8370, 128.6120], '파동': [35.8200, 128.6120],
+        '수성동1가': [35.8581, 128.6105], '수성동2가': [35.8542, 128.6145], '수성동3가': [35.8565, 128.6175], '수성동4가': [35.8615, 128.6155], '수성동': [35.8580, 128.6140],
+        '중동': [35.8430, 128.6120], '상동': [35.8345, 128.6150], '파동': [35.8200, 128.6120],
         '지산동': [35.8260, 128.6340], '범물동': [35.8200, 128.6440], '시지동': [35.8410, 128.7050], '신매동': [35.8400, 128.7060],
         '사월동': [35.8380, 128.7180], '욱수동': [35.8320, 128.7050], '매호동': [35.8470, 128.7060], '노변동': [35.8360, 128.6970],
-        '연호동': [35.8520, 128.6830], '수성구': [35.8589, 128.6320],
+        '연호동': [35.8520, 128.6830], '고산동': [35.8415, 128.6980], '수성구': [35.8589, 128.6320],
 
         // 중구
-        '동성로': [35.8690, 128.5950], '삼덕동': [35.8640, 128.6010], '봉산동': [35.8620, 128.5970], '대봉동': [35.8550, 128.6010],
-        '남산동': [35.8590, 128.5860], '덕산동': [35.8660, 128.5940], '계산동': [35.8660, 128.5880], '동산동': [35.8690, 128.5840],
-        '동인동': [35.8730, 128.6040], '교동': [35.8730, 128.5970], '북성로': [35.8750, 128.5900], '중구': [35.8690, 128.5950],
+        '동성로': [35.8690, 128.5950], '삼덕동1가': [35.8653, 128.5974], '삼덕동2가': [35.8650, 128.6030], '삼덕동3가': [35.8625, 128.6070], '삼덕동': [35.8640, 128.6010],
+        '봉산동': [35.8620, 128.5970], '대봉동': [35.8550, 128.6010], '남산동': [35.8590, 128.5860], '덕산동': [35.8660, 128.5940],
+        '계산동': [35.8660, 128.5880], '동산동': [35.8690, 128.5840], '공평동': [35.8695, 128.6005], '수동': [35.8704, 128.5891], '남일동': [35.8685, 128.5930],
+        '동인동1가': [35.8730, 128.6020], '동인동2가': [35.8705, 128.6035], '동인동3가': [35.8735, 128.6075], '동인동4가': [35.8695, 128.6095], '동인동': [35.8730, 128.6040],
+        '교동': [35.8730, 128.5970], '북성로': [35.8750, 128.5900], '중구': [35.8690, 128.5950],
 
         // 동구
         '신천동': [35.8730, 128.6250], '효목동': [35.8780, 128.6470], '신암동': [35.8850, 128.6180], '방촌동': [35.8810, 128.6670],
         '검사동': [35.8890, 128.6530], '지저동': [35.8940, 128.6360], '불로동': [35.9100, 128.6310], '봉무동': [35.9220, 128.6340],
         '지묘동': [35.9390, 128.6240], '율하동': [35.8670, 128.6830], '용계동': [35.8710, 128.6670], '신서동': [35.8750, 128.7250],
+        '동호동': [35.8710, 128.7190], '대림동': [35.8740, 128.7420], '용수동': [35.9880, 128.6930], '각산동': [35.8715, 128.7270],
         '동구': [35.8850, 128.6250],
 
         // 남구
@@ -902,23 +954,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // 북구
         '칠곡': [35.9300, 128.5500], '침산동': [35.8900, 128.5920], '산격동': [35.8980, 128.6100], '복현동': [35.8970, 128.6220],
-        '검단동': [35.9120, 128.6220], '대현동': [35.8860, 128.6100], '칠성동': [35.8820, 128.5960], '노원동': [35.8900, 128.5770],
-        '태전동': [35.9250, 128.5430], '구암동': [35.9370, 128.5600], '관음동': [35.9450, 128.5520], '읍내동': [35.9480, 128.5600],
-        '동천동': [35.9450, 128.5670], '국우동': [35.9550, 128.5700], '동변동': [35.9200, 128.5900], '서변동': [35.9220, 128.5800],
-        '연경동': [35.9450, 128.6050], '북구': [35.8900, 128.5920],
+        '검단동': [35.9120, 128.6220], '대현동': [35.8860, 128.6100], '칠성동1가': [35.8780, 128.6005], '칠성동2가': [35.8820, 128.5960], '칠성동': [35.8820, 128.5960],
+        '노원동': [35.8900, 128.5770], '태전동': [35.9250, 128.5430], '구암동': [35.9370, 128.5600], '관음동': [35.9450, 128.5520],
+        '읍내동': [35.9480, 128.5600], '동천동': [35.9450, 128.5670], '국우동': [35.9550, 128.5700], '동변동': [35.9200, 128.5900],
+        '서변동': [35.9220, 128.5800], '연경동': [35.9450, 128.6050], '북구': [35.8900, 128.5920],
 
         // 서구
         '내당동': [35.8580, 128.5650], '비산동': [35.8750, 128.5680], '평리동': [35.8670, 128.5550], '중리동': [35.8600, 128.5400],
         '이현동': [35.8700, 128.5350], '원대동': [35.8850, 128.5700], '서구': [35.8670, 128.5550],
 
         // 달성군 & 군위군
-        '다사읍': [35.8620, 128.4600], '화원읍': [35.8000, 128.5000], '옥포읍': [35.7750, 128.4750], '논공읍': [35.7400, 128.4500],
+        '세천리': [35.8732, 128.4580], '다사읍': [35.8620, 128.4600], '화원읍': [35.8000, 128.5000], '옥포읍': [35.7750, 128.4750], '논공읍': [35.7400, 128.4500],
         '현풍읍': [35.6950, 128.4450], '유가읍': [35.6900, 128.4650], '구지면': [35.6500, 128.4000], '가창면': [35.7800, 128.6300],
         '달성군': [35.7750, 128.4750], '대구': [35.8589, 128.6320],
 
         // 경상북도 주요 시/군 및 읍/면/동
+        '옥산동': [35.8247, 128.7279], '정평동': [35.8342, 128.7185], '중방동': [35.8260, 128.7380], '중산동': [35.8260, 128.7240], '사정동': [35.8203, 128.7306], '펜타힐즈': [35.8260, 128.7240],
         '경산': [35.8250, 128.7410], '경산시': [35.8250, 128.7410], '하양읍': [35.9140, 128.8190], '진량읍': [35.8670, 128.8250], '압량읍': [35.8350, 128.7840], '와촌면': [35.9550, 128.7800], '자인면': [35.8170, 128.8140],
-        '칠곡군': [35.9900, 128.4000], '칠곡': [35.9900, 128.4000], '왜관읍': [35.9960, 128.3980], '북삼읍': [36.0600, 128.3500], '석적읍': [36.0350, 128.4000], '동명면': [36.0000, 128.5600], '가산면': [36.0700, 128.5300],
+        '칠곡군': [35.9900, 128.4000], '왜관읍': [35.9960, 128.3980], '북삼읍': [36.0600, 128.3500], '석적읍': [36.0350, 128.4000], '동명면': [36.0000, 128.5600], '가산면': [36.0700, 128.5300],
         '구미시': [36.1190, 128.3440], '구미': [36.1190, 128.3440], '원평동': [36.1280, 128.3360], '송정동': [36.1150, 128.3450], '형곡동': [36.1050, 128.3350], '선산읍': [36.2400, 128.3000], '고아읍': [36.1700, 128.3300], '옥계동': [36.1380, 128.4150], '산동읍': [36.1550, 128.4350],
         '포항시': [36.0190, 129.3430], '포항': [36.0190, 129.3430], '흥해읍': [36.1100, 129.3500], '연일읍': [35.9900, 129.3500], '오천읍': [35.9700, 129.4100], '구룡포읍': [35.9900, 129.5500], '양덕동': [36.0850, 129.4000],
         '경주시': [35.8560, 129.2240], '경주': [35.8560, 129.2240], '안강읍': [35.9900, 129.2200], '건천읍': [35.8400, 129.0900], '외동읍': [35.7300, 129.3200], '황성동': [35.8650, 129.2150], '성건동': [35.8500, 129.2100],
@@ -943,11 +996,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     async function geocodeAddress(addr) {
         if (!addr) return null;
-        const clean = addr.trim();
+        const raw = addr.trim();
+        const titleHint = (document.getElementById('title')?.value || '').trim();
+        // Standardize first so "대흥동" searches "대구광역시 수성구 대흥동" (never Seoul/Daejeon!)
+        const clean = (typeof normalizeDaeguGyeongbukAddress === 'function')
+            ? (normalizeDaeguGyeongbukAddress(raw, { titleHint }) || raw)
+            : raw;
 
-        // 1. Try Nominatim with countrycodes=kr
+        // 1. Try Nominatim with Daegu/Gyeongbuk viewbox bias first
+        const viewbox = '&viewbox=128.0,37.6,129.6,35.5&bounded=1';
         try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&q=${encodeURIComponent(clean)}`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&accept-language=ko&countrycodes=kr${viewbox}&q=${encodeURIComponent(clean)}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.length > 0) {
@@ -956,10 +1015,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (e) {}
 
-        // 2. Try cleaned query Nominatim (removing "대구광역시")
+        // 2. Try cleaned query (대구광역시 -> 대구) within Daegu/Gyeongbuk viewbox
         try {
             const cleanQuery = clean.replace('대구광역시', '대구').replace('대구직할시', '대구').trim();
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&q=${encodeURIComponent(cleanQuery)}`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&accept-language=ko&countrycodes=kr${viewbox}&q=${encodeURIComponent(cleanQuery)}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.length > 0) {
@@ -968,12 +1027,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (e) {}
 
-        // 3. Try Daegu Dong/District Pre-calculated Coordinates Map Lookup
-        for (let [dongName, coords] of Object.entries(daeguDongMap)) {
-            if (clean.includes(dongName)) {
+        // 3. Local Daegu/Gyeongbuk Dong Coordinates Lookup (longest match first so '수성동2가' beats '수성동'!)
+        const sortedDongs = Object.entries(daeguDongMap).sort((a, b) => b[0].length - a[0].length);
+        for (const [dongName, coords] of sortedDongs) {
+            if (clean.includes(dongName) || raw.includes(dongName)) {
                 return coords;
             }
         }
+
+        // 4. Nationwide fallback (only if truly outside Daegu/Gyeongbuk)
+        try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&accept-language=ko&countrycodes=kr&q=${encodeURIComponent(clean)}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                }
+            }
+        } catch (e) {}
 
         return null;
     }
@@ -994,14 +1065,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (typeof updateSeoLiveCheck === 'function') updateSeoLiveCheck();
     }
 
-    // Handle address search click
+    // Handle address search click — auto-normalizes partial dong (e.g. "대흥동" -> "대구광역시 수성구 대흥동")!
     document.getElementById('search-address-btn').onclick = async () => {
-        const addr = document.getElementById('address').value.trim();
-        if (!addr) return;
-        
-        const coords = await geocodeAddress(addr);
+        const addrEl = document.getElementById('address');
+        const rawAddr = addrEl.value.trim();
+        if (!rawAddr) return;
+        const titleHint = (document.getElementById('title')?.value || '').trim();
+        const normalized = (typeof normalizeDaeguGyeongbukAddress === 'function')
+            ? normalizeDaeguGyeongbukAddress(rawAddr, { titleHint })
+            : rawAddr;
+
+        const coords = await geocodeAddress(normalized || rawAddr);
         if (coords) {
-            applyLocationToEditor(coords);
+            const finalNorm = (typeof normalizeDaeguGyeongbukAddress === 'function')
+                ? normalizeDaeguGyeongbukAddress(normalized || rawAddr, { coords, titleHint })
+                : (normalized || rawAddr);
+            const isStd = typeof isStandardListingAddress === 'function' && isStandardListingAddress(finalNorm);
+            applyLocationToEditor(coords, isStd ? finalNorm : undefined);
+            if (!isStd) {
+                // Still missing 시/구? Reverse-geocode from the located pin automatically!
+                await reverseGeocode(coords[0], coords[1], { autoApply: true });
+            } else if (finalNorm !== rawAddr && typeof showToast === 'function') {
+                showToast(`📍 표준 주소 자동 완성: ${finalNorm}`);
+            }
         } else {
             alert("주소를 찾을 수 없습니다. 지도에서 직접 원하는 위치를 클릭해 주세요.");
         }
@@ -1014,11 +1100,21 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (window.daum && window.daum.Postcode) {
                 new daum.Postcode({
                     oncomplete: async function(data) {
-                        const fullAddr = data.roadAddress || data.jibunAddress || data.address;
-                        document.getElementById('address').value = fullAddr;
-                        const coords = await geocodeAddress(fullAddr);
+                        const jibun = data.jibunAddress || data.autoJibunAddress || '';
+                        const sido = data.sido || '';
+                        const sigungu = data.sigungu || '';
+                        const bname = data.bname || data.bname1 || '';
+                        // Build clean administrative standard address (시/도 + 구/군 + 법정동)
+                        const rawFull = (sido && sigungu && bname)
+                            ? `${sido} ${sigungu} ${bname}`
+                            : (jibun || data.roadAddress || data.address);
+                        const stdAddr = (typeof normalizeDaeguGyeongbukAddress === 'function')
+                            ? normalizeDaeguGyeongbukAddress(rawFull)
+                            : rawFull;
+                        document.getElementById('address').value = stdAddr;
+                        const coords = await geocodeAddress(data.roadAddress || jibun || stdAddr);
                         if (coords) {
-                            applyLocationToEditor(coords, fullAddr);
+                            applyLocationToEditor(coords, stdAddr);
                         }
                     }
                 }).open();
@@ -1028,7 +1124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
     }
 
-    // Real-time auto geocoding as Representative Choi types in the address box
+    // Real-time auto geocoding as Representative Choi types + auto-standardize on blur
     let liveAddressTimer = null;
     const addrInputElem = document.getElementById('address');
     if (addrInputElem) {
@@ -1042,7 +1138,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                         applyLocationToEditor(coords);
                     }
                 }
-            }, 350);
+            }, 400);
+        });
+        addrInputElem.addEventListener('blur', () => {
+            const val = addrInputElem.value.trim();
+            if (!val || typeof normalizeDaeguGyeongbukAddress !== 'function') return;
+            const titleHint = (document.getElementById('title')?.value || '').trim();
+            const norm = normalizeDaeguGyeongbukAddress(val, { coords: chosenCoords, titleHint });
+            if (norm && norm !== val && typeof isStandardListingAddress === 'function' && isStandardListingAddress(norm)) {
+                addrInputElem.value = norm;
+                if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+            }
         });
     }
 
@@ -1054,6 +1160,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     let isDirty = false;
     let isSavingNow = false;
     const draftStorageKey = `news_write_draft_${postId || (copyFromId ? 'copy_' + copyFromId : 'new')}`;
+
+    let _existingPostsForDupCheck = [];
+    getPosts().then(list => {
+        if (Array.isArray(list)) {
+            _existingPostsForDupCheck = list;
+            updateSeoLiveCheck();
+        }
+    }).catch(() => {});
 
     function updateSeoLiveCheck() {
         const titleVal = (document.getElementById('title')?.value || '').trim();
@@ -1067,17 +1181,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const isListing = catVal === '매물리스트';
         const imgCount = (contentVal.match(/!\[.*?\]\(.*?\)/g) || []).length;
-        const hasLoc = Boolean(addrVal || /(?:위치|소재지)\s*[:：]\s*\S+/.test(contentVal));
+        const hasStdAddr = typeof isStandardListingAddress === 'function' ? isStandardListingAddress(addrVal) : Boolean(addrVal);
         const hasArea = /(?:전용\s*면적|공급\s*면적|연면적|대지\s*면적)\s*[:：]\s*\S+/.test(contentVal) || /\d+\s*평/.test(titleVal + ' ' + contentVal);
         const hasFloor = /해당\s*층\s*수?\s*[:：]\s*\S+/.test(contentVal) || /(?:\d+|지하\s*\d*|전)\s*층/.test(titleVal);
         const hasPrice = /(?:보증금|월세|매매가)\s*[:：]\s*\S+/.test(contentVal);
-        const hasPropNo = /매물\s*번호\s*[:：]?\s*\d{3,5}/.test(titleVal + ' ' + contentVal);
+        const propMatch = (titleVal + ' ' + contentVal).match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
+        const hasPropNo = Boolean(propMatch);
+        const currentPropNo = propMatch ? propMatch[1] : '';
+        const dupPost = (currentPropNo && _existingPostsForDupCheck.length > 0)
+            ? _existingPostsForDupCheck.find(p => {
+                if (!p || p.isPrivate === true) return false;
+                if (actualPostId && String(p.id) === String(actualPostId)) return false;
+                const pm = String(p.title || '').match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
+                return pm && pm[1] === currentPropNo;
+            })
+            : null;
+        window.__editorChosenCoords = chosenCoords;
         const hasCoords = Array.isArray(chosenCoords) && chosenCoords.length === 2;
 
         const checks = isListing ? [
             { label: `제목 (${titleVal.length}자)`, ok: titleVal.length >= 10 },
-            { label: '매물번호', ok: hasPropNo },
-            { label: '위치/주소', ok: hasLoc },
+            { label: dupPost ? `⚠️ 중복 매물번호 #${currentPropNo}` : '매물번호', ok: hasPropNo && !dupPost },
+            { label: hasStdAddr ? '표준 주소' : (addrVal ? '주소 비표준(시·구 보정 필요)' : '위치/주소'), ok: hasStdAddr },
             { label: '지도 좌표', ok: hasCoords },
             { label: '면적(전용/연면적)', ok: hasArea },
             { label: '해당 층수', ok: hasFloor },
@@ -1104,7 +1229,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const safeT = (titleVal || '제목을 입력하면 검색 미리보기가 표시됩니다.').replace(/</g, '&lt;');
         const safeA = (addrVal || '대구광역시').replace(/</g, '&lt;');
-        snippetEl.innerHTML = `<div class="text-[#1a0dab] font-bold text-xs truncate">${safeT}</div><div class="text-emerald-700 text-[10px]">https://www.choi114.com/news-detail · ${safeA} · 저장 시 네이버·Bing 자동 색인 전송</div>`;
+        snippetEl.innerHTML = `<div class="text-[#1a0dab] font-bold text-xs truncate">${safeT}</div><div class="text-emerald-700 text-[10px]">https://www.choi114.com/news-detail · ${safeA} · 저장 시 네이버·Bing 자동 색인 전송</div>`
+            + (dupPost ? `<div class="text-rose-600 font-extrabold text-[11px] mt-1">⚠️ 주의: 공개 매물 중 이미 #${currentPropNo} ("${String(dupPost.title || '').slice(0, 30).replace(/</g, '&lt;')}…")가 존재합니다. 다른 매물번호를 사용해 주세요!</div>` : '');
     }
 
     let draftSaveTimer = null;
@@ -1655,7 +1781,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const title = document.getElementById('title').value.trim();
         const category = document.getElementById('category').value;
         const userContent = document.getElementById('content').value;
-        const address = document.getElementById('address').value.trim();
+        const rawAddress = document.getElementById('address').value.trim();
+        const address = (rawAddress && typeof normalizeDaeguGyeongbukAddress === 'function')
+            ? normalizeDaeguGyeongbukAddress(rawAddress, { coords: chosenCoords, titleHint: title })
+            : rawAddress;
+        if (address && address !== rawAddress) {
+            document.getElementById('address').value = address;
+        }
         const isPrivate = document.getElementById('is-private-checkbox').checked;
 
         if (!title || !userContent) {
@@ -1726,29 +1858,72 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    function formatNominatimAddress(data) {
-        const addrObj = data.address || {};
-        const parts = [];
-        
-        const province = addrObj.province || addrObj.city || '';
-        if (province) parts.push(province);
-        
-        const district = addrObj.city_district || addrObj.district || addrObj.county || '';
-        if (district && district !== province) parts.push(district);
-        
-        const suburb = addrObj.suburb || addrObj.neighbourhood || addrObj.quarter || '';
-        if (suburb) parts.push(suburb);
-        
-        const road = addrObj.road || addrObj.pedestrian || '';
-        if (road) parts.push(road);
-        
-        const houseNumber = addrObj.house_number || '';
-        if (houseNumber) parts.push(houseNumber);
-        
-        if (parts.length > 0) {
-            return parts.join(' ');
+    function formatNominatimAddress(data, existingAddr = '', coords = null, titleHint = '') {
+        const addrObj = (data && data.address) || {};
+
+        // 1. 시/도 (province for 도, or city for 광역시/특별시/특별자치시)
+        let sido = '';
+        if (addrObj.province) {
+            sido = addrObj.province;
+        } else if (addrObj.city && /(?:광역시|특별시|특별자치시|도)$/.test(addrObj.city)) {
+            sido = addrObj.city;
+        } else if (addrObj.state) {
+            sido = addrObj.state;
         }
-        return data.display_name || '';
+
+        // 2. 시/군/구 (borough for 대구/부산 등 구, county for 달성군/칠곡군, city for 경산시/구미시 under 경상북도)
+        let sigungu = '';
+        if (addrObj.borough && /(?:구|군)$/.test(addrObj.borough)) {
+            sigungu = addrObj.borough;
+        } else if (addrObj.county && /(?:군|구|시)$/.test(addrObj.county)) {
+            sigungu = addrObj.county;
+        } else if (addrObj.province && addrObj.city && addrObj.city !== addrObj.province) {
+            sigungu = addrObj.city;
+        } else if (addrObj.city_district && /(?:구|군)$/.test(addrObj.city_district)) {
+            sigungu = addrObj.city_district;
+        } else if (addrObj.district && /(?:구|군)$/.test(addrObj.district)) {
+            sigungu = addrObj.district;
+        }
+
+        // 3. 법정동 / 읍·면·리 (prefer quarter/town/village over 행정동 suburb/neighbourhood!)
+        let legalDong = '';
+        if (addrObj.industrial && addrObj.industrial.includes('수성알파시티')) {
+            legalDong = '대흥동';
+        } else if (addrObj.quarter) {
+            legalDong = addrObj.quarter;
+        } else if (addrObj.town && addrObj.village) {
+            legalDong = `${addrObj.town} ${addrObj.village}`;
+        } else if (addrObj.town) {
+            legalDong = addrObj.town;
+        } else if (addrObj.village) {
+            legalDong = addrObj.village;
+        } else if (addrObj.hamlet) {
+            legalDong = addrObj.hamlet;
+        }
+
+        const adminDong = addrObj.suburb || addrObj.neighbourhood || (addrObj.city_district && !/(?:구|군)$/.test(addrObj.city_district) ? addrObj.city_district : '') || '';
+        let dongPart = legalDong || adminDong;
+
+        // If Nominatim only had 행정동 (e.g. "고산동") or town (e.g. "다사읍"), preserve user's more specific 법정동/리
+        // when it belongs to the same 시/도 + 구/군 (e.g. "대흥동" -> "대구광역시 수성구 대흥동", "세천리" -> "대구광역시 달성군 다사읍 세천리")!
+        if (existingAddr && typeof normalizeDaeguGyeongbukAddress === 'function' && sido && sigungu) {
+            const normExisting = normalizeDaeguGyeongbukAddress(existingAddr, { coords, titleHint });
+            const targetPrefix = `${sido} ${sigungu}`;
+            if (normExisting.startsWith(targetPrefix + ' ') && (!legalDong || (addrObj.town && !addrObj.village && normExisting.includes(addrObj.town)))) {
+                return normExisting;
+            }
+        }
+
+        const parts = [];
+        if (sido) parts.push(sido);
+        if (sigungu && sigungu !== sido) parts.push(sigungu);
+        if (dongPart) parts.push(dongPart);
+
+        const assembled = parts.length > 0 ? parts.join(' ').replace(/\s+/g, ' ').trim() : (data.display_name || '');
+        if (typeof normalizeDaeguGyeongbukAddress === 'function') {
+            return normalizeDaeguGyeongbukAddress(assembled, { coords, titleHint });
+        }
+        return assembled;
     }
 });
 </script>
