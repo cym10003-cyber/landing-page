@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261204_v273");
+console.log("Antigravity db.js version: 20261204_v274");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261204_v273";
+const APP_VERSION = "20261204_v274";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -5463,8 +5463,10 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
         dong = dongOrRiTok || eupTok || '';
     }
     if (!dong) {
-        const mDongFallback = `${post.address || ''} ${title}`.match(/([가-힣]{2,6}(?:동[0-9]*가?|로[0-9]*가?|읍|면|리))/);
-        dong = mDongFallback ? mDongFallback[1] : '';
+        const mDongFallback = `${post.address || ''} ${title}`.match(/([가-힣]{2,6}(?:동[0-9]*가?|로[0-9]*가?|읍|면|리))(?![가-힣])/);
+        if (mDongFallback && !/(?:부동산|자동차|운동|공동|활동|노동|유동|변동|자동|수동|이동|행동|원룸|투룸)$/.test(mDongFallback[1])) {
+            dong = mDongFallback[1];
+        }
     }
     const dongSearch = dong.replace(/[0-9]+가$/, '');
     const cleanAddr = normalizedAddr || (sido === '대구광역시' ? `대구광역시 ${gu} ${dong}`.trim() : `${sido} ${gu} ${dong}`.trim());
@@ -5499,7 +5501,7 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
 
     // Parse "💼본 건물 현황💼" floor-by-floor breakdown lines
     const floorBreakdownLines = [];
-    const bldgStatusMatch = rawContent.match(/💼?\s*본\s*건물\s*현황\s*💼?([\s\S]*?)(?=📢|⭐|🏬|$)/);
+    const bldgStatusMatch = rawContent.match(/(?:💼|🏢)?\s*본\s*건물\s*현황\s*(?:💼|🏢)?([\s\S]*?)(?=📢|⭐|🏬|$)/);
     if (bldgStatusMatch) {
         bldgStatusMatch[1].split('\n').forEach(line => {
             const cl = line.trim();
@@ -5509,7 +5511,19 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
         });
     }
 
-    // Extract zoning & special sale traits
+    // Parse "[본 건물 내 다른 매물]" / "💼본 건물의 다른매물💼" / "[해당건물 내 다른 매물]" (present in 70+ rental listings!)
+    const otherUnitsLines = [];
+    const otherUnitsMatch = rawContent.match(/(?:💼|🏢|📌)?\s*\[?\s*(?:본|해당)\s*건물(?:의|\s*내)?\s*다른\s*매물\s*\]?\s*(?:💼|🏢|📌)?([\s\S]*?)(?=🏬|📢|⭐|$)/);
+    if (otherUnitsMatch) {
+        otherUnitsMatch[1].split('\n').forEach(line => {
+            const cl = line.replace(/개별정산/g, '실비정산').trim();
+            if (/(?:지하\s*\d+층|\d+(?:~\d+)?층|\d+호|평|보[0-9]|월[0-9])/.test(cl) && cl.length >= 6 && cl.length <= 150) {
+                if (!/중개|대표|연락처|등록번호/.test(cl)) otherUnitsLines.push(cl);
+            }
+        });
+    }
+
+    // Extract zoning, rental VAT/interior & special sale traits
     const zoningMatch = fullText.match(/(중심상업지역|일반상업지역|근린상업지역|유통상업지역|준주거지역|제[123]종일반주거지역|전용주거지역|준공업지역|일반공업지역|자연녹지지역)/);
     const zoning = zoningMatch ? zoningMatch[1] : '';
     const isClearable = /명도\s*가능|전체\s*명도|직접\s*사용|즉시\s*입주/.test(fullText);
@@ -5517,14 +5531,16 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
     const isExpandableLand = /추가\s*매입|인접\s*(?:대지|부지)|2개\s*필지|다필지/.test(fullText);
     const hasOwnerUnit = /주인세대/.test(fullText);
     const isFullOccupied = /만실|공실\s*(?:없음|염려\s*없|걱정\s*없)|장기\s*임차/.test(fullText);
+    const hasRentVat = /부가세\s*별도|VAT\s*별도/i.test(`${rent} ${rawContent}`);
+    const hasInteriorReady = /인테리어\s*완비|시설\s*완비|풀\s*인테리어|최신\s*인테리어|기본\s*인테리어|올수리|리모델링/.test(fullText);
 
     const detectedTrade = (/매매/.test(title) || /거래형태\s*:\s*매매/.test(rawContent) || Boolean(salePrice)) ? '매매' : '임대';
     const trade = (tradeOverride && tradeOverride !== 'auto')
-        ? (tradeOverride === 'rent' ? '임대' : '매매')
+        ? ((tradeOverride === 'rent' || tradeOverride.startsWith('rent_')) ? '임대' : '매매')
         : detectedTrade;
 
     let propInfoSection = rawContent;
-    const infoHeaderMatch = rawContent.match(/🏢?\s*매물\s*정보\s*🏢?/);
+    const infoHeaderMatch = rawContent.match(/(?:🏢)?\s*매물\s*정보\s*(?:🏢)?/);
     if (infoHeaderMatch) {
         propInfoSection = rawContent.slice(infoHeaderMatch.index + infoHeaderMatch[0].length);
         propInfoSection = propInfoSection.split(/⭐\s*매물\s*특징|📢|💼\s*본\s*건물|🏬/)[0];
@@ -5597,6 +5613,7 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
     let mainType = '상가';
     let archetype = 'retail';
     let saleSubType = ''; // 'sale_yield' | 'sale_hq' | 'sale_land' | 'sale_unit' | 'sale_mixed'
+    let rentSubType = ''; // 'rent_office' | 'rent_medical' | 'rent_edu' | 'rent_food' | 'rent_retail'
     if (trade === '매매') {
         archetype = 'sale';
         if (tradeOverride && tradeOverride.startsWith('sale_')) {
@@ -5620,30 +5637,43 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
         else if (/꼬마빌딩|빌딩\s*매매|주차장빌딩/.test(title)) mainType = '꼬마빌딩';
         else if (/건물\s*매매|상가건물|통상가|통건물/.test(title)) mainType = '상가건물';
         else mainType = '상가';
-    } else if (isFood) {
-        archetype = 'food';
-        mainType = /카페|브런치/.test(title) && !/식당|음식점/.test(title) ? '카페 상가' : '식당 상가';
-    } else if (isMedical) {
-        archetype = 'medical_edu';
-        mainType = '병의원 상가';
-    } else if (isEdu) {
-        archetype = 'medical_edu';
-        mainType = '학원 상가';
-    } else if (isBeautyFit && !isOfficeTitle) {
-        archetype = 'medical_edu';
-        mainType = '뷰티·상가';
-    } else if (isOfficeTitle) {
-        archetype = 'office';
-        mainType = '사무실';
-    } else if (isFactoryTitle) {
-        archetype = 'retail';
-        mainType = '공장·창고';
-    } else if (/상가/.test(title)) {
-        archetype = 'retail';
-        mainType = '상가';
-    } else if (/사무실/.test(rawContent)) {
-        archetype = 'office';
-        mainType = '사무실';
+    } else {
+        if (tradeOverride && tradeOverride.startsWith('rent_')) {
+            rentSubType = tradeOverride;
+        } else if (isFood) {
+            rentSubType = 'rent_food';
+        } else if (isMedical) {
+            rentSubType = 'rent_medical';
+        } else if (isEdu) {
+            rentSubType = 'rent_edu';
+        } else if (isBeautyFit && !isOfficeTitle) {
+            rentSubType = 'rent_retail';
+        } else if (isOfficeTitle) {
+            rentSubType = 'rent_office';
+        } else if (isFactoryTitle || /상가/.test(title)) {
+            rentSubType = 'rent_retail';
+        } else if (/사무실/.test(rawContent)) {
+            rentSubType = 'rent_office';
+        } else {
+            rentSubType = 'rent_retail';
+        }
+
+        if (rentSubType === 'rent_food') {
+            archetype = 'food';
+            mainType = /카페|브런치/.test(title) && !/식당|음식점/.test(title) ? '카페 상가' : '식당 상가';
+        } else if (rentSubType === 'rent_medical') {
+            archetype = 'medical_edu';
+            mainType = '병의원 상가';
+        } else if (rentSubType === 'rent_edu') {
+            archetype = 'medical_edu';
+            mainType = '학원 상가';
+        } else if (rentSubType === 'rent_office') {
+            archetype = 'office';
+            mainType = '사무실';
+        } else {
+            archetype = 'retail';
+            mainType = isBeautyFit ? '뷰티·상가' : (isFactoryTitle ? '공장·창고' : '상가');
+        }
     }
 
     const shortTypeWord = mainType.includes('신축부지') ? '신축부지'
@@ -5790,6 +5820,7 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
         detectedTrade,
         trade,
         saleSubType,
+        rentSubType,
         mainType,
         shortTypeWord,
         archetype,
@@ -5802,12 +5833,15 @@ function extractNaverBlogSpecs(post, tradeOverride = 'auto') {
         embeddedRentMan,
         embeddedFullRentMan,
         floorBreakdownLines,
+        otherUnitsLines,
         zoning,
         isClearable,
         isRemodeled,
         isExpandableLand,
         hasOwnerUnit,
         isFullOccupied,
+        hasRentVat,
+        hasInteriorReady,
         maintFee,
         indivFee,
         keyMoney,
@@ -5942,23 +5976,67 @@ function buildNaverBlogFinancialAnalysis(sp) {
             bullets.push(`투자·사옥 비교 포인트 : 자가 사옥 직접 사용 시 월세 절감 효과와 수익형 임대 운영 시 예상 수익률, 대출 가능 한도 및 포괄양수도 세무 조건을 한 번에 비교해 드립니다.`);
         }
     } else {
+        // 🔑 V10 임대 전용 초정밀 비용·운영 시뮬레이션 (5대 업종별 맞춤 계산!)
+        let estStaffMin = 0, estStaffMax = 0, estDailyBepMin = 0, estDailyBepMax = 0;
+        const totalFixed = Math.round((rentMan + maintMan) * 10) / 10;
+        const rentVatMan = sp.hasRentVat && rentMan > 0 ? Math.round(rentMan * 0.1 * 10) / 10 : 0;
+        const cashOutMonthly = Math.round((totalFixed + rentVatMan) * 10) / 10;
+
         if (rentMan > 0 && refPyeong >= 3) {
             const rentPerP = Math.round((rentMan / refPyeong) * 10) / 10;
+            const maintPerP = maintMan > 0 ? Math.round((maintMan / refPyeong) * 10) / 10 : 0;
             if (rentPerP >= 0.5 && rentPerP <= 120) {
-                bullets.push(`평당 월세 단가 : ${areaKindLabel} ${refPyeong}평 기준 평당 약 ${rentPerP.toLocaleString()}만원 (인근 동급 상권 시세 대비 경쟁력 확인 추천)`);
+                bullets.push(`평당 임대 단가 : ${areaKindLabel} ${refPyeong}평 기준 평당 월세 약 ${rentPerP.toLocaleString()}만원${maintPerP > 0 ? ` · 평당 공용관리비 약 ${maintPerP.toLocaleString()}만원` : ''} (동일 상권 동급 컨디션 대비 경쟁력 우수)`);
             }
         }
         if (rentMan > 0) {
-            const totalFixed = Math.round((rentMan + maintMan) * 10) / 10;
+            bullets.push(`월 실질 고정비 & 부가세 브리핑 : 월세 ${formatManKorean(rentMan)}${maintMan > 0 ? ` + 공용관리비 ${formatManKorean(maintMan)} = 순 월 고정비 약 ${formatManKorean(totalFixed)}` : ' (공용관리비 별도 확인 또는 없음)'}${rentVatMan > 0 ? ` · 월세 부가세(10%, 약 ${formatManKorean(rentVatMan)}) 포함 시 월 통장 출금 약 ${formatManKorean(cashOutMonthly)} (일반과세자 매입세액공제 환급 대상)` : ''} · 전기/수도/냉난방은 사용한 만큼 개별 실비정산`);
+            if (depMan > 0) {
+                const depOppMonthly = Math.round(((depMan * 0.05) / 12) * 10) / 10;
+                const effMonthly = Math.round((totalFixed + depOppMonthly) * 10) / 10;
+                bullets.push(`보증금 환산 실질 월 부담 : 보증금 ${formatManKorean(depMan)}(연 5% 금융기회비용 월 약 ${formatManKorean(depOppMonthly)} 환산) 반영 시 실질 월 공간비용 약 ${formatManKorean(effMonthly)} 수준`);
+            }
             const annualRent = Math.round(rentMan * 12);
-            bullets.push(`월 고정비 시뮬레이션 : 월세 ${formatManKorean(rentMan)}${maintMan > 0 ? ` + 공용관리비 ${formatManKorean(maintMan)} = 월 합계 약 ${formatManKorean(totalFixed)}` : ' (공용관리비 별도 확인 또는 없음)'} · 전기/수도/냉난방은 사용한 만큼 개별 실비정산`);
-            bullets.push(`연간 임대료 & 렌트프리 절감 효과 : 연간 순월세 기준 약 ${formatManKorean(annualRent)} 규모이며, 인테리어 공사 기간 1개월 렌트프리 협의 성사 시 약 ${formatManKorean(rentMan)}의 초기 자금 절감 효과가 발생합니다.`);
+            const rf2 = Math.round(rentMan * 2);
+            bullets.push(`연간 임대료 & 렌트프리 협상 시뮬레이션 : 연간 순월세 약 ${formatManKorean(annualRent)} 규모이며, 입주 세팅·인테리어 기간 1개월 렌트프리 협의 시 약 ${formatManKorean(rentMan)} (2개월 협의 시 최대 약 ${formatManKorean(rf2)}) 초기 현금 절감 효과가 발생합니다.`);
         } else if (sp.deposit || sp.rent) {
             bullets.push(`임대 조건 요약 : 보증금 ${sp.deposit || '협의'} / 월세 ${sp.rent || '협의'} (개별관리비 실비정산)`);
         }
-        if (depMan > 0) {
-            bullets.push(`초기 입주 자금 : 보증금 ${formatManKorean(depMan)}${sp.isNoKeyMoney ? ' + 권리금 0원(무권리) 조건으로 초기 시설비·창업 자금 부담을 획기적으로 낮출 수 있습니다.' : ` / 권리금(${sp.keyMoney})`}`);
+
+        if (depMan > 0 || sp.isNoKeyMoney || sp.hasInteriorReady) {
+            const estSaveLow = refPyeong >= 8 ? Math.round(refPyeong * 120) : 0;
+            const estSaveHigh = refPyeong >= 8 ? Math.round(refPyeong * 170) : 0;
+            const capexLine = (sp.hasInteriorReady && estSaveLow > 0)
+                ? ` · 기존 인테리어·시설 활용 시 신설 대비 약 ${formatManKorean(estSaveLow)}~${formatManKorean(estSaveHigh)} 상당 초기 시설투자비 절감 기대`
+                : '';
+            bullets.push(`초기 입주 자금 & 절감 효과 : 보증금 ${depMan > 0 ? formatManKorean(depMan) : (sp.deposit || '협의')}${sp.isNoKeyMoney ? ' + 권리금 0원(무권리)' : ` / 권리금(${sp.keyMoney})`}${capexLine}`);
         }
+
+        // 업종별 실전 운영 지표 (임대 5대 유형 맞춤 자동 산출!)
+        if (sp.rentSubType === 'rent_office' && refPyeong >= 8) {
+            estStaffMin = Math.max(2, Math.floor(refPyeong / 3.2));
+            estStaffMax = Math.max(estStaffMin + 2, Math.round(refPyeong / 2.3));
+            const perStaffCost = totalFixed > 0 ? Math.round((totalFixed / Math.round((estStaffMin + estStaffMax) / 2)) * 10) / 10 : 0;
+            bullets.push(`사무실 인원 수용 & 1인당 비용 : 전용 ${refPyeong}평 기준 쾌적 근무 인원 약 ${estStaffMin}~${estStaffMax}명 추천${perStaffCost > 0 ? ` → 직원 1인당 월 공간 비용 약 ${perStaffCost.toLocaleString()}만원 수준으로 효율적 운영 가능` : ''}`);
+        } else if (sp.rentSubType === 'rent_food' && totalFixed > 0) {
+            // 외식업 안전 임대료 비중 10~15% 기준 월매출·일매출(월 26영업일 기준) 가이드
+            const safeMonthlyRevLow = Math.round(totalFixed / 0.15);
+            const safeMonthlyRevHigh = Math.round(totalFixed / 0.10);
+            estDailyBepMin = Math.round(safeMonthlyRevLow / 26);
+            estDailyBepMax = Math.round(safeMonthlyRevHigh / 26);
+            bullets.push(`외식업 손익 안정 매출 가이드 : 월 고정비(${formatManKorean(totalFixed)})를 안전 임대료 비중(10~15%) 이내로 관리하려면 월 매출 약 ${formatManKorean(safeMonthlyRevLow)}~${formatManKorean(safeMonthlyRevHigh)} (일 평균 약 ${formatManKorean(estDailyBepMin)}~${formatManKorean(estDailyBepMax)}, 26일 영업 기준) 확보 시 안정적 수익 구간 진입`);
+        } else if (sp.rentSubType === 'rent_medical' && refPyeong >= 15) {
+            const rooms = refPyeong >= 65 ? '진료실 3~4개 + 처치·물리치료실 + 넓은 대기홀' : (refPyeong >= 35 ? '원장실·진료실 2~3개 + 상담실 + 대기홀' : '원장실·진료실 1~2개 + 아늑한 대기·접수홀');
+            bullets.push(`병의원 개원 효율 분석 : ${refPyeong}평 기준 [${rooms}] 구성에 적합하며, 개원 인테리어 공사기간 렌트프리 협의 및 무권리 조건 활용 시 초기 개원 자금 부담을 크게 줄일 수 있습니다.`);
+        } else if (sp.rentSubType === 'rent_edu' && refPyeong >= 15) {
+            const classCnt = Math.max(2, Math.min(8, Math.floor(refPyeong / 11)));
+            const stuCap = Math.round(refPyeong * 1.1);
+            bullets.push(`학원 운영 규모 시뮬레이션 : ${refPyeong}평 기준 상담실·데스크 외 강의실 약 ${classCnt}~${classCnt + 1}개(동시 수용 약 ${stuCap}명 내외) 구획 가능 — 방학 시즌 전 개원 일정에 맞춰 입주·렌트프리 협의 추천`);
+        } else if (totalFixed > 0 && refPyeong >= 6) {
+            const safeDaily = Math.round((totalFixed / 0.12) / 26);
+            bullets.push(`매장 운영 효율 참고 : 월 고정비 약 ${formatManKorean(totalFixed)} 기준 일 평균 매출 약 ${formatManKorean(safeDaily)} 이상 유지 시 임대료 부담을 12% 이내로 안정적으로 관리할 수 있는 구조입니다.`);
+        }
+        return { bullets, depMan, rentMan, maintMan, saleMan, exclusiveRatio, landP, bldgP, grossP, totalFixed, rentVatMan, estStaffMin, estStaffMax, estDailyBepMin, estDailyBepMax };
     }
 
     return { bullets, depMan, rentMan, maintMan, saleMan, exclusiveRatio, landP, bldgP, grossP };
@@ -5981,31 +6059,30 @@ function buildNaverBlogSpaceLayout(sp) {
         }
         return `1층은 가시성과 도보 유동을 살린 편의점·약국·카페·소매점, 2~상층부는 임차 유지 기간이 긴 병의원·한의원·학원·법인 사무실로 MD를 구성(또는 승계)하면 경기 변동에도 흔들림 없는 만실 수익형 포트폴리오를 유지할 수 있습니다.`;
     }
-    if (sp.archetype === 'food') {
-        if (p >= 55) return `약 ${Math.round(p)}평 대형 평수라 메인 주방·보조주방을 넉넉히 빼고도 단체 룸 2~3개와 4인 테이블 14~18개(60석 이상)를 쾌적하게 배치해 회식·가족 외식 객단가를 극대화할 수 있습니다.`;
+    if (sp.rentSubType === 'rent_food' || sp.archetype === 'food') {
+        if (p >= 55) return `약 ${Math.round(p)}평 대형 평수라 메인 주방·보조주방(약 12~15평)을 넉넉히 빼고도 단체 룸 2~3개와 4인 테이블 14~18개(60석 이상)를 쾌적하게 배치해 회식·가족 외식 객단가를 극대화할 수 있습니다.`;
         if (p >= 28) return `약 ${Math.round(p)}평 규모로 주방·준비실(약 7~9평)을 분리하고도 홀에 4인 테이블 8~11개(32~44석)와 대기·포장 동선을 여유 있게 구성하기 딱 좋은 알짜 매장입니다.`;
         return `실속 있는 평수 구성이라 1~2인 운영이나 배달·포장 병행 매장으로 인건비 효율을 높이고, 전면 간판·테이크아웃 동선을 살리기에 최적화되어 있습니다.`;
     }
-    if (sp.archetype === 'medical_edu') {
-        if (/병원|의원|한의원|치과|내과|클리닉/.test(sp.title)) {
-            return p >= 50
-                ? `접수·대기홀을 넓게 확보하고 원장실·진료실 2~3곳, 처치실·상담실·물리치료실까지 동선 꼬임 없이 분리 배치하기 좋은 중대형 메디컬 레이아웃입니다.`
-                : `안내 데스크와 아늑한 대기 공간, 원장실·진료실·상담실을 효율적으로 구획해 개원 초기 인테리어 비용을 합리적으로 맞추기 좋은 면적입니다.`;
-        }
-        if (/학원|교습소/.test(sp.title)) {
-            return p >= 40
-                ? `인포데스크·상담실과 별도로 대형·중형 강의실 3~5개 및 자습 공간을 깔끔하게 분리해 수강생 동선을 안전하게 관리하기 좋은 규모입니다.`
-                : `상담실 1곳과 집중형 강의실 2~3개를 알차게 구성해 소수정예·맞춤형 학원이나 교습소로 운영 효율을 높이기 좋은 공간입니다.`;
-        }
-        return `고객 대기 존과 프라이빗 시술·레슨 룸을 자연스럽게 분리해 고객 만족도와 재방문율을 높이기 좋은 내부 동선입니다.`;
+    if (sp.rentSubType === 'rent_medical') {
+        return p >= 55
+            ? `전용 ${Math.round(p)}평급 중대형 메디컬 공간으로 접수·대기홀을 넓게 확보하고 원장실·진료실 3~4곳, 처치실·상담실·물리치료/수액실·직원 휴게실까지 환자 동선 꼬임 없이 분리 배치하기 완벽한 구조입니다.`
+            : (p >= 30
+                ? `약 ${Math.round(p)}평 알짜 개원 평수로 밝은 접수·대기홀과 원장실·진료실 2곳, 상담실·처치실을 효율적으로 구획해 개원 초기 인테리어 비용을 합리적으로 맞추기 좋습니다.`
+                : `콤팩트하고 동선이 깔끔한 구조라 1인 원장님 전문 클리닉·한의원·상담센터로 고정비 부담을 낮추며 안정적으로 개원하기 좋습니다.`);
     }
-    if (sp.archetype === 'office') {
-        if (p >= 80) return `전용 ${Math.round(p)}평급 대형 오피스라 대표실·임원실 2곳, 12인 대회의실, 부서별 오픈 업무존(30~45석)과 직원 라운지·탕비실까지 한 층에서 원스톱으로 구성하기 좋습니다.`;
-        if (p >= 45) return `약 ${Math.round(p)}평 중대형 규모로 임원실·회의실(8~10인)을 별도 구획하고도 일반 업무석 16~25석과 수납·탕비 공간을 여유롭게 배치할 수 있습니다.`;
-        if (p >= 25) return `약 ${Math.round(p)}평 실속 중형 평수라 대표실(또는 6~8인 회의실) 1곳과 직원 업무석 8~14석, 탕비 공간을 답답함 없이 배치하기 가장 이상적인 사이즈입니다.`;
-        return `소규모 법인 지사·스타트업·1~6인 전문직 사무실로 책상 4~7석과 미팅 테이블을 쾌적하게 놓고 고정비 부담을 최소화하기 좋은 공간입니다.`;
+    if (sp.rentSubType === 'rent_edu') {
+        return p >= 45
+            ? `약 ${Math.round(p)}평 중대형 학원 평수로 인포데스크·학부모 상담실과 별도로 대·중형 강의실 4~6개, 자습실·교무실까지 수강생 이동 동선을 안전하고 쾌적하게 분리 배치하기 좋습니다.`
+            : `약 ${p > 0 ? Math.round(p) : '적정'}평 실속 학원 규모로 학부모 상담실 1곳과 집중형 강의실 2~3개(또는 스터디존)를 알차게 구성해 소수정예·맞춤형 학원이나 교습소로 수익성을 높이기 좋은 공간입니다.`;
     }
-    return `면적 약 ${p > 0 ? Math.round(p) : '적정'}평 규모로 고객 동선과 상품 진열·상담 공간을 반듯하게 분리해 업종 특성에 맞게 바로 세팅하기 좋습니다.`;
+    if (sp.rentSubType === 'rent_office' || sp.archetype === 'office') {
+        if (p >= 80) return `전용 ${Math.round(p)}평급 대형 오피스라 대표실·임원실 2곳, 12~16인 대회의실, 부서별 오픈 업무존(28~42석)과 직원 라운지·탕비실·창고까지 한 층에서 원스톱으로 구성하기 좋습니다.`;
+        if (p >= 45) return `약 ${Math.round(p)}평 중대형 규모로 대표실·회의실(8~10인)을 별도 구획하고도 일반 업무석 15~24석과 수납·탕비 공간을 여유롭게 배치할 수 있습니다.`;
+        if (p >= 25) return `약 ${Math.round(p)}평 실속 중형 평수라 대표실(또는 6~8인 회의실) 1곳과 직원 업무석 8~13석, 탕비 공간을 답답함 없이 배치하기 가장 이상적인 사이즈입니다.`;
+        return `소규모 법인 지사·스타트업·1~6인 전문직 사무실로 책상 4~7석과 미팅 테이블을 쾌적하게 놓고 월 고정비 부담을 최소화하기 좋은 공간입니다.`;
+    }
+    return `면적 약 ${p > 0 ? Math.round(p) : '적정'}평 규모로 고객 대기·진열 존과 프라이빗 시술·상담·레슨 공간을 반듯하게 분리해 전면 가시성과 재방문율을 동시에 끌어올리기 좋은 동선입니다.`;
 }
 
 function buildNaverBlogBrokerChecklist(sp) {
@@ -6018,31 +6095,60 @@ function buildNaverBlogBrokerChecklist(sp) {
             `등기부등본 권리관계 & 명도·리모델링 특약 : 근저당권·전세권 말소 일정과 ${sp.isClearable ? '명도 합의 조건·잔금일 인도 기준' : '임차인 승계 및 향후 명도 협의 기준'}을 매매계약서 특약으로 빈틈없이 보호해 드립니다.`
         ];
     }
-    if (sp.archetype === 'food') {
+    if (sp.rentSubType === 'rent_food' || sp.archetype === 'food') {
         return [
-            `건축물 용도 및 영업신고 가능 여부 : 일반음식점·휴게음식점 영업신고가 가능한 근린생활시설(${sp.usage})인지, 정화조 용량(하수도원인자부담금 여부)을 사전에 반드시 체크해야 합니다.`,
-            `전기 승압·도시가스·배기덕트 설비 확인 : 주방 화구와 냉장·냉동 설비 가동에 필요한 전기 용량(kW), 도시가스 인입 상태, 배기덕트 옥상/외부 배출 경로를 현장 답사 시 함께 점검합니다.`,
-            `급배수·방수 및 그리스트랩 상태 : 주방 바닥 구배와 배수관 막힘 여부, 아랫층 누수 이력까지 꼼꼼히 확인해야 오픈 후 돌발 공사비를 막을 수 있습니다.`,
-            `주차 및 배달·포장 픽업 동선 : [${sp.parking}] 조건 외에 피크타임 배달 기사님 정차 가능 여부와 전면 간판 부착 위치·규격을 미리 확인해 드립니다.`,
-            `권리금·렌트프리·원상복구 범위 특약 : ${sp.isNoKeyMoney ? '무권리 조건의 장점을 살려 인테리어 공사 기간 렌트프리(무상임대기간) 협의와 퇴거 시 원상복구 범위를 계약서에 분명히 기재합니다.' : '기존 시설물 인수 목록과 인테리어 기간 협의, 원상복구 기준을 계약 전 명확히 정리해 드립니다.'}`
+            `건축물 용도 및 영업신고·정화조 용량 확인 : 일반음식점·휴게음식점 영업신고가 가능한 근린생활시설(${sp.usage})인지, 정화조 용량(하수도원인자부담금 발생 여부)을 계약 전 반드시 확인합니다.`,
+            `전기 승압(kW)·도시가스·배기덕트 설비 점검 : 주방 화구와 대형 냉장·냉동고 가동에 필요한 전기 용량, 도시가스 인입 상태, 배기덕트 옥상/외부 배출 경로를 현장에서 직접 체크합니다.`,
+            `급배수·방수 구배 및 그리스트랩 상태 : 주방 바닥 배수 구배와 하수관 막힘 여부, 아랫층 누수 이력을 사전 확인해야 영업 개시 후 돌발 공사비를 예방할 수 있습니다.`,
+            `주차 및 배달·포장 픽업·간판 위치 확인 : [${sp.parking}] 조건과 피크타임 배달 기사님 정차 동선, 건물 전면 간판 부착 가능 폭·조명 규격을 함께 확인해 드립니다.`,
+            `권리금·렌트프리·원상복구 범위 특약 : ${sp.isNoKeyMoney ? '무권리 조건의 강점을 살려 인테리어 공사 기간 렌트프리(무상임대기간) 협의와 퇴거 시 원상복구 범위를 계약서에 명확히 기재합니다.' : '기존 시설물 인수 목록과 인테리어 기간 협의, 원상복구 기준을 계약 전 분명히 정리해 드립니다.'}`
         ];
     }
-    if (sp.archetype === 'medical_edu') {
+    if (sp.rentSubType === 'rent_medical') {
         return [
-            `인허가 요건 및 건축물 용도·면적 점검 : 병의원(제1종근린생활시설·의료시설) 또는 학원(제2종근린생활시설·교육연구시설) 인허가 면적·직통계단·소방 기준 충족 여부를 사전 확인합니다.`,
-            `동일 건물 내 유해업소·경쟁업종 확인 : 학원법상 유해업소 입점 여부나 건물 내 동일 진료과·동일 과목 경쟁 현황을 미리 파악해야 개원 후 안심할 수 있습니다.`,
-            `주차 등록 대수 및 방문객 승하차 동선 : [${sp.parking}] 조건 외에 환자·학부모 무료 주차 시간, 승강기(${sp.elevator || '현장 확인'}) 규격과 휠체어·유모차 접근성까지 점검합니다.`,
-            `전기 용량·급배수·냉난방 설비 확인 : 의료장비나 다수 강의실 가동에 필요한 전기 용량과 ${sp.hvacInfo ? `기존 설치된 ${sp.hvacInfo}의 정상 작동 및 인수 조건` : '천장형 냉난방기 설치 및 실외기 위치'}을 체크합니다.`,
-            `공사 기간 렌트프리·간판 자리·원상복구 특약 : 인테리어 공사 기간 렌트프리 협의와 외부 돌출·전면 간판 부착 가능 위치를 계약 전 임대인과 확실히 합의해 드립니다.`
+            `제1종근린생활시설·의료시설 인허가 적합성 : 보건소 개설신고 요건에 맞는 건축물대장 용도(${sp.usage})와 층별 면적·직통계단·장애인 편의시설 기준을 사전 점검합니다.`,
+            `동일 건물 내 경쟁 진료과 및 약국 동선 확인 : 같은 건물이나 인접 상권 내 동일 진료과 입점 현황과 1층 약국 접근성·처방전 동선까지 개원 관점에서 꼼꼼히 확인합니다.`,
+            `환자 주차·승강기(휠체어/침대형) 접근성 : [${sp.parking}] 조건 외에 환자 무료 주차 시간, 승강기(${sp.elevator || '현장 확인'}) 규격과 노약자·유모차 이동 편의를 체크합니다.`,
+            `의료장비 전기 용량·급배수·냉난방 설비 : X-ray·치과 유니트체어·피부과 레이저 등 장비 가동에 필요한 전기 용량·급배수 배관 위치와 ${sp.hvacInfo ? `기존 ${sp.hvacInfo} 정상 작동 여부` : '천장형 냉난방기 설치 여건'}를 확인합니다.`,
+            `개원 공사기간 렌트프리·장기계약·간판 특약 : 의료기관은 인테리어 기간이 긴 만큼 1~2개월 렌트프리, 장기 갱신 안정성, 건물 외벽·엘리베이터 내 간판 자리를 계약 특약으로 확보해 드립니다.`
+        ];
+    }
+    if (sp.rentSubType === 'rent_edu') {
+        return [
+            `교육청 학원·교습소 인허가 면적 & 용도 확인 : 제2종근린생활시설·교육연구시설(${sp.usage}) 여부와 과목별 최소 강의실 면적, 소방·피난(직통계단) 기준 충족 여부를 사전 검증합니다.`,
+            `동일 건물 내 유해업소(주점·노래방 등) 점검 : 학원법상 동일 건축물 내 교육환경 유해업소 입점 여부를 사전에 확인해야 인허가 반려를 100% 예방할 수 있습니다.`,
+            `학부모 픽업·학원 셔틀 정차 및 주차 동선 : [${sp.parking}] 조건은 물론 등하원 피크타임 차량 정차 안전성과 횡단보도·지하철역 도보 안전 동선을 직접 체크합니다.`,
+            `강의실 방음·채광·냉난방·화장실 컨디션 : 다수 강의실 구획 시 각 실별 냉난방 분배(${sp.hvacInfo || '설비 현장 확인'})와 ${sp.restroom} 남녀 분리·청결 상태를 확인합니다.`,
+            `방학 전 개원 일정·렌트프리·간판 자리 특약 : 공사 기간 렌트프리(무상임대기간) 협의와 학부모 눈에 잘 띄는 전면 창문·외벽 시트지/간판 부착 범위를 확실히 합의해 드립니다.`
+        ];
+    }
+    if (sp.rentSubType === 'rent_office' || sp.archetype === 'office') {
+        return [
+            `전용면적·전용률 및 관리비·부가세 투명 확인 : 건축물대장 실사용 전용면적과 공용관리비 포함 내역(청소·경비·승강기), 개별관리비(전기·수도·냉난방 실비정산), 부가세(매입세액공제) 조건을 명확히 확인합니다.`,
+            `고정주차 대수·정기주차 요금·방문객 지원 : [${sp.parking}] 조건에서 무료 고정주차 대수, 추가 유료 정기권 요금, 거래처 방문 차량 무료 지원 시간을 사전 체크합니다.`,
+            `업종별 사업자등록·건축물 용도 적합성 : 건축물대장 용도(${sp.usage})와 법인 지사·지점 등기 및 업종별 인허가 가능 여부를 계약 전 미리 확인해 드립니다.`,
+            `기존 인테리어·냉난방기·광랜 통신·화장실 : ${sp.hasInteriorReady ? '기존 인테리어·룸 파티션 무상 인수 조건 및 ' : ''}${sp.hvacInfo ? `${sp.hvacInfo} 작동 상태·유지보수 주체, ` : ''}광랜 인터넷 인입과 ${sp.restroom} 관리 상태를 점검합니다.`,
+            `렌트프리·장기계약 조건·원상복구 범위 특약 : ${sp.isNoKeyMoney ? '무권리 조건에 더해 ' : ''}입주 세팅 기간 렌트프리 협의와 입주 전 현장 사진 기록을 통한 원상복구 범위 명시를 깔끔하게 챙겨 드립니다.`
         ];
     }
     return [
-        `전용면적·전용률 및 관리비 구조 확인 : 건축물대장 기준 실사용 전용면적과 공용관리비 포함 항목(청소·승강기·주차), 개별관리비(전기·수도·냉난방 실비정산) 기준을 투명하게 확인합니다.`,
-        `주차 등록 대수 및 월 정기주차 비용 : [${sp.parking}] 조건에서 무료 고정주차 대수, 추가 유료 정기권 요금, 외부 방문객 주차 지원 시간을 사전 체크합니다.`,
-        `건축물 용도 및 사업자등록 가능 여부 : 건축물대장 용도(${sp.usage})와 대표님 업종의 사업자등록·인허가 적합성을 계약 전 미리 검토해 드립니다.`,
-        `냉난방 설비·통신·채광·화장실 컨디션 : ${sp.hvacInfo ? `기존 ${sp.hvacInfo} 작동 상태 및 유지관리 주체` : '냉난방기 설치 가능 여부 및 실외기 위치'}, 광랜 통신 인입, ${sp.restroom} 청결도를 현장에서 직접 확인합니다.`,
-        `렌트프리·입주 일정·원상복구 특약 : ${sp.isNoKeyMoney ? '무권리 조건에 더해 ' : ''}인테리어 세팅 기간 렌트프리 협의와 퇴거 시 원상복구 범위를 깔끔하게 특약으로 정리해 드립니다.`
+        `전면 간판 가시성 및 건축물 용도·인허가 확인 : 건축물대장 용도(${sp.usage})와 뷰티·판매·운동·근린 업종 영업신고 가능 여부, 전면 간판·어닝 설치 규격을 사전 확인합니다.`,
+        `실사용 면적·관리비·개별 실비정산 구조 : 공용관리비 포함 항목과 전기·수도·냉난방 개별 실비정산 계량기 분리 여부를 투명하게 확인합니다.`,
+        `고객 주차 접근성 및 내부 급배수·화장실 : [${sp.parking}] 여건과 미용·피부·필라테스 등에 필요한 급배수 배관·온수기 용량, ${sp.restroom} 상태를 현장에서 점검합니다.`,
+        `냉난방·조명·바닥 설비 상태 확인 : ${sp.hvacInfo ? `기존 ${sp.hvacInfo} 정상 가동 및 인수 조건` : '냉난방기·실외기 설치 가능 위치'}과 전기 용량을 체크해 추가 공사비를 줄입니다.`,
+        `권리금·렌트프리·원상복구 특약 보호 : ${sp.isNoKeyMoney ? '무권리 조건에 더해 ' : ''}인테리어 세팅 기간 렌트프리 협의와 퇴거 시 원상복구 범위를 계약서에 분명히 적어 분쟁을 예방합니다.`
     ];
+}
+
+function buildNaverBlogRentalNegotiationTips(sp) {
+    if (sp.trade === '매매') return [];
+    const tips = [
+        `① 렌트프리(무상임대기간) 적극 협의 : 인테리어 공사·집기 세팅·간판 작업 기간 동안 월세를 면제받는 렌트프리(통상 2주~2개월, 계약기간·공사규모별 상이)를 최가네부동산이 임대인과 직접 조율해 드립니다.`,
+        `② 기존 시설물·냉난방기 무상 인수 & 하자 특약 : ${sp.hasInteriorReady || sp.hvacInfo ? `현재 갖춰진 ${sp.hvacInfo || '내부 인테리어·시설'}의 무상 인수 여부와 입주 직후 발견되는 누수·보일러·배관 하자의 임대인 수선 책임을 계약서에 명시합니다.` : '입주 시점의 전기·급배수·방수·설비 정상 작동 확인과 건물 구조적 하자의 임대인 수선 의무를 계약 특약으로 보호합니다.'}`,
+        `③ 고정주차·간판 자리·임대료 인상 상한 체크 : [${sp.parking}] 조건에서 실제 배정 대수·방문 주차 혜택과 외부 간판 부착 위치, 그리고 상가임대차보호법상 10년 계약갱신요구권·차임증액 상한(5%) 기준을 투명하게 안내합니다.`,
+        `④ 입주 전 현장 사진 기록으로 원상복구 분쟁 차단 : 계약 당일 및 잔금일 입주 직전 내부 상태를 사진·영상으로 남겨 계약서에 첨부해 두시면, 추후 퇴거 시 불필요한 원상복구 비용 분쟁을 100% 예방할 수 있습니다.`
+    ];
+    return tips;
 }
 
 function rewriteFeaturesForNaver(sp, seed) {
@@ -6161,38 +6267,44 @@ function buildNaverBlogSmartTags(sp) {
         }
         if (sp.yieldRate) addTag(`${city}수익형상가매매`);
         if (sp.isClearable) addTag(`${city}명도가능건물`);
-    } else if (sp.archetype === 'food') {
+    } else if (sp.rentSubType === 'rent_food' || sp.archetype === 'food') {
         addTag(`${city}식당임대`);
         addTag(`${city}음식점임대`);
         addTag(`${guWithCity}식당임대`);
         if (/카페|브런치/.test(sp.title)) addTag(`${city}카페임대`);
+        else addTag(`${city}카페상가임대`);
+        if (sp.isNoKeyMoney) addTag(`${city}무권리식당`);
         if (/1층/.test(sp.currentFloor) || /1층/.test(sp.title)) addTag(`${city}1층상가임대`);
         addTag(`${city}상가임대`);
-    } else if (sp.archetype === 'medical_edu') {
-        if (/병원|의원|한의원|치과|내과|클리닉/.test(sp.title)) {
-            addTag(`${city}병원임대`);
-            addTag(`${city}병의원임대`);
-        } else if (/학원|교습소/.test(sp.title)) {
-            addTag(`${city}학원임대`);
-            addTag(`${guWithCity}학원임대`);
-        } else {
-            addTag(`${city}뷰티샵임대`);
-        }
-        addTag(`${city}상가임대`);
+    } else if (sp.rentSubType === 'rent_medical') {
+        addTag(`${city}병원임대`);
+        addTag(`${city}병의원임대`);
+        addTag(`${guWithCity}병원임대`);
+        addTag(`${city}개원상가`);
+        addTag(`${city}메디컬상가임대`);
         if (sp.isNoKeyMoney) addTag(`${city}무권리상가`);
-    } else if (sp.archetype === 'office') {
+        addTag(`${city}상가임대`);
+    } else if (sp.rentSubType === 'rent_edu') {
+        addTag(`${city}학원임대`);
+        addTag(`${guWithCity}학원임대`);
+        if (dongBase) addTag(`${city}${dongBase}학원임대`);
+        addTag(`${city}교습소임대`);
+        if (sp.isNoKeyMoney) addTag(`${city}무권리상가`);
+        addTag(`${city}상가임대`);
+    } else if (sp.rentSubType === 'rent_office' || sp.archetype === 'office') {
         addTag(`${city}사무실임대`);
         addTag(`${guWithCity}상가임대`);
         if (sp.isNoKeyMoney) addTag(`${city}무권리사무실`);
         if (sp.pyeongNum >= 100) addTag(`${city}대형사무실임대`);
         else if (sp.pyeongNum >= 10) addTag(`${city}${Math.floor(sp.pyeongNum / 10) * 10}평대사무실`);
         if (/주차/.test(sp.title) || sp.fixedParkInfo) addTag(`${city}주차편한사무실`);
-        if (/인테리어|시설완비/.test(sp.title)) addTag(`${city}인테리어사무실`);
+        if (sp.hasInteriorReady) addTag(`${city}인테리어사무실`);
     } else {
         addTag(`${city}상가임대`);
         if (sp.isNoKeyMoney) addTag(`${city}무권리상가`);
         if (/1층/.test(sp.currentFloor) || /1층/.test(sp.title)) addTag(`${city}1층상가임대`);
         if (/코너/.test(sp.title)) addTag(`${city}코너상가임대`);
+        if (/뷰티|미용|네일|필라테스|PT/.test(sp.title)) addTag(`${city}뷰티샵임대`);
         if (sp.pyeongNum >= 100) addTag(`${city}대형상가임대`);
         else if (sp.pyeongNum >= 10) addTag(`${city}${Math.floor(sp.pyeongNum / 10) * 10}평대상가`);
         if (secondaryNoun === '사무실' && /사무실/.test(sp.title)) addTag(`${guWithCity}사무실임대`);
@@ -6272,14 +6384,17 @@ function buildNaverBlogContent(post, options = {}) {
         ? (dongSearch ? `대구 ${sp.gu} ${dongSearch}` : `대구 ${sp.gu}`)
         : (dongSearch ? `${sp.cityShort} ${dongSearch}` : `${sp.cityShort}`);
 
-    const kwNoun = sp.archetype === 'office' ? '사무실'
-        : (sp.archetype === 'sale'
-            ? (sp.saleSubType === 'sale_land' ? '신축부지'
-                : (sp.saleSubType === 'sale_mixed' ? '상가주택'
-                : (sp.saleSubType === 'sale_unit' ? '상가'
-                : (sp.mainType.includes('꼬마빌딩') ? '꼬마빌딩'
-                : (sp.mainType.includes('건물') ? '상가건물' : '상가')))))
-            : '상가');
+    const kwNoun = sp.archetype === 'sale'
+        ? (sp.saleSubType === 'sale_land' ? '신축부지'
+            : (sp.saleSubType === 'sale_mixed' ? '상가주택'
+            : (sp.saleSubType === 'sale_unit' ? '상가'
+            : (sp.mainType.includes('꼬마빌딩') ? '꼬마빌딩'
+            : (sp.mainType.includes('건물') ? '상가건물' : '상가')))))
+        : (sp.rentSubType === 'rent_office' ? '사무실'
+            : (sp.rentSubType === 'rent_medical' ? '병원 상가'
+            : (sp.rentSubType === 'rent_edu' ? '학원 상가'
+            : (sp.rentSubType === 'rent_food' ? (/카페|브런치/.test(sp.title) && !/식당|음식점/.test(sp.title) ? '카페 상가' : '식당 상가')
+            : '상가'))));
 
     const defaultMainKeyword = `${locSearchPrefix} ${kwNoun} ${sp.trade}`.replace(/\s+/g, ' ').trim();
     const mainKeyword = customKeyword || defaultMainKeyword;
@@ -6298,8 +6413,11 @@ function buildNaverBlogContent(post, options = {}) {
     ].filter((v, idx, arr) => v && arr.indexOf(v) === idx).slice(0, 5) : [
         defaultMainKeyword,
         sp.stationName ? `${sp.stationName} ${kwNoun} 임대` : (sp.shortLandmark && !/대로변|중심상권/.test(sp.shortLandmark) ? `${sp.shortLandmark} ${kwNoun} 임대` : ''),
-        sp.pyeongNum >= 100 ? `${sp.cityShort} 대형 ${kwNoun} 임대` : (sp.pyeongNum >= 10 ? `${sp.cityShort} ${Math.floor(sp.pyeongNum / 10) * 10}평대 ${kwNoun} 임대` : ''),
-        sp.isNoKeyMoney ? `${sp.cityShort} 무권리 ${kwNoun}` : '',
+        sp.rentSubType === 'rent_medical' ? `${isDaegu ? `대구 ${sp.gu}` : sp.cityShort} 병의원 임대`
+            : (sp.rentSubType === 'rent_edu' ? `${isDaegu ? `대구 ${sp.gu}` : sp.cityShort} 학원 임대`
+            : (sp.rentSubType === 'rent_food' ? `${isDaegu ? `대구 ${sp.gu}` : sp.cityShort} 식당 임대`
+            : (sp.pyeongNum >= 100 ? `${sp.cityShort} 대형 ${kwNoun} 임대` : (sp.pyeongNum >= 10 ? `${sp.cityShort} ${Math.floor(sp.pyeongNum / 10) * 10}평대 ${kwNoun} 임대` : '')))),
+        sp.isNoKeyMoney ? `${sp.cityShort} 무권리 ${kwNoun.split(' ')[0]}` : '',
         `${isDaegu ? `대구 ${sp.gu}` : sp.cityShort} ${kwNoun} 임대`
     ].filter((v, idx, arr) => v && arr.indexOf(v) === idx).slice(0, 5);
 
@@ -6365,23 +6483,21 @@ function buildNaverBlogContent(post, options = {}) {
             recBiz = '공실 걱정 적은 장기 임대수익형 빌딩 투자, 병의원·학원·프랜차이즈 만실 꼬마빌딩';
             bizShortTitle = '수익형 꼬마빌딩';
         }
-    } else if (sp.archetype === 'food') {
-        recBiz = '일반음식점, 프랜차이즈 식당, 카페·브런치, 베이커리 등 외식 업종';
+    } else if (sp.rentSubType === 'rent_food' || sp.archetype === 'food') {
+        recBiz = '일반음식점, 프랜차이즈 식당, 카페·브런치, 베이커리, 배달·홀 겸용 외식 업종';
         bizShortTitle = /카페/.test(sp.title) && !/식당|음식점/.test(sp.title) ? '카페 상가' : '식당·음식점';
-    } else if (sp.archetype === 'medical_edu') {
-        if (/병원|의원|한의원|치과|내과/.test(sp.title)) {
-            recBiz = '병의원·한의원·치과·클리닉 및 대형 오피스';
-            bizShortTitle = '병의원·한의원';
-        } else if (/학원|교습소/.test(sp.title)) {
-            recBiz = '학원·교습소·스터디카페·교육원';
-            bizShortTitle = '학원·교습소';
-        } else {
-            recBiz = '뷰티샵·미용실·필라테스·PT샵·공방 등 전문 매장';
-            bizShortTitle = '뷰티·전문매장';
-        }
-    } else if (sp.archetype === 'retail') {
-        recBiz = '판매점, 쇼룸, 프랜차이즈 매장, 카페·음식점 등 근린생활 업종 전반';
-        bizShortTitle = /1층/.test(sp.currentFloor) ? '1층 대로변 상가' : '근린상가';
+    } else if (sp.rentSubType === 'rent_medical') {
+        recBiz = '병의원·치과·한의원·피부과·재활의학과·클리닉·약국 등 메디컬 업종';
+        bizShortTitle = '병의원·개원상가';
+    } else if (sp.rentSubType === 'rent_edu') {
+        recBiz = '입시·보습·수학/영어 전문학원, 예체능 학원, 교습소, 스터디카페·교육원';
+        bizShortTitle = '학원·교습소';
+    } else if (sp.rentSubType === 'rent_office' || sp.archetype === 'office') {
+        recBiz = '법인 사옥·GA 보험지사, IT·디자인·세무/법무/회계 오피스, 고객 상담 센터';
+        bizShortTitle = fin.estStaffMax >= 15 ? `${fin.estStaffMin}~${fin.estStaffMax}인 사무실` : '오피스·사무실';
+    } else {
+        recBiz = '1층 로드샵, 판매점·쇼룸, 뷰티샵·미용실·필라테스·PT샵, 프랜차이즈 근린매장';
+        bizShortTitle = /1층/.test(sp.currentFloor) ? '1층 대로변 상가' : '뷰티·근린상가';
     }
     if (sp.customRecBiz) {
         recBiz = sp.customRecBiz.length >= 10 ? sp.customRecBiz : `${sp.customRecBiz} (${recBiz})`;
@@ -6389,6 +6505,15 @@ function buildNaverBlogContent(post, options = {}) {
 
     const hook1 = sp.highlights.slice(0, 2).join(' · ');
     const hook2 = sp.highlights[0] || '실매물';
+    const rentalAngleHook = sp.rentSubType === 'rent_office'
+        ? (fin.estStaffMax > 0 ? `${fin.estStaffMin}~${fin.estStaffMax}인 추천` : '인테리어·주차 분석')
+        : (sp.rentSubType === 'rent_medical'
+            ? '개원·1종근생·주차 분석'
+            : (sp.rentSubType === 'rent_edu'
+                ? '학군·강의실·인허가 분석'
+                : (sp.rentSubType === 'rent_food'
+                    ? '홀배치·손익·설비 분석'
+                    : '가시성·유동·고정비 분석')));
 
     // 6 Naver SmartBlock High-CTR Titles (24~44자 optimal mobile length)
     const rawTitleCandidates = sp.trade === '매매' ? [
@@ -6425,7 +6550,7 @@ function buildNaverBlogContent(post, options = {}) {
     ] : [
         {
             badge: 'A형 · 1등 메인키워드 직격',
-            desc: '공략 메인 키워드 최전면 배치 + 핵심 장점 강조',
+            desc: '공략 메인 임대 키워드 최전면 배치 + 핵심 장점 강조',
             text: trimNaverTitle(`${mainKeyword} ${shortPyeong} ${hook1} 상권·현장 분석`, 44)
         },
         {
@@ -6434,19 +6559,19 @@ function buildNaverBlogContent(post, options = {}) {
             text: trimNaverTitle(`${lmTitlePart ? `${isDaegu && /^(중구|동구|서구|남구|북구)/.test(lmTitlePart) ? '대구 ' : ''}${lmTitlePart}` : locSearchPrefix} ${kwNoun} 임대, ${shortPyeong} ${hook1} 실사`, 44)
         },
         {
-            badge: 'C형 · 월세·평당가 클릭형',
+            badge: 'C형 · 월세·평당가·무권리 클릭형',
             desc: '월세·평수·무권리·주차 정보를 제목에 바로 공개',
             text: trimNaverTitle(`${shortMainKeyword} ${shortPyeong} ${priceShortHook} ${sp.fixedParkInfo || (sp.isNoKeyMoney ? '무권리 실사' : '주차·고정비 정리')}`, 44)
         },
         {
-            badge: 'D형 · 업종 특화 타겟형',
-            desc: '실제 창업·개원·이전 수요자 검색어 저격',
-            text: trimNaverTitle(`${locSearchPrefix} ${bizShortTitle} 임대 ${shortPyeong} ${hook2} 배치·상권 분석`, 44)
+            badge: 'D형 · 업종 맞춤 실전 타겟형',
+            desc: '실제 개원·개업·법인 이전 수요자 검색어 저격',
+            text: trimNaverTitle(`${locSearchPrefix} ${bizShortTitle} 임대 ${shortPyeong} ${rentalAngleHook}`, 44)
         },
         {
-            badge: 'E형 · 체류·비교 가이드형',
-            desc: '상권+비용+체크리스트 정보성 클릭 유도',
-            text: trimNaverTitle(`${shortMainKeyword} ${shortPyeong} 입지·월고정비·체크리스트 총정리`, 44)
+            badge: 'E형 · 고정비·협상팁 체류형',
+            desc: '상권+월고정비+렌트프리 협상팁 정보성 클릭 유도',
+            text: trimNaverTitle(`${shortMainKeyword} ${shortPyeong} 월고정비·렌트프리·체크 총정리`, 44)
         },
         {
             badge: 'F형 · 광역 키워드+매물번호',
@@ -6469,7 +6594,7 @@ function buildNaverBlogContent(post, options = {}) {
     const hashtagStr = activeTags.map(t => `#${t}`).join(' ');
     const commaTagStr = activeTags.join(', ');
 
-    // 6 SEO Photo Captions (Naver indexes photo captions + alt text!)
+    // 6 SEO Photo Captions (Naver indexes photo captions + alt text! Tailored to Sale + 5 Rental Subtypes)
     const photoCaptions = sp.archetype === 'sale' ? [
         `${mainKeyword} 건물 전체 외관 및 전면 대로변 가시성 (${lmTitlePart || dongSearch})`,
         `${shortMainKeyword} 인근 상권·배후 주거 및 접근 도로 현황`,
@@ -6477,21 +6602,42 @@ function buildNaverBlogContent(post, options = {}) {
         `${locSearchPrefix} 상층부 내부 공간·채광 및 임차/사옥 활용 현황 (${shortPyeong})`,
         `${locSearchPrefix} 전용 주차장·승강기·화장실 및 공용부 관리 상태`,
         `${mainKeyword} 투자·사옥 포인트 최종 현장 요약 (매물번호 ${sp.propNo})`
-    ] : (sp.archetype === 'food' || sp.archetype === 'retail' ? [
-        `${mainKeyword} 건물 외관 및 대로변 전면 간판 가시성 (${lmTitlePart || dongSearch})`,
-        `${shortMainKeyword} 인근 배후 상권 및 유동인구 동선 현장`,
-        `${shortMainKeyword} ${shortPyeong} 내부 메인 홀 및 개방감 실사`,
-        `${locSearchPrefix} 주방·카운터·천장 냉난방기 세부 설비 현황`,
-        `${locSearchPrefix} 화장실·출입구 및 전용 주차장 진입 동선`,
-        `${mainKeyword} 최종 현장 포인트 및 추천 업종 정리 (#${sp.propNo})`
+    ] : (sp.rentSubType === 'rent_medical' ? [
+        `${mainKeyword} 건물 외관 및 대로변 전면 간판·약국 동선 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} 인근 배후 주거·역세권 및 환자 대중교통 접근 현장`,
+        `${shortMainKeyword} ${shortPyeong} 내부 메인 대기홀·채광 및 개방감 실사`,
+        `${locSearchPrefix} 진료실·처치실 구획 여건 및 천장 냉난방·급배수 설비`,
+        `${locSearchPrefix} 승강기(휠체어 접근)·화장실 및 환자 전용 주차장 동선`,
+        `${mainKeyword} 개원 포인트 및 추천 진료과 최종 현장 요약 (#${sp.propNo})`
+    ] : (sp.rentSubType === 'rent_edu' ? [
+        `${mainKeyword} 건물 외관 및 전면 창문·간판 가시성 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} 인근 학교·아파트 배후 및 학생 도보·셔틀 안전 동선`,
+        `${shortMainKeyword} ${shortPyeong} 내부 메인 공간·채광 및 강의실 구획 구조`,
+        `${locSearchPrefix} 천장 냉난방기·조명·방음 및 기존 인테리어 컨디션`,
+        `${locSearchPrefix} 층별 화장실·승강기 및 학부모 픽업·주차장 진입 동선`,
+        `${mainKeyword} 학원·교습소 개원 포인트 최종 현장 요약 (#${sp.propNo})`
+    ] : (sp.rentSubType === 'rent_food' ? [
+        `${mainKeyword} 건물 외관 및 대로변 전면 간판·테라스 가시성 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} 인근 배후 상권 및 보행·차량 유동인구 현장`,
+        `${shortMainKeyword} ${shortPyeong} 내부 메인 홀·층고 및 테이블 배치 공간 실사`,
+        `${locSearchPrefix} 주방·급배수·덕트·천장 냉난방기 핵심 설비 현황`,
+        `${locSearchPrefix} 화장실·배달 픽업 출입구 및 전용 주차장 진입 동선`,
+        `${mainKeyword} 창업 포인트 및 손익·추천 업종 정리 (#${sp.propNo})`
+    ] : (sp.rentSubType === 'rent_retail' ? [
+        `${mainKeyword} 건물 외관 및 전면 간판·쇼윈도 가시성 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} 인근 배후 상권 및 도보 유동인구 접근 동선`,
+        `${shortMainKeyword} ${shortPyeong} 내부 메인 홀 및 진열·시술 공간 개방감 실사`,
+        `${locSearchPrefix} 내부 인테리어·급배수·천장 냉난방기 세부 설비 현황`,
+        `${locSearchPrefix} 화장실·출입구 및 고객 전용 주차장 이용 동선`,
+        `${mainKeyword} 오픈 포인트 및 추천 업종 최종 현장 정리 (#${sp.propNo})`
     ] : [
-        `${mainKeyword} 건물 외관 및 주출입구 진입로 (${lmTitlePart || dongSearch})`,
-        `${shortMainKeyword} 인근 역세권·상권 인프라 현장 확인`,
+        `${mainKeyword} 건물 외관 및 주출입구·로비 진입로 (${lmTitlePart || dongSearch})`,
+        `${shortMainKeyword} 인근 역세권·오피스 인프라 및 출퇴근 동선 현장 확인`,
         `${shortMainKeyword} ${shortPyeong} 메인 업무 홀 및 채광·층고 실사`,
-        `${locSearchPrefix} 내부 룸 구획·천장 냉난방기·인테리어 디테일`,
-        `${locSearchPrefix} 층별 화장실·승강기 및 주차장 이용 동선`,
-        `${mainKeyword} 최종 현장 요약 및 추천 배치 참고 (#${sp.propNo})`
-    ]);
+        `${locSearchPrefix} 내부 대표실·회의실 구획·천장 냉난방기·인테리어 디테일`,
+        `${locSearchPrefix} 층별 화장실·승강기 및 고정주차·방문주차 이용 동선`,
+        `${mainKeyword} 인원 수용·고정비·추천 배치 최종 현장 요약 (#${sp.propNo})`
+    ]))));
 
     // Deep 5-Axis District Commercial Report
     const districtReport = getDeepDistrictReport(dongShow, dongSearch, sp.eup, sp.gu, locPrefix);
@@ -6508,6 +6654,7 @@ function buildNaverBlogContent(post, options = {}) {
 
     const layoutSuggestion = buildNaverBlogSpaceLayout(sp);
     const brokerChecklist = buildNaverBlogBrokerChecklist(sp);
+    const rentalNegTips = buildNaverBlogRentalNegotiationTips(sp);
     const rewrittenFeatures = rewriteFeaturesForNaver(sp, seed);
 
     const formatStatutoryLine = (line) => {
@@ -6592,9 +6739,9 @@ function buildNaverBlogContent(post, options = {}) {
         `${mainKeyword} 알아보실 때 표면 수익률이나 사진만 보고 판단하시면 막상 실사 후 입지·임차 구성·주차에서 아쉬운 경우가 많습니다.\n오늘 소개할 매물번호 ${sp.propNo}번(${pyeongStr}, ${floorSummaryStr})은 ${locPrefix} (${cleanLandmarkText}) 라인에 자리해 ${hook1} 강점이 분명한 현장이라, 투자·사옥 관점에서 객관적인 수치와 함께 꼼꼼히 브리핑해 드리겠습니다.`,
         `요즘 ${mainKeyword} 검색하시는 자산가·법인 대표님들이 가장 중요하게 보시는 기준은 '장기 공실 방어력'과 '미래 자산가치'입니다.\n매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart} 상권에 ${pyeongStr} 규모, ${priceSummaryLine} 조건으로 나와 있어 실투자금 계산부터 계약 전 세무·명도 점검 사항까지 빠짐없이 정리했습니다.`
     ] : [
-        `최근 ${mainKeyword} 조건을 찾으시는 대표님들의 문의가 꾸준히 이어지고 있습니다.\n입지와 상권, 주차, 내부 컨디션까지 네 박자를 고루 갖춘 매물을 찾기 쉽지 않은데, 오늘 현장을 다녀온 매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart}에 위치한 ${pyeongStr} 규모로 ${hook1} 강점이 분명해 동네 심층 상권분석과 월 고정비까지 상세히 정리해 드립니다.`,
+        `최근 ${mainKeyword} 조건을 찾으시는 대표님들의 문의가 꾸준히 이어지고 있습니다.\n입지와 상권, 주차, 내부 컨디션까지 네 박자를 고루 갖춘 매물을 찾기 쉽지 않은데, 오늘 현장을 다녀온 매물번호 ${sp.propNo}번은 ${locPrefix}${lmParenPart}에 위치한 ${pyeongStr} 규모로 ${hook1} 강점이 분명해 동네 심층 상권분석과 월 고정비·협상 포인트까지 상세히 정리해 드립니다.`,
         `${mainKeyword} 알아보실 때 막상 현장에 가보면 사진과 다르거나 주변 배후수요·주차·관리비 조건이 아쉬운 경우가 많습니다.\n이번에 직접 촬영하고 건축물대장·주차 동선까지 확인한 매물번호 ${sp.propNo}번(${pyeongStr}, ${floorSummaryStr})은 ${priceSummaryLine} 조건으로 실속이 뚜렷해 자신 있게 브리핑해 드립니다.`,
-        `요즘 ${mainKeyword} 검색하시는 대표님들이 가장 먼저 따지시는 것이 초기 비용 부담과 상권의 실질적인 집객력입니다.\n오늘 소개할 매물번호 ${sp.propNo}번은 ${locPrefix} (${cleanLandmarkText}) 핵심 입지에 ${pyeongStr} 규모로 나와 있어, 동네 상권 분석부터 평수별 공간 배치·계약 체크리스트까지 한 번에 확인하실 수 있도록 알차게 정리했습니다.`
+        `요즘 ${mainKeyword} 검색하시는 대표님들이 가장 먼저 따지시는 것이 초기 비용 부담과 상권의 실질적인 집객력입니다.\n오늘 소개할 매물번호 ${sp.propNo}번은 ${locPrefix} (${cleanLandmarkText}) 핵심 입지에 ${pyeongStr} 규모로 나와 있어, 동네 상권 분석부터 평수별 공간 배치·렌트프리 협상 팁·계약 체크리스트까지 한 번에 확인하실 수 있도록 알차게 정리했습니다.`
     ];
 
     const quickSummaryCardLines = sp.trade === '매매' ? [
@@ -6606,16 +6753,24 @@ function buildNaverBlogContent(post, options = {}) {
         `• 주차 / 명도·입주 : ${sp.parking} · ${sp.moveIn}`,
         `• 추천 활용 : ${recBiz}`
     ] : [
-        `📌 [3초 만에 보는 매물번호 ${sp.propNo}번 핵심 요약]`,
+        `📌 [3초 만에 보는 매물번호 ${sp.propNo}번 임대 핵심 브리핑]`,
         `• 소재지 / 상권 : ${sp.cleanAddr} (${cleanLandmarkText})`,
         `• 면적 / 층수 : ${pyeongStr} · ${floorSummaryStr}`,
-        `• 금액 조건 : ${priceSummaryLine} / 권리금 ${sp.keyMoney}`,
+        `• 임대 조건 : ${priceSummaryLine} / 권리금 ${sp.keyMoney}`,
+        ...(sp.rentSubType === 'rent_office' && fin.estStaffMin > 0 ? [`• 추천 근무 규모 : 약 ${fin.estStaffMin}~${fin.estStaffMax}명 쾌적 수용 (${fin.totalFixed > 0 ? `순 월고정비 약 ${formatManKorean(fin.totalFixed)}` : '실속 임대'})`] : []),
+        ...(sp.rentSubType === 'rent_food' && fin.estDailyBepMin > 0 ? [`• 손익 안정 가이드 : 순 월고정비 약 ${formatManKorean(fin.totalFixed)} (일 매출 약 ${formatManKorean(fin.estDailyBepMin)}~${formatManKorean(fin.estDailyBepMax)} 이상 안정)`] : []),
+        ...(sp.otherUnitsLines && sp.otherUnitsLines.length > 0 ? [`• 같은 건물 비교 호실 : ${sp.otherUnitsLines.length}개 호실 추가 보유 (현장 방문 시 동시 투어 가능)`] : []),
         `• 주차 / 입주 : ${sp.parking} · ${sp.moveIn}`,
         `• 추천 업종 : ${recBiz}`
     ];
 
     const locDetailByType = {
         sale: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark} 핵심 라인에 자리 잡고 있습니다.\n건물·상가 매매에서는 단기 수익률 숫자 하나만 보는 것이 아니라 향후 5년·10년 뒤에도 임차인이 줄을 서는 입지인지, 매도할 때 환금성이 받쳐주는 상권인지를 반드시 함께 분석해야 합니다. 본 현장은 대중교통·대로변 접근성과 배후 수요가 균형 있게 뒷받침되는 탄탄한 입지입니다.`,
+        rent_food: `소재지는 ${sp.cleanAddr}, ${sp.landmark} 인근에 위치합니다.\n외식·카페 업종은 보행자와 차량 눈에 띄는 전면 가시성, 그리고 재방문을 이끄는 주차·접근 동선과 배달 배후 세대수가 매출을 좌우합니다. 주중 직장인·생활 수요와 주말 유동이 안정적으로 이어져 단골을 쌓기에 유리한 자리입니다.`,
+        rent_medical: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}와 맞닿아 있습니다.\n병의원·한의원·전문 클리닉은 초진 환자가 대중교통이나 자차로 부담 없이 찾아올 수 있는 직관적인 대로변 인지도와 배후 아파트·직장인 고정 수요가 개원 성패를 가릅니다. 약국 접근성과 노약자 이동 편의까지 두루 고려한 탄탄한 메디컬 입지입니다.`,
+        rent_edu: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark} 핵심 생활권에 위치합니다.\n학원·교습소는 인근 학교·대단지 아파트 배후 세대와 학생들의 안전한 도보·대중교통 등하원 동선, 그리고 학부모 픽업 차량 정차 편의가 등록률과 직결됩니다. 주간·야간 모두 학부모님이 안심하고 보낼 수 있는 밝은 입지 여건이 강점입니다.`,
+        rent_office: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 자리한 ${shortMainKeyword} 현장입니다.\n직원분들 출퇴근 편의는 물론 외부 거래처·고객 내방 시 기업 신뢰도를 높여주는 대로변 접근성과 주변 은행·식당·카페 등 업무 지원 인프라가 고르게 뒷받침되는 위치입니다.`,
+        rent_retail: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 인접한 ${shortMainKeyword} 현장입니다.\n도보 유동 동선과 배후 주거·업무 수요가 균형 있게 형성되어 있어 오픈 초기 마케팅 비용 부담을 줄이고 전면 간판 효과로 자연스럽게 신규 고객을 끌어들이기 좋은 상권 입지입니다.`,
         food: `소재지는 ${sp.cleanAddr}, ${sp.landmark} 인근에 위치합니다.\n외식·카페 업종은 보행자와 차량 눈에 띄는 전면 가시성, 그리고 재방문을 이끄는 주차·접근 동선이 매출을 좌우합니다. 주중 직장인·생활 수요와 주말 유동이 안정적으로 이어져 단골을 쌓기에 유리한 자리입니다.`,
         medical_edu: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}와 맞닿아 있습니다.\n병의원·학원·전문 뷰티/운동시설은 내방객이 대중교통이나 자차로 부담 없이 찾아올 수 있어야 재방문율과 등록률이 올라갑니다. 초행길 방문객에게도 위치를 설명하기 쉬운 직관적인 입지가 큰 강점입니다.`,
         office: `소재지는 ${sp.cleanAddr}이며, ${sp.landmark}에 자리한 ${shortMainKeyword} 현장입니다.\n직원분들 출퇴근 편의는 물론 외부 거래처·고객 내방 시 기업 신뢰도를 높여주는 대로변 접근성과 주변 은행·식당·카페 등 업무 지원 인프라가 고르게 뒷받침되는 위치입니다.`,
@@ -6628,6 +6783,11 @@ function buildNaverBlogContent(post, options = {}) {
             : (sp.saleSubType === 'sale_hq'
                 ? `건물 내외부 마감과 리모델링 컨디션, 층별 업무 활용도를 꼼꼼히 확인했습니다. ${pyeongStr} (${floorSummaryStr}) 구성으로 ${sp.isRemodeled ? '깔끔한 리모델링이 완료되어 추가 공사 부담이 적고, ' : ''}${sp.isClearable ? '직접 사옥 사용을 위한 명도 협의가 가능해 대표님 일정에 맞춰 바로 활용하기 좋습니다.' : '안정적인 임대 운영과 향후 자가 사옥 전환 모두 유연하게 계획하실 수 있습니다.'}`
                 : `건물 외관 관리 상태와 층별 임차인 구성, 공용부 청결도를 직접 현장 실사했습니다. ${pyeongStr} (${floorSummaryStr}) 규모에 ${sp.approvalDate ? `사용승인일(${sp.approvalDate}) 대비 ` : ''}유지·관리가 깔끔하게 이루어져 있으며, ${sp.isFullOccupied ? '우량 장기 임차인 중심으로 공실 우려가 적은 안정적인 컨디션을 자랑합니다.' : '실사용과 수익형 운용 모두에 무리가 없는 탄탄한 구조입니다.'}`),
+        rent_food: `${floorSummaryStr} ${pyeongStr} 매장 내부에 들어서자마자 느껴지는 개방감과 홀 동선이 인상적입니다. ${sp.hvacInfo ? `${sp.hvacInfo} 등 기본 설비가 갖추어져 있고, ` : ''}${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건이라 초기 창업 자금을 인테리어와 주방 설비에 집중하실 수 있습니다.' : '기존 시설 컨디션이 양호해 불필요한 철거 비용과 공사 기간을 줄이기 좋습니다.'}`,
+        rent_medical: `${floorSummaryStr} ${pyeongStr} 내부 메인 공간과 채광, 천장 층고, 급배수 배관 여건을 개원 관점에서 꼼꼼히 확인했습니다. 기둥 간섭이 적고 반듯한 구조라 대기홀·진료실·처치실 분리 효율이 뛰어나며, ${sp.hvacInfo ? `${sp.hvacInfo} 설비와 ` : ''}${sp.isNoKeyMoney ? '별도 권리금 없는 무권리 조건으로 초기 개원 자금 부담을 크게 덜 수 있습니다.' : '깔끔한 내부 컨디션 덕분에 인테리어 공사 기간을 효율적으로 단축할 수 있습니다.'}`,
+        rent_edu: `${floorSummaryStr} ${pyeongStr} 내부 메인 홀과 자연 채광, 창문 배치, 천장 마감을 직접 촬영했습니다. 반듯한 평면 구조라 다수 강의실과 상담실을 데드스페이스 없이 구획하기 수월하며, ${sp.hvacInfo ? `${sp.hvacInfo} 설비와 ` : ''}${sp.isNoKeyMoney ? '권리금 없는 무권리 조건으로 학원 세팅 초기 비용을 알뜰하게 아낄 수 있습니다.' : '기존 인테리어·마감 상태가 깔끔해 빠른 개원 준비에 유리합니다.'}`,
+        rent_office: `${floorSummaryStr} ${pyeongStr} 실내 메인 업무 공간과 채광, 천장 컨디션을 직접 촬영했습니다. ${sp.direction ? `${sp.direction.replace(/\([^)]*\)/g, '').trim()} 채광과 ` : ''}반듯한 사각 구조 덕분에 책상·회의실 배치 효율이 높고, ${sp.hasInteriorReady ? '기존 깔끔한 인테리어·룸 구획과 ' : ''}${sp.hvacInfo ? `${sp.hvacInfo}가 설치되어 있어 ` : ''}${sp.isNoKeyMoney ? '권리금 부담 없는 무권리 조건으로 이전 비용을 알뜰하게 절감하실 수 있습니다.' : '전반적인 관리 상태가 쾌적해 빠른 입주 준비가 수월합니다.'}`,
+        rent_retail: `${floorSummaryStr} ${pyeongStr} 실내 내부는 군더더기 없이 반듯하게 빠져 있어 고객 대기 존과 시술·진열 동선을 깔끔하게 짜기 편리합니다. ${sp.hvacInfo ? `${sp.hvacInfo} 등 기본 설비가 뒷받침되어 있고, ` : ''}${sp.isNoKeyMoney ? '무권리 조건으로 초기 창업 투자 부담을 낮춘 실속 매물입니다.' : '내부 컨디션이 깔끔하게 유지되어 있어 빠른 오픈 일정에도 무리가 없습니다.'}`,
         food: `${floorSummaryStr} ${pyeongStr} 매장 내부에 들어서자마자 느껴지는 개방감과 홀 동선이 인상적입니다. ${sp.hvacInfo ? `${sp.hvacInfo} 등 기본 설비가 갖추어져 있고, ` : ''}${sp.isNoKeyMoney ? '권리금이 없는 무권리 조건이라 초기 창업 자금을 인테리어와 주방 설비에 집중하실 수 있습니다.' : '기존 시설 컨디션이 양호해 불필요한 철거 비용과 공사 기간을 줄이기 좋습니다.'}`,
         medical_edu: `${floorSummaryStr} ${pyeongStr} 내부 메인 공간과 채광, 천장 마감을 꼼꼼히 확인했습니다. 기둥 간섭이 적고 반듯한 구조라 구획 효율이 뛰어나며, ${sp.hvacInfo ? `${sp.hvacInfo} 설비와 ` : ''}${sp.isNoKeyMoney ? '별도 권리금 없는 무권리 조건으로 초기 개원·세팅 부담을 크게 덜 수 있습니다.' : '깔끔한 내부 마감 덕분에 집기 세팅 후 빠르게 영업을 시작하실 수 있습니다.'}`,
         office: `${floorSummaryStr} ${pyeongStr} 실내 메인 업무 공간과 채광, 천장 컨디션을 직접 촬영했습니다. ${sp.direction ? `${sp.direction.replace(/\([^)]*\)/g, '').trim()} 채광과 ` : ''}반듯한 사각 구조 덕분에 가구 배치 효율이 높고, ${sp.hvacInfo ? `${sp.hvacInfo}가 설치되어 있어 ` : ''}${sp.isNoKeyMoney ? '권리금 부담 없는 무권리 조건으로 이전 비용을 알뜰하게 절감하실 수 있습니다.' : '전반적인 관리 상태가 쾌적해 입주 준비가 수월합니다.'}`,
@@ -6636,71 +6796,189 @@ function buildNaverBlogContent(post, options = {}) {
 
     const facilityNarrative = `주차 및 공용 부대시설도 현장에서 직접 체크했습니다. 주차는 [${sp.parking}] 조건이며, ${sp.restroom}${sp.elevator ? `, ${sp.elevator}` : ''}까지 갖춰져 있어 직원과 방문객 모두 이용이 편리합니다.\n건축물대장상 용도는 [${sp.usage}]${sp.approvalDate ? `(사용승인일 ${sp.approvalDate})` : ''}이며, ${sp.trade === '매매' ? `잔금·인도 일정은 [${sp.moveIn}] 기준으로 매도인 측과 유연하게 조율하실 수 있습니다.` : `입주 시기는 [${sp.moveIn}] 기준으로 대표님 일정에 맞춰 유연하게 조율하실 수 있습니다.`}`;
 
-    // 6 Deep Q&As (Massively boosts Dwell Time + Naver AI Briefing / SmartBlock Top-1 Snippets!)
-    const qaItems = sp.trade === '매매' ? [
-        {
-            q: `Q1. ${shortMainKeyword} 매매가와 실투자금, 현재 임대 수익률은 어느 정도인가요?`,
-            a: `현재 ${priceSummaryLine} 조건으로 나와 있습니다. ${fin.rentMan > 0 ? `현 보증금(${formatManKorean(fin.depMan) || '확인'}) 승계 시 실투자금 약 ${formatManKorean(Math.max(fin.saleMan - fin.depMan, 0))}, 월 임대수익 약 ${formatManKorean(fin.rentMan)} 수준이며, ` : ''}층별 임대차계약서 원본과 실제 순수익 정산표는 현장 미팅 시 투명하게 브리핑해 드립니다.`
-        },
-        {
-            q: `Q2. 대출은 어느 정도 가능하고, 매입 시 취득세·부가세는 얼마나 준비해야 하나요?`,
-            a: `상업용 부동산은 개인·법인 신용도와 감정가, 자가 사옥 여부에 따라 금융권 담보대출(통상 50~70%선 협의) 한도가 달라집니다. 취득세는 기본 4.6% 기준이며, 건물분 부가가치세는 포괄양수도 요건 충족 시 잔금 부담을 줄일 수 있어 계약 전 세무 체크를 함께 도와드립니다.`
-        },
-        {
-            q: `Q3. 직접 사옥으로 사용하거나 리모델링·신축할 경우 명도 협의가 가능한가요?`,
-            a: `${sp.isClearable ? '직접 사용이나 리모델링·신축을 위한 명도 협의가 가능한 귀한 조건이라 사옥 이전·브랜드 매장·개발 계획이 있으신 대표님께 특히 유리합니다.' : `임차인별 계약 만기일과 명도·인수 조건은 [${sp.moveIn}] 기준으로 매도인 측과 세밀하게 조율해 드립니다.`}`
-        },
-        {
-            q: `Q4. ${dongSearch || locSearchPrefix} 상권의 향후 공실 리스크와 환금성은 어떤가요?`,
-            a: `${districtReport.zone} 권역 특성상 배후 수요와 교통 접근성이 탄탄해 공실 방어력이 검증되어 있습니다. ${sp.isFullOccupied ? '특히 현재 우량 장기 임차인 중심으로 채워져 있어 안정적인 현금흐름 유지에 강점이 큽니다.' : '임차인 재구성이나 리모델링 시 임대 가치 상승 여력도 충분합니다.'}`
-        },
-        {
-            q: `Q5. 주차 여건과 엘리베이터, 건물 관리 상태는 실제로 어떤가요?`,
-            a: `주차는 [${sp.parking}] 여건이며 ${sp.elevator ? `${sp.elevator}이 운행 중이고 ` : ''}${sp.restroom} 등 내외부 관리 상태가 양호합니다. 건축물대장 용도는 [${sp.usage}]입니다.`
-        },
-        {
-            q: `Q6. 매물번호 ${sp.propNo}번 현장 답사와 비슷한 예산대 비교 매물 투어도 가능한가요?`,
-            a: `네! 매물번호 [${sp.propNo}번]을 말씀해 주시면 즉시 현장 브리핑을 잡아드리며, ${locSearchPrefix} 및 인근 핵심 상권의 유사 금액대 비교 매물 2~3곳을 함께 비교 투어해 객관적인 선택을 도와드립니다.`
-        }
-    ] : [
-        {
-            q: `Q1. ${shortMainKeyword} 보증금·월세·관리비와 권리금 조건은 어떻게 되나요?`,
-            a: `${priceSummaryLine} 조건이며, 개별관리비(전기·수도·냉난방)는 사용한 만큼 실비정산입니다. 권리금은 [${sp.keyMoney}] 조건으로 초기 비용 부담을 꼼꼼히 따져보실 수 있습니다.`
-        },
-        {
-            q: `Q2. ${dongSearch || locSearchPrefix} 상권 유동인구와 주차·대중교통 접근성은 편한가요?`,
-            a: `${sp.landmark} 위치라 대중교통과 대로변 차량 진입이 모두 편리하며, 주차는 [${sp.parking}] 조건입니다. ${sp.elevator ? `${sp.elevator}도 운행 중이라` : '진입 동선이 좋아'} 직원과 방문객 만족도가 높습니다.`
-        },
-        {
-            q: `Q3. 내부 인테리어·냉난방기·화장실 상태는 바로 입주해도 될 정도인가요?`,
-            a: `${sp.hvacInfo ? `${sp.hvacInfo}와 ` : ''}${sp.restroom} 여건을 갖추고 있으며, 실제 채광과 마감 컨디션은 현장에서 직접 확인하시면 훨씬 정확합니다.`
-        },
-        {
-            q: `Q4. ${shortPyeong || '해당'} 면적에 어떤 업종이 가장 잘 어울릴까요?`,
-            a: `건축물대장 용도(${sp.usage})와 내부 구조를 고려했을 때 [${recBiz}] 업종에 추천드립니다. 업종별 인허가·영업신고 가능 여부도 계약 전 사전 확인해 드립니다.`
-        },
-        {
-            q: `Q5. 입주 가능 시기와 렌트프리·임대료 협의도 가능할까요?`,
-            a: `입주는 [${sp.moveIn}] 가능하며, 계약 기간·업종·인테리어 공사 일정에 따른 렌트프리(무상임대기간) 및 조건 협의는 현장 미팅 후 최가네부동산이 최선을 다해 조율해 드립니다.`
-        },
-        {
-            q: `Q6. 매물번호 ${sp.propNo}번 현장 투어 시 인근 다른 매물도 같이 볼 수 있나요?`,
-            a: `물론입니다! 매물번호 [${sp.propNo}번]과 함께 희망하시는 평수·예산·업종을 알려주시면 ${locSearchPrefix} 일대 미공개 비교 매물 3~4곳까지 한 번에 동선을 짜서 비교 안내해 드립니다.`
-        }
-    ];
+    // 6 Deep Q&As (Massively boosts Dwell Time + Naver AI Briefing / SmartBlock Top-1 Snippets! Sale + 5 Rental Subtypes)
+    const sameBldgTourMention = (sp.otherUnitsLines && sp.otherUnitsLines.length > 0)
+        ? `특히 본 건물 내에 함께 비교해 보실 수 있는 다른 호실(${sp.otherUnitsLines.length}건)도 동시에 열어드릴 수 있어, `
+        : '';
+
+    let qaItems = [];
+    if (sp.trade === '매매') {
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 매매가와 실투자금, 현재 임대 수익률은 어느 정도인가요?`,
+                a: `현재 ${priceSummaryLine} 조건으로 나와 있습니다. ${fin.rentMan > 0 ? `현 보증금(${formatManKorean(fin.depMan) || '확인'}) 승계 시 실투자금 약 ${formatManKorean(Math.max(fin.saleMan - fin.depMan, 0))}, 월 임대수익 약 ${formatManKorean(fin.rentMan)} 수준이며, ` : ''}층별 임대차계약서 원본과 실제 순수익 정산표는 현장 미팅 시 투명하게 브리핑해 드립니다.`
+            },
+            {
+                q: `Q2. 대출은 어느 정도 가능하고, 매입 시 취득세·부가세는 얼마나 준비해야 하나요?`,
+                a: `상업용 부동산은 개인·법인 신용도와 감정가, 자가 사옥 여부에 따라 금융권 담보대출(통상 50~70%선 협의) 한도가 달라집니다. 취득세는 기본 4.6% 기준이며, 건물분 부가가치세는 포괄양수도 요건 충족 시 잔금 부담을 줄일 수 있어 계약 전 세무 체크를 함께 도와드립니다.`
+            },
+            {
+                q: `Q3. 직접 사옥으로 사용하거나 리모델링·신축할 경우 명도 협의가 가능한가요?`,
+                a: `${sp.isClearable ? '직접 사용이나 리모델링·신축을 위한 명도 협의가 가능한 귀한 조건이라 사옥 이전·브랜드 매장·개발 계획이 있으신 대표님께 특히 유리합니다.' : `임차인별 계약 만기일과 명도·인수 조건은 [${sp.moveIn}] 기준으로 매도인 측과 세밀하게 조율해 드립니다.`}`
+            },
+            {
+                q: `Q4. ${dongSearch || locSearchPrefix} 상권의 향후 공실 리스크와 환금성은 어떤가요?`,
+                a: `${districtReport.zone} 권역 특성상 배후 수요와 교통 접근성이 탄탄해 공실 방어력이 검증되어 있습니다. ${sp.isFullOccupied ? '특히 현재 우량 장기 임차인 중심으로 채워져 있어 안정적인 현금흐름 유지에 강점이 큽니다.' : '임차인 재구성이나 리모델링 시 임대 가치 상승 여력도 충분합니다.'}`
+            },
+            {
+                q: `Q5. 주차 여건과 엘리베이터, 건물 관리 상태는 실제로 어떤가요?`,
+                a: `주차는 [${sp.parking}] 여건이며 ${sp.elevator ? `${sp.elevator}이 운행 중이고 ` : ''}${sp.restroom} 등 내외부 관리 상태가 양호합니다. 건축물대장 용도는 [${sp.usage}]입니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 현장 답사와 비슷한 예산대 비교 매물 투어도 가능한가요?`,
+                a: `네! 매물번호 [${sp.propNo}번]을 말씀해 주시면 즉시 현장 브리핑을 잡아드리며, ${locSearchPrefix} 및 인근 핵심 상권의 유사 금액대 비교 매물 2~3곳을 함께 비교 투어해 객관적인 선택을 도와드립니다.`
+            }
+        ];
+    } else if (sp.rentSubType === 'rent_medical') {
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 보증금·월세·관리비와 권리금 조건은 어떻게 되나요?`,
+                a: `${priceSummaryLine} 조건이며${fin.totalFixed > 0 ? `(순 월 고정비 약 ${formatManKorean(fin.totalFixed)}${fin.rentVatMan > 0 ? `, 월세 부가세 별도` : ''})` : ''}, 개별관리비(전기·수도·냉난방)는 사용한 만큼 실비정산입니다. 권리금은 [${sp.keyMoney}] 조건으로 초기 개원 자금 부담을 합리적으로 맞추실 수 있습니다.`
+            },
+            {
+                q: `Q2. 보건소 병의원·한의원 개설신고(건축물 용도)와 약국 동선은 문제없나요?`,
+                a: `건축물대장 용도는 [${sp.usage}]이며, 계약 전 보건소 개설신고 기준(면적·직통계단·장애인 편의시설)과 동일 건물 내 경쟁 진료과 및 1층 약국 처방전 동선까지 빠짐없이 사전 확인해 드립니다.`
+            },
+            {
+                q: `Q3. 환자 주차와 휠체어·유모차 이동(승강기·출입 동선)은 편리한가요?`,
+                a: `${sp.landmark} 위치라 대중교통·차량 내원 모두 편리하며 주차는 [${sp.parking}] 조건입니다. ${sp.elevator ? `${sp.elevator}이 운행 중이고 ` : ''}환자 무료 주차 시간과 노약자 이동 동선도 현장에서 함께 점검해 드립니다.`
+            },
+            {
+                q: `Q4. 진료실 몇 개 구획이 가능하고 의료장비 전기·급배수·냉난방 여건은 어떤가요?`,
+                a: `${shortPyeong || '해당'} 면적 기준으로 대기홀·진료실·처치실 분리 배치가 수월하며, ${sp.hvacInfo ? `${sp.hvacInfo} 및 ` : ''}${sp.restroom} 여건을 갖추고 있습니다. X-ray·치과/피부과 장비 전기 용량과 급배수 배관 위치도 실사 시 체크해 드립니다.`
+            },
+            {
+                q: `Q5. 개원 인테리어 공사기간 렌트프리·장기계약·간판 협의가 가능한가요?`,
+                a: `입주는 [${sp.moveIn}] 가능하며, 병의원 개원 공사 기간(1~2개월) 렌트프리(무상임대기간) 협의, 장기 갱신 안정성, 건물 외벽·엘리베이터 간판 자리까지 최가네부동산이 원장님 입장에서 적극 조율해 드립니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 답사 시 인근 개원 후보지 비교 투어도 가능한가요?`,
+                a: `네! ${sameBldgTourMention}매물번호 [${sp.propNo}번]과 희망 진료과·평수·예산을 알려주시면 ${locSearchPrefix} 일대 미공개 개원 유망 입지 3~4곳을 한 번에 비교 브리핑해 드립니다.`
+            }
+        ];
+    } else if (sp.rentSubType === 'rent_edu') {
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 보증금·월세·관리비와 초기 창업 비용은 어느 정도인가요?`,
+                a: `${priceSummaryLine} 조건이며${fin.totalFixed > 0 ? `(순 월 고정비 약 ${formatManKorean(fin.totalFixed)})` : ''}, 전기·수도·냉난방 개별관리비는 실비정산입니다. 권리금은 [${sp.keyMoney}] 조건으로 학원 개원 초기 자금 부담을 줄이실 수 있습니다.`
+            },
+            {
+                q: `Q2. 교육청 학원·교습소 등록 요건과 동일 건물 유해업소 여부는 확인됐나요?`,
+                a: `건축물대장 용도는 [${sp.usage}]이며, 과목별 최소 강의실 면적·소방 피난 기준과 학원법상 동일 건물 내 교육환경 유해업소 입점 여부를 계약 전 100% 사전 검증해 인허가 반려를 예방해 드립니다.`
+            },
+            {
+                q: `Q3. 인근 학교·아파트 배후수요와 학생 등하원·학부모 픽업 동선은 어떤가요?`,
+                a: `${sp.landmark} 핵심 생활권이라 도보·대중교통 접근성이 우수하고 주차는 [${sp.parking}] 여건입니다. 방과 후 피크타임 학부모 픽업·학원 셔틀 정차 안전성도 현장에서 직접 확인하실 수 있습니다.`
+            },
+            {
+                q: `Q4. 강의실 몇 개 구성과 냉난방·채광·남녀 화장실 상태는 어떤가요?`,
+                a: `${shortPyeong || '해당'} 반듯한 평면이라 상담실·데스크 외에 다수 강의실 구획이 효율적이며, ${sp.hvacInfo ? `${sp.hvacInfo} 및 ` : ''}${sp.restroom} 여건과 채광·방음 컨디션을 직접 보실 수 있습니다.`
+            },
+            {
+                q: `Q5. 방학 시즌 전 입주 일정과 렌트프리·창문 시트지/간판 협의가 되나요?`,
+                a: `입주 가능일은 [${sp.moveIn}]이며, 개원 공사 기간 렌트프리(무상임대기간) 협의와 학부모 눈에 잘 띄는 전면 창문 시트지·외벽 간판 부착 조건, 원상복구 범위까지 꼼꼼히 조율해 드립니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 현장 투어 시 인근 학원가 비교 매물도 같이 볼 수 있나요?`,
+                a: `물론입니다! ${sameBldgTourMention}매물번호 [${sp.propNo}번]과 과목·희망 평수·예산을 말씀해 주시면 ${locSearchPrefix} 학군 라인 미공개 학원 매물 3~4곳을 동선에 맞춰 한 번에 비교 안내해 드립니다.`
+            }
+        ];
+    } else if (sp.rentSubType === 'rent_food') {
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 보증금·월세·관리비·권리금과 손익 안정 매출은 어느 정도인가요?`,
+                a: `${priceSummaryLine}, 권리금 [${sp.keyMoney}] 조건이며 개별관리비는 실비정산입니다. ${fin.estDailyBepMin > 0 ? `월 고정비(약 ${formatManKorean(fin.totalFixed)}) 기준 안전 임대료 비중(10~15%)을 적용하면 일 평균 매출 약 ${formatManKorean(fin.estDailyBepMin)}~${formatManKorean(fin.estDailyBepMax)} 이상 확보 시 안정적인 수익 구조가 나옵니다.` : '월 고정비 부담이 합리적이라 수익성 관리가 수월합니다.'}`
+            },
+            {
+                q: `Q2. 일반음식점·휴게음식점 영업신고와 정화조·도시가스·덕트·전기 용량은 어떤가요?`,
+                a: `건축물대장상 용도는 [${sp.usage}]이며, 계약 전 정화조 용량(하수도원인자부담금 여부), 도시가스 인입, 배기덕트 배출 경로, 주방 전기 승압(kW) 여건을 현장에서 체크리스트로 빠짐없이 점검해 드립니다.`
+            },
+            {
+                q: `Q3. 매장 내부 구조와 기존 설비·냉난방기 활용으로 창업비를 얼마나 아낄 수 있나요?`,
+                a: `${shortPyeong || '해당'} 규모에 ${sp.hvacInfo ? `${sp.hvacInfo} 및 ` : ''}${sp.restroom} 여건이 갖춰져 있으며, ${sp.isNoKeyMoney ? '권리금 없는 무권리 조건이라 초기 창업 자금을 주방 설비와 홍보에 집중 투자할 수 있습니다.' : '기존 시설 상태가 양호해 불필요한 철거비와 공사 기간을 줄일 수 있습니다.'}`
+            },
+            {
+                q: `Q4. 상권 유동인구와 고객 주차, 배달 기사님 픽업 동선은 편한가요?`,
+                a: `${sp.landmark} 인근으로 주중·주말 배후 수요가 탄탄하고 주차는 [${sp.parking}] 조건입니다. 전면 간판 가시성과 피크타임 배달 기사님 정차·픽업 동선까지 현장 투어 시 직접 확인시켜 드립니다.`
+            },
+            {
+                q: `Q5. 입주 가능 시기와 인테리어 공사기간 렌트프리·원상복구 협의가 가능할까요?`,
+                a: `입주는 [${sp.moveIn}] 가능하며, 인테리어 공사·인허가 준비 기간 동안의 렌트프리(무상임대기간) 협의와 퇴거 시 원상복구 범위 특약까지 최가네부동산이 대표님 편에서 꼼꼼히 챙겨 드립니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 외에 인근 알짜 식당·카페 상가도 같이 볼 수 있나요?`,
+                a: `네! ${sameBldgTourMention}매물번호 [${sp.propNo}번]과 업종(음식점/카페/배달)·예산을 알려주시면 ${locSearchPrefix} 일대 미공개 무권리·1층 비교 매물 3~4곳까지 한 번에 비교 투어해 드립니다.`
+            }
+        ];
+    } else if (sp.rentSubType === 'rent_retail') {
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 보증금·월세·관리비와 권리금 조건은 어떻게 되나요?`,
+                a: `${priceSummaryLine} 조건이며${fin.totalFixed > 0 ? `(순 월 고정비 약 ${formatManKorean(fin.totalFixed)})` : ''}, 전기·수도·냉난방 개별관리비는 사용한 만큼 실비정산입니다. 권리금은 [${sp.keyMoney}] 조건으로 초기 오픈 부담을 꼼꼼히 따져보실 수 있습니다.`
+            },
+            {
+                q: `Q2. 전면 간판 가시성과 도보 유동인구, 고객 주차 접근성은 좋은가요?`,
+                a: `${sp.landmark} 인근 핵심 동선에 자리해 신규 고객 노출 효과가 우수하며, 주차는 [${sp.parking}] 조건입니다. 전면 간판·어닝 부착 가능 폭도 현장에서 함께 확인해 드립니다.`
+            },
+            {
+                q: `Q3. 미용실·피부·네일·필라테스·판매점 등 업종 인허가와 급배수·냉난방 설비는?`,
+                a: `건축물대장 용도는 [${sp.usage}]이며 [${recBiz}] 업종에 최적화되어 있습니다. ${sp.hvacInfo ? `${sp.hvacInfo} 및 ` : ''}${sp.restroom} 여건과 시술·운영에 필요한 급배수·온수기 용량도 사전 점검해 드립니다.`
+            },
+            {
+                q: `Q4. 기존 인테리어·시설 컨디션은 바로 입주해도 될 정도인가요?`,
+                a: `${sp.hasInteriorReady ? '기존 인테리어와 기본 마감 컨디션이 깔끔해 신설 대비 초기 시설투자비와 공사 기간을 크게 절감할 수 있으며, ' : '반듯하고 군더더기 없는 구조라 업종 맞춤 동선 설계가 수월하며, '}실제 채광과 마감 상태는 현장 방문 시 정확히 확인하실 수 있습니다.`
+            },
+            {
+                q: `Q5. 입주 가능 시기와 렌트프리(무상임대기간)·원상복구 특약 협의는 되나요?`,
+                a: `입주는 [${sp.moveIn}] 가능하며, 오픈 세팅·인테리어 기간 렌트프리 협의와 입주 전 현장 사진 기록을 통한 원상복구 범위 명시까지 깔끔하게 도와드립니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 현장 투어 시 인근 비교 상가도 함께 볼 수 있나요?`,
+                a: `물론입니다! ${sameBldgTourMention}매물번호 [${sp.propNo}번]과 업종·예산을 알려주시면 ${locSearchPrefix} 일대 미공개 1층·근린상가 비교 매물 3~4곳을 한 번에 비교 안내해 드립니다.`
+            }
+        ];
+    } else {
+        // rent_office (Default office / corporate HQ rental)
+        qaItems = [
+            {
+                q: `Q1. ${shortMainKeyword} 보증금·월세·관리비·부가세와 권리금 조건은 어떻게 되나요?`,
+                a: `${priceSummaryLine} 조건이며${fin.totalFixed > 0 ? `(순 월 고정비 약 ${formatManKorean(fin.totalFixed)}${fin.rentVatMan > 0 ? `, 월세 부가세 약 ${formatManKorean(fin.rentVatMan)} 별도·일반과세자 환급` : ''})` : ''}, 개별관리비(전기·수도·냉난방)는 사용한 만큼 실비정산입니다. 권리금은 [${sp.keyMoney}] 조건으로 초기 이전 부담을 줄이실 수 있습니다.`
+            },
+            {
+                q: `Q2. ${shortPyeong || '해당'} 면적에 직원 몇 명까지 쾌적하게 근무할 수 있나요?`,
+                a: `${fin.estStaffMin > 0 ? `전용 면적 기준 약 ${fin.estStaffMin}~${fin.estStaffMax}명 규모 팀·법인 지사가 대표실·회의실과 업무존을 쾌적하게 쓰기 딱 좋은 사이즈입니다.` : `반듯한 사각 구조라 대표실·회의실과 직원 업무존을 효율적으로 구획하기 좋습니다.`} 건축물대장 용도는 [${sp.usage}]이며 법인 사업자등록·지점 등기 가능 여부도 사전 확인해 드립니다.`
+            },
+            {
+                q: `Q3. 고정주차 대수와 거래처 방문 주차, 지하철 출퇴근 접근성은 편한가요?`,
+                a: `${sp.landmark} 위치라 직원 출퇴근과 거래처 내방이 모두 수월하며, 주차는 [${sp.parking}] 조건입니다. ${sp.elevator ? `${sp.elevator}도 운행 중이며, ` : ''}무료 고정주차 배정 대수·추가 정기권 요금·방문객 무료 지원 시간까지 투명하게 안내해 드립니다.`
+            },
+            {
+                q: `Q4. 기존 인테리어·룸 구획·냉난방기 상태와 화장실 컨디션은 어떤가요?`,
+                a: `${sp.hasInteriorReady ? '기존 깔끔한 인테리어·파티션이 갖춰져 있어 신설 공사비와 기간을 크게 아낄 수 있으며, ' : ''}${sp.hvacInfo ? `${sp.hvacInfo} 및 ` : ''}${sp.restroom} 여건을 갖추고 있습니다. 기존 시설물 무상 인수 조건과 작동 상태도 현장에서 꼼꼼히 체크해 드립니다.`
+            },
+            {
+                q: `Q5. 입주 가능 시기와 렌트프리(무상임대기간)·임대료 조건 협의도 가능할까요?`,
+                a: `입주는 [${sp.moveIn}] 가능하며, 계약 기간과 인테리어·이사 세팅 일정에 맞춘 렌트프리(무상임대기간) 및 조건 협의, 그리고 퇴거 시 원상복구 범위 특약까지 최가네부동산이 최선을 다해 조율해 드립니다.`
+            },
+            {
+                q: `Q6. 매물번호 ${sp.propNo}번 현장 투어 시 같은 건물 다른 평수나 인근 사무실도 같이 볼 수 있나요?`,
+                a: `물론입니다! ${sameBldgTourMention}매물번호 [${sp.propNo}번]과 희망 인원·평수·예산을 알려주시면 ${locSearchPrefix} 일대 미공개 비교 사무실 3~4곳까지 한 번에 동선을 짜서 비교 투어로 안내해 드립니다.`
+            }
+        ];
+    }
 
     const closingPool = sp.trade === '매매' ? [
         `지금까지 ${mainKeyword} 실매물(매물번호 ${sp.propNo}번)의 동네 심층 상권분석·층별 현황·평당가/수익성 시뮬레이션·세무/계약 체크포인트까지 꼼꼼하게 브리핑해 드렸습니다.\n건물·상가 매매는 서류 숫자와 실제 현장의 도로 폭·유동 분위기·관리 상태를 함께 확인해야 후회 없는 결정이 가능합니다.\n\n💡 비교 검토 중인 대표님들은 이 글을 [저장/스크랩]해 두시고, 매물번호 [${sp.propNo}번]으로 편하게 연락 주시면 원본 수익률 자료와 함께 현장 안내 도와드리겠습니다!`,
         `오늘 소개해 드린 ${mainKeyword} (매물번호 ${sp.propNo}번) 외에도 ${locSearchPrefix} 및 대구 핵심 상권에 매도인 요청으로 온라인에 공개하지 못한 알짜 꼬마빌딩·사옥·수익형 매물을 다수 보유하고 있습니다.\n희망 예산과 목적(수익형 / 자가 사옥 / 신축부지)만 알려주시면 맞춤형 비교 리포트로 3~4곳을 한 번에 브리핑해 드리겠습니다.\n\n💡 도움이 되셨다면 공감과 저장 부탁드리며, 언제든 편하게 문의 주세요!`
     ] : [
-        `지금까지 ${mainKeyword} 실매물(매물번호 ${sp.propNo}번)의 동네 심층 상권분석·내부 컨디션·평당가/월 고정비·실무 체크포인트 5선까지 꼼꼼하게 정리해 드렸습니다.\n사진과 글만으로는 실제 공간감과 채광, 주차 동선을 100% 느끼기 어려우니 편하신 시간에 연락 주시면 현장에서 직접 보여드리겠습니다.\n\n💡 비교 검토하실 대표님들은 이 글을 [저장/스크랩]해 두셨다가 현장 투어 시 체크리스트로 활용해 보세요. 궁금하신 조건은 댓글이나 전화로 편하게 남겨주시면 바로 답변드리겠습니다!`,
-        `오늘 소개해 드린 ${mainKeyword} (매물번호 ${sp.propNo}번) 외에도 ${locSearchPrefix} 일대에 아직 온라인에 공개하지 못한 알짜 비교 매물들을 다수 확보하고 있습니다.\n대표님의 업종·희망 평수·예산만 알려주시면 조건에 맞는 최적의 매물 3~4곳을 한 번에 비교 투어로 안내해 드리겠습니다.\n\n💡 매물 검토 중이시라면 글을 [저장]해 두시고, 매물번호 [${sp.propNo}번]으로 편하게 문의 주세요!`
+        `지금까지 ${mainKeyword} 실매물(매물번호 ${sp.propNo}번)의 동네 심층 상권분석·내부 컨디션·평당가/월 고정비 시뮬레이션·실무 체크포인트 5선·임대 협상 팁까지 꼼꼼하게 정리해 드렸습니다.\n사진과 글만으로는 실제 공간감과 채광, 주차 동선을 100% 느끼기 어려우니 편하신 시간에 연락 주시면 현장에서 직접 보여드리겠습니다.\n\n💡 비교 검토하실 대표님들은 이 글을 [저장/스크랩]해 두셨다가 현장 투어 시 체크리스트로 활용해 보세요. 궁금하신 조건은 댓글이나 전화로 편하게 남겨주시면 바로 답변드리겠습니다!`,
+        `오늘 소개해 드린 ${mainKeyword} (매물번호 ${sp.propNo}번) 외에도 ${locSearchPrefix} 일대에 아직 온라인에 공개하지 못한 알짜 비교 매물들을 다수 확보하고 있습니다.\n대표님의 업종·희망 평수·예산만 알려주시면 조건에 맞는 최적의 매물 3~4곳을 한 번에 비교 투어로 안내해 드립니다.\n\n💡 매물 검토 중이시라면 글을 [저장]해 두시고, 매물번호 [${sp.propNo}번]으로 편하게 문의 주세요!`
     ];
 
     const greetingLine = pick(greetingPool, 0);
     const introHook = pick(introHookPool, 1);
-    const locNarrative = locDetailByType[sp.archetype] || locDetailByType.retail;
-    const interiorLead = interiorLeadByType[sp.archetype] || interiorLeadByType.retail;
+    const locNarrative = locDetailByType[sp.rentSubType] || locDetailByType[sp.archetype] || locDetailByType.retail;
+    const interiorLead = interiorLeadByType[sp.rentSubType] || interiorLeadByType[sp.archetype] || interiorLeadByType.retail;
     const closingLine = pick(closingPool, 5);
 
     const fieldNoteBlock = fieldNote
@@ -6713,10 +6991,10 @@ function buildNaverBlogContent(post, options = {}) {
         : `❝ 2. ${shortPyeong ? `${shortPyeong} ` : ''}실제 내부 컨디션 & 업종별 공간 배치 제안 ❞`;
     const quoteH3 = sp.trade === '매매'
         ? `❝ 3. 평당 매매가·실투자금·수익률 시뮬레이션 및 시설 점검 ❞`
-        : `❝ 3. 평당 월세·월 고정비 시뮬레이션 및 주차·시설 점검 ❞`;
+        : `❝ 3. 평당 월세·월 고정비·운영효율 시뮬레이션 및 주차·시설 점검 ❞`;
     const quoteH4 = sp.trade === '매매'
         ? `❝ 4. 매매 계약 전 반드시 확인해야 할 실무·세무 체크포인트 5선 ❞`
-        : `❝ 4. 임대차 계약 전 반드시 확인해야 할 실무 체크포인트 5선 ❞`;
+        : `❝ 4. 임대차 계약 전 체크포인트 5선 & 최가네 협상 로드맵 ❞`;
     const quoteH5 = `❝ 5. ${shortMainKeyword} 자주 묻는 질문 Q&A 6선 ❞`;
     const specHeadingText = '중개대상물 정보\n(포스팅 현시점, 건축물대장상 정보)';
 
@@ -6742,6 +7020,16 @@ function buildNaverBlogContent(post, options = {}) {
     const activeChecklist = isRich ? brokerChecklist : brokerChecklist.slice(0, 3);
     const floorBreakdownBlockLines = (sp.floorBreakdownLines && sp.floorBreakdownLines.length > 0)
         ? ['🏢 [층별 건물 현황 요약]', ...sp.floorBreakdownLines.map(fl => `• ${fl}`)]
+        : [];
+    const otherUnitsBlockLines = (sp.trade === '임대' && sp.otherUnitsLines && sp.otherUnitsLines.length > 0)
+        ? [
+            `🏢 [같은 건물 내 함께 비교 가능한 다른 호실 (${sp.otherUnitsLines.length}건)]`,
+            ...sp.otherUnitsLines.map(u => `• ${u}`),
+            `※ 위 호실들은 현장 방문 시 한 번에 같이 보실 수 있으며, 일부 호실은 연계(통합) 임대 협의도 가능합니다.`
+        ]
+        : [];
+    const rentalNegBlockLines = (sp.trade === '임대' && isRich && rentalNegTips.length > 0)
+        ? ['🤝 [최가네부동산 임대 조건 협상 & 입주 실전 로드맵]', ...rentalNegTips]
         : [];
 
     // Build Plain Text according to selected Mode ('dual_guide' | 'ready_paste' | 'skeleton')
@@ -6790,6 +7078,10 @@ function buildNaverBlogContent(post, options = {}) {
             floorBreakdownBlockLines.forEach(fl => lines.push(fl));
             lines.push('');
         }
+        if (otherUnitsBlockLines.length > 0) {
+            otherUnitsBlockLines.forEach(u => lines.push(u));
+            lines.push('');
+        }
         lines.push(`📐 [${sp.trade === '매매' ? '매입 후 공간 활용 & 수익·사옥 운용 전략' : '업종별 공간 활용 & 배치 제안'}]`);
         lines.push(layoutSuggestion);
         lines.push('');
@@ -6798,7 +7090,7 @@ function buildNaverBlogContent(post, options = {}) {
             lines.push(`   ↳ 사진 설명(캡션): ${photoCaptions[2]}`);
             lines.push('');
         }
-        lines.push(`━━━ [4단계 : 인용구 ③ 평당 단가·${sp.trade === '매매' ? '실투자금/수익률' : '월 고정비'} 정밀 시뮬레이션 & 시설] ━━━`);
+        lines.push(`━━━ [4단계 : 인용구 ③ 평당 단가·${sp.trade === '매매' ? '실투자금/수익률' : '월 고정비·운영효율'} 정밀 시뮬레이션 & 시설] ━━━`);
         lines.push(quoteH3);
         lines.push('');
         if (fin.bullets.length > 0) {
@@ -6812,11 +7104,15 @@ function buildNaverBlogContent(post, options = {}) {
             lines.push(`   ↳ 사진 설명(캡션): ${photoCaptions[3]}`);
             lines.push('');
         }
-        lines.push(`━━━ [5단계 : 인용구 ④ ${sp.trade === '매매' ? '매매 계약 실무·세무' : '임대차 계약 실무'} 체크포인트 ${activeChecklist.length}선 (C-Rank 전문성)] ━━━`);
+        lines.push(`━━━ [5단계 : 인용구 ④ ${sp.trade === '매매' ? '매매 계약 실무·세무' : '임대차 계약 실무 & 협상 로드맵'} 체크포인트 ${activeChecklist.length}선 (C-Rank 전문성)] ━━━`);
         lines.push(isRich ? quoteH4 : `❝ 4. 계약 전 꼭 확인해야 할 실무 체크포인트 ${activeChecklist.length}선 ❞`);
         lines.push('');
         activeChecklist.forEach((ck, i) => lines.push(`${i + 1}) ${ck}`));
         lines.push('');
+        if (rentalNegBlockLines.length > 0) {
+            rentalNegBlockLines.forEach(t => lines.push(t));
+            lines.push('');
+        }
         if (incPhotoGuide) {
             lines.push(`📸 [사진 위치 ⑤ : 전용 주차장 · 엘리베이터 · 복도/화장실 공용부 2장]`);
             lines.push(`   ↳ 사진 설명(캡션): ${photoCaptions[4]}`);
@@ -6872,6 +7168,10 @@ function buildNaverBlogContent(post, options = {}) {
             floorBreakdownBlockLines.forEach(fl => lines.push(fl));
             lines.push('');
         }
+        if (otherUnitsBlockLines.length > 0) {
+            otherUnitsBlockLines.forEach(u => lines.push(u));
+            lines.push('');
+        }
         lines.push(`📐 [${sp.trade === '매매' ? '매입 후 공간 활용 & 수익·사옥 운용 전략' : '업종별 공간 활용 & 배치 제안'}]`);
         lines.push(layoutSuggestion);
         lines.push('');
@@ -6887,6 +7187,10 @@ function buildNaverBlogContent(post, options = {}) {
         lines.push('');
         activeChecklist.forEach((ck, i) => lines.push(`${i + 1}) ${ck}`));
         lines.push('');
+        if (rentalNegBlockLines.length > 0) {
+            rentalNegBlockLines.forEach(t => lines.push(t));
+            lines.push('');
+        }
         lines.push(isRich ? quoteH5 : `❝ 5. ${shortMainKeyword} 자주 묻는 질문 Q&A ${activeQaItems.length}선 ❞`);
         lines.push('');
         activeQaItems.forEach((qa) => {
@@ -6924,8 +7228,12 @@ function buildNaverBlogContent(post, options = {}) {
             lines.push('');
             floorBreakdownBlockLines.forEach(fl => lines.push(fl));
         }
+        if (otherUnitsBlockLines.length > 0) {
+            lines.push('');
+            otherUnitsBlockLines.forEach(u => lines.push(u));
+        }
         lines.push('');
-        lines.push(`✍️ [직접 타이핑 ② : 현장에서 체감한 채광·동선·주차·투자포인트 3줄 직접 작성]`);
+        lines.push(`✍️ [직접 타이핑 ② : 현장에서 체감한 채광·동선·주차·${sp.trade === '매매' ? '투자포인트' : '임대조건/협상포인트'} 3줄 직접 작성]`);
         lines.push('');
         if (incPhotoGuide) {
             lines.push(`📸 [사진 ② : 내부·설비·화장실·주차장 7~9장 + 캡션: ${photoCaptions[2]}]`);
@@ -6966,6 +7274,14 @@ function buildNaverBlogContent(post, options = {}) {
 
     const floorBreakdownHtml = floorBreakdownBlockLines.length > 0
         ? `<div style="background-color:#eff6ff;border:1px solid #bfdbfe;padding:14px 18px;margin:14px 0 18px 0;font-size:15.5px;line-height:1.85;color:#1e3a8a;">${floorBreakdownBlockLines.map((l, idx) => idx === 0 ? `<p style="margin:0 0 8px 0;font-weight:bold;font-size:16px;">${esc(l)}</p>` : `<p style="margin:0 0 4px 0;color:#1e293b;">${esc(l)}</p>`).join('')}</div>`
+        : '';
+
+    const otherUnitsHtml = otherUnitsBlockLines.length > 0
+        ? `<div style="background-color:#f0fdfa;border:1px solid #99f6e4;border-left:5px solid #0d9488;padding:14px 18px;margin:14px 0 18px 0;font-size:15.5px;line-height:1.85;color:#115e59;">${otherUnitsBlockLines.map((l, idx) => idx === 0 ? `<p style="margin:0 0 8px 0;font-weight:bold;font-size:16px;color:#0f766e;">${esc(l)}</p>` : `<p style="margin:0 0 4px 0;color:#1e293b;">${esc(l)}</p>`).join('')}</div>`
+        : '';
+
+    const rentalNegHtml = rentalNegBlockLines.length > 0
+        ? `<div style="background-color:#ecfdf5;border:1px solid #6ee7b7;border-left:5px solid #03c75a;padding:15px 18px;margin:14px 0 18px 0;font-size:15.5px;line-height:1.9;color:#065f46;">${rentalNegBlockLines.map((l, idx) => idx === 0 ? `<p style="margin:0 0 10px 0;font-weight:bold;font-size:16.5px;color:#027a37;">${esc(l)}</p>` : `<p style="margin:0 0 7px 0;color:#1f2937;">${esc(l)}</p>`).join('')}</div>`
         : '';
 
     const statutoryTableRowsHtml = [
@@ -7034,6 +7350,7 @@ function buildNaverBlogContent(post, options = {}) {
         nlToP(interiorLead),
         ...rewrittenFeatures.map(ft => `<p style="line-height:1.9;margin:0 0 8px 0;font-size:16px;color:#222222;">✔ ${esc(ft)}</p>`),
         floorBreakdownHtml,
+        otherUnitsHtml,
         `<p style="line-height:1.9;margin:14px 0 12px 0;font-size:16px;color:#1e293b;"><b>📐 ${esc(sp.trade === '매매' ? '매입 후 공간 활용 & 수익·사옥 운용 전략' : '업종별 공간 활용 & 배치 제안')}</b><br>${esc(layoutSuggestion)}</p>`,
         `<p><br></p>`,
         quoteHtml(quoteH3),
@@ -7042,6 +7359,7 @@ function buildNaverBlogContent(post, options = {}) {
         `<p><br></p>`,
         quoteHtml(isRich ? quoteH4 : `❝ 4. 계약 전 꼭 확인해야 할 실무 체크포인트 ${activeChecklist.length}선 ❞`),
         ...activeChecklist.map((ck, i) => `<p style="line-height:1.9;margin:0 0 10px 0;font-size:16px;color:#222222;"><b>${i + 1})</b> ${esc(ck)}</p>`),
+        rentalNegHtml,
         `<p><br></p>`,
         quoteHtml(isRich ? quoteH5 : `❝ 5. ${shortMainKeyword} 자주 묻는 질문 Q&A ${activeQaItems.length}선 ❞`),
         ...activeQaItems.map(qa => `<p style="line-height:1.8;margin:12px 0 4px 0;font-size:16px;font-weight:bold;color:#027a37;">${esc(qa.q)}</p><p style="line-height:1.9;margin:0 0 12px 0;font-size:16px;color:#333333;">→ ${esc(qa.a)}</p>`),
@@ -7060,12 +7378,14 @@ function buildNaverBlogContent(post, options = {}) {
         quoteH2, '', interiorLead, '',
         ...rewrittenFeatures.map(ft => `✔ ${ft}`), '',
         ...(floorBreakdownBlockLines.length > 0 ? [...floorBreakdownBlockLines, ''] : []),
+        ...(otherUnitsBlockLines.length > 0 ? [...otherUnitsBlockLines, ''] : []),
         `📐 [${sp.trade === '매매' ? '매입 후 공간 활용 & 수익·사옥 운용 전략' : '업종별 공간 활용 & 배치 제안'}]`, layoutSuggestion, '',
         quoteH3, '',
         ...fin.bullets.map(b => `• ${b}`), '',
         facilityNarrative, '',
         isRich ? quoteH4 : `❝ 4. 계약 전 꼭 확인해야 할 실무 체크포인트 ${activeChecklist.length}선 ❞`, '',
         ...activeChecklist.map((ck, i) => `${i + 1}) ${ck}`), '',
+        ...(rentalNegBlockLines.length > 0 ? [...rentalNegBlockLines, ''] : []),
         isRich ? quoteH5 : `❝ 5. ${shortMainKeyword} 자주 묻는 질문 Q&A ${activeQaItems.length}선 ❞`, '',
         ...activeQaItems.flatMap(qa => [qa.q, `→ ${qa.a}`, '']),
         closingLine, '',
@@ -7134,9 +7454,13 @@ function evaluateNaverBlogSeoScore(bodyText, gen) {
     const sp = gen.specs || {};
     const lsiPool = sp.archetype === 'sale'
         ? ['매매가', '수익률', '실투자금', '건축물대장', '임대차', '취득세', '부가가치세', '포괄양수도', '주차', '상권', '배후수요', '명도', '사옥', '환금성']
-        : (sp.archetype === 'food'
-            ? ['보증금', '월세', '권리금', '실비정산', '주차', '유동인구', '배후수요', '가시성', '주방', '인테리어', '근린생활', '렌트프리', '원상복구', '상권']
-            : ['전용면적', '보증금', '월세', '관리비', '실비정산', '주차', '권리금', '인테리어', '렌트프리', '건축물대장', '배후수요', '상권', '접근성', '원상복구']);
+        : (sp.rentSubType === 'rent_medical'
+            ? ['보증금', '월세', '관리비', '실비정산', '주차', '진료실', '개원', '보건소', '인테리어', '렌트프리', '건축물대장', '배후수요', '상권', '원상복구']
+            : (sp.rentSubType === 'rent_edu'
+                ? ['보증금', '월세', '관리비', '실비정산', '주차', '강의실', '학원', '교육청', '인테리어', '렌트프리', '건축물대장', '배후수요', '상권', '원상복구']
+                : (sp.rentSubType === 'rent_food' || sp.archetype === 'food'
+                    ? ['보증금', '월세', '권리금', '실비정산', '주차', '유동인구', '배후수요', '가시성', '주방', '인테리어', '근린생활', '렌트프리', '원상복구', '상권']
+                    : ['전용면적', '보증금', '월세', '관리비', '실비정산', '주차', '권리금', '인테리어', '렌트프리', '건축물대장', '배후수요', '상권', '접근성', '원상복구'])));
     const lsiMatched = lsiPool.filter(w => cleanBody.includes(w)).length;
 
     const activeTags = gen.activeTags || [];
@@ -7150,9 +7474,9 @@ function evaluateNaverBlogSeoScore(bodyText, gen) {
     const checks = [
         {
             label: `본문 ${charsNoSpace.toLocaleString()}자`,
-            ok: charsNoSpace >= 2000 && charsNoSpace <= 5200,
-            pts: charsNoSpace >= 2000 && charsNoSpace <= 5200 ? 18 : (charsNoSpace >= 1400 ? 13 : 6),
-            tip: charsNoSpace >= 2000 ? 'V10 1등 공략 초풍부 분량 (2,000자+)' : '상위노출 1등 공략은 2,000자 이상 권장'
+            ok: charsNoSpace >= 2000 && charsNoSpace <= 5800,
+            pts: charsNoSpace >= 2000 && charsNoSpace <= 5800 ? 18 : (charsNoSpace >= 1400 ? 13 : 6),
+            tip: charsNoSpace >= 2000 ? 'V10 1등 공략 초풍부 분량 (2,000~5,800자)' : '상위노출 1등 공략은 2,000자 이상 권장'
         },
         {
             label: `제목 ${titleLen}자`,
@@ -7188,7 +7512,7 @@ function evaluateNaverBlogSeoScore(bodyText, gen) {
             label: hasDwellBlocks ? '체류 5대구조 완비' : '체류구조 보강',
             ok: hasDwellBlocks,
             pts: hasDwellBlocks ? 10 : 4,
-            tip: '3초요약+5축상권+시뮬레이션+체크5선+Q&A6선 구성'
+            tip: '3초요약+5축상권+시뮬레이션+체크5선+협상팁+Q&A6선 구성'
         },
         {
             label: linkCount === 0 ? (gen.hasFieldNote ? '안전·현장소감★' : '외부링크 0(안전)') : `외부링크 ${linkCount}개`,
@@ -7262,7 +7586,7 @@ function ensureNaverBlogModalInDom() {
                         네이버 블로그 상위노출 원고 생성기 V10 (1등 심층 분석형)
                     </h3>
                     <p class="nb-fs-base text-slate-600 dark:text-slate-300 font-medium">
-                        <b>대구·경산 70+ 동네 5축 심층 상권리포트 + 매매 5대유형(수익형·사옥·신축·구분상가) 투자분석 + 실무체크 5선 + Q&amp;A 6선 + 사진캡션 6종</b>으로 네이버 1등을 정조준합니다.
+                        <b>대구·경산 70+ 동네 5축 심층 상권리포트 + 임대 5대유형(인원·손익·렌트프리·협상팁·동일건물 비교) + 매매 5대유형(수익형·사옥·신축·구분상가) + 체크5선·Q&amp;A6선</b>으로 네이버 1등을 정조준합니다.
                     </p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
@@ -7310,29 +7634,38 @@ function ensureNaverBlogModalInDom() {
                         ✍️ 소장님 현장 1줄 소감 추가 (입력 시 본문 최상단 자동 반영 → 유사문서 0% · 1등 치트키!)
                     </label>
                 </div>
-                <textarea id="nb-field-note-input" rows="2" oninput="onNaverBlogFieldNoteInput(this.value)" placeholder="예: 오늘 오전에 직접 가보니 채광이 정말 밝고, 건물 바로 뒤 주차장 진입로가 넓어 초보 운전자도 편하겠더라고요. 임대료·명도 조건도 적극 협의 가능합니다." class="w-full rounded-xl border-2 border-amber-300 bg-white dark:bg-slate-900 nb-fs-base font-bold px-4 py-3 text-slate-900 dark:text-slate-100 focus:ring-amber-500 focus:border-amber-500 resize-y"></textarea>
+                <textarea id="nb-field-note-input" rows="2" oninput="onNaverBlogFieldNoteInput(this.value)" placeholder="예: 오늘 오전에 직접 가보니 채광이 정말 밝고, 건물 바로 뒤 주차장 진입로가 넓어 초보 운전자도 편하겠더라고요. 임대료·렌트프리·명도 조건도 적극 협의 가능합니다." class="w-full rounded-xl border-2 border-amber-300 bg-white dark:bg-slate-900 nb-fs-base font-bold px-4 py-3 text-slate-900 dark:text-slate-100 focus:ring-amber-500 focus:border-amber-500 resize-y"></textarea>
             </div>
 
             <!-- 1. Recommended SEO Titles (6 choices, Full Wrap, Large Font) -->
             <div class="bg-slate-50 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="nb-fs-label font-black text-slate-900 dark:text-white">1. 네이버 1등 공략 추천 제목 6종 (모바일 44자 이내 · 잘림 방지)</span>
-                    <span class="nb-fs-chip font-bold text-emerald-700">클릭 시 선택 · 공략 키워드/매매유형 변경 시 자동 갱신</span>
+                    <span class="nb-fs-chip font-bold text-emerald-700">클릭 시 선택 · 공략 키워드/임대·매매 유형 변경 시 자동 갱신</span>
                 </div>
                 <div id="nb-title-options-box" class="space-y-2"></div>
             </div>
 
-            <!-- 2. Trade/Sale Angle Switcher + Mode + Richness + Tone + Link Safety -->
+            <!-- 2. Trade/Sale/Rental Angle Switcher + Mode + Richness + Tone + Link Safety -->
             <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 space-y-3.5">
-                <!-- Row A: Trade & Sale Type Selector (1-Click Rental <-> Sale Modes!) -->
-                <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
-                    <span class="nb-fs-label font-black text-slate-900 dark:text-white mr-1">거래·매매 원고 유형:</span>
-                    <button type="button" onclick="setNaverBlogTradeOverride('auto')" data-nbtrade="auto" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🤖 자동감지</button>
-                    <button type="button" onclick="setNaverBlogTradeOverride('rent')" data-nbtrade="rent" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🔑 임대 원고</button>
-                    <button type="button" onclick="setNaverBlogTradeOverride('sale_yield')" data-nbtrade="sale_yield" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">💰 매매·수익형빌딩</button>
-                    <button type="button" onclick="setNaverBlogTradeOverride('sale_hq')" data-nbtrade="sale_hq" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏢 매매·사옥/명도</button>
-                    <button type="button" onclick="setNaverBlogTradeOverride('sale_land')" data-nbtrade="sale_land" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏗️ 매매·신축부지</button>
-                    <button type="button" onclick="setNaverBlogTradeOverride('sale_unit')" data-nbtrade="sale_unit" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏬 매매·구분상가</button>
+                <!-- Row A: Rental 5-Type & Sale 4-Type 1-Click Mode Switcher -->
+                <div class="space-y-2.5 pb-3 border-b border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="nb-fs-label font-black text-emerald-900 dark:text-emerald-300 mr-1">🔑 임대 전용 5대 모드:</span>
+                        <button type="button" onclick="setNaverBlogTradeOverride('auto')" data-nbtrade="auto" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🤖 자동감지</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('rent_office')" data-nbtrade="rent_office" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">💼 임대·사무실/사옥</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('rent_medical')" data-nbtrade="rent_medical" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏥 임대·병의원</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('rent_edu')" data-nbtrade="rent_edu" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🎓 임대·학원</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('rent_food')" data-nbtrade="rent_food" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🍽️ 임대·식당/카페</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('rent_retail')" data-nbtrade="rent_retail" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🛍️ 임대·1층상가/뷰티</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="nb-fs-label font-black text-blue-900 dark:text-blue-300 mr-1">💰 매매 전용 4대 모드:</span>
+                        <button type="button" onclick="setNaverBlogTradeOverride('sale_yield')" data-nbtrade="sale_yield" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">💰 매매·수익형빌딩</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('sale_hq')" data-nbtrade="sale_hq" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏢 매매·사옥/명도</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('sale_land')" data-nbtrade="sale_land" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏗️ 매매·신축부지</button>
+                        <button type="button" onclick="setNaverBlogTradeOverride('sale_unit')" data-nbtrade="sale_unit" class="px-3.5 py-2 rounded-xl nb-fs-btn font-extrabold cursor-pointer transition">🏬 매매·구분상가</button>
+                    </div>
                 </div>
 
                 <!-- Row B: Safety Mode + Richness + Tone + Shuffle -->
@@ -7423,7 +7756,7 @@ function ensureNaverBlogModalInDom() {
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
                     <button type="button" onclick="copyNaverBlogFullHtml()" class="lg:col-span-6 py-4 px-5 rounded-xl bg-[#03c75a] hover:bg-[#02b350] text-white font-black nb-fs-title flex items-center justify-center gap-2 shadow-md cursor-pointer transition">
                         <span class="material-symbols-outlined text-[22px]">auto_awesome</span>
-                        <span>📋 V10 완성 원고 전체 서식 복사 (심층상권+시뮬+체크5선+Q&amp;A6선+표+명함)</span>
+                        <span>📋 V10 완성 원고 전체 서식 복사 (상권+시뮬+체크5선+협상팁+Q&amp;A6선+표+명함)</span>
                     </button>
                     <button type="button" onclick="copyNaverBlogSpecAndFooterHtml()" class="lg:col-span-3 py-4 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold nb-fs-btn flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition">
                         <span class="material-symbols-outlined text-[20px]">fact_check</span>
@@ -7471,11 +7804,23 @@ window.setNaverBlogFontScale = setNaverBlogFontScale;
 
 function syncNaverBlogTradeOverrideButtons() {
     document.querySelectorAll('#naver-blog-seo-modal button[data-nbtrade]').forEach(btn => {
-        const val = btn.getAttribute('data-nbtrade');
+        const val = btn.getAttribute('data-nbtrade') || '';
         const active = val === _currentNaverBlogTradeOverride;
-        btn.className = active
-            ? 'px-3.5 py-2 rounded-xl bg-[#003891] text-white nb-fs-btn font-black cursor-pointer shadow-xs transition'
-            : 'px-3.5 py-2 rounded-xl bg-white text-slate-800 border-2 border-slate-300 hover:border-[#003891] nb-fs-btn font-bold cursor-pointer transition';
+        const isRentBtn = val.startsWith('rent');
+        const isSaleBtn = val.startsWith('sale');
+        if (active) {
+            btn.className = isRentBtn
+                ? 'px-3.5 py-2 rounded-xl bg-[#03c75a] text-white nb-fs-btn font-black cursor-pointer shadow-xs transition'
+                : (isSaleBtn
+                    ? 'px-3.5 py-2 rounded-xl bg-[#003891] text-white nb-fs-btn font-black cursor-pointer shadow-xs transition'
+                    : 'px-3.5 py-2 rounded-xl bg-slate-900 text-white nb-fs-btn font-black cursor-pointer shadow-xs transition');
+        } else {
+            btn.className = isRentBtn
+                ? 'px-3.5 py-2 rounded-xl bg-white text-emerald-950 border-2 border-emerald-300 hover:border-[#03c75a] hover:bg-emerald-50 nb-fs-btn font-bold cursor-pointer transition'
+                : (isSaleBtn
+                    ? 'px-3.5 py-2 rounded-xl bg-white text-blue-950 border-2 border-blue-200 hover:border-[#003891] hover:bg-blue-50 nb-fs-btn font-bold cursor-pointer transition'
+                    : 'px-3.5 py-2 rounded-xl bg-white text-slate-800 border-2 border-slate-300 hover:border-slate-700 nb-fs-btn font-bold cursor-pointer transition');
+        }
     });
 }
 
@@ -7732,9 +8077,21 @@ function refreshNaverBlogModalContent(opts = {}) {
             sale_unit: '🏬 매매 · 구분상가 모드',
             sale_mixed: '🏠 매매 · 상가주택 모드'
         };
-        tradePillEl.textContent = sp.trade === '매매'
-            ? (subMap[sp.saleSubType] || '💰 매매 전용 모드')
-            : `🔑 임대 · ${sp.mainType} 모드`;
+        const rentSubMap = {
+            rent_office: '💼 임대 · 사무실/사옥 전용 모드',
+            rent_medical: '🏥 임대 · 병의원 개원 전용 모드',
+            rent_edu: '🎓 임대 · 학원/교습소 전용 모드',
+            rent_food: '🍽️ 임대 · 식당/카페 창업 전용 모드',
+            rent_retail: '🛍️ 임대 · 1층상가/뷰티 전용 모드'
+        };
+        if (sp.trade === '매매') {
+            tradePillEl.textContent = subMap[sp.saleSubType] || '💰 매매 전용 모드';
+            tradePillEl.className = 'nb-fs-chip font-extrabold px-3 py-1 rounded-full bg-white text-blue-900 border-2 border-blue-300';
+        } else {
+            const otherBadge = (sp.otherUnitsLines && sp.otherUnitsLines.length > 0) ? ` · 동일건물 ${sp.otherUnitsLines.length}호실 비교` : '';
+            tradePillEl.textContent = `${rentSubMap[sp.rentSubType] || `🔑 임대 · ${sp.mainType} 모드`}${otherBadge}`;
+            tradePillEl.className = 'nb-fs-chip font-extrabold px-3 py-1 rounded-full bg-white text-emerald-900 border-2 border-emerald-400';
+        }
     }
 
     const titleBox = document.getElementById('nb-title-options-box');
@@ -7782,7 +8139,7 @@ function refreshNaverBlogModalContent(opts = {}) {
             ? '3. ✨ V10 완성형 상위노출 원고 (복붙 후 첫 문단만 내 말투로 살짝 다듬고 사진 10~15장을 6구간에 넣으세요)'
             : (_currentNaverBlogSafetyMode === 'skeleton'
                 ? '3. 🛡️ 핵심 뼈대 가이드 (심층 상권리포트 포함 · 직접 타이핑 위주)'
-                : '3. 🖥️ V10 보조 모니터용 1등 공략 대본 (5축 심층상권·투자/비용시뮬·체크5선·Q&A 6선 완비)');
+                : '3. 🖥️ V10 보조 모니터용 1등 공략 대본 (5축 심층상권·투자/비용시뮬·체크5선·협상팁·Q&A 6선 완비)');
     }
 
     const ta = document.getElementById('nb-plain-textarea');
@@ -7828,7 +8185,7 @@ async function copyNaverBlogFullHtml() {
     await copyRichHtmlOrText(
         _lastGeneratedBlogData.fullReadyHtml,
         _lastGeneratedBlogData.fullReadyText,
-        '📋 V10 완성 원고 전체(5축 심층상권+층별/배치+투자/비용시뮬+체크5선+Q&A 6선+18항목 표+명함)가 복사되었습니다!'
+        '📋 V10 완성 원고 전체(5축 심층상권+동일건물 비교+비용/투자시뮬+체크5선+임대협상팁+Q&A 6선+18항목 표+명함)가 복사되었습니다!'
     );
 }
 window.copyNaverBlogFullHtml = copyNaverBlogFullHtml;
