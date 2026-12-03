@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261203_v271");
+console.log("Antigravity db.js version: 20261203_v272");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261203_v271";
+const APP_VERSION = "20261203_v272";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -4034,7 +4034,11 @@ function syncBriefingItemsWithPosts(briefingsList, postsList) {
                 anyChanged = true;
             }
             if (Array.isArray(latest.coordinates) && latest.coordinates.length === 2) {
-                item.coordinates = latest.coordinates;
+                const curC = Array.isArray(item.coordinates) ? item.coordinates : [];
+                if (Number(curC[0]) !== Number(latest.coordinates[0]) || Number(curC[1]) !== Number(latest.coordinates[1])) {
+                    item.coordinates = latest.coordinates;
+                    anyChanged = true;
+                }
             }
         });
     });
@@ -4196,6 +4200,50 @@ async function saveBriefingData(dataObj) {
 }
 window.saveBriefingData = saveBriefingData;
 
+// Verified official Naver Map building coordinates for newly built / merged parcels
+// where ArcGIS World Geocoder lacks jibun lot coverage (e.g. old Nambu Bus Terminal -> Manchon Taewang The Honors).
+const DAEGU_EXACT_BUILDING_COORDS = [
+    {
+        name: '만촌역 태왕디아너스',
+        coords: [35.8590399, 128.6474048],
+        addrPatterns: [
+            /만촌동\s*1041-1(?:번지)?(?:\s|$|[^\d-])/,
+            /달구벌대로\s*2599(?:\s|$|[^\d-])/
+        ],
+        namePatterns: [
+            /만촌역\s*태왕\s*디아너스/,
+            /태왕\s*디아너스\s*메디컬/
+        ]
+    }
+];
+
+function findExactDaeguBuildingCoords(addressStr, fallbackHint = '') {
+    const addr = String(addressStr || '').trim();
+    const hint = String(fallbackHint || '').trim();
+    const combined = `${addr} ${hint}`.trim();
+    if (!combined) return null;
+
+    // 1. Direct parcel/road address match always wins
+    for (const entry of DAEGU_EXACT_BUILDING_COORDS) {
+        if (entry.addrPatterns.some(re => re.test(addr) || re.test(combined))) {
+            return [entry.coords[0], entry.coords[1]];
+        }
+    }
+
+    // 2. Building-name match: match against address directly, or against hint only if address has no conflicting lot/road number
+    const hasLotOrRoadNumInAddr = /(?:동|가|리|로|길)\s*\d+(?:-\d+)?/.test(addr);
+    for (const entry of DAEGU_EXACT_BUILDING_COORDS) {
+        if (entry.namePatterns.some(re => re.test(addr))) {
+            return [entry.coords[0], entry.coords[1]];
+        }
+        if (!hasLotOrRoadNumInAddr && entry.namePatterns.some(re => re.test(hint))) {
+            return [entry.coords[0], entry.coords[1]];
+        }
+    }
+    return null;
+}
+window.findExactDaeguBuildingCoords = findExactDaeguBuildingCoords;
+
 const DAEGU_LANDMARK_COORDS = {
     '범어네거리': [35.8593, 128.6253], '범어역': [35.8593, 128.6253], '수성구청역': [35.8586, 128.6306],
     '만촌역': [35.8586, 128.6455], '수성시장역': [35.8599, 128.6138], '대구은행역': [35.8608, 128.6042],
@@ -4222,9 +4270,56 @@ const DAEGU_LANDMARK_COORDS = {
     '이곡동': [35.8540, 128.5100], '호산동': [35.8420, 128.4880], '내당동': [35.8610, 128.5620]
 };
 
-async function geocodeKoreanAddressToCoords(addressStr, fallbackHint = '') {
+function isCoarseLandmarkCoordinate(coords) {
+    if (!Array.isArray(coords) || coords.length !== 2) return false;
+    const lat = Number(coords[0]);
+    const lng = Number(coords[1]);
+    if (isNaN(lat) || isNaN(lng)) return false;
+    return Object.values(DAEGU_LANDMARK_COORDS).some(([cLat, cLng]) =>
+        Math.abs(lat - cLat) < 0.00005 && Math.abs(lng - cLng) < 0.00005
+    );
+}
+window.isCoarseLandmarkCoordinate = isCoarseLandmarkCoordinate;
+
+const ARCGIS_EXACT_ADDR_TYPES = new Set(['PointAddress', 'Subaddress', 'StreetAddress', 'StreetAddressExt', 'POI']);
+
+async function queryArcGisKoreanAddress(queryStr, requireExact = false) {
+    const q = String(queryStr || '').trim();
+    if (!q) return null;
+    try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&countryCode=KOR&outFields=Addr_type,Match_addr&maxLocations=3`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const candidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+        if (candidates.length === 0) return null;
+
+        if (requireExact) {
+            const numMatch = q.match(/(?:동|가|리|로|길)\s+(\d+(?:-\d+)?)/) || q.match(/(\d+(?:-\d+)?)$/);
+            const expectedNum = numMatch ? numMatch[1] : '';
+            for (const cand of candidates) {
+                if (!cand || !cand.location || cand.score < 85) continue;
+                const addrType = cand.attributes && cand.attributes.Addr_type ? String(cand.attributes.Addr_type) : '';
+                if (!ARCGIS_EXACT_ADDR_TYPES.has(addrType)) continue;
+                const matchedAddr = String(cand.address || (cand.attributes && cand.attributes.Match_addr) || '');
+                if (expectedNum && !matchedAddr.includes(expectedNum)) continue;
+                return [Number(cand.location.y), Number(cand.location.x)];
+            }
+            return null;
+        }
+
+        const top = candidates[0];
+        if (top && top.location && top.score >= 75) {
+            return [Number(top.location.y), Number(top.location.x)];
+        }
+    } catch (e) {}
+    return null;
+}
+
+async function geocodeKoreanAddressToCoords(addressStr, fallbackHint = '', options = {}) {
     const raw = String(addressStr || '').trim();
     const hint = String(fallbackHint || '').trim();
+    const opts = (options && typeof options === 'object') ? options : {};
     if (!raw && !hint) return null;
 
     let normalized = raw;
@@ -4235,51 +4330,75 @@ async function geocodeKoreanAddressToCoords(addressStr, fallbackHint = '') {
         normalized = normalized.replace(/(구)\s+(\d+(?:-\d+)?)/, `$1 ${inferredDong} $2`);
     }
 
-    // Extract clean address up to lot number or road number (strip trailing building names like "메타타워V")
-    let cleanLotAddr = normalized.replace(/(\d+(?:-\d+)?)\s+[^\d].*$/, '$1').trim();
-    if (!cleanLotAddr.includes('대구') && !cleanLotAddr.includes('경산') && !cleanLotAddr.includes('경북')) {
+    // 0. Check verified official building coordinates first (covers newly developed / merged lots missing from ArcGIS)
+    const exactBuilding = findExactDaeguBuildingCoords(normalized, hint);
+    if (exactBuilding) {
+        return exactBuilding;
+    }
+
+    // Extract any parenthetical road address (e.g. "(달구벌대로 2599)") as an alternate precise ArcGIS query
+    const roadInParensMatch = `${normalized} ${hint}`.match(/\(([^)]*(?:대로|로|길)\s*\d+(?:-\d+)?[^)]*)\)/);
+    let altRoadAddr = roadInParensMatch ? roadInParensMatch[1].replace(/(\d+(?:-\d+)?)\s+[^\d].*$/, '$1').trim() : '';
+    if (altRoadAddr && !altRoadAddr.includes('대구') && !altRoadAddr.includes('경산') && !altRoadAddr.includes('경북')) {
+        const guMatch = normalized.match(/(중구|동구|서구|남구|북구|수성구|달서구|달성군|군위군)/);
+        altRoadAddr = `대구광역시 ${guMatch ? guMatch[1] + ' ' : ''}${altRoadAddr}`;
+    }
+
+    // Extract clean address up to lot number or road number (strip trailing "번지" and building names like "메타타워V")
+    let cleanLotAddr = normalized
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/(\d+(?:-\d+)?)\s*번지.*$/, '$1')
+        .replace(/(\d+(?:-\d+)?)\s+[^\d].*$/, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (cleanLotAddr && !cleanLotAddr.includes('대구') && !cleanLotAddr.includes('경산') && !cleanLotAddr.includes('경북')) {
         cleanLotAddr = '대구광역시 ' + cleanLotAddr;
     }
 
-    const hasSpecificNumber = /\d+/.test(cleanLotAddr);
+    const hasSpecificNumber = /(?:동|가|리|로|길)\s*\d+(?:-\d+)?/.test(cleanLotAddr) || /\d+(?:-\d+)?$/.test(cleanLotAddr);
 
-    // 1. Try ArcGIS World Geocoder (100% precision on Korean lot numbers & road addresses)
-    if (hasSpecificNumber) {
-        try {
-            const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(cleanLotAddr)}&countryCode=KOR&maxLocations=1`;
-            const res = await fetch(url);
-            if (res.ok) {
-                const data = await res.json();
-                const cand = data && data.candidates && data.candidates[0];
-                if (cand && cand.score >= 85 && cand.location) {
-                    return [Number(cand.location.y), Number(cand.location.x)];
-                }
-            }
-        } catch (e) {}
+    // 1. Try ArcGIS World Geocoder with strict Addr_type exact validation (never accept dong-level Locality as a lot match!)
+    if (altRoadAddr) {
+        const roadHit = await queryArcGisKoreanAddress(altRoadAddr, true);
+        if (roadHit) return roadHit;
+    }
+    if (hasSpecificNumber && cleanLotAddr) {
+        const lotHit = await queryArcGisKoreanAddress(cleanLotAddr, true);
+        if (lotHit) return lotHit;
     }
 
-    // 2. Check specific landmarks/stations/dongs in combined text if no lot number or if lot lookup missed
+    // If caller requested exact match only (e.g. news-write search or preserving existing pin), stop before coarse fallbacks
+    if (opts.exactOnly) return null;
+
+    // 2. Coarse fallback: check specific landmarks/stations/dongs (longest key first so '수성동3가' beats '수성동')
+    let coarseFallback = null;
     const combined = `${normalized} ${hint}`;
-    for (const [kw, coords] of Object.entries(DAEGU_LANDMARK_COORDS)) {
+    const sortedLandmarks = Object.entries(DAEGU_LANDMARK_COORDS).sort((a, b) => b[0].length - a[0].length);
+    for (const [kw, coords] of sortedLandmarks) {
         if (combined.includes(kw)) {
-            return [coords[0], coords[1]];
+            coarseFallback = [coords[0], coords[1]];
+            break;
         }
     }
 
-    // 3. Fallback to ArcGIS general query
-    try {
-        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(cleanLotAddr)}&countryCode=KOR&maxLocations=1`;
-        const res = await fetch(url);
-        if (res.ok) {
-            const data = await res.json();
-            const cand = data && data.candidates && data.candidates[0];
-            if (cand && cand.location) {
-                return [Number(cand.location.y), Number(cand.location.x)];
+    // 3. Secondary coarse fallback via ArcGIS general query if no local landmark matched
+    if (!coarseFallback && cleanLotAddr) {
+        coarseFallback = await queryArcGisKoreanAddress(cleanLotAddr, false);
+    }
+
+    // Protect existing precise building coordinates: if the item already has a valid non-dummy pin within ~1.5km
+    // of the coarse dong/station fallback, keep the existing pin instead of degrading it to a rough landmark pin!
+    if (coarseFallback && Array.isArray(opts.existingCoords) && opts.existingCoords.length === 2 && !isDummyDefaultCoordinate(opts.existingCoords)) {
+        const eLat = Number(opts.existingCoords[0]);
+        const eLng = Number(opts.existingCoords[1]);
+        if (!isNaN(eLat) && !isNaN(eLng) && !isCoarseLandmarkCoordinate(opts.existingCoords)) {
+            if (Math.abs(eLat - coarseFallback[0]) < 0.015 && Math.abs(eLng - coarseFallback[1]) < 0.018) {
+                return null;
             }
         }
-    } catch (e) {}
+    }
 
-    return null;
+    return coarseFallback;
 }
 window.geocodeKoreanAddressToCoords = geocodeKoreanAddressToCoords;
 
@@ -4297,10 +4416,25 @@ async function resolveBriefingItemsMissingCoords(briefingObj) {
     let changed = false;
     for (const item of briefingObj.items) {
         if (!item) continue;
+        const hint = `${item.title || ''} ${briefingObj.title || ''}`;
+        const exactBuilding = findExactDaeguBuildingCoords(item.address, hint);
+        if (exactBuilding) {
+            const curLat = Array.isArray(item.coordinates) ? Number(item.coordinates[0]) : NaN;
+            const curLng = Array.isArray(item.coordinates) ? Number(item.coordinates[1]) : NaN;
+            if (isNaN(curLat) || isNaN(curLng) || Math.abs(curLat - exactBuilding[0]) > 0.00005 || Math.abs(curLng - exactBuilding[1]) > 0.00005) {
+                item.coordinates = exactBuilding;
+                item._lastGeocodedAddr = item.address;
+                changed = true;
+            }
+            continue;
+        }
         const isStealth = String(item.itemId || '').startsWith('stealth_') || !item.postId;
-        const needsGeocode = isDummyDefaultCoordinate(item.coordinates) || (isStealth && item._lastGeocodedAddr && item._lastGeocodedAddr !== item.address);
+        const isDummy = isDummyDefaultCoordinate(item.coordinates);
+        const needsGeocode = isDummy || (isStealth && item._lastGeocodedAddr && item._lastGeocodedAddr !== item.address);
         if (needsGeocode && (item.address || item.title)) {
-            const resolved = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${briefingObj.title || ''}`);
+            const resolved = await geocodeKoreanAddressToCoords(item.address, hint, {
+                existingCoords: isDummy ? null : item.coordinates
+            });
             if (resolved) {
                 item.coordinates = resolved;
                 item._lastGeocodedAddr = item.address;

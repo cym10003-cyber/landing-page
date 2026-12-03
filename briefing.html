@@ -1136,7 +1136,7 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261203_v271"></script>
+    <script src="db.js?v=20261203_v272"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -2473,7 +2473,8 @@
                 const lat = hasValidCoords ? Number(item.coordinates[0]) : 0;
                 const lng = hasValidCoords ? Number(item.coordinates[1]) : 0;
                 const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(addr)}`;
-                const kakaoMapUrl = `https://map.kakao.com/link/map/${encodeURIComponent(addr)},${lat},${lng}`;
+                const kakaoMapLabel = String(addr || title || '매물 위치').replace(/,/g, ' ').trim();
+                const kakaoMapUrl = `https://map.kakao.com/link/map/${encodeURIComponent(kakaoMapLabel)},${lat},${lng}`;
                 const cardMapHtml = hasValidCoords ? `
                     <div id="card-map-box-${idx}" class="rounded-lg border border-slate-300 overflow-hidden bg-slate-50 print-subblock-avoid">
                         <div class="briefing-map-header px-3.5 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">

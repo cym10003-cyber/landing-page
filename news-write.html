@@ -471,7 +471,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261203_v271"></script>
+<script src="db.js?v=20261203_v272"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     requireAdmin();
@@ -1026,6 +1026,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         const clean = (typeof normalizeDaeguGyeongbukAddress === 'function')
             ? (normalizeDaeguGyeongbukAddress(raw, { titleHint }) || raw)
             : raw;
+
+        // 0. Try verified exact building / Korean lot & road geocoder first (Nominatim lacks Korean lot numbers!)
+        if (typeof geocodeKoreanAddressToCoords === 'function') {
+            try {
+                const exactCoords = await geocodeKoreanAddressToCoords(clean, titleHint, { exactOnly: true });
+                if (Array.isArray(exactCoords) && exactCoords.length === 2) {
+                    return exactCoords;
+                }
+            } catch (e) {}
+        }
 
         // 1. Try Nominatim with Daegu/Gyeongbuk viewbox bias first
         const viewbox = '&viewbox=128.0,37.6,129.6,35.5&bounded=1';

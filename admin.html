@@ -1713,7 +1713,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261203_v271"></script>
+<script src="db.js?v=20261203_v272"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -4334,7 +4334,10 @@ async function autoGeocodeBriefingItem(idx, showNotice = false) {
     if (!item) return;
     const bfTitle = (document.getElementById('bf-title') ? document.getElementById('bf-title').value : '') || '';
     if (typeof geocodeKoreanAddressToCoords === 'function') {
-        const coords = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${bfTitle}`);
+        const isDummy = typeof isDummyDefaultCoordinate === 'function' && isDummyDefaultCoordinate(item.coordinates);
+        const coords = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${bfTitle}`, {
+            existingCoords: isDummy ? null : item.coordinates
+        });
         if (coords) {
             item.coordinates = coords;
             item._lastGeocodedAddr = item.address;
@@ -4342,6 +4345,8 @@ async function autoGeocodeBriefingItem(idx, showNotice = false) {
             if (showNotice && typeof showToast === 'function') {
                 showToast(`[${idx + 1}번 매물] 입력하신 주소(${item.address})로 지도 위치가 정확히 설정되었습니다!`);
             }
+        } else {
+            item._addressDirty = false;
         }
     }
 }
@@ -4941,13 +4946,16 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
             for (const item of _editingBriefingItems) {
                 if (!item) continue;
                 const isDummy = typeof isDummyDefaultCoordinate === 'function' && isDummyDefaultCoordinate(item.coordinates);
-                if (item._addressDirty || isDummy) {
-                    const resolved = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${title}`);
+                const isCoarse = typeof isCoarseLandmarkCoordinate === 'function' && isCoarseLandmarkCoordinate(item.coordinates);
+                if (item._addressDirty || isDummy || isCoarse) {
+                    const resolved = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${title}`, {
+                        existingCoords: (isDummy || isCoarse) ? null : item.coordinates
+                    });
                     if (resolved) {
                         item.coordinates = resolved;
                         item._lastGeocodedAddr = item.address;
-                        item._addressDirty = false;
                     }
+                    item._addressDirty = false;
                 }
             }
         }
