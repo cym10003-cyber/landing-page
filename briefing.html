@@ -3124,8 +3124,8 @@
 
                     if (axes.length > 0) {
                         const isAdminPrev = new URLSearchParams(window.location.search).get('preview') === 'admin';
-                        const adminEditLinkHtml = (isAdminPrev && b && b.id && !isInternalReportMode())
-                            ? `<a href="/admin.html?editBriefing=${encodeURIComponent(b.id)}&focusItem=${idx}" target="_blank" class="no-print px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold inline-flex items-center gap-0.5 transition" title="관리자 화면에서 이 매물의 4축 팩트 문구를 바로 수정합니다">✏️ 문구 수정</a>`
+                        const adminEditLinkHtml = (isAdminPrev && b && b.id && !_isInternalReportMode)
+                            ? `<a href="/admin.html?editBriefing=${encodeURIComponent(b.id)}&focusItem=${idx}" target="_blank" class="no-print brand-only-block px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold inline-flex items-center gap-0.5 transition" title="관리자 화면에서 이 매물의 4축 팩트 문구를 바로 수정합니다">✏️ 문구 수정</a>`
                             : '';
                         districtReportHtml = `
                             <div class="briefing-district-box bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-2.5 print-subblock-avoid">
