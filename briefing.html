@@ -2425,7 +2425,6 @@
                 const monthlyInterest = Math.round(((loanAmt * (st.ratePct / 100)) / 12) * 10) / 10;
                 const monthlyNet = Math.round((m.rent - monthlyInterest) * 10) / 10;
                 const roe = (cashNeeded > 0 && m.rent > 0) ? (((monthlyNet * 12) / cashNeeded) * 100).toFixed(2) : null;
-                const maxFee = Math.round(m.saleP * 0.009);
                 const chipCls = (active) => active
                     ? 'px-2.5 py-1 rounded-md bg-[#003891] text-white font-extrabold text-[11px] cursor-pointer transition'
                     : 'px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-300 hover:border-[#003891] font-bold text-[11px] cursor-pointer transition';
@@ -2460,7 +2459,7 @@
                         <div class="bg-white rounded-lg p-2.5 border border-slate-200">
                             <div class="text-[10px] font-bold text-slate-500">예상 취득세(4.6%) 참고</div>
                             <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${m.estAcqTax > 0 ? `약 ${formatManwon(m.estAcqTax)}` : '-'}</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">포괄양수도 시 건물 VAT 절감 · 중개상한 ${formatManwon(maxFee)} 이내</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">취득세·지방교육세·농특세 합계 기준 (포괄양수도 시 건물 VAT 절감)</div>
                         </div>
                     </div>
                 `;
