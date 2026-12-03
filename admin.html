@@ -722,7 +722,7 @@
                                 <span class="material-symbols-outlined text-[17px]">visibility</span>
                                 <span>손님화면 미리보기 / A4인쇄</span>
                             </button>
-                            <button type="button" onclick="saveCurrentBriefing(true)" class="px-4 py-2 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 shadow-xs cursor-pointer">
+                            <button type="button" id="bf-save-share-btn-top" onclick="saveCurrentBriefing(true, false, this)" class="px-4 py-2 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 shadow-xs cursor-pointer">
                                 <span class="material-symbols-outlined text-[17px]">save</span>
                                 <span>저장 및 링크 생성</span>
                             </button>
@@ -756,7 +756,7 @@
                                     <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> 기본 감사 인사말 자동 채우기
                                 </button>
                             </div>
-                            <textarea id="bf-general-note" rows="2" placeholder="손님 화면 상단에 표시될 종합 코멘트를 입력하세요." class="w-full rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs sm:text-sm p-2.5"></textarea>
+                            <textarea id="bf-general-note" rows="4" oninput="autoResizeBriefingTextarea(this)" placeholder="손님 화면 상단에 표시될 종합 코멘트를 입력하세요." class="w-full min-h-[105px] rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm leading-relaxed p-3 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y"></textarea>
                         </div>
 
                         <!-- 6 Clear Commercial Display Switches + Expiry Date -->
@@ -873,7 +873,7 @@
                                     <span class="material-symbols-outlined text-[16px] text-primary">checklist</span>
                                     <span>3단계 · 손님 브리핑 하단에 함께 첨부할 『메모창고』 안내 카드 선택</span>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-0.5">체크를 모두 해제하시면 손님 화면에서 <b>'계약 전 꼭 확인하세요'</b> 안내 영역 자체가 아예 표시되지 않습니다.</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">체크를 모두 해제하시면 손님 화면에서 <b>'계약 전 꼭 확인하세요'</b> 안내 영역 자체가 아예 표시되지 않습니다. (체크해도 위에서 입력하신 코멘트·조건은 절대 지워지지 않습니다.)</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="toggleAllBriefingMemos(true)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer">전체 선택</button>
@@ -888,25 +888,25 @@
                         </div>
                     </div>
 
-                    <!-- Bottom Save & Share Action Bar -->
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-hairline">
-                        <div class="text-xs text-muted font-medium">
-                            저장 즉시 손님 전용 링크(<code class="text-primary font-bold">choi114.com/briefing?id=...</code>)에 모든 변경사항이 실시간 반영됩니다.
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="openCurrentBriefingPreview('branded')" class="px-3.5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer">
+                    <!-- Bottom Save & Share Action Bar (Sticky Floating Bar — clearly separated from Step 3 checkboxes for easy 1-click saving) -->
+                    <div class="sticky bottom-2 z-30 mt-6 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-[#003891]/25 shadow-xl p-3.5 sm:p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="openCurrentBriefingPreview('branded')" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
                                 <span class="material-symbols-outlined text-[18px]">print</span>
-                                <span>최가네 브리핑 미리보기/인쇄</span>
+                                <span>최가네 미리보기/인쇄</span>
                             </button>
-                            <button type="button" onclick="openCurrentBriefingPreview('internal')" class="px-3.5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer" title="최가네부동산 상호·연락처·명함을 숨긴 메트라이프 등 기업 내부 보고용 화면으로 엽니다">
+                            <button type="button" onclick="openCurrentBriefingPreview('internal')" class="px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition" title="최가네부동산 상호·연락처·명함을 숨긴 메트라이프 등 기업 내부 보고용 화면으로 엽니다">
                                 <span class="material-symbols-outlined text-[18px]">domain_verification</span>
-                                <span>내부보고용(최가네숨김) 미리보기/인쇄</span>
+                                <span>내부보고용(최가네숨김)</span>
                             </button>
-                            <button type="button" onclick="saveCurrentBriefing(true)" class="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
-                                <span class="material-symbols-outlined text-[19px]">cloud_upload</span>
-                                <span>브리핑 저장 및 공유 링크 생성</span>
-                            </button>
+                            <span class="hidden xl:inline-block text-[11px] text-slate-500 font-medium pl-1">
+                                저장 즉시 <code class="text-primary font-bold">choi114.com/briefing</code> 링크에 실시간 반영
+                            </span>
                         </div>
+                        <button type="button" id="bf-save-share-btn" onclick="saveCurrentBriefing(true, false, this)" class="min-h-[48px] px-7 py-3.5 rounded-xl bg-[#003891] hover:bg-blue-800 active:scale-[0.99] text-white font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow-md cursor-pointer transition shrink-0 whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[21px]">cloud_upload</span>
+                            <span id="bf-save-share-btn-label">브리핑 저장 및 공유 링크 생성</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -3972,7 +3972,9 @@ function startNewBriefingEditor(scroll = true) {
     document.getElementById('bf-id').value = newId;
     document.getElementById('bf-customer-name').value = '';
     document.getElementById('bf-title').value = '';
-    document.getElementById('bf-general-note').value = '오늘 최가네부동산과 함께 현장에서 둘러보신 추천 매물 비교 리포트입니다. 초기 필요자금과 임대·매매 조건을 한눈에 비교해 보시고, 가장 마음에 드시는 1순위 매물을 선택해 주시면 렌트프리 및 세부 조건을 최우선으로 조율해 드리겠습니다.';
+    const generalNoteEl = document.getElementById('bf-general-note');
+    generalNoteEl.value = '오늘 최가네부동산과 함께 현장에서 둘러보신 추천 매물 비교 리포트입니다. 초기 필요자금과 임대·매매 조건을 한눈에 비교해 보시고, 가장 마음에 드시는 1순위 매물을 선택해 주시면 렌트프리 및 세부 조건을 최우선으로 조율해 드리겠습니다.';
+    autoResizeBriefingTextarea(generalNoteEl);
     document.getElementById('bf-blind-address').checked = true;
     const st = document.getElementById('bf-show-table');
     if (st) st.checked = true;
@@ -4008,7 +4010,9 @@ function loadBriefingIntoEditor(id, scroll = true) {
     document.getElementById('bf-id').value = found.id;
     document.getElementById('bf-customer-name').value = found.customerName || '';
     document.getElementById('bf-title').value = found.title || '';
-    document.getElementById('bf-general-note').value = (found.generalNote || '').replace(/최이명\s*(대표)?소장(님)?/g, '최가네부동산');
+    const generalNoteEl = document.getElementById('bf-general-note');
+    generalNoteEl.value = (found.generalNote || '').replace(/최이명\s*(대표)?소장(님)?/g, '최가네부동산');
+    autoResizeBriefingTextarea(generalNoteEl);
     document.getElementById('bf-blind-address').checked = found.blindAddress !== false;
     const st = document.getElementById('bf-show-table');
     if (st) st.checked = found.showComparisonTable !== false;
@@ -4039,11 +4043,24 @@ window.loadBriefingIntoEditor = loadBriefingIntoEditor;
 
 function fillDefaultBriefingGreeting() {
     const cName = (document.getElementById('bf-customer-name').value || '대표님').trim();
-    document.getElementById('bf-general-note').value = `안녕하세요 ${cName}! 오늘 바쁘신 일정 중에도 최가네부동산과 함께 현장 투어를 진행해 주셔서 감사드립니다. 오늘 보신 매물들의 사진, 초기 필요자금 및 임대·매매 조건 비교표, 그리고 최가네부동산 현장 브리핑 코멘트를 깔끔하게 정리해 두었습니다. 천천히 검토해 보시고 1순위 매물을 말씀해 주시면 가장 유리한 조건으로 책임 협상해 드리겠습니다!`;
+    const generalNoteEl = document.getElementById('bf-general-note');
+    generalNoteEl.value = `안녕하세요 ${cName}! 오늘 바쁘신 일정 중에도 최가네부동산과 함께 현장 투어를 진행해 주셔서 감사드립니다. 오늘 보신 매물들의 사진, 초기 필요자금 및 임대·매매 조건 비교표, 그리고 최가네부동산 현장 브리핑 코멘트를 깔끔하게 정리해 두었습니다. 천천히 검토해 보시고 1순위 매물을 말씀해 주시면 가장 유리한 조건으로 책임 협상해 드리겠습니다!`;
+    autoResizeBriefingTextarea(generalNoteEl);
 }
 window.fillDefaultBriefingGreeting = fillDefaultBriefingGreeting;
 
+function autoResizeBriefingTextarea(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    const minH = el.id === 'bf-general-note' ? 105 : 160;
+    const maxH = 460;
+    el.style.height = Math.min(maxH, Math.max(minH, el.scrollHeight + 4)) + 'px';
+}
+window.autoResizeBriefingTextarea = autoResizeBriefingTextarea;
+
 async function onBriefingOptionToggle() {
+    // CRITICAL: Always capture typed inputs BEFORE re-rendering so typed comments/fields are NEVER wiped!
+    syncEditorInputsToMemory();
     renderBriefingEditorItems();
     const curId = (document.getElementById('bf-id')?.value || '').trim();
     const exists = (_briefingStore.briefings || []).some(b => String(b.id) === curId);
@@ -4053,10 +4070,30 @@ async function onBriefingOptionToggle() {
 }
 window.onBriefingOptionToggle = onBriefingOptionToggle;
 
+async function onBriefingMemoToggle() {
+    // Step 3 memo attachment checkboxes do NOT affect property cards — never re-render item cards or jump scroll!
+    syncEditorInputsToMemory();
+    document.querySelectorAll('input[name="bf-attach-memo"]').forEach(cb => {
+        const lbl = cb.closest('label');
+        if (!lbl) return;
+        lbl.classList.toggle('border-[#003891]', cb.checked);
+        lbl.classList.toggle('bg-slate-50', cb.checked);
+        lbl.classList.toggle('border-slate-200', !cb.checked);
+        lbl.classList.toggle('bg-white', !cb.checked);
+    });
+    const curId = (document.getElementById('bf-id')?.value || '').trim();
+    const exists = (_briefingStore.briefings || []).some(b => String(b.id) === curId);
+    if (exists || _editingBriefingItems.length > 0) {
+        await saveCurrentBriefing(false, true);
+    }
+}
+window.onBriefingMemoToggle = onBriefingMemoToggle;
+
 function toggleAllBriefingMemos(checkAll) {
+    syncEditorInputsToMemory();
     const boxes = document.querySelectorAll('input[name="bf-attach-memo"]');
     boxes.forEach(cb => { cb.checked = Boolean(checkAll); });
-    onBriefingOptionToggle();
+    onBriefingMemoToggle();
 }
 window.toggleAllBriefingMemos = toggleAllBriefingMemos;
 
@@ -4674,7 +4711,7 @@ function renderBriefingEditorItems() {
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">매물번호</label>
-                            <input type="text" id="bf-item-${idx}-propNo" value="${escAdminHtml(item.propNo)}" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-propNo" value="${escAdminHtml(item.propNo)}" oninput="syncEditorInputsToMemory()" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">거래형태</label>
@@ -4685,7 +4722,7 @@ function renderBriefingEditorItems() {
                         </div>
                         <div class="col-span-2 sm:col-span-4">
                             <label class="block font-bold text-slate-700 mb-1">손님 브리핑용 매물 제목</label>
-                            <input type="text" id="bf-item-${idx}-title" value="${escAdminHtml(item.title)}" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-title" value="${escAdminHtml(item.title)}" oninput="syncEditorInputsToMemory()" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                     </div>
 
@@ -4698,19 +4735,19 @@ function renderBriefingEditorItems() {
                                     <span class="material-symbols-outlined text-[13px]">my_location</span>위치 자동반영
                                 </button>
                             </div>
-                            <input type="text" id="bf-item-${idx}-address" value="${escAdminHtml(item.address)}" onchange="autoGeocodeBriefingItem(${idx}, true)" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-address" value="${escAdminHtml(item.address)}" oninput="syncEditorInputsToMemory()" onchange="autoGeocodeBriefingItem(${idx}, true)" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                         <div>
                             <label class="block font-extrabold text-[#003891] mb-1">면적 (평수)</label>
-                            <input type="text" id="bf-item-${idx}-area" value="${escAdminHtml(item.area)}" placeholder="예: 전용 약 35평" class="w-full rounded-lg border-blue-300 bg-[#f0f5ff]/50 text-xs font-extrabold p-2 text-slate-900" />
+                            <input type="text" id="bf-item-${idx}-area" value="${escAdminHtml(item.area)}" oninput="syncEditorInputsToMemory()" placeholder="예: 전용 약 35평" class="w-full rounded-lg border-blue-300 bg-[#f0f5ff]/50 text-xs font-extrabold p-2 text-slate-900" />
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">해당층</label>
-                            <input type="text" id="bf-item-${idx}-currentFloor" value="${escAdminHtml(item.currentFloor)}" placeholder="예: 지상 3층" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-currentFloor" value="${escAdminHtml(item.currentFloor)}" oninput="syncEditorInputsToMemory()" placeholder="예: 지상 3층" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">총층</label>
-                            <input type="text" id="bf-item-${idx}-totalFloor" value="${escAdminHtml(item.totalFloor)}" placeholder="예: 지하 1층~지상 5층" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-totalFloor" value="${escAdminHtml(item.totalFloor)}" oninput="syncEditorInputsToMemory()" placeholder="예: 지하 1층~지상 5층" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                     </div>
 
@@ -4742,7 +4779,7 @@ function renderBriefingEditorItems() {
                         </div>
                         <div>
                             <label class="block font-extrabold text-slate-800 mb-1">권리금 표시문구</label>
-                            <input type="text" id="bf-item-${idx}-premiumText" value="${escAdminHtml(item.premiumText || '')}" placeholder="예: 무권리 / 협의" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2 text-slate-900" />
+                            <input type="text" id="bf-item-${idx}-premiumText" value="${escAdminHtml(item.premiumText || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 무권리 / 협의" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2 text-slate-900" />
                         </div>
                         <div>
                             <label class="block font-extrabold text-slate-800 mb-1">매매가 (만원)</label>
@@ -4766,10 +4803,13 @@ function renderBriefingEditorItems() {
                         </div>
                     </div>
 
-                    <!-- Row 5: Agent 1-Line Comment -->
+                    <!-- Row 5: Agent Comment (Spacious Auto-Expanding Textarea) -->
                     <div>
-                        <label class="block font-extrabold text-slate-800 mb-1">최가네부동산 현장 브리핑 코멘트 / 협상 포인트</label>
-                        <textarea id="bf-item-${idx}-agentComment" rows="2" placeholder="예: 임대인분과 렌트프리 1개월 추가 협의 가능 / 주차 여건이 이 주변 최고입니다." class="w-full rounded-xl border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 p-2.5">${escAdminHtml((item.agentComment || '').replace(/최이명\s*(대표)?소장(님)?/g, '최가네부동산'))}</textarea>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="bf-item-${idx}-agentComment" class="block text-xs sm:text-sm font-extrabold text-slate-900">최가네부동산 현장 브리핑 코멘트 / 협상 포인트</label>
+                            <span class="text-[11px] font-bold text-slate-400">내용이 길어지면 입력창이 자동으로 넓어집니다</span>
+                        </div>
+                        <textarea id="bf-item-${idx}-agentComment" rows="6" oninput="syncEditorInputsToMemory(); autoResizeBriefingTextarea(this);" placeholder="예: 임대인분과 렌트프리 1개월 추가 협의 가능 / 주차 여건이 이 주변 최고입니다." class="w-full min-h-[160px] rounded-xl border-slate-300 bg-white text-sm leading-relaxed font-medium text-slate-900 p-3.5 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y">${escAdminHtml((item.agentComment || '').replace(/최이명\s*(대표)?소장(님)?/g, '최가네부동산'))}</textarea>
                     </div>
 
                     <!-- Row 6: Photos & Stealth Upload -->
@@ -4822,6 +4862,11 @@ function renderBriefingEditorItems() {
             </div>
         `;
     }).join('');
+
+    // Auto-expand comment textareas to comfortably fit existing multi-line text
+    container.querySelectorAll('textarea[id$="-agentComment"]').forEach(ta => {
+        if (typeof autoResizeBriefingTextarea === 'function') autoResizeBriefingTextarea(ta);
+    });
 }
 
 function renderBriefingMemoCheckboxes(selectedIds = null) {
@@ -4837,8 +4882,8 @@ function renderBriefingMemoCheckboxes(selectedIds = null) {
     container.innerHTML = memos.map(m => {
         const isChecked = currentChecked.includes(m.id);
         return `
-            <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border ${isChecked ? 'border-[#003891] bg-slate-50' : 'border-slate-200 dark:border-slate-700'} cursor-pointer hover:border-slate-400 transition">
-                <input type="checkbox" name="bf-attach-memo" value="${escAdminHtml(m.id)}" ${isChecked ? 'checked' : ''} onchange="onBriefingOptionToggle()" class="w-4 h-4 rounded text-primary" />
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl dark:bg-slate-900 border ${isChecked ? 'border-[#003891] bg-slate-50' : 'border-slate-200 bg-white dark:border-slate-700'} cursor-pointer hover:border-slate-400 transition">
+                <input type="checkbox" name="bf-attach-memo" value="${escAdminHtml(m.id)}" ${isChecked ? 'checked' : ''} onchange="onBriefingMemoToggle()" class="w-4 h-4 rounded text-primary" />
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escAdminHtml(m.category || '안내')}</span>
@@ -4850,84 +4895,115 @@ function renderBriefingMemoCheckboxes(selectedIds = null) {
     }).join('');
 }
 
-async function saveCurrentBriefing(showShareToast = true, silent = false) {
+let _isBriefingSavingNow = false;
+async function saveCurrentBriefing(showShareToast = true, silent = false, triggerBtn = null) {
     syncEditorInputsToMemory();
 
-    const bfIdEl = document.getElementById('bf-id');
-    const id = ((bfIdEl ? bfIdEl.value : '') || ('br_' + Date.now().toString(36))).trim();
-    // Write generated ID back immediately so subsequent saves, option toggles, and preview target this exact briefing (prevents duplicates!)
-    if (bfIdEl) bfIdEl.value = id;
-    const customerName = (document.getElementById('bf-customer-name').value || '').trim() || 'VIP 고객님';
-    const title = (document.getElementById('bf-title').value || '').trim() || `${customerName} 맞춤 매물 비교 브리핑`;
-    const generalNote = (document.getElementById('bf-general-note').value || '').trim();
-    const blindAddress = document.getElementById('bf-blind-address').checked;
-    const showComparisonTable = document.getElementById('bf-show-table') ? document.getElementById('bf-show-table').checked : true;
-    const showMonthlyCost = document.getElementById('bf-show-monthly-cost') ? document.getElementById('bf-show-monthly-cost').checked : true;
-    const includeVat = document.getElementById('bf-include-vat').checked;
-    const includeMaintVat = document.getElementById('bf-include-maint-vat') ? document.getElementById('bf-include-maint-vat').checked : false;
-    const showYield = document.getElementById('bf-show-yield').checked;
-    const showMap = document.getElementById('bf-show-map') ? document.getElementById('bf-show-map').checked : true;
-    const expiresAt = (document.getElementById('bf-expires-at').value || '').trim();
-    const attachedMemoIds = Array.from(document.querySelectorAll('input[name="bf-attach-memo"]:checked')).map(cb => cb.value);
+    const mainSaveBtn = triggerBtn || document.getElementById('bf-save-share-btn');
+    const topSaveBtn = document.getElementById('bf-save-share-btn-top');
+    const setBtnsState = (busy, label) => {
+        if (silent) return;
+        [mainSaveBtn, topSaveBtn].filter(Boolean).forEach(b => {
+            b.disabled = busy;
+            b.style.opacity = busy ? '0.75' : '1';
+        });
+        const labelSpan = document.getElementById('bf-save-share-btn-label');
+        if (labelSpan && label) labelSpan.textContent = label;
+    };
 
-    const now = new Date();
-    const dateStr = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}`;
+    if (!silent && _isBriefingSavingNow) return null;
+    if (!silent) _isBriefingSavingNow = true;
+    setBtnsState(true, '⏳ 저장 및 링크 생성 중...');
 
-    // Automatically resolve accurate GPS coordinates for any stealth item or modified address before saving
-    if (typeof geocodeKoreanAddressToCoords === 'function') {
-        for (const item of _editingBriefingItems) {
-            if (!item) continue;
-            const isDummy = typeof isDummyDefaultCoordinate === 'function' && isDummyDefaultCoordinate(item.coordinates);
-            if (item._addressDirty || isDummy) {
-                const resolved = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${title}`);
-                if (resolved) {
-                    item.coordinates = resolved;
-                    item._lastGeocodedAddr = item.address;
-                    item._addressDirty = false;
+    try {
+        const bfIdEl = document.getElementById('bf-id');
+        const id = ((bfIdEl ? bfIdEl.value : '') || ('br_' + Date.now().toString(36))).trim();
+        // Write generated ID back immediately so subsequent saves, option toggles, and preview target this exact briefing (prevents duplicates!)
+        if (bfIdEl) bfIdEl.value = id;
+        const customerName = (document.getElementById('bf-customer-name').value || '').trim() || 'VIP 고객님';
+        const title = (document.getElementById('bf-title').value || '').trim() || `${customerName} 맞춤 매물 비교 브리핑`;
+        const generalNote = (document.getElementById('bf-general-note').value || '').trim();
+        const blindAddress = document.getElementById('bf-blind-address').checked;
+        const showComparisonTable = document.getElementById('bf-show-table') ? document.getElementById('bf-show-table').checked : true;
+        const showMonthlyCost = document.getElementById('bf-show-monthly-cost') ? document.getElementById('bf-show-monthly-cost').checked : true;
+        const includeVat = document.getElementById('bf-include-vat').checked;
+        const includeMaintVat = document.getElementById('bf-include-maint-vat') ? document.getElementById('bf-include-maint-vat').checked : false;
+        const showYield = document.getElementById('bf-show-yield').checked;
+        const showMap = document.getElementById('bf-show-map') ? document.getElementById('bf-show-map').checked : true;
+        const expiresAt = (document.getElementById('bf-expires-at').value || '').trim();
+        const attachedMemoIds = Array.from(document.querySelectorAll('input[name="bf-attach-memo"]:checked')).map(cb => cb.value);
+
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}`;
+
+        // Automatically resolve accurate GPS coordinates for any stealth item or modified address before saving
+        if (typeof geocodeKoreanAddressToCoords === 'function') {
+            for (const item of _editingBriefingItems) {
+                if (!item) continue;
+                const isDummy = typeof isDummyDefaultCoordinate === 'function' && isDummyDefaultCoordinate(item.coordinates);
+                if (item._addressDirty || isDummy) {
+                    const resolved = await geocodeKoreanAddressToCoords(item.address, `${item.title || ''} ${title}`);
+                    if (resolved) {
+                        item.coordinates = resolved;
+                        item._lastGeocodedAddr = item.address;
+                        item._addressDirty = false;
+                    }
                 }
             }
         }
+
+        const existingIdx = (_briefingStore.briefings || []).findIndex(b => String(b.id) === id);
+        const briefingObj = {
+            id,
+            customerName,
+            customerPhone: '',
+            title,
+            createdAt: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].createdAt || dateStr) : dateStr,
+            updatedAt: Date.now(),
+            expiresAt,
+            blindAddress,
+            showComparisonTable,
+            showMonthlyCost,
+            includeVat,
+            includeMaintVat,
+            showYield,
+            showMap,
+            generalNote,
+            attachedMemoIds,
+            customerPicks: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].customerPicks || []) : [],
+            items: _editingBriefingItems
+        };
+
+        if (existingIdx !== -1) {
+            _briefingStore.briefings[existingIdx] = briefingObj;
+        } else {
+            _briefingStore.briefings.unshift(briefingObj);
+        }
+
+        const heading = document.getElementById('briefing-editor-heading');
+        if (heading) heading.textContent = `[${customerName}] 브리핑 보드 수정 중`;
+
+        await saveBriefingData(_briefingStore);
+        renderSavedBriefingsList();
+
+        if (showShareToast && !silent) {
+            setBtnsState(false, '✅ 저장 완료! 링크 복사됨');
+            setTimeout(() => {
+                const labelSpan = document.getElementById('bf-save-share-btn-label');
+                if (labelSpan) labelSpan.textContent = '브리핑 저장 및 공유 링크 생성';
+            }, 2500);
+            copyBriefingKakaoMsg(id);
+        } else {
+            setBtnsState(false, '브리핑 저장 및 공유 링크 생성');
+        }
+        return id;
+    } catch (e) {
+        setBtnsState(false, '브리핑 저장 및 공유 링크 생성');
+        if (!silent) alert('브리핑 저장 중 오류가 발생했습니다: ' + (e && e.message ? e.message : e));
+        return null;
+    } finally {
+        if (!silent) _isBriefingSavingNow = false;
     }
-
-    const existingIdx = (_briefingStore.briefings || []).findIndex(b => String(b.id) === id);
-    const briefingObj = {
-        id,
-        customerName,
-        customerPhone: '',
-        title,
-        createdAt: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].createdAt || dateStr) : dateStr,
-        updatedAt: Date.now(),
-        expiresAt,
-        blindAddress,
-        showComparisonTable,
-        showMonthlyCost,
-        includeVat,
-        includeMaintVat,
-        showYield,
-        showMap,
-        generalNote,
-        attachedMemoIds,
-        customerPicks: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].customerPicks || []) : [],
-        items: _editingBriefingItems
-    };
-
-    if (existingIdx !== -1) {
-        _briefingStore.briefings[existingIdx] = briefingObj;
-    } else {
-        _briefingStore.briefings.unshift(briefingObj);
-    }
-
-    const heading = document.getElementById('briefing-editor-heading');
-    if (heading) heading.textContent = `[${customerName}] 브리핑 보드 수정 중`;
-
-    await saveBriefingData(_briefingStore);
-    renderSavedBriefingsList();
-    renderBriefingMemoCheckboxes(attachedMemoIds);
-
-    if (showShareToast && !silent) {
-        copyBriefingKakaoMsg(id);
-    }
-    return id;
 }
 window.saveCurrentBriefing = saveCurrentBriefing;
 
