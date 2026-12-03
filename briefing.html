@@ -654,6 +654,19 @@
             padding-bottom: 6px !important;
             line-height: 1.2 !important;
         }
+        /* Customer Large Text Readability Mode (Screen only; A4 Print & Mobile PDF keep exact institutional sizing) */
+        @media screen {
+            body.bf-large-text #header-title { font-size: 28px !important; }
+            body.bf-large-text #header-note-text { font-size: 19px !important; line-height: 1.72 !important; }
+            body.bf-large-text .briefing-prop-title { font-size: 24px !important; }
+            body.bf-large-text .briefing-spec-val { font-size: 16.5px !important; }
+            body.bf-large-text .briefing-kpi-value { font-size: 22px !important; }
+            body.bf-large-text .briefing-kpi-sub { font-size: 13.5px !important; }
+            body.bf-large-text .briefing-comment-line { font-size: 18.5px !important; line-height: 1.75 !important; }
+            body.bf-large-text .briefing-district-body { font-size: 15.5px !important; line-height: 1.7 !important; }
+            body.bf-large-text #comparison-table td,
+            body.bf-large-text #comparison-table th { font-size: 15.5px !important; }
+        }
     </style>
 </head>
 <body class="bg-[#f1f5f9] text-slate-900 min-h-screen pb-24 overflow-x-hidden">
@@ -673,6 +686,10 @@
             </a>
 
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" id="bf-font-toggle-btn" onclick="toggleBriefingFontSize()" class="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0" title="글자 크기를 크게 키워서 편하게 볼 수 있습니다">
+                    <span class="material-symbols-outlined text-[15px] sm:text-[16px]">text_increase</span>
+                    <span id="bf-font-toggle-label">크게</span>
+                </button>
                 <button type="button" onclick="copyCurrentBriefingLink()" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0">
                     <span class="material-symbols-outlined text-[15px] sm:text-[16px]">share</span>
                     <span>링크복사</span>
@@ -818,6 +835,16 @@
                 </div>
             </div>
 
+            <!-- Smart Sort & 1:1 Side-by-Side Compare Toolbar (Shown when 2+ items, Screen Only) -->
+            <div id="comparison-sort-bar" class="hidden flex flex-wrap items-center justify-between gap-2 pt-0.5 pb-1 border-b border-slate-100 no-print">
+                <div id="comparison-sort-buttons" class="flex flex-wrap items-center gap-1.5 text-xs">
+                </div>
+                <button type="button" onclick="openSideBySideCompareModal()" class="px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap">
+                    <span class="material-symbols-outlined text-[15px]">compare_arrows</span>
+                    <span>2매물 1:1 정밀 비교</span>
+                </button>
+            </div>
+
             <!-- Mobile View Mode Switcher (Visible on Mobile only, hidden in desktop & print) -->
             <div id="mobile-comparison-toggle-bar" class="flex items-center justify-between gap-2 md:hidden no-print pt-0.5 pb-0.5">
                 <span class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
@@ -847,6 +874,10 @@
                     </tbody>
                 </table>
             </div>
+
+            <!-- 3) Executive Visual Bar Comparison Chart (Shown when 2+ properties, Print & A4 PDF Safe!) -->
+            <div id="comparison-visual-bars" class="hidden pt-3 border-t border-slate-200">
+            </div>
         </section>
 
         <!-- 3. Mini Map Comparing Briefed Properties -->
@@ -862,6 +893,7 @@
                 </div>
             </div>
             <div id="briefing-map" class="w-full h-64 sm:h-80 rounded-xl border border-slate-200 z-10 overflow-hidden bg-slate-100"></div>
+            <div id="map-tour-route-box" class="hidden bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5"></div>
         </section>
 
         <!-- 4. Detailed Property Briefing Cards -->
@@ -929,13 +961,17 @@
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
             <div class="hidden sm:block">
                 <div class="text-xs font-extrabold text-slate-900">마음에 드는 매물이 있으신가요?</div>
-                <div class="text-[11px] text-slate-500">[매물 찜 / 조건협의 요청]을 누르시면 최가네부동산에 바로 전달됩니다.</div>
+                <div class="text-[11px] text-slate-500">[관심 찜]으로 추려두시거나 [조건협의 요청]을 누르시면 최가네부동산에 바로 전달됩니다.</div>
             </div>
             <div class="flex items-center gap-2 w-full sm:w-auto">
                 <a href="tel:010-3548-4000" class="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <span class="material-symbols-outlined text-[17px]">call</span>
                     <span>전화 상담</span>
                 </a>
+                <button type="button" id="bottom-fav-summary-btn" onclick="openFavoritesPickModal()" class="hidden flex-[1.3] sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm items-center justify-center gap-1 cursor-pointer shadow-xs whitespace-nowrap">
+                    <span class="material-symbols-outlined text-[17px]">star</span>
+                    <span id="bottom-fav-summary-label">찜 0건 협의요청</span>
+                </button>
                 <button type="button" onclick="openPickModal('전체 매물 조건 협의 문의', '')" class="flex-[1.5] sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap">
                     <span class="material-symbols-outlined text-[17px]">thumb_up</span>
                     <span>전체 매물 조건 협의 요청</span>
@@ -1027,8 +1063,8 @@
                 </div>
 
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">남기실 말씀 (희망 보증금/월세, 렌트프리, 입주시기 등)</label>
-                    <textarea id="pick-modal-memo" rows="3" placeholder="예: 1번 노변동 매물 월세 조금만 더 조정되면 바로 계약하고 싶습니다. / 내일 오후 3시에 한 번 더 보고 싶습니다." class="w-full rounded-xl border-slate-300 text-xs sm:text-sm focus:ring-[#003891] focus:border-[#003891]"></textarea>
+                    <label id="pick-modal-memo-label" class="block font-bold text-slate-700 mb-1">남기실 말씀 (희망 보증금/월세, 렌트프리, 입주시기 등)</label>
+                    <textarea id="pick-modal-memo" rows="3" placeholder="예: 1번 매물 월세 조금만 더 조정되면 바로 계약하고 싶습니다. / 내일 오후 3시에 한 번 더 보고 싶습니다." class="w-full rounded-xl border-slate-300 text-xs sm:text-sm focus:ring-[#003891] focus:border-[#003891]"></textarea>
                 </div>
             </div>
 
@@ -1039,6 +1075,37 @@
                     <span>최가네부동산에 바로 전달하기</span>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- 1:1 Side-by-Side Property Precision Comparison Modal -->
+    <div id="side-by-side-compare-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-[9998] hidden flex items-center justify-center p-2 sm:p-4 no-print" onclick="if(event.target===this) closeSideBySideCompareModal()">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black text-[#0B2545] flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[#003891]">compare_arrows</span>
+                        <span>2개 매물 1:1 정밀 나란히 비교</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">비교하고 싶은 두 매물을 선택하시면 핵심 조건과 금액 차이를 바로 계산해 드립니다.</p>
+                </div>
+                <button type="button" onclick="closeSideBySideCompareModal()" class="text-slate-400 hover:text-slate-800 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <span class="material-symbols-outlined text-2xl">close</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-[#003891] mb-1">비교 매물 A</label>
+                    <select id="sbs-select-a" onchange="renderSideBySideCompareBody()" class="w-full rounded-lg border-slate-300 bg-white text-xs sm:text-sm font-extrabold p-2"></select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-emerald-700 mb-1">비교 매물 B</label>
+                    <select id="sbs-select-b" onchange="renderSideBySideCompareBody()" class="w-full rounded-lg border-slate-300 bg-white text-xs sm:text-sm font-extrabold p-2"></select>
+                </div>
+            </div>
+
+            <div id="sbs-compare-body" class="space-y-3"></div>
         </div>
     </div>
 
@@ -1136,7 +1203,7 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261204_v274"></script>
+    <script src="db.js?v=20261204_v275"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -1620,6 +1687,17 @@
                         gapMm: idx === 0 ? 3.5 : 0
                     });
 
+                    // 1.5) 4-Axis District Commercial Insight Box (atomic block so text never slices across pages)
+                    const distBox = cardEl.querySelector('.briefing-district-box');
+                    if (distBox) {
+                        blocks.push({
+                            label: `${idx + 1}번 매물 입지·상권 분석 정리 중...`,
+                            node: distBox.cloneNode(true),
+                            forceNewPage: false,
+                            gapMm: 3
+                        });
+                    }
+
                     // 2) Card Map (with mathematically centered OSM canvas snapshot!)
                     const mapBoxEl = document.getElementById(`card-map-box-${idx}`);
                     if (mapBoxEl && Array.isArray(item.coordinates) && item.coordinates.length === 2) {
@@ -1955,6 +2033,9 @@
                     document.body.classList.add('internal-report-mode');
                 }
 
+                applyBriefingFontSizeState();
+                loadCustomerBriefingState(found.id);
+
                 document.getElementById('briefing-loading').classList.add('hidden');
                 document.getElementById('briefing-main').classList.remove('hidden');
 
@@ -1962,6 +2043,12 @@
                 reRenderComparisonAndCards();
                 renderMiniMap();
                 renderAttachedMemos();
+                updateBottomFavCtaBar();
+
+                // Silently record real customer view receipt (skip admin preview URLs!)
+                if (!_isAdminViewer && found.id) {
+                    trackBriefingCustomerView(found.id);
+                }
 
                 if (_isAdminViewer && wantInternalMode) {
                     setInternalReportScreenMode(true);
@@ -2099,12 +2186,479 @@
         }
         window.setComparisonMobileView = setComparisonMobileView;
 
+        // =====================================================================
+        // Briefing Pro V2: Font Scale, Customer View Receipt, Favorites & Notes,
+        // Smart Metrics, Sort, Visual Bars, 1:1 Compare, Live Simulator
+        // =====================================================================
+        let _compSortKey = 'default';
+        let _customerFavSet = new Set();
+        let _customerNotesMap = {};
+        let _cardSimState = {}; // idx -> { rentFreeMonths, contractMonths, ltvPct, ratePct }
+
+        function applyBriefingFontSizeState() {
+            let isLarge = false;
+            try { isLarge = localStorage.getItem('choi_bf_large_text_v1') === '1'; } catch (e) {}
+            document.body.classList.toggle('bf-large-text', isLarge);
+            const btn = document.getElementById('bf-font-toggle-btn');
+            const lbl = document.getElementById('bf-font-toggle-label');
+            if (btn && lbl) {
+                if (isLarge) {
+                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-[#003891] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-[#003891] transition cursor-pointer whitespace-nowrap shrink-0';
+                    lbl.textContent = '큰글씨 ON';
+                } else {
+                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0';
+                    lbl.textContent = '크게';
+                }
+            }
+        }
+
+        function toggleBriefingFontSize() {
+            const next = !document.body.classList.contains('bf-large-text');
+            try { localStorage.setItem('choi_bf_large_text_v1', next ? '1' : '0'); } catch (e) {}
+            applyBriefingFontSizeState();
+        }
+        window.toggleBriefingFontSize = toggleBriefingFontSize;
+
+        function trackBriefingCustomerView(briefingId) {
+            if (!briefingId) return;
+            const sessKey = `choi_bf_viewed_${briefingId}`;
+            try {
+                if (sessionStorage.getItem(sessKey)) return;
+                sessionStorage.setItem(sessKey, '1');
+            } catch (e) {}
+            const isMobile = /Android|iPhone|iPad|iPod|KAKAOTALK|NAVER|Mobile/i.test(navigator.userAgent || '');
+            const device = /KAKAOTALK/i.test(navigator.userAgent || '') ? '카톡(모바일)' : (isMobile ? '모바일' : 'PC');
+            const payload = JSON.stringify({ action: 'track_view', briefingId, device });
+            try {
+                if (navigator.sendBeacon) {
+                    const blob = new Blob([payload], { type: 'application/json' });
+                    navigator.sendBeacon('/api/briefing', blob);
+                    return;
+                }
+            } catch (e) {}
+            fetch('/api/briefing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: payload,
+                keepalive: true
+            }).catch(() => {});
+        }
+
+        function loadCustomerBriefingState(briefingId) {
+            _customerFavSet = new Set();
+            _customerNotesMap = {};
+            if (!briefingId) return;
+            try {
+                const raw = localStorage.getItem(`choi_bf_cust_state_${briefingId}`);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.favs)) parsed.favs.forEach(k => _customerFavSet.add(String(k)));
+                    if (parsed.notes && typeof parsed.notes === 'object') _customerNotesMap = parsed.notes;
+                }
+            } catch (e) {}
+        }
+
+        function saveCustomerBriefingState() {
+            if (!_briefing || !_briefing.id) return;
+            try {
+                localStorage.setItem(`choi_bf_cust_state_${_briefing.id}`, JSON.stringify({
+                    favs: Array.from(_customerFavSet),
+                    notes: _customerNotesMap
+                }));
+            } catch (e) {}
+        }
+
+        function getBriefingItemKey(item, idx) {
+            return String((item && (item.itemId || item.propNo)) || `idx_${idx}`);
+        }
+
+        function updateBottomFavCtaBar() {
+            const btn = document.getElementById('bottom-fav-summary-btn');
+            const lbl = document.getElementById('bottom-fav-summary-label');
+            if (!btn || !lbl) return;
+            const cnt = _customerFavSet.size;
+            if (cnt > 0) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+                lbl.textContent = `찜 ${cnt}건 협의요청`;
+            } else {
+                btn.classList.add('hidden');
+                btn.classList.remove('flex');
+            }
+        }
+
+        function toggleCustomerFavorite(idx) {
+            if (!_briefing || !Array.isArray(_briefing.items)) return;
+            const item = _briefing.items[idx];
+            if (!item) return;
+            const key = getBriefingItemKey(item, idx);
+            if (_customerFavSet.has(key)) _customerFavSet.delete(key);
+            else _customerFavSet.add(key);
+            saveCustomerBriefingState();
+            updateBottomFavCtaBar();
+            const isFav = _customerFavSet.has(key);
+            const btn = document.getElementById(`card-fav-btn-${idx}`);
+            if (btn) {
+                btn.className = isFav
+                    ? 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap'
+                    : 'px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer whitespace-nowrap';
+                btn.innerHTML = `<span class="material-symbols-outlined text-[15px]">${isFav ? 'star' : 'star_outline'}</span><span>${isFav ? '관심 찜 완료' : '관심 매물 찜'}</span>`;
+            }
+            const starBadge = document.getElementById(`comp-fav-star-${idx}`);
+            if (starBadge) starBadge.classList.toggle('hidden', !isFav);
+        }
+        window.toggleCustomerFavorite = toggleCustomerFavorite;
+
+        function onCustomerNoteInput(idx, val) {
+            if (!_briefing || !Array.isArray(_briefing.items)) return;
+            const item = _briefing.items[idx];
+            if (!item) return;
+            const key = getBriefingItemKey(item, idx);
+            _customerNotesMap[key] = String(val || '').slice(0, 200);
+            saveCustomerBriefingState();
+        }
+        window.onCustomerNoteInput = onCustomerNoteInput;
+
+        function openFavoritesPickModal() {
+            if (!_briefing || !Array.isArray(_briefing.items)) return;
+            const isBlind = _briefing.blindAddress !== false;
+            const favLines = [];
+            const favPropNos = [];
+            _briefing.items.forEach((it, idx) => {
+                const key = getBriefingItemKey(it, idx);
+                if (_customerFavSet.has(key)) {
+                    const addr = maskTextBlind(it.address, isBlind);
+                    const note = (_customerNotesMap[key] || '').trim();
+                    favPropNos.push(`${idx + 1}번(#${it.propNo || '-'})`);
+                    favLines.push(`• ${idx + 1}번 [매물번호 ${it.propNo || '-'}] ${addr} (${it.area || '-'})${note ? ` — 메모: ${note}` : ''}`);
+                }
+            });
+            if (favLines.length === 0) {
+                openPickModal('전체 매물 조건 협의 문의', '');
+                return;
+            }
+            openPickModal(
+                favPropNos.join(', '),
+                `관심 찜한 매물 ${favLines.length}건 우선 조건 협의`,
+                `[관심 찜 매물 요약]\n${favLines.join('\n')}\n\n위 매물들 위주로 조건 조율 및 재방문 일정을 안내받고 싶습니다.`
+            );
+        }
+        window.openFavoritesPickModal = openFavoritesPickModal;
+
+        function setComparisonSort(key) {
+            _compSortKey = key || 'default';
+            reRenderComparisonAndCards();
+        }
+        window.setComparisonSort = setComparisonSort;
+
+        function computeBriefingItemMetrics(item, idx, ctx) {
+            const isSale = item.tradeType === 'sale' || (Number(item.salePrice) > 0 && Number(item.rent) === 0);
+            const dep = Number(item.deposit) || 0;
+            const rent = Number(item.rent) || 0;
+            const maint = Number(item.managementFee) || 0;
+            const prem = Number(item.premium) || 0;
+            const saleP = Number(item.salePrice) || 0;
+            const pyeong = typeof window.parseAreaPyeongNumber === 'function'
+                ? window.parseAreaPyeongNumber(item.area)
+                : (parseFloat((String(item.area || '').match(/([0-9]+(?:\.[0-9]+)?)\s*평/) || [])[1]) || 0);
+
+            const hasRentVat = item.rentVat !== false;
+            const hasMaintVat = _userToggledMaintVat ? ctx.includeMaintVat : (ctx.includeMaintVat || Boolean(item.maintVat));
+            const totalInit = isSale ? Math.max(saleP - dep, 0) : (dep + prem);
+            const rentVatAmount = (ctx.includeVat && hasRentVat) ? Math.round(rent * 0.1 * 10) / 10 : 0;
+            const maintVatAmount = (hasMaintVat && maint > 0) ? Math.round(maint * 0.1 * 10) / 10 : 0;
+            const totalMonthly = Math.round((rent + rentVatAmount + maint + maintVatAmount) * 10) / 10;
+
+            const rentPerPyeong = (!isSale && rent > 0 && pyeong >= 2) ? Math.round((rent / pyeong) * 10) / 10 : 0;
+            const maintPerPyeong = (maint > 0 && pyeong >= 2) ? Math.round((maint / pyeong) * 10) / 10 : 0;
+            const salePerPyeong = (isSale && saleP > 0 && pyeong >= 2) ? Math.round(saleP / pyeong) : 0;
+            const annualYield = (isSale && saleP > 0 && rent > 0 && (saleP - dep) > 0)
+                ? Number((((rent * 12) / (saleP - dep)) * 100).toFixed(2))
+                : 0;
+            const estAcqTax = isSale && saleP > 0 ? Math.round(saleP * 0.046) : 0;
+
+            return {
+                idx,
+                item,
+                isSale,
+                dep,
+                rent,
+                maint,
+                prem,
+                saleP,
+                pyeong,
+                hasRentVat,
+                hasMaintVat,
+                totalInit,
+                rentVatAmount,
+                maintVatAmount,
+                totalMonthly,
+                rentPerPyeong,
+                maintPerPyeong,
+                salePerPyeong,
+                perPyeongSortVal: isSale ? salePerPyeong : rentPerPyeong,
+                annualYield,
+                estAcqTax
+            };
+        }
+
+        function getSimStateForCard(idx, isSale) {
+            if (!_cardSimState[idx]) {
+                _cardSimState[idx] = {
+                    rentFreeMonths: 1,
+                    contractMonths: 24,
+                    ltvPct: isSale ? 60 : 0,
+                    ratePct: 4.3
+                };
+            }
+            return _cardSimState[idx];
+        }
+
+        function renderCardSimulatorInner(idx, m) {
+            const st = getSimStateForCard(idx, m.isSale);
+            const titleText = String(m.item.title || '');
+            const isFood = /식당|음식점|카페|베이커리|브런치|고기|호프|주점/.test(titleText);
+
+            if (m.isSale) {
+                const loanAmt = Math.round(m.saleP * (st.ltvPct / 100));
+                const cashNeeded = Math.max(0, Math.round(m.saleP - m.dep - loanAmt));
+                const monthlyInterest = Math.round(((loanAmt * (st.ratePct / 100)) / 12) * 10) / 10;
+                const monthlyNet = Math.round((m.rent - monthlyInterest) * 10) / 10;
+                const roe = (cashNeeded > 0 && m.rent > 0) ? (((monthlyNet * 12) / cashNeeded) * 100).toFixed(2) : null;
+                const maxFee = Math.round(m.saleP * 0.009);
+                const chipCls = (active) => active
+                    ? 'px-2.5 py-1 rounded-md bg-[#003891] text-white font-extrabold text-[11px] cursor-pointer transition'
+                    : 'px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-300 hover:border-[#003891] font-bold text-[11px] cursor-pointer transition';
+
+                return `
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2.5 border-b border-slate-200/80">
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[11px] font-extrabold text-slate-600 mr-1">담보대출 LTV:</span>
+                            ${[0, 50, 60, 70].map(v => `<button type="button" onclick="setCardSimParam(${idx}, 'ltvPct', ${v})" class="${chipCls(st.ltvPct === v)}">${v === 0 ? '무대출' : `${v}%`}</button>`).join('')}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[11px] font-extrabold text-slate-600 mr-1">예상 금리:</span>
+                            ${[3.8, 4.3, 4.8, 5.3].map(r => `<button type="button" onclick="setCardSimParam(${idx}, 'ratePct', ${r})" class="${chipCls(Math.abs(st.ratePct - r) < 0.05)}">연 ${r}%</button>`).join('')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5">
+                        <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+                            <div class="text-[10px] font-bold text-slate-500">예상 대출금 (${st.ltvPct}%)</div>
+                            <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${loanAmt > 0 ? formatManwon(loanAmt) : '0원 (무대출)'}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">월 이자 약 ${monthlyInterest > 0 ? formatManwon(monthlyInterest) : '0원'}</div>
+                        </div>
+                        <div class="bg-[#f0f5ff] rounded-lg p-2.5 border border-blue-200">
+                            <div class="text-[10px] font-extrabold text-[#003891]">대출 후 실투자금</div>
+                            <div class="text-sm sm:text-base font-black text-[#003891] mt-0.5">${formatManwon(cashNeeded)}</div>
+                            <div class="text-[10px] text-blue-800/80 mt-0.5">매매가 - 보증금 - 대출</div>
+                        </div>
+                        <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+                            <div class="text-[10px] font-bold text-slate-500">${m.rent > 0 ? '이자 차감 월 순수익' : '자가 사옥 월 이자'}</div>
+                            <div class="text-sm sm:text-base font-black ${m.rent > 0 ? (monthlyNet >= 0 ? 'text-emerald-700' : 'text-rose-700') : 'text-slate-900'} mt-0.5">${m.rent > 0 ? `${monthlyNet >= 0 ? '+' : '-'}${formatManwon(Math.abs(monthlyNet))}` : (monthlyInterest > 0 ? `월 ${formatManwon(monthlyInterest)}` : '이자 0원')}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">${roe !== null ? `레버리지 연 수익률 ${roe}%` : (m.pyeong > 0 && monthlyInterest > 0 ? `평당 이자 약 ${(Math.round((monthlyInterest / m.pyeong) * 10) / 10)}만원` : '직접 사옥 운용 기준')}</div>
+                        </div>
+                        <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+                            <div class="text-[10px] font-bold text-slate-500">예상 취득세(4.6%) 참고</div>
+                            <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${m.estAcqTax > 0 ? `약 ${formatManwon(m.estAcqTax)}` : '-'}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">포괄양수도 시 건물 VAT 절감 · 중개상한 ${formatManwon(maxFee)} 이내</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Rental interactive simulator
+            const rfSave = Math.round(m.rent * st.rentFreeMonths * 10) / 10;
+            const effRent = st.contractMonths > 0 ? Math.round(((m.rent * Math.max(0, st.contractMonths - st.rentFreeMonths)) / st.contractMonths) * 10) / 10 : m.rent;
+            const effMonthlyAll = Math.round((effRent + m.maint) * 10) / 10;
+            const depOppMonthly = m.dep > 0 ? Math.round(((m.dep * 0.05) / 12) * 10) / 10 : 0;
+            const estStaffMin = m.pyeong >= 8 ? Math.max(2, Math.floor(m.pyeong / 3.2)) : 0;
+            const estStaffMax = m.pyeong >= 8 ? Math.max(estStaffMin + 2, Math.round(m.pyeong / 2.3)) : 0;
+            const perStaff = (estStaffMin > 0 && m.totalMonthly > 0) ? Math.round((m.totalMonthly / Math.round((estStaffMin + estStaffMax) / 2)) * 10) / 10 : 0;
+            const bepDaily = (isFood && m.totalMonthly > 0) ? Math.round((m.totalMonthly / 0.12) / 26) : 0;
+
+            const chipCls = (active) => active
+                ? 'px-2.5 py-1 rounded-md bg-[#003891] text-white font-extrabold text-[11px] cursor-pointer transition'
+                : 'px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-300 hover:border-[#003891] font-bold text-[11px] cursor-pointer transition';
+
+            return `
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2.5 border-b border-slate-200/80">
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-[11px] font-extrabold text-slate-600 mr-1">렌트프리 협의 시:</span>
+                        ${[0, 1, 2, 3].map(v => `<button type="button" onclick="setCardSimParam(${idx}, 'rentFreeMonths', ${v})" class="${chipCls(st.rentFreeMonths === v)}">${v === 0 ? '없음' : `${v}개월`}</button>`).join('')}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-[11px] font-extrabold text-slate-600 mr-1">계약 기간:</span>
+                        ${[12, 24, 36, 60].map(cm => `<button type="button" onclick="setCardSimParam(${idx}, 'contractMonths', ${cm})" class="${chipCls(st.contractMonths === cm)}">${cm / 12}년</button>`).join('')}
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5">
+                    <div class="bg-emerald-50/70 rounded-lg p-2.5 border border-emerald-200">
+                        <div class="text-[10px] font-extrabold text-emerald-800">렌트프리 초기 절감</div>
+                        <div class="text-sm sm:text-base font-black text-emerald-800 mt-0.5">${rfSave > 0 ? `+${formatManwon(rfSave)}` : '0원'}</div>
+                        <div class="text-[10px] text-emerald-700 mt-0.5">${st.rentFreeMonths > 0 ? `${st.rentFreeMonths}개월 월세 면제 기준` : '협의 전 기본 조건'}</div>
+                    </div>
+                    <div class="bg-[#f0f5ff] rounded-lg p-2.5 border border-blue-200">
+                        <div class="text-[10px] font-extrabold text-[#003891]">실질 환산 월세 (${st.contractMonths / 12}년)</div>
+                        <div class="text-sm sm:text-base font-black text-[#003891] mt-0.5">${effRent > 0 ? `월 ${formatManwon(effRent)}` : '-'}</div>
+                        <div class="text-[10px] text-blue-800/80 mt-0.5">${m.maint > 0 ? `관리비 포함 실질 월 ${formatManwon(effMonthlyAll)}` : '순 월세 환산 단가'}</div>
+                    </div>
+                    <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+                        <div class="text-[10px] font-bold text-slate-500">보증금 기회비용(연 5%)</div>
+                        <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${depOppMonthly > 0 ? `월 약 ${formatManwon(depOppMonthly)}` : '-'}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">${m.rentVatAmount > 0 ? `부가세 월 ${formatManwon(m.rentVatAmount)} 매입공제` : '개별 전기·수도 실비정산'}</div>
+                    </div>
+                    <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+                        <div class="text-[10px] font-bold text-slate-500">${isFood ? '손익 안정 일매출 참고' : '권장 수용 인원 / 효율'}</div>
+                        <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${isFood ? (bepDaily > 0 ? `일 약 ${formatManwon(bepDaily)}+` : '-') : (estStaffMin > 0 ? `약 ${estStaffMin}~${estStaffMax}명` : (m.rentPerPyeong > 0 ? `평당 ${m.rentPerPyeong}만` : '-'))}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">${isFood ? '안전 임대료 비중 12% 기준' : (perStaff > 0 ? `1인당 월 약 ${perStaff}만원` : '전용 면적 기준 참고')}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function setCardSimParam(idx, paramKey, val) {
+            if (!_briefing || !Array.isArray(_briefing.items)) return;
+            const item = _briefing.items[idx];
+            if (!item) return;
+            const isSale = item.tradeType === 'sale' || (Number(item.salePrice) > 0 && Number(item.rent) === 0);
+            const st = getSimStateForCard(idx, isSale);
+            st[paramKey] = val;
+            const vatEl = document.getElementById('toggle-vat-calc');
+            const maintVatEl = document.getElementById('toggle-maint-vat-calc');
+            const m = computeBriefingItemMetrics(item, idx, {
+                includeVat: vatEl ? vatEl.checked : (_briefing.includeVat !== false),
+                includeMaintVat: maintVatEl ? maintVatEl.checked : Boolean(_briefing.includeMaintVat)
+            });
+            const bodyEl = document.getElementById(`card-sim-body-${idx}`);
+            if (bodyEl) bodyEl.innerHTML = renderCardSimulatorInner(idx, m);
+        }
+        window.setCardSimParam = setCardSimParam;
+
+        function openSideBySideCompareModal(defaultIdxA = 0, defaultIdxB = 1) {
+            if (!_briefing || !Array.isArray(_briefing.items) || _briefing.items.length < 2) return;
+            const items = _briefing.items;
+            const isBlind = _briefing.blindAddress !== false;
+            const selA = document.getElementById('sbs-select-a');
+            const selB = document.getElementById('sbs-select-b');
+            if (!selA || !selB) return;
+
+            const optsHtml = items.map((it, i) => {
+                const addr = maskTextBlind(it.address, isBlind);
+                return `<option value="${i}">${i + 1}번 · ${escHtml(it.title || addr)} (${escHtml(it.area || '-')})</option>`;
+            }).join('');
+            selA.innerHTML = optsHtml;
+            selB.innerHTML = optsHtml;
+            selA.value = String(Math.min(defaultIdxA, items.length - 1));
+            selB.value = String(Math.min(defaultIdxB === defaultIdxA ? (defaultIdxA === 0 ? 1 : 0) : defaultIdxB, items.length - 1));
+
+            renderSideBySideCompareBody();
+            document.getElementById('side-by-side-compare-modal').classList.remove('hidden');
+        }
+        window.openSideBySideCompareModal = openSideBySideCompareModal;
+
+        function closeSideBySideCompareModal() {
+            const m = document.getElementById('side-by-side-compare-modal');
+            if (m) m.classList.add('hidden');
+        }
+        window.closeSideBySideCompareModal = closeSideBySideCompareModal;
+
+        function renderSideBySideCompareBody() {
+            const body = document.getElementById('sbs-compare-body');
+            const selA = document.getElementById('sbs-select-a');
+            const selB = document.getElementById('sbs-select-b');
+            if (!body || !selA || !selB || !_briefing) return;
+
+            const idxA = parseInt(selA.value, 10) || 0;
+            const idxB = parseInt(selB.value, 10) || 0;
+            const vatEl = document.getElementById('toggle-vat-calc');
+            const maintVatEl = document.getElementById('toggle-maint-vat-calc');
+            const ctx = {
+                includeVat: vatEl ? vatEl.checked : (_briefing.includeVat !== false),
+                includeMaintVat: maintVatEl ? maintVatEl.checked : Boolean(_briefing.includeMaintVat)
+            };
+            const mA = computeBriefingItemMetrics(_briefing.items[idxA], idxA, ctx);
+            const mB = computeBriefingItemMetrics(_briefing.items[idxB], idxB, ctx);
+            const isBlind = _briefing.blindAddress !== false;
+            const fA = getFloorParts(mA.item);
+            const fB = getFloorParts(mB.item);
+
+            const diffInit = mA.totalInit - mB.totalInit;
+            const diffMonthly = Math.round((mA.totalMonthly - mB.totalMonthly) * 10) / 10;
+            const diffPyeong = Math.round((mA.pyeong - mB.pyeong) * 10) / 10;
+            const initWinnerText = diffInit === 0 ? '동일' : (diffInit < 0 ? `${idxA + 1}번이 ${formatManwon(Math.abs(diffInit))} 절감` : `${idxB + 1}번이 ${formatManwon(Math.abs(diffInit))} 절감`);
+            const monthlyWinnerText = (mA.totalMonthly > 0 && mB.totalMonthly > 0)
+                ? (diffMonthly === 0 ? '동일' : (diffMonthly < 0 ? `${idxA + 1}번이 월 ${formatManwon(Math.abs(diffMonthly))} 절감` : `${idxB + 1}번이 월 ${formatManwon(Math.abs(diffMonthly))} 절감`))
+                : '-';
+            const areaWinnerText = (mA.pyeong > 0 && mB.pyeong > 0)
+                ? (diffPyeong === 0 ? '동일' : (diffPyeong > 0 ? `${idxA + 1}번이 ${Math.abs(diffPyeong)}평 더 넓음` : `${idxB + 1}번이 ${Math.abs(diffPyeong)}평 더 넓음`))
+                : '-';
+
+            const rows = [
+                ['소재지', escHtml(maskTextBlind(mA.item.address, isBlind)), escHtml(maskTextBlind(mB.item.address, isBlind))],
+                ['면적 규모', `<b>${escHtml(mA.item.area || '-')}</b>`, `<b>${escHtml(mB.item.area || '-')}</b>`],
+                ['해당층 / 총층', `${escHtml(fA.currentFloor)} / 총 ${escHtml(fA.totalFloor)}`, `${escHtml(fB.currentFloor)} / 총 ${escHtml(fB.totalFloor)}`],
+                [mA.isSale || mB.isSale ? '매매가 / 보증금' : '보증금 / 월세',
+                    mA.isSale ? `매매 ${formatManwon(mA.saleP)}${mA.dep > 0 ? ` (보 ${formatManwon(mA.dep)})` : ''}` : `보 ${formatManwon(mA.dep)} / 월 ${formatManwon(mA.rent)}`,
+                    mB.isSale ? `매매 ${formatManwon(mB.saleP)}${mB.dep > 0 ? ` (보 ${formatManwon(mB.dep)})` : ''}` : `보 ${formatManwon(mB.dep)} / 월 ${formatManwon(mB.rent)}`],
+                ['평당 단가',
+                    mA.isSale ? (mA.salePerPyeong ? `평당 ${formatManwon(mA.salePerPyeong)}` : '-') : (mA.rentPerPyeong ? `평당 월 ${mA.rentPerPyeong}만원` : '-'),
+                    mB.isSale ? (mB.salePerPyeong ? `평당 ${formatManwon(mB.salePerPyeong)}` : '-') : (mB.rentPerPyeong ? `평당 월 ${mB.rentPerPyeong}만원` : '-')],
+                ['초기 필요자금', `<b class="${mA.totalInit <= mB.totalInit ? 'text-[#003891]' : 'text-slate-900'}">${formatManwon(mA.totalInit)}</b>`, `<b class="${mB.totalInit <= mA.totalInit ? 'text-emerald-700' : 'text-slate-900'}">${formatManwon(mB.totalInit)}</b>`],
+                ['월 실제 고정비 / 수익',
+                    mA.isSale ? (mA.rent > 0 ? `월 수익 ${formatManwon(mA.rent)} (연 ${mA.annualYield}%)` : '자가 사옥·실사용') : `월 ${formatManwon(mA.totalMonthly)}`,
+                    mB.isSale ? (mB.rent > 0 ? `월 수익 ${formatManwon(mB.rent)} (연 ${mB.annualYield}%)` : '자가 사옥·실사용') : `월 ${formatManwon(mB.totalMonthly)}`],
+                ['핵심 스펙',
+                    (mA.item.badges || []).slice(0, 6).map(cleanBadgeText).filter(Boolean).map(x => `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-bold mr-1 mb-1">${escHtml(x)}</span>`).join('') || '-',
+                    (mB.item.badges || []).slice(0, 6).map(cleanBadgeText).filter(Boolean).map(x => `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-bold mr-1 mb-1">${escHtml(x)}</span>`).join('') || '-']
+            ];
+
+            body.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div class="bg-[#f0f5ff] border border-blue-200 rounded-xl p-2.5">
+                        <div class="text-[11px] font-bold text-slate-500">💰 초기자금 차이</div>
+                        <div class="font-black text-[#003891] mt-0.5">${initWinnerText}</div>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+                        <div class="text-[11px] font-bold text-slate-500">📅 월 고정비 차이</div>
+                        <div class="font-black text-emerald-800 mt-0.5">${monthlyWinnerText}</div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                        <div class="text-[11px] font-bold text-slate-500">📐 면적 차이</div>
+                        <div class="font-black text-slate-900 mt-0.5">${areaWinnerText}</div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-xs sm:text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200">
+                                <th class="py-2.5 px-3 text-left font-extrabold text-slate-600 w-28 sm:w-32">비교 항목</th>
+                                <th class="py-2.5 px-3 text-left font-black text-[#003891] bg-[#f8faff]">${idxA + 1}번 · ${escHtml(maskTextBlind(mA.item.title || mA.item.address, isBlind))}</th>
+                                <th class="py-2.5 px-3 text-left font-black text-emerald-800 bg-emerald-50/40">${idxB + 1}번 · ${escHtml(maskTextBlind(mB.item.title || mB.item.address, isBlind))}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            ${rows.map(([k, vA, vB]) => `
+                                <tr>
+                                    <td class="py-2.5 px-3 font-extrabold text-slate-600 bg-slate-50 align-top">${k}</td>
+                                    <td class="py-2.5 px-3 text-slate-900 align-top">${vA}</td>
+                                    <td class="py-2.5 px-3 text-slate-900 align-top">${vB}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+        window.renderSideBySideCompareBody = renderSideBySideCompareBody;
+
         function reRenderComparisonAndCards() {
             const b = _briefing;
             if (!b) return;
             const isBlind = b.blindAddress !== false;
             const showTable = b.showComparisonTable !== false;
             const showMonthlyCost = b.showMonthlyCost !== false;
+            const showDistrict = b.showDistrictReport !== false;
+            const showSimulator = b.showSimulator !== false;
             const vatEl = document.getElementById('toggle-vat-calc');
             const includeVat = vatEl ? vatEl.checked : (b.includeVat !== false);
             const maintVatEl = document.getElementById('toggle-maint-vat-calc');
@@ -2112,22 +2666,70 @@
             const showYield = b.showYield !== false;
             const items = b.items || [];
 
+            const metricsList = items.map((item, idx) => computeBriefingItemMetrics(item, idx, { includeVat, includeMaintVat }));
+            const allSale = metricsList.length > 0 && metricsList.every(m => m.isSale);
+            const allLease = metricsList.length > 0 && metricsList.every(m => !m.isSale);
+
+            // Compute Best-Value Highlights when 2+ properties are compared
+            let bestInitVal = Infinity, bestMonthlyVal = Infinity, bestPerPVal = Infinity, bestAreaVal = 0, bestYieldVal = 0;
+            if (metricsList.length >= 2) {
+                metricsList.forEach(m => {
+                    if (m.totalInit > 0 && m.totalInit < bestInitVal) bestInitVal = m.totalInit;
+                    if (!m.isSale && m.totalMonthly > 0 && m.totalMonthly < bestMonthlyVal) bestMonthlyVal = m.totalMonthly;
+                    if (m.perPyeongSortVal > 0 && m.perPyeongSortVal < bestPerPVal) bestPerPVal = m.perPyeongSortVal;
+                    if (m.pyeong > bestAreaVal) bestAreaVal = m.pyeong;
+                    if (m.annualYield > bestYieldVal) bestYieldVal = m.annualYield;
+                });
+            }
+
+            // Build sorted order for the comparison table / mobile cards (keeps original rank number!)
+            const sortedMetrics = [...metricsList];
+            if (_compSortKey === 'init_asc') sortedMetrics.sort((a, b) => (a.totalInit || 1e12) - (b.totalInit || 1e12));
+            else if (_compSortKey === 'monthly_asc') sortedMetrics.sort((a, b) => (a.totalMonthly || 1e12) - (b.totalMonthly || 1e12));
+            else if (_compSortKey === 'pyeong_price_asc') sortedMetrics.sort((a, b) => (a.perPyeongSortVal || 1e12) - (b.perPyeongSortVal || 1e12));
+            else if (_compSortKey === 'area_desc') sortedMetrics.sort((a, b) => (b.pyeong || 0) - (a.pyeong || 0));
+            else if (_compSortKey === 'yield_desc') sortedMetrics.sort((a, b) => (b.annualYield || 0) - (a.annualYield || 0));
+
             // 1. Comparison Table Visibility & Rendering
             const tableSection = document.getElementById('comparison-table-section');
             const vatToggleWrapper = document.getElementById('vat-toggle-wrapper');
             const tableHeading = document.getElementById('comparison-table-heading');
+            const sortBar = document.getElementById('comparison-sort-bar');
+            const sortBtnsEl = document.getElementById('comparison-sort-buttons');
+            const visualBarsEl = document.getElementById('comparison-visual-bars');
 
             if (!showTable || items.length === 0) {
                 if (tableSection) tableSection.classList.add('hidden');
             } else {
                 if (tableSection) tableSection.classList.remove('hidden');
                 if (vatToggleWrapper) {
-                    vatToggleWrapper.classList.toggle('hidden', !showMonthlyCost);
+                    vatToggleWrapper.classList.toggle('hidden', !showMonthlyCost || allSale);
                 }
                 if (tableHeading) {
-                    tableHeading.innerHTML = showMonthlyCost
+                    tableHeading.innerHTML = showMonthlyCost && !allSale
                         ? `<span class="material-symbols-outlined text-[#003891]">table_chart</span><span>한눈에 보는 초기 필요자금 &amp; 월 실제 고정비 비교표</span>`
                         : `<span class="material-symbols-outlined text-[#003891]">table_chart</span><span>한눈에 보는 추천 매물 및 초기 필요자금 비교표</span>`;
+                }
+
+                // Render Sort Bar + 1:1 Compare button when 2+ properties
+                if (sortBar && sortBtnsEl) {
+                    if (items.length >= 2) {
+                        sortBar.classList.remove('hidden');
+                        const sortOpts = [
+                            { k: 'default', label: '추천순' },
+                            { k: 'init_asc', label: '초기자금 낮은순' },
+                            ...(!allSale && showMonthlyCost ? [{ k: 'monthly_asc', label: '월고정비 낮은순' }] : []),
+                            ...(allSale && bestYieldVal > 0 ? [{ k: 'yield_desc', label: '수익률 높은순' }] : []),
+                            { k: 'pyeong_price_asc', label: '평당가 낮은순' },
+                            { k: 'area_desc', label: '면적 넓은순' }
+                        ];
+                        sortBtnsEl.innerHTML = `<span class="text-[11px] font-extrabold text-slate-500 mr-0.5">정렬:</span>` + sortOpts.map(o => {
+                            const active = _compSortKey === o.k;
+                            return `<button type="button" onclick="setComparisonSort('${o.k}')" class="px-2.5 py-1 rounded-md font-extrabold transition cursor-pointer ${active ? 'bg-[#003891] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${o.label}</button>`;
+                        }).join('');
+                    } else {
+                        sortBar.classList.add('hidden');
+                    }
                 }
 
                 const tableEl = document.getElementById('comparison-table');
@@ -2135,10 +2737,7 @@
                     tableEl.classList.toggle('comp-5col', !showMonthlyCost);
                 }
 
-                const saleFlags = items.map(it => it.tradeType === 'sale' || (Number(it.salePrice) > 0 && Number(it.rent) === 0));
-                const allSale = saleFlags.length > 0 && saleFlags.every(Boolean);
-                const allLease = saleFlags.length > 0 && saleFlags.every(v => !v);
-                const condColLabel = allSale ? '매매 조건' : (allLease ? '임대 조건' : '임대·매매 조건');
+                const condColLabel = allSale ? '매매 조건 (평당가)' : (allLease ? '임대 조건 (평당월세)' : '임대·매매 조건');
 
                 const thead = document.getElementById('comparison-thead');
                 if (thead) {
@@ -2156,54 +2755,36 @@
 
                 const tbody = document.getElementById('comparison-tbody');
                 if (tbody) {
-                    tbody.innerHTML = items.map((item, idx) => {
+                    tbody.innerHTML = sortedMetrics.map((m) => {
+                        const { idx, item, isSale, dep, rent, maint, prem, saleP, hasRentVat, hasMaintVat, totalInit, totalMonthly, rentPerPyeong, salePerPyeong, annualYield } = m;
                         const num = idx + 1;
                         const addr = maskTextBlind(item.address, isBlind);
-                        const isSale = item.tradeType === 'sale' || (Number(item.salePrice) > 0 && Number(item.rent) === 0);
-
-                        const dep = Number(item.deposit) || 0;
-                        const rent = Number(item.rent) || 0;
-                        const maint = Number(item.managementFee) || 0;
-                        const prem = Number(item.premium) || 0;
-                        const saleP = Number(item.salePrice) || 0;
                         const floors = getFloorParts(item);
+                        const itemKey = getBriefingItemKey(item, idx);
+                        const isFav = _customerFavSet.has(itemKey);
 
-                        const hasRentVat = item.rentVat !== false;
-                        const hasMaintVat = _userToggledMaintVat ? includeMaintVat : (includeMaintVat || Boolean(item.maintVat));
+                        const isBestInit = items.length >= 2 && totalInit > 0 && totalInit === bestInitVal;
+                        const isBestMonthly = items.length >= 2 && !isSale && totalMonthly > 0 && totalMonthly === bestMonthlyVal;
+                        const isBestPerP = items.length >= 2 && m.perPyeongSortVal > 0 && m.perPyeongSortVal === bestPerPVal;
+                        const isBestArea = items.length >= 2 && m.pyeong > 0 && m.pyeong === bestAreaVal;
+                        const isBestYield = items.length >= 2 && annualYield > 0 && annualYield === bestYieldVal;
 
-                        // Initial Required Capital
-                        let initCapitalText = '-';
-                        let initSubText = '';
-                        if (isSale) {
-                            const netSale = Math.max(saleP - dep, 0);
-                            initCapitalText = formatManwon(netSale);
-                            initSubText = dep > 0 ? `(매매가 ${formatManwon(saleP)} - 보증금 ${formatManwon(dep)})` : `(매매가 기준)`;
-                        } else {
-                            const totalInit = dep + prem;
-                            initCapitalText = formatManwon(totalInit);
-                            initSubText = prem > 0 ? `(보증금 + 권리금)` : `(보증금 · 무권리)`;
-                        }
+                        let initCapitalText = formatManwon(totalInit);
+                        let initSubText = isSale
+                            ? (dep > 0 ? `(매매가 ${formatManwon(saleP)} - 보증금 ${formatManwon(dep)})` : `(매매가 기준)`)
+                            : (prem > 0 ? `(보증금 + 권리금)` : `(보증금 · 무권리)`);
 
-                        // Monthly Out-of-pocket Fixed Cost (Rent VAT + Maintenance VAT support)
-                        const rentVatAmount = (includeVat && hasRentVat) ? Math.round(rent * 0.1 * 10) / 10 : 0;
-                        const maintVatAmount = (hasMaintVat && maint > 0) ? Math.round(maint * 0.1 * 10) / 10 : 0;
-                        const totalMonthly = Math.round((rent + rentVatAmount + maint + maintVatAmount) * 10) / 10;
                         let monthlyText = rent > 0 ? `월 ${formatManwon(totalMonthly)}` : '-';
                         let monthlySub = '';
                         if (rent > 0) {
-                            if (includeVat && hasRentVat && hasMaintVat && maint > 0) {
-                                monthlySub = `(월세+부가세10% + 공용관리비+부가세10%)`;
-                            } else if (includeVat && hasRentVat) {
-                                monthlySub = `(월세+부가세10% + 공용관리비)`;
-                            } else if (hasMaintVat && maint > 0) {
-                                monthlySub = `(월세 + 공용관리비+부가세10%)`;
-                            } else {
-                                monthlySub = `(월세+공용관리비 · 부가세별도)`;
-                            }
+                            if (includeVat && hasRentVat && hasMaintVat && maint > 0) monthlySub = `(월세+VAT + 관리비+VAT)`;
+                            else if (includeVat && hasRentVat) monthlySub = `(월세+부가세10% + 관리비)`;
+                            else if (hasMaintVat && maint > 0) monthlySub = `(월세 + 관리비+부가세10%)`;
+                            else monthlySub = `(월세+공용관리비 · VAT별도)`;
                         }
                         if (isSale && rent > 0) {
                             monthlyText = `월 임대수익 ${formatManwon(rent)}`;
-                            monthlySub = `(현재 임대 수익 기준)`;
+                            monthlySub = annualYield > 0 ? `(연 수익률 약 ${annualYield}%)` : `(현재 임대 수익 기준)`;
                         }
 
                         const hasCustomPremText = item.premiumText && !item.premiumText.includes('무권리') && item.premiumText !== `${prem}` && item.premiumText !== formatManwon(prem);
@@ -2217,10 +2798,11 @@
 
                         const basicCond = isSale
                             ? `<div class="text-sm sm:text-[15px] font-extrabold text-slate-900">매매가 ${formatManwon(saleP)}</div>
-                               <div class="text-sm sm:text-[15px] font-extrabold text-slate-900 mt-0.5">기보증금 ${formatManwon(dep)} / 월세 ${formatManwon(rent)}</div>`
+                               ${salePerPyeong > 0 ? `<div class="text-xs font-bold text-[#003891] mt-0.5">평당 약 ${formatManwon(salePerPyeong)}${isBestPerP ? ` <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">최저평당가</span>` : ''}</div>` : ''}
+                               ${(dep > 0 || rent > 0) ? `<div class="text-xs font-bold text-slate-700 mt-0.5">기보 ${formatManwon(dep)} / 월 ${formatManwon(rent)}${isBestYield ? ` <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 text-[10px] font-black">최고수익률</span>` : ''}</div>` : ''}`
                             : `<div class="text-sm sm:text-[15px] font-extrabold text-slate-900">보증금 ${formatManwon(dep)}</div>
-                               <div class="text-sm sm:text-[15px] font-extrabold text-slate-900 mt-0.5">월세 ${formatManwon(rent)}${hasRentVat && rent > 0 ? `<span class="text-xs text-[#003891] font-bold">·부가세별도</span>` : ''}</div>
-                               <div class="text-xs text-slate-600 font-medium mt-0.5">${maintSubText}</div>`;
+                               <div class="text-sm sm:text-[15px] font-extrabold text-slate-900 mt-0.5">월세 ${formatManwon(rent)}${hasRentVat && rent > 0 ? `<span class="text-xs text-[#003891] font-bold">·VAT별도</span>` : ''}</div>
+                               <div class="text-xs text-slate-600 font-medium mt-0.5">${rentPerPyeong > 0 ? `<b class="text-[#003891]">평당 ${rentPerPyeong}만</b> · ` : ''}${maintSubText}${isBestPerP ? ` <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">최저평당가</span>` : ''}</div>`;
 
                         const docCount = Array.isArray(item.officialDocs) ? item.officialDocs.length : 0;
 
@@ -2230,7 +2812,10 @@
                                     <div class="flex items-center gap-2">
                                         <span class="briefing-rank-badge w-6 h-6 rounded-md bg-[#003891] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">${num}</span>
                                         <div class="min-w-0">
-                                            <div class="font-extrabold text-slate-900 hover:text-[#003891] transition text-sm sm:text-[15px] leading-snug">${escHtml(addr)}</div>
+                                            <div class="font-extrabold text-slate-900 hover:text-[#003891] transition text-sm sm:text-[15px] leading-snug flex items-center gap-1">
+                                                <span id="comp-fav-star-${idx}" class="${isFav ? '' : 'hidden'} text-amber-500 text-sm no-print" title="관심 찜한 매물">★</span>
+                                                <span>${escHtml(addr)}</span>
+                                            </div>
                                             <div class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
                                                 <span>매물번호: ${escHtml(item.propNo || '-')}</span>
                                                 ${docCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 font-bold text-[10px] leading-none no-print">공부·도면 ${docCount}건</span>` : ''}
@@ -2239,18 +2824,20 @@
                                     </div>
                                 </td>
                                 <td class="comp-col-area-floor py-3 px-2.5 sm:px-3 align-middle">
-                                    <div class="font-extrabold text-slate-900 text-sm sm:text-[15px]">${escHtml(item.area || '-')}</div>
+                                    <div class="font-extrabold text-slate-900 text-sm sm:text-[15px]">${escHtml(item.area || '-')}${isBestArea ? ` <span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 text-[10px] font-black">최대면적</span>` : ''}</div>
                                     <div class="text-xs sm:text-sm text-slate-600 font-medium mt-0.5 leading-snug">해당층: ${escHtml(floors.currentFloor)} · 총층: ${escHtml(floors.totalFloor)}</div>
                                 </td>
                                 <td class="comp-col-basic-cond py-3 px-2.5 sm:px-3 align-middle">${basicCond}</td>
                                 <td class="comp-col-premium py-3 px-2.5 sm:px-3 align-middle font-extrabold text-slate-800 text-sm sm:text-[15px]">${escHtml(premDisplay)}</td>
                                 <td class="comp-col-init-capital py-3 px-2.5 sm:px-3 align-middle bg-[#f8faff]">
                                     <div class="font-black text-[#003891] text-sm sm:text-base">${initCapitalText}</div>
+                                    ${isBestInit ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">최저 초기자금</span>` : ''}
                                     <div class="text-xs text-slate-500 mt-0.5">${initSubText}</div>
                                 </td>
                                 ${showMonthlyCost ? `
                                 <td class="comp-col-monthly-cost py-3 px-2.5 sm:px-3 align-middle bg-slate-50/80">
                                     <div class="font-black text-slate-900 text-sm sm:text-base">${monthlyText}</div>
+                                    ${isBestMonthly ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">최저 월고정비</span>` : ''}
                                     <div class="text-xs text-slate-500 mt-0.5">${monthlySub}</div>
                                 </td>
                                 ` : ''}
@@ -2262,52 +2849,31 @@
                 // Render Mobile Zero-Swiping Comparison Cards
                 const mobileCardsContainer = document.getElementById('comparison-mobile-cards');
                 if (mobileCardsContainer) {
-                    mobileCardsContainer.innerHTML = items.map((item, idx) => {
+                    mobileCardsContainer.innerHTML = sortedMetrics.map((m) => {
+                        const { idx, item, isSale, dep, rent, maint, prem, saleP, hasRentVat, hasMaintVat, totalInit, totalMonthly, rentPerPyeong, salePerPyeong, annualYield } = m;
                         const num = idx + 1;
                         const addr = maskTextBlind(item.address, isBlind);
-                        const isSale = item.tradeType === 'sale' || (Number(item.salePrice) > 0 && Number(item.rent) === 0);
-
-                        const dep = Number(item.deposit) || 0;
-                        const rent = Number(item.rent) || 0;
-                        const maint = Number(item.managementFee) || 0;
-                        const prem = Number(item.premium) || 0;
-                        const saleP = Number(item.salePrice) || 0;
                         const floors = getFloorParts(item);
+                        const isBestInit = items.length >= 2 && totalInit > 0 && totalInit === bestInitVal;
+                        const isBestMonthly = items.length >= 2 && !isSale && totalMonthly > 0 && totalMonthly === bestMonthlyVal;
+                        const isBestPerP = items.length >= 2 && m.perPyeongSortVal > 0 && m.perPyeongSortVal === bestPerPVal;
 
-                        const hasRentVat = item.rentVat !== false;
-                        const hasMaintVat = _userToggledMaintVat ? includeMaintVat : (includeMaintVat || Boolean(item.maintVat));
+                        const initCapitalText = formatManwon(totalInit);
+                        const initSubText = isSale
+                            ? (dep > 0 ? `(매매가 ${formatManwon(saleP)} - 보증금 ${formatManwon(dep)})` : `(매매가 기준)`)
+                            : (prem > 0 ? `(보증금 + 권리금)` : `(보증금 · 무권리)`);
 
-                        let initCapitalText = '-';
-                        let initSubText = '';
-                        if (isSale) {
-                            const netSale = Math.max(saleP - dep, 0);
-                            initCapitalText = formatManwon(netSale);
-                            initSubText = dep > 0 ? `(매매가 ${formatManwon(saleP)} - 보증금 ${formatManwon(dep)})` : `(매매가 기준)`;
-                        } else {
-                            const totalInit = dep + prem;
-                            initCapitalText = formatManwon(totalInit);
-                            initSubText = prem > 0 ? `(보증금 + 권리금)` : `(보증금 · 무권리)`;
-                        }
-
-                        const rentVatAmount = (includeVat && hasRentVat) ? Math.round(rent * 0.1 * 10) / 10 : 0;
-                        const maintVatAmount = (hasMaintVat && maint > 0) ? Math.round(maint * 0.1 * 10) / 10 : 0;
-                        const totalMonthly = Math.round((rent + rentVatAmount + maint + maintVatAmount) * 10) / 10;
                         let monthlyText = rent > 0 ? `월 ${formatManwon(totalMonthly)}` : '-';
                         let monthlySub = '';
                         if (rent > 0) {
-                            if (includeVat && hasRentVat && hasMaintVat && maint > 0) {
-                                monthlySub = `(월세+부가세10% + 관리비+부가세10%)`;
-                            } else if (includeVat && hasRentVat) {
-                                monthlySub = `(월세+부가세10% + 관리비)`;
-                            } else if (hasMaintVat && maint > 0) {
-                                monthlySub = `(월세 + 관리비+부가세10%)`;
-                            } else {
-                                monthlySub = `(월세+관리비 · 부가세별도)`;
-                            }
+                            if (includeVat && hasRentVat && hasMaintVat && maint > 0) monthlySub = `(월세+VAT + 관리비+VAT)`;
+                            else if (includeVat && hasRentVat) monthlySub = `(월세+부가세10% + 관리비)`;
+                            else if (hasMaintVat && maint > 0) monthlySub = `(월세 + 관리비+부가세10%)`;
+                            else monthlySub = `(월세+관리비 · VAT별도)`;
                         }
                         if (isSale && rent > 0) {
                             monthlyText = `월 임대수익 ${formatManwon(rent)}`;
-                            monthlySub = `(현재 임대수익 기준)`;
+                            monthlySub = annualYield > 0 ? `(연 수익률 약 ${annualYield}%)` : `(현재 임대수익 기준)`;
                         }
 
                         const hasCustomPremText = item.premiumText && !item.premiumText.includes('무권리') && item.premiumText !== `${prem}` && item.premiumText !== formatManwon(prem);
@@ -2326,6 +2892,7 @@
                                             <div class="font-extrabold text-slate-900 text-sm hover:text-[#003891] transition leading-tight truncate">${escHtml(addr)}</div>
                                             <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                                                 <span>매물번호: ${escHtml(item.propNo || '-')}</span>
+                                                ${isBestPerP ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">최저평당가</span>` : ''}
                                                 ${docCount > 0 ? `<span class="px-1.5 py-0.2 rounded bg-blue-50 text-[#003891] border border-blue-200 font-bold text-[10px] leading-none">공부·도면 ${docCount}건</span>` : ''}
                                             </div>
                                         </div>
@@ -2342,21 +2909,21 @@
                                         <div class="text-[11px] text-slate-600 mt-0.5 font-medium">${escHtml(floors.currentFloor)} · 총 ${escHtml(floors.totalFloor)}</div>
                                     </div>
                                     <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="text-[10px] font-bold text-slate-500 mb-0.5">${isSale ? '매매 조건 / 권리금' : '임대 조건 / 권리금'}</div>
+                                        <div class="text-[10px] font-bold text-slate-500 mb-0.5">${isSale ? '매매 조건 / 평당가' : '임대 조건 / 평당월세'}</div>
                                         <div class="font-extrabold text-slate-900 text-xs">${isSale ? `매매 ${formatManwon(saleP)}` : `보증금 ${formatManwon(dep)}`}</div>
-                                        <div class="text-[11px] text-slate-700 font-bold mt-0.5">${isSale ? `보 ${formatManwon(dep)} / 월 ${formatManwon(rent)} (${escHtml(premDisplay)})` : `월세 ${formatManwon(rent)}${hasRentVat && rent > 0 ? '·부가세별도' : ''} (${escHtml(premDisplay)})`}</div>
+                                        <div class="text-[11px] text-slate-700 font-bold mt-0.5">${isSale ? (salePerPyeong > 0 ? `평당 ${formatManwon(salePerPyeong)} · ${escHtml(premDisplay)}` : `보 ${formatManwon(dep)} / 월 ${formatManwon(rent)}`) : `월세 ${formatManwon(rent)}${rentPerPyeong > 0 ? ` (평당 ${rentPerPyeong}만)` : ''}`}</div>
                                     </div>
                                 </div>
 
                                 <div class="grid ${showMonthlyCost ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-0.5">
                                     <div class="bg-[#f0f5ff] border border-blue-200 rounded-lg p-2.5">
-                                        <div class="text-[10px] font-extrabold text-[#003891] mb-0.5">💰 초기 필요자금 합계</div>
+                                        <div class="text-[10px] font-extrabold text-[#003891] mb-0.5 flex items-center justify-between"><span>💰 초기 필요자금</span>${isBestInit ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
                                         <div class="font-black text-[#003891] text-sm sm:text-base leading-snug">${initCapitalText}</div>
                                         <div class="text-[10px] text-blue-700/80 font-medium truncate mt-0.5">${initSubText}</div>
                                     </div>
                                     ${showMonthlyCost ? `
                                     <div class="bg-slate-100 border border-slate-200 rounded-lg p-2.5">
-                                        <div class="text-[10px] font-extrabold text-slate-700 mb-0.5">📅 월 실제 고정비</div>
+                                        <div class="text-[10px] font-extrabold text-slate-700 mb-0.5 flex items-center justify-between"><span>📅 월 실제 고정비</span>${isBestMonthly ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
                                         <div class="font-black text-slate-900 text-sm sm:text-base leading-snug">${monthlyText}</div>
                                         <div class="text-[10px] text-slate-500 font-medium truncate mt-0.5">${monthlySub}</div>
                                     </div>
@@ -2365,6 +2932,77 @@
                             </div>
                         `;
                     }).join('');
+                }
+
+                // Render Executive Visual Bar Chart (2+ properties, clean on screen & A4 print!)
+                if (visualBarsEl) {
+                    if (items.length >= 2) {
+                        const maxInit = Math.max(...metricsList.map(m => m.totalInit), 1);
+                        const metric2Title = allSale ? '평당 매매가 비교 (단가 효율)' : (showMonthlyCost ? '월 실제 고정비 비교' : '평당 월세 비교');
+                        const getM2Val = (m) => allSale ? m.salePerPyeong : (showMonthlyCost ? m.totalMonthly : m.rentPerPyeong);
+                        const getM2Txt = (m) => allSale
+                            ? (m.salePerPyeong > 0 ? `평당 ${formatManwon(m.salePerPyeong)}` : '-')
+                            : (showMonthlyCost ? (m.totalMonthly > 0 ? `월 ${formatManwon(m.totalMonthly)}` : '-') : (m.rentPerPyeong > 0 ? `평당 ${m.rentPerPyeong}만원` : '-'));
+                        const maxM2 = Math.max(...metricsList.map(getM2Val), 1);
+
+                        visualBarsEl.classList.remove('hidden');
+                        visualBarsEl.innerHTML = `
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+                                    <div class="text-xs font-extrabold text-[#0B2545] flex items-center justify-between">
+                                        <span>📊 초기 필요자금 한눈에 비교</span>
+                                        <span class="text-[10px] text-slate-500 font-bold">낮을수록 초기 부담 ↓</span>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        ${metricsList.map(m => {
+                                            const pct = m.totalInit > 0 ? Math.max(10, Math.round((m.totalInit / maxInit) * 100)) : 0;
+                                            const isBest = m.totalInit > 0 && m.totalInit === bestInitVal;
+                                            const label = maskTextBlind(m.item.title || m.item.address, isBlind);
+                                            return `
+                                                <div class="space-y-0.5">
+                                                    <div class="flex items-center justify-between text-[11px] font-bold">
+                                                        <span class="truncate pr-2 text-slate-800">${m.idx + 1}번 · ${escHtml(label)}</span>
+                                                        <span class="shrink-0 font-black ${isBest ? 'text-emerald-700' : 'text-[#003891]'}">${formatManwon(m.totalInit)}${isBest ? ' ★' : ''}</span>
+                                                    </div>
+                                                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                                        <div class="h-full rounded-full ${isBest ? 'bg-emerald-600' : 'bg-[#003891]'}" style="width:${pct}%"></div>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+                                    <div class="text-xs font-extrabold text-[#0B2545] flex items-center justify-between">
+                                        <span>📊 ${metric2Title}</span>
+                                        <span class="text-[10px] text-slate-500 font-bold">낮을수록 가성비 ↑</span>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        ${metricsList.map(m => {
+                                            const v = getM2Val(m);
+                                            const pct = v > 0 ? Math.max(10, Math.round((v / maxM2) * 100)) : 0;
+                                            const isBest = v > 0 && (allSale ? v === bestPerPVal : (showMonthlyCost ? v === bestMonthlyVal : v === bestPerPVal));
+                                            const label = maskTextBlind(m.item.title || m.item.address, isBlind);
+                                            return `
+                                                <div class="space-y-0.5">
+                                                    <div class="flex items-center justify-between text-[11px] font-bold">
+                                                        <span class="truncate pr-2 text-slate-800">${m.idx + 1}번 · ${escHtml(label)}</span>
+                                                        <span class="shrink-0 font-black ${isBest ? 'text-emerald-700' : 'text-slate-900'}">${getM2Txt(m)}${isBest ? ' ★' : ''}</span>
+                                                    </div>
+                                                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                                        <div class="h-full rounded-full ${isBest ? 'bg-emerald-600' : 'bg-slate-700'}" style="width:${pct}%"></div>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        visualBarsEl.classList.add('hidden');
+                        visualBarsEl.innerHTML = '';
+                    }
                 }
             }
 
@@ -2375,42 +3013,30 @@
             _cardMapInstances = {};
 
             const cardsContainer = document.getElementById('briefing-cards-container');
-            cardsContainer.innerHTML = items.map((item, idx) => {
+            cardsContainer.innerHTML = metricsList.map((m) => {
+                const { idx, item, isSale, dep, rent, maint, prem, saleP, pyeong, hasRentVat, hasMaintVat, totalInit, totalMonthly, rentPerPyeong, salePerPyeong, annualYield, estAcqTax } = m;
                 const num = idx + 1;
                 const isSingleProp = items.length <= 1;
                 const numLabel = isSingleProp ? '추천 매물 상세 브리핑' : `${String(num).padStart(2, '0')}. 추천 매물 상세 브리핑`;
                 const mapLabel = isSingleProp ? '매물 위치 및 입지 지도' : `${num}번 매물 위치 및 입지 지도`;
                 const addr = maskTextBlind(item.address, isBlind);
                 const title = maskTextBlind(item.title, isBlind);
-                const isSale = item.tradeType === 'sale' || (Number(item.salePrice) > 0 && Number(item.rent) === 0);
-
-                const dep = Number(item.deposit) || 0;
-                const rent = Number(item.rent) || 0;
-                const maint = Number(item.managementFee) || 0;
-                const prem = Number(item.premium) || 0;
-                const saleP = Number(item.salePrice) || 0;
                 const floors = getFloorParts(item);
+                const itemKey = getBriefingItemKey(item, idx);
+                const isFav = _customerFavSet.has(itemKey);
+                const custNote = _customerNotesMap[itemKey] || '';
 
-                const hasRentVat = item.rentVat !== false;
-                const hasMaintVat = _userToggledMaintVat ? includeMaintVat : (includeMaintVat || Boolean(item.maintVat));
-                const totalInit = isSale ? Math.max(saleP - dep, 0) : (dep + prem);
-                const rentVatAmount = (includeVat && hasRentVat) ? Math.round(rent * 0.1 * 10) / 10 : 0;
-                const maintVatAmount = (hasMaintVat && maint > 0) ? Math.round(maint * 0.1 * 10) / 10 : 0;
-                const totalMonthly = Math.round((rent + rentVatAmount + maint + maintVatAmount) * 10) / 10;
-
-                // Annual Yield Calculation for Sale Properties
+                // Annual Yield Badge for Sale Properties
                 let yieldBadgeHtml = '';
-                if (isSale && showYield && saleP > 0 && rent > 0 && (saleP - dep) > 0) {
-                    const annualYield = (((rent * 12) / (saleP - dep)) * 100).toFixed(2);
+                if (isSale && showYield && annualYield > 0) {
                     yieldBadgeHtml = `
                         <div class="briefing-card-badge bg-amber-400 text-[#0B2545] px-2.5 py-0.5 rounded text-xs font-black flex items-center gap-1 whitespace-nowrap">
-                            <span>예상 연 수익률 ${annualYield}%</span>
+                            <span>예상 연 수익률 ${annualYield.toFixed(2)}%</span>
                         </div>
                     `;
                 }
 
                 // Photos Grid (Large 2-Column Executive Gallery on Screen & A4 Print)
-                // Split first row (photos 1-2) with the section header inside print-subblock-avoid so the header is NEVER orphaned alone at the bottom of a page!
                 const photos = (item.photos && item.photos.length > 0) ? item.photos : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'];
                 const renderPhotoCard = (url, pIdx) => `
                     <div class="print-photo-item rounded-lg overflow-hidden bg-white border border-slate-300 cursor-pointer group flex flex-col" onclick="openPhotoLightbox(${idx}, ${pIdx})">
@@ -2441,7 +3067,7 @@
                     </div>
                 ` : '';
 
-                // Executive Hanging-Indent Field Briefing Commentary (Large Senior-Friendly Bold Text, Clean Print Flow!)
+                // Executive Hanging-Indent Field Briefing Commentary
                 const cleanComment = cleanBrandTextForMode((item.agentComment || '').trim());
                 let commentLinesHtml = '';
                 if (cleanComment) {
@@ -2464,6 +3090,62 @@
                         </div>
                         <div class="space-y-1.5 pt-0.5">
                             ${commentLinesHtml}
+                        </div>
+                    </div>
+                ` : '';
+
+                // 4-Axis Deep District Commercial Analysis Card (Print & Internal-Report Safe!)
+                let districtReportHtml = '';
+                if (showDistrict && typeof window.getDeepDistrictReportByAddress === 'function') {
+                    const dr = window.getDeepDistrictReportByAddress(item.address, item.title);
+                    if (dr && dr.zone) {
+                        const trendLabel = isSale ? '③ 매매 시세·자산가치 흐름' : '③ 임대 시세·공실 방어력';
+                        const trendVal = isSale ? dr.saleTrend : dr.rentTrend;
+                        districtReportHtml = `
+                            <div class="briefing-district-box bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-2.5 print-subblock-avoid">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
+                                    <div class="text-xs sm:text-sm font-black text-[#0B2545] flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-[18px] text-[#003891]">analytics</span>
+                                        <span>입지 · 상권 4축 심층 브리핑</span>
+                                    </div>
+                                    <span class="text-[11px] font-extrabold text-[#003891] bg-[#f0f5ff] px-2.5 py-0.5 rounded border border-blue-200">${escHtml(dr.zone)}</span>
+                                </div>
+                                <div class="briefing-district-body grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-[13px] leading-relaxed">
+                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
+                                        <div class="font-extrabold text-[#0B2545] mb-0.5">① 교통 · 접근성 · 유동</div>
+                                        <div class="text-slate-700 font-medium">${escHtml(dr.traffic)}</div>
+                                    </div>
+                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
+                                        <div class="font-extrabold text-[#0B2545] mb-0.5">② 핵심 배후수요 구조</div>
+                                        <div class="text-slate-700 font-medium">${escHtml(dr.demand)}</div>
+                                    </div>
+                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
+                                        <div class="font-extrabold text-[#0B2545] mb-0.5">${trendLabel}</div>
+                                        <div class="text-slate-700 font-medium">${escHtml(trendVal)}</div>
+                                    </div>
+                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
+                                        <div class="font-extrabold text-[#0B2545] mb-0.5">④ 최적 업종 · 입지 포인트</div>
+                                        <div class="text-slate-700 font-medium">${escHtml(dr.bestFit)}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                // Interactive Real-Time Financial Simulator (Screen-only .no-print, works in both branded & internal mode!)
+                const hasSimData = isSale ? saleP > 0 : (rent > 0 || dep > 0);
+                const simulatorHtml = (showSimulator && hasSimData) ? `
+                    <div class="bg-[#F8FAFC] border border-slate-300 rounded-xl p-3.5 sm:p-4 space-y-2 no-print">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-xs sm:text-sm font-black text-[#0B2545] flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-[18px] text-[#003891]">calculate</span>
+                                <span>${isSale ? '실시간 대출 레버리지 · 실투자금 · 취득세 시뮬레이터' : '실시간 렌트프리 절감 · 실질 월세 · 운영효율 시뮬레이터'}</span>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-500">버튼을 눌러 조건별 예상 금액을 바로 비교해 보세요</span>
+                        </div>
+                        <div id="card-sim-body-${idx}">
+                            ${renderCardSimulatorInner(idx, m)}
                         </div>
                     </div>
                 ` : '';
@@ -2507,6 +3189,51 @@
                     ? (item.premiumText && !item.premiumText.includes('무권리') ? `권리금 ${formatManwon(prem)} (${escHtml(item.premiumText)})` : `권리금 ${formatManwon(prem)}`)
                     : `권리금 : ${escHtml(item.premiumText || '무권리')}`;
 
+                // Smart Sale KPI Grid (Avoids blank "-" cards when direct-use / HQ sale has rent === 0!)
+                const saleKpiGridHtml = (rent > 0 || dep > 0) ? `
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">매매가</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(saleP)}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891] font-bold mt-0.5">${salePerPyeong > 0 ? `평당 약 ${formatManwon(salePerPyeong)}` : '매도 희망가'}</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">기보증금</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${dep > 0 ? formatManwon(dep) : '0원 (공실/명도)'}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">승계 보증금</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">월 임대수익</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(rent)}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">${annualYield > 0 ? `예상 연 수익률 ${annualYield.toFixed(2)}%` : '현재 월세 수입'}</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F0F5FF] rounded-lg p-2.5 sm:p-3.5 border border-[#003891]/30 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-[#003891]">실투자금 합계</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${formatManwon(totalInit)}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891]/80 font-bold mt-0.5">매매가 - 기보증금</div>
+                    </div>
+                ` : `
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">매매가</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(saleP)}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">매도 희망가 (권리금 ${escHtml(item.premiumText || '무권리')})</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">평당 매매가</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${salePerPyeong > 0 ? formatManwon(salePerPyeong) : '-'}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">${pyeong > 0 ? `표시 면적(${pyeong}평) 환산` : '면적 기준 단가'}</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">${maint > 0 ? '공용관리비 / 취득세 참고' : '예상 취득세(4.6%) 참고'}</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${maint > 0 ? `월 ${formatManwon(maint)}` : (estAcqTax > 0 ? `약 ${formatManwon(estAcqTax)}` : '-')}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">${maint > 0 && estAcqTax > 0 ? `취득세(4.6%) 약 ${formatManwon(estAcqTax)}` : '건물분 부가세 별도/포괄양수도'}</div>
+                    </div>
+                    <div class="briefing-kpi-card bg-[#F0F5FF] rounded-lg p-2.5 sm:p-3.5 border border-[#003891]/30 flex flex-col justify-between min-w-0">
+                        <div class="text-[11px] sm:text-xs font-extrabold text-[#003891]">매매 실투자금 기준</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${formatManwon(totalInit)}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891]/80 font-bold mt-0.5">대출 활용 시 실투자금 대폭 절감</div>
+                    </div>
+                `;
+
                 return `
                     <article id="prop-card-${idx}" class="briefing-card bg-white rounded-xl shadow-xs border border-slate-300 overflow-hidden">
                         <!-- Top Executive Overview & Financial KPI Sub-block (Kept intact across page breaks) -->
@@ -2524,7 +3251,7 @@
                             </div>
 
                             <div class="briefing-card-pad-top p-4 sm:p-6 pb-2.5 sm:pb-3 space-y-3.5">
-                                <!-- Structured Proportional 3-Column Executive Spec Table Strip (1-Line Address, Area & Floor) -->
+                                <!-- Structured Proportional 3-Column Executive Spec Table Strip -->
                                 <div class="briefing-spec-strip border border-slate-200 rounded-lg bg-[#F8FAFC] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden">
                                     <div onclick="const el=document.getElementById('card-map-box-${idx}'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});" class="briefing-spec-cell px-3.5 py-2 cursor-pointer hover:bg-blue-50/50 transition min-w-0" title="클릭 시 위치 지도로 이동">
                                         <div class="text-[11px] font-bold text-slate-500">소재지 (위치)</div>
@@ -2549,30 +3276,9 @@
                                     ${badgesHtml}
                                 </div>
 
-                                <!-- Zero-Overflow 3-Tier Financial KPI Grid (Mobile-Safe 2-Col & Desktop 4/5-Col) -->
+                                <!-- Zero-Overflow 3-Tier Financial KPI Grid -->
                                 <div class="briefing-kpi-grid grid ${gridColsClass} gap-2 sm:gap-2.5">
-                                    ${isSale ? `
-                                        <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
-                                            <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">매매가</div>
-                                            <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(saleP)}</div>
-                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">매도 희망가</div>
-                                        </div>
-                                        <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
-                                            <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">기보증금</div>
-                                            <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(dep)}</div>
-                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">인수 보증금</div>
-                                        </div>
-                                        <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
-                                            <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">월 임대수익</div>
-                                            <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(rent)}</div>
-                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">현재 월세 수입</div>
-                                        </div>
-                                        <div class="briefing-kpi-card bg-[#F0F5FF] rounded-lg p-2.5 sm:p-3.5 border border-[#003891]/30 flex flex-col justify-between min-w-0">
-                                            <div class="text-[11px] sm:text-xs font-extrabold text-[#003891]">실투자금 합계</div>
-                                            <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${formatManwon(totalInit)}</div>
-                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891]/80 font-bold mt-0.5">매매가 - 기보증금</div>
-                                        </div>
-                                    ` : `
+                                    ${isSale ? saleKpiGridHtml : `
                                         <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                                             <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">보증금</div>
                                             <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(dep)}</div>
@@ -2581,7 +3287,7 @@
                                         <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                                             <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">월세 (임대료)</div>
                                             <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(rent)}</div>
-                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs ${hasRentVat && rent > 0 ? 'text-[#003891] font-extrabold' : 'text-slate-500 font-semibold'} mt-0.5">${hasRentVat && rent > 0 ? '부가세 별도' : '월 임대료'}</div>
+                                            <div class="briefing-kpi-sub text-[11px] sm:text-xs ${hasRentVat && rent > 0 ? 'text-[#003891] font-extrabold' : 'text-slate-500 font-semibold'} mt-0.5">${rentPerPyeong > 0 ? `평당 ${rentPerPyeong}만 · ` : ''}${hasRentVat && rent > 0 ? '부가세 별도' : '월 임대료'}</div>
                                         </div>
                                         <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                                             <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">공용관리비 / 권리금</div>
@@ -2606,13 +3312,19 @@
                         </div>
 
                         <div class="briefing-card-pad-body px-4 sm:px-6 pb-4 sm:pb-6 pt-2 space-y-4">
-                            <!-- Agent Field Briefing Comment (Large Senior-Friendly Text, Natural Page Flow) -->
+                            <!-- Agent Field Briefing Comment -->
                             ${commentHtml}
+
+                            <!-- 4-Axis Deep District Commercial Analysis Card -->
+                            ${districtReportHtml}
+
+                            <!-- Real-Time Interactive Financial Simulator (No Print) -->
+                            ${simulatorHtml}
 
                             <!-- Individual Property Location Map -->
                             ${cardMapHtml}
 
-                            <!-- Large 2-Column Field Photos & Floor Plan Grid (Header locked with 1st photo row so heading is never orphaned!) -->
+                            <!-- Large 2-Column Field Photos & Floor Plan Grid -->
                             <div class="space-y-3 pt-1">
                                 <div class="print-subblock-avoid space-y-2.5">
                                     <div class="briefing-photos-header flex items-center justify-between pb-1.5 border-b border-slate-200">
@@ -2633,24 +3345,39 @@
                                 ` : ''}
                             </div>
 
-                            <!-- Official Public Records & Floor Plans (Hidden on PDF Print per Broker Request) -->
+                            <!-- Official Public Records & Floor Plans (Hidden on PDF Print) -->
                             ${renderOfficialDocsSectionHtml(item, idx)}
 
-                            <!-- Customer Interactive Action Buttons (No Print) -->
-                            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
-                                <div class="text-xs sm:text-sm text-slate-500">
-                                    이 매물이 마음에 드시거나 조건 조율이 필요하신가요?
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                    ${item.postId && !b.blindAddress ? `
-                                        <a href="/news-detail?id=${encodeURIComponent(item.postId)}" target="_blank" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition whitespace-nowrap brand-only-block">
-                                            <span class="material-symbols-outlined text-[15px]">open_in_new</span> 홈페이지 원문 보기
-                                        </a>
-                                    ` : ''}
-                                    <button type="button" onclick="openPickModal('${escHtml(item.propNo || String(num))}', '${escHtml(title)}')" class="w-full sm:w-auto justify-center px-4 py-2.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
-                                        <span class="material-symbols-outlined text-[16px]">favorite</span>
-                                        <span>${isSingleProp ? '이 매물 1순위 찜 / 재방문·협의 요청' : `${num}번 매물 1순위 찜 / 재방문·협의 요청`}</span>
+                            <!-- Customer Personal Evaluation & Action Bar (No Print) -->
+                            <div class="pt-3 border-t border-slate-200 space-y-2.5 no-print">
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                    <button type="button" id="card-fav-btn-${idx}" onclick="toggleCustomerFavorite(${idx})" class="${isFav ? 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap' : 'px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer whitespace-nowrap'}">
+                                        <span class="material-symbols-outlined text-[15px]">${isFav ? 'star' : 'star_outline'}</span>
+                                        <span>${isFav ? '관심 찜 완료' : '관심 매물 찜'}</span>
                                     </button>
+                                    <input type="text" value="${escHtml(custNote)}" oninput="onCustomerNoteInput(${idx}, this.value)" placeholder="내 검토 메모 남기기 (내 기기에 자동 저장 · 예: 주차가 제일 넓음, 대표님과 상의 예정)" class="flex-1 rounded-lg border-slate-300 bg-white text-xs font-semibold px-3 py-1.5 focus:ring-[#003891] focus:border-[#003891]" />
+                                    ${items.length >= 2 ? `
+                                        <button type="button" onclick="openSideBySideCompareModal(${idx}, ${idx === 0 ? 1 : 0})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#003891] border border-blue-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
+                                            <span class="material-symbols-outlined text-[14px]">compare_arrows</span>
+                                            <span>다른 매물과 비교</span>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 brand-only-block">
+                                    <div class="text-xs sm:text-sm text-slate-500">
+                                        이 매물이 마음에 드시거나 조건 조율이 필요하신가요?
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                        ${item.postId && !b.blindAddress ? `
+                                            <a href="/news-detail?id=${encodeURIComponent(item.postId)}" target="_blank" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition whitespace-nowrap">
+                                                <span class="material-symbols-outlined text-[15px]">open_in_new</span> 홈페이지 원문 보기
+                                            </a>
+                                        ` : ''}
+                                        <button type="button" onclick="openPickModal('${escHtml(item.propNo || String(num))}', '${escHtml(title)}')" class="w-full sm:w-auto justify-center px-4 py-2.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
+                                            <span class="material-symbols-outlined text-[16px]">favorite</span>
+                                            <span>${isSingleProp ? '이 매물 1순위 찜 / 재방문·협의 요청' : `${num}번 매물 1순위 찜 / 재방문·협의 요청`}</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2659,6 +3386,7 @@
             }).join('');
 
             initCardIndividualMaps();
+            updateBottomFavCtaBar();
         }
 
         function initCardIndividualMaps() {
@@ -2852,6 +3580,65 @@
                     _mapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 15 });
                 };
                 jumpBtns.appendChild(allBtn);
+            }
+
+            // Render Field Tour Route Polyline & Distance Summary (when 2+ valid stops exist)
+            const routeBox = document.getElementById('map-tour-route-box');
+            if (routeBox) {
+                if (validItems.length >= 2) {
+                    const calcDistKm = (lat1, lon1, lat2, lon2) => {
+                        const R = 6371;
+                        const dLat = (lat2 - lat1) * Math.PI / 180;
+                        const dLon = (lon2 - lon1) * Math.PI / 180;
+                        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                    };
+                    const routeLatLngs = validItems.map(v => [Number(v.item.coordinates[0]), Number(v.item.coordinates[1])]);
+                    try {
+                        L.polyline(routeLatLngs, { color: '#003891', weight: 2.5, opacity: 0.55, dashArray: '6, 8' }).addTo(_mapInstance);
+                    } catch (e) {}
+
+                    const isBlind = b.blindAddress !== false;
+                    let totalKm = 0;
+                    const legs = [];
+                    for (let i = 0; i < validItems.length - 1; i++) {
+                        const a = validItems[i];
+                        const c = validItems[i + 1];
+                        const km = calcDistKm(
+                            Number(a.item.coordinates[0]), Number(a.item.coordinates[1]),
+                            Number(c.item.coordinates[0]), Number(c.item.coordinates[1])
+                        );
+                        totalKm += km;
+                        const estMin = Math.max(2, Math.round(km * 3.4));
+                        const distStr = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`;
+                        legs.push(`${a.idx + 1}번 → ${c.idx + 1}번 (직선 ${distStr} · 차량 약 ${estMin}분)`);
+                    }
+                    const totalMin = Math.max(3, Math.round(totalKm * 3.4));
+                    routeBox.classList.remove('hidden');
+                    routeBox.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-extrabold text-[#0B2545] flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px] text-[#003891]">route</span>
+                                <span>현장 투어 추천 동선 (총 ${validItems.length}곳 · 구간합 약 ${totalKm.toFixed(1)}km · 이동 약 ${totalMin}분)</span>
+                            </span>
+                            <span class="text-[11px] text-slate-500 font-bold">각 매물 카드에서 핀 위치·길찾기를 바로 열 수 있습니다</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            ${legs.map(l => `<span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-800">${escHtml(l)}</span>`).join('')}
+                            ${!isBlind ? validItems.map(v => {
+                                const lat = Number(v.item.coordinates[0]);
+                                const lng = Number(v.item.coordinates[1]);
+                                const lbl = String(v.item.address || v.item.title || '').replace(/,/g, ' ').trim();
+                                return `<a href="https://map.kakao.com/link/to/${encodeURIComponent(lbl)},${lat},${lng}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-[11px] font-extrabold transition">🧭 ${v.idx + 1}번 길찾기</a>`;
+                            }).join('') : ''}
+                        </div>
+                    `;
+                } else {
+                    routeBox.classList.add('hidden');
+                    routeBox.innerHTML = '';
+                }
             }
         }
 
@@ -3472,7 +4259,7 @@
             }, { passive: true });
         })();
 
-        function openPickModal(propNo, title) {
+        function openPickModal(propNo, title, prefillMemo = '') {
             _selectedPickPropNo = propNo;
             _selectedPickTitle = title;
             const label = document.getElementById('pick-modal-target-label');
@@ -3481,13 +4268,61 @@
             } else {
                 label.textContent = `선택 구분: ${propNo}`;
             }
-            document.getElementById('pick-modal-memo').value = '';
+
+            // Detect whether target item (or briefing overall) is sale vs rental
+            const items = (_briefing && Array.isArray(_briefing.items)) ? _briefing.items : [];
+            const matchedIdx = items.findIndex(it => String(it.propNo || '') === String(propNo) || (title && String(it.title || '') === String(title)));
+            const matchedItem = matchedIdx >= 0 ? items[matchedIdx] : null;
+            const isSaleContext = matchedItem
+                ? matchedItem.tradeType === 'sale'
+                : (items.length > 0 && items.every(it => it.tradeType === 'sale'));
+
+            const typeSelect = document.getElementById('pick-modal-type');
+            const memoLabel = document.getElementById('pick-modal-memo-label');
+            const memoEl = document.getElementById('pick-modal-memo');
+            if (typeSelect) {
+                if (isSaleContext) {
+                    typeSelect.innerHTML = `
+                        <option value="1순위 매매 검토 (매매가·잔금 조건 협의 희망)">1순위 마음에 듦 (매매가·잔금·인도 조건 협의 희망)</option>
+                        <option value="매입 자금·담보대출·세무 상세 브리핑 요청">매입 자금·담보대출(LTV)·취득세 상세 상담 요청</option>
+                        <option value="재방문(2차 현장실사) 희망">임원·공동투자자·가족과 재방문(2차 현장실사) 희망</option>
+                        <option value="가계약/매매계약 진행 절차 문의">가계약 / 매매계약 진행 절차 문의</option>
+                        <option value="기타 추가 문의">기타 추가 문의</option>
+                    `;
+                } else {
+                    typeSelect.innerHTML = `
+                        <option value="1순위 마음에 듦 (조건 협의 희망)">1순위 마음에 듦 (임대료·렌트프리 조율 희망)</option>
+                        <option value="재방문(2차 현장투어) 희망">공동대표·가족과 재방문(2차 투어) 희망</option>
+                        <option value="가계약/계약 진행 절차 문의">가계약 / 본계약 진행 절차 문의</option>
+                        <option value="기타 추가 문의">기타 추가 문의</option>
+                    `;
+                }
+            }
+            if (memoLabel) {
+                memoLabel.textContent = isSaleContext
+                    ? '남기실 말씀 (희망 매매가, 대출·잔금 일정, 명도·승계 조건 등)'
+                    : '남기실 말씀 (희망 보증금/월세, 렌트프리, 입주시기 등)';
+            }
+            if (memoEl) {
+                memoEl.placeholder = isSaleContext
+                    ? '예: 1번 매물 매매가 조정 및 잔금 일정(3개월) 협의 가능할지 확인 부탁드립니다. / 내일 오후 3시에 재방문 희망합니다.'
+                    : '예: 1번 매물 월세 조금만 더 조정되면 바로 계약하고 싶습니다. / 내일 오후 3시에 한 번 더 보고 싶습니다.';
+                let initialMemo = prefillMemo || '';
+                if (!initialMemo && matchedItem) {
+                    const key = getBriefingItemKey(matchedItem, matchedIdx);
+                    const savedNote = (_customerNotesMap && _customerNotesMap[key]) ? String(_customerNotesMap[key]).trim() : '';
+                    if (savedNote) initialMemo = `[내 메모] ${savedNote}`;
+                }
+                memoEl.value = initialMemo;
+            }
+
             const phoneEl = document.getElementById('pick-modal-phone');
             if (phoneEl) {
                 phoneEl.value = (_briefing && _briefing.customerPhone) ? _briefing.customerPhone : '';
             }
             document.getElementById('customer-pick-modal').classList.remove('hidden');
         }
+        window.openPickModal = openPickModal;
 
         function closePickModal() {
             document.getElementById('customer-pick-modal').classList.add('hidden');

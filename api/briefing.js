@@ -273,6 +273,50 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, pick: pickEntry });
     }
 
+    if (action === 'track_view') {
+      const briefingId = String(body.briefingId || '').trim();
+      const device = String(body.device || '웹').slice(0, 20);
+      if (!briefingId) {
+        return res.status(400).json({ ok: false, error: 'Missing briefingId' });
+      }
+      const { dataObj } = await fetchCurrentData();
+      const bIdx = dataObj.briefings.findIndex(b => String(b.id) === briefingId);
+      if (bIdx === -1) {
+        return res.status(404).json({ ok: false, error: 'Briefing not found' });
+      }
+      const target = dataObj.briefings[bIdx];
+      const nowTs = Date.now();
+      // Basic 15-second burst guard so accidental double-fires don't overcount
+      if (target.lastViewedTs && (nowTs - Number(target.lastViewedTs)) < 15000) {
+        return res.status(200).json({
+          ok: true,
+          deduped: true,
+          viewCount: Number(target.viewCount) || 1,
+          lastViewedAt: target.lastViewedAt || ''
+        });
+      }
+      const nowKst = new Date(nowTs).toLocaleString('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      target.viewCount = (Number(target.viewCount) || 0) + 1;
+      target.lastViewedAt = nowKst;
+      target.lastViewedTs = nowTs;
+      target.lastViewDevice = device;
+      dataObj.updatedAt = nowTs;
+      const saved = await saveDataToGithub(dataObj, `briefing: track view on ${briefingId} [skip ci] [skip vercel]`);
+      return res.status(200).json({
+        ok: saved.ok,
+        viewCount: target.viewCount,
+        lastViewedAt: target.lastViewedAt,
+        lastViewDevice: target.lastViewDevice
+      });
+    }
+
     return res.status(400).json({ error: 'Unknown action' });
   }
 

@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261204_v274");
+console.log("Antigravity db.js version: 20261204_v275");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261204_v274";
+const APP_VERSION = "20261204_v275";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -5349,6 +5349,44 @@ function getDeepDistrictReport(dongExact, dongSearch, eup, gu, locPrefix) {
         };
     return entry;
 }
+window.getDeepDistrictReport = getDeepDistrictReport;
+
+function parseAreaPyeongNumber(areaStr) {
+    const s = String(areaStr || '').replace(/,/g, '');
+    if (!s) return 0;
+    const pm = s.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+    if (pm) return Math.round(parseFloat(pm[1]) * 100) / 100;
+    const mm = s.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)/i);
+    if (mm) return Math.round((parseFloat(mm[1]) / 3.3058) * 100) / 100;
+    return 0;
+}
+window.parseAreaPyeongNumber = parseAreaPyeongNumber;
+
+function getDeepDistrictReportByAddress(address, titleHint = '') {
+    const raw = `${address || ''} ${titleHint || ''}`.trim();
+    const mGu = raw.match(/(수성구|달서구|달성군|군위군|중구|동구|서구|남구|북구|경산시)/);
+    const gu = mGu ? mGu[1] : '';
+    const tokens = raw.match(/([가-힣]{1,6}(?:동[0-9]+가|로[0-9]+가|동|읍|면|리))(?![가-힣])/g) || [];
+    const cleaned = tokens
+        .map(t => t.trim())
+        .filter(t => !/^(?:광역시|특별시|경상북도|경상남도|대구시|부동산|자동차|운동|공동|활동|노동|유동|변동|자동|수동|이동|행동)$/.test(t));
+    const eup = cleaned.find(t => /(?:읍|면)$/.test(t)) || '';
+    const dongExact = cleaned.find(t => /(?:동[0-9]+가|로[0-9]+가|동|리)$/.test(t)) || eup || '';
+    const dongSearch = dongExact.replace(/[0-9]+가$/, '');
+    const isGyeongsan = /경산|옥산동|정평동|중방동|중산동|사정동|임당|펜타힐즈/.test(raw);
+    const locPrefix = isGyeongsan
+        ? `경산 ${dongExact || ''}`.trim()
+        : `대구 ${gu ? `${gu} ` : ''}${dongExact || ''}`.trim();
+    const report = getDeepDistrictReport(dongExact, dongSearch, eup, gu || (isGyeongsan ? '경산시' : ''), locPrefix || '대구 핵심');
+    return {
+        ...report,
+        dongExact,
+        dongSearch,
+        gu: gu || (isGyeongsan ? '경산시' : ''),
+        areaLabel: [gu, dongExact].filter(Boolean).join(' ') || locPrefix || '핵심 상권'
+    };
+}
+window.getDeepDistrictReportByAddress = getDeepDistrictReportByAddress;
 
 function parseKoreanWonToMan(rawStr) {
     const s = String(rawStr || '')

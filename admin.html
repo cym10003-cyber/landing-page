@@ -731,10 +731,22 @@
 
                     <!-- Step 1: Customer Info & Security/Calculation Switches -->
                     <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-                        <div class="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center justify-between gap-1">
-                            <div class="flex items-center gap-1">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                            <div class="text-xs font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-1">
                                 <span class="material-symbols-outlined text-[16px] text-primary">person_pin</span>
                                 <span>1단계 · 고객 정보 및 화면 표시 옵션 설정 (체크 변경 시 자동 반영)</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-extrabold text-slate-500 mr-0.5">⚡ 원클릭 프리셋:</span>
+                                <button type="button" onclick="applyBriefingPreset('rent')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold cursor-pointer transition" title="임대 고객용: 월 고정비·부가세·상권리포트·렌트프리 시뮬레이터 ON">
+                                    🔑 임대 고객 추천
+                                </button>
+                                <button type="button" onclick="applyBriefingPreset('sale')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold cursor-pointer transition" title="매매·빌딩용: 수익률·상권리포트·대출 시뮬레이터 ON / 월 고정비 단순화">
+                                    💰 매매·빌딩 추천
+                                </button>
+                                <button type="button" onclick="applyBriefingPreset('internal')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold cursor-pointer transition" title="기업 내부보고용: 번지 숨김 해제·비교표/지도/상권/시뮬레이터 풀옵션">
+                                    🏢 기업 내부보고용
+                                </button>
                             </div>
                         </div>
                         <input type="hidden" id="bf-id" value="" />
@@ -750,16 +762,21 @@
                         </div>
 
                         <div>
-                            <div class="flex items-center justify-between mb-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                 <label class="text-xs font-extrabold text-slate-700 dark:text-slate-200">최가네부동산 종합 브리핑 인사말 / 총평 메모</label>
-                                <button type="button" onclick="fillDefaultBriefingGreeting()" class="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer">
-                                    <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> 기본 감사 인사말 자동 채우기
-                                </button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="generateSmartBriefingGeneralNote()" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-extrabold flex items-center gap-1 shadow-2xs cursor-pointer transition">
+                                        <span class="material-symbols-outlined text-[14px]">psychology</span> ✨ 담긴 매물 기반 AI 맞춤 총평 자동 생성
+                                    </button>
+                                    <button type="button" onclick="fillDefaultBriefingGreeting()" class="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer">
+                                        <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> 기본 감사 인사말 채우기
+                                    </button>
+                                </div>
                             </div>
                             <textarea id="bf-general-note" rows="4" oninput="autoResizeBriefingTextarea(this)" placeholder="손님 화면 상단에 표시될 종합 코멘트를 입력하세요." class="w-full min-h-[105px] rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm leading-relaxed p-3 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y"></textarea>
                         </div>
 
-                        <!-- 6 Clear Commercial Display Switches + Expiry Date -->
+                        <!-- 9 Clear Commercial Display Switches + Expiry Date -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-slate-400 transition">
                                 <input type="checkbox" id="bf-blind-address" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
@@ -772,8 +789,8 @@
                             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-slate-400 transition">
                                 <input type="checkbox" id="bf-show-table" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
                                 <div class="text-xs">
-                                    <div class="font-extrabold text-slate-900 dark:text-slate-100">상단 매물 비교표 표시</div>
-                                    <div class="text-[11px] text-slate-500">체크 해제 시 상단 비교표 전체 숨김</div>
+                                    <div class="font-extrabold text-slate-900 dark:text-slate-100">상단 매물 비교표·시각차트 표시</div>
+                                    <div class="text-[11px] text-slate-500">비교표·1:1 정밀비교·핵심지표 막대차트 제공</div>
                                 </div>
                             </label>
 
@@ -812,8 +829,24 @@
                             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-slate-400 transition">
                                 <input type="checkbox" id="bf-show-map" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
                                 <div class="text-xs">
-                                    <div class="font-extrabold text-slate-900 dark:text-slate-100">위치 비교 미니 지도 표시</div>
-                                    <div class="text-[11px] text-slate-500">체크 해제 시 브리핑 화면에서 지도 영역 숨김</div>
+                                    <div class="font-extrabold text-slate-900 dark:text-slate-100">위치 비교 미니 지도·투어 동선 표시</div>
+                                    <div class="text-[11px] text-slate-500">매물 위치 핀 및 구간별 거리·차량 동선 안내</div>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-[#f0f5ff] dark:bg-slate-900 border border-blue-200 dark:border-blue-800 cursor-pointer hover:border-[#003891] transition">
+                                <input type="checkbox" id="bf-show-district" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
+                                <div class="text-xs">
+                                    <div class="font-extrabold text-[#003891] dark:text-blue-300">🏘️ 동네별 4축 심층 상권리포트 표시</div>
+                                    <div class="text-[11px] text-slate-600 dark:text-slate-400">70+ 대구·경산 상권DB로 입지·유동인구·타겟·체크포인트 자동 출력</div>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-[#f0f5ff] dark:bg-slate-900 border border-blue-200 dark:border-blue-800 cursor-pointer hover:border-[#003891] transition">
+                                <input type="checkbox" id="bf-show-simulator" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
+                                <div class="text-xs">
+                                    <div class="font-extrabold text-[#003891] dark:text-blue-300">🧮 실시간 재무 시뮬레이터 표시</div>
+                                    <div class="text-[11px] text-slate-600 dark:text-slate-400">임대 렌트프리·BEP / 매매 LTV 대출·ROE 고객 실시간 계산기</div>
                                 </div>
                             </label>
                         </div>
@@ -907,6 +940,59 @@
                             <span class="material-symbols-outlined text-[21px]">cloud_upload</span>
                             <span id="bf-save-share-btn-label">브리핑 저장 및 공유 링크 생성</span>
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KakaoTalk 3-Situational Briefing Share Templates Modal -->
+            <div id="bf-kakao-templates-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-[9990] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeKakaoShareTemplatesModal();">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div class="flex items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-[#003891]">forum</span>
+                                <span>💬 카톡·문자 상황별 3종 발송 템플릿</span>
+                            </h3>
+                            <p id="bf-kakao-modal-subtitle" class="text-xs text-slate-500 font-bold mt-0.5">상황에 맞는 안내문을 선택해 필요시 살짝 수정 후 원클릭 복사하세요.</p>
+                        </div>
+                        <button type="button" onclick="closeKakaoShareTemplatesModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center cursor-pointer font-bold">&times;</button>
+                    </div>
+                    <div class="p-5 overflow-y-auto space-y-4">
+                        <!-- Template 1: After Tour -->
+                        <div class="p-3.5 rounded-xl border border-blue-200 bg-[#f0f5ff]/60 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-[#003891] flex items-center gap-1">① 현장 투어 후 감사 리포트 발송용 (가장 많이 사용)</span>
+                                <button type="button" onclick="copyKakaoTemplateVariant('after')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow-xs">
+                                    <span class="material-symbols-outlined text-[14px]">content_copy</span> ① 투어 후 감사문 복사
+                                </button>
+                            </div>
+                            <textarea id="bf-kakao-tpl-after" rows="6" class="w-full rounded-xl border-slate-300 bg-white text-xs leading-relaxed p-2.5 font-medium text-slate-800"></textarea>
+                        </div>
+
+                        <!-- Template 2: Pre-Tour Proposal -->
+                        <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-emerald-800 flex items-center gap-1">② 현장 투어 전 · 사전 추천 후보지 제안용 (방문 일정 잡기)</span>
+                                <button type="button" onclick="copyKakaoTemplateVariant('before')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow-xs">
+                                    <span class="material-symbols-outlined text-[14px]">content_copy</span> ② 사전 후보지 제안 복사
+                                </button>
+                            </div>
+                            <textarea id="bf-kakao-tpl-before" rows="6" class="w-full rounded-xl border-slate-300 bg-white text-xs leading-relaxed p-2.5 font-medium text-slate-800"></textarea>
+                        </div>
+
+                        <!-- Template 3: Executive / Internal Report -->
+                        <div class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-amber-900 flex items-center gap-1">③ 기업 임원·결재권자 내부보고용 정중 안내문 (내부보고 링크 포함)</span>
+                                <button type="button" onclick="copyKakaoTemplateVariant('exec')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow-xs">
+                                    <span class="material-symbols-outlined text-[14px]">content_copy</span> ③ 임원 보고용 복사
+                                </button>
+                            </div>
+                            <textarea id="bf-kakao-tpl-exec" rows="6" class="w-full rounded-xl border-slate-300 bg-white text-xs leading-relaxed p-2.5 font-medium text-slate-800"></textarea>
+                        </div>
+                    </div>
+                    <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+                        <button type="button" onclick="closeKakaoShareTemplatesModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer">닫기</button>
                     </div>
                 </div>
             </div>
@@ -1713,7 +1799,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v274"></script>
+<script src="db.js?v=20261204_v275"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -3914,6 +4000,34 @@ function renderSavedBriefingsList() {
         const shareUrl = `${window.location.origin}/briefing?id=${encodeURIComponent(b.id)}`;
         const picks = Array.isArray(b.customerPicks) ? b.customerPicks : [];
         const latestPick = picks.length > 0 ? picks[0] : null;
+        const vCnt = Number(b.viewCount) || 0;
+        const lastViewMeta = [b.lastViewedAt, b.lastViewDevice].filter(Boolean).join(' · ');
+        const viewBadgeHtml = vCnt > 0
+            ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-[11px]" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
+            : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 font-bold text-[11px]" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
+
+        const picksHtml = latestPick ? (
+            picks.length === 1
+                ? `<div class="mt-1 inline-flex flex-wrap items-center gap-1.5 bg-amber-50 border border-amber-300 text-slate-900 px-3 py-1 rounded-lg text-xs font-extrabold">
+                    <span>🔥 손님 반응 (${escAdminHtml(latestPick.date)}): [매물 ${escAdminHtml(latestPick.propNo)}] ${escAdminHtml(latestPick.pickType)}</span>
+                    ${latestPick.customerMemo ? `<span class="text-[#003891] font-bold">"${escAdminHtml(latestPick.customerMemo)}"</span>` : ''}
+                   </div>`
+                : `<details class="mt-1 bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs">
+                    <summary class="cursor-pointer font-extrabold text-slate-900 select-none">
+                        🔥 손님 실시간 반응 총 ${picks.length}건 · 최근(${escAdminHtml(latestPick.date)}): [매물 ${escAdminHtml(latestPick.propNo)}] ${escAdminHtml(latestPick.pickType)}
+                    </summary>
+                    <div class="mt-1.5 space-y-1 border-t border-amber-200 pt-1.5">
+                        ${picks.map(pk => `
+                            <div class="text-[11px] font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
+                                <span class="text-slate-500">[${escAdminHtml(pk.date || '-')}]</span>
+                                <span class="text-[#003891] font-extrabold">매물 ${escAdminHtml(pk.propNo || '-')}</span>
+                                <span>${escAdminHtml(pk.pickType || '')}</span>
+                                ${pk.customerMemo ? `<span class="text-slate-700">"${escAdminHtml(pk.customerMemo)}"</span>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                   </details>`
+        ) : '';
 
         return `
             <div class="p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:border-slate-400 transition">
@@ -3925,6 +4039,7 @@ function renderSavedBriefingsList() {
                         <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 font-extrabold text-xs">
                             매물 ${itemCount}건
                         </span>
+                        ${viewBadgeHtml}
                         ${b.expiresAt ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px]">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
                         <span class="text-[11px] text-slate-400 font-medium">${escAdminHtml(b.createdAt || '')}</span>
                     </div>
@@ -3934,26 +4049,27 @@ function renderSavedBriefingsList() {
                     <div class="text-xs text-slate-500 truncate">
                         ${escAdminHtml(shareUrl)}
                     </div>
-                    ${latestPick ? `
-                        <div class="mt-1 inline-flex items-center gap-1.5 bg-slate-100 border border-slate-300 text-slate-900 px-3 py-1 rounded-lg text-xs font-extrabold">
-                            <span>손님 실시간 반응 (${escAdminHtml(latestPick.date)}): [매물 ${escAdminHtml(latestPick.propNo)}] ${escAdminHtml(latestPick.pickType)}</span>
-                            ${latestPick.customerMemo ? `<span class="text-[#003891] font-bold">"${escAdminHtml(latestPick.customerMemo)}"</span>` : ''}
-                        </div>
-                    ` : ''}
+                    ${picksHtml}
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">link</span> 링크 복사
+                    <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px]">link</span> 링크
                     </button>
-                    <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">chat</span> 카톡 안내문+링크 복사
+                    <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px]">chat</span> 카톡 복사
                     </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산 명시 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[15px]">print</span> 최가네 브리핑/인쇄
+                    <button type="button" onclick="openKakaoShareTemplatesModal('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="상황별 카톡 안내문 3종 (투어 후·사전 제안·임원 내부보고용)">
+                        <span class="material-symbols-outlined text-[15px]">forum</span> 카톡 3종
                     </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[15px]">domain_verification</span> 내부보고용(최가네숨김)
+                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산 명시 브리핑 화면/인쇄">
+                        <span class="material-symbols-outlined text-[15px]">print</span> 최가네/인쇄
+                    </button>
+                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
+                        <span class="material-symbols-outlined text-[15px]">domain_verification</span> 내부보고용
+                    </button>
+                    <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-xs flex items-center gap-0.5 cursor-pointer" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
+                        <span class="material-symbols-outlined text-[15px]">content_copy</span> 복제
                     </button>
                     <button type="button" onclick="loadBriefingIntoEditor('${escAdminHtml(b.id)}', true)" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-0.5 cursor-pointer">
                         <span class="material-symbols-outlined text-[15px]">edit</span> 수정
@@ -3986,6 +4102,10 @@ function startNewBriefingEditor(scroll = true) {
     document.getElementById('bf-show-yield').checked = true;
     const sm = document.getElementById('bf-show-map');
     if (sm) sm.checked = true;
+    const sd = document.getElementById('bf-show-district');
+    if (sd) sd.checked = true;
+    const ssim = document.getElementById('bf-show-simulator');
+    if (ssim) ssim.checked = true;
     document.getElementById('bf-expires-at').value = '';
 
     _editingBriefingItems = [];
@@ -4024,6 +4144,10 @@ function loadBriefingIntoEditor(id, scroll = true) {
     document.getElementById('bf-show-yield').checked = found.showYield !== false;
     const sm = document.getElementById('bf-show-map');
     if (sm) sm.checked = found.showMap !== false;
+    const sd = document.getElementById('bf-show-district');
+    if (sd) sd.checked = found.showDistrictReport !== false;
+    const ssim = document.getElementById('bf-show-simulator');
+    if (ssim) ssim.checked = found.showSimulator !== false;
     document.getElementById('bf-expires-at').value = found.expiresAt || '';
 
     _editingBriefingItems = JSON.parse(JSON.stringify(found.items || []));
@@ -4040,6 +4164,200 @@ function loadBriefingIntoEditor(id, scroll = true) {
     }
 }
 window.loadBriefingIntoEditor = loadBriefingIntoEditor;
+
+function applyBriefingPreset(presetKey) {
+    syncEditorInputsToMemory();
+    const setCk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+    if (presetKey === 'rent') {
+        setCk('bf-blind-address', true);
+        setCk('bf-show-table', true);
+        setCk('bf-show-monthly-cost', true);
+        setCk('bf-include-vat', true);
+        setCk('bf-include-maint-vat', false);
+        setCk('bf-show-yield', false);
+        setCk('bf-show-map', true);
+        setCk('bf-show-district', true);
+        setCk('bf-show-simulator', true);
+        if (typeof showToast === 'function') showToast('🔑 [임대 고객 추천 프리셋] 적용 완료 (월 고정비·부가세·상권리포트·렌트프리 계산기 ON)');
+    } else if (presetKey === 'sale') {
+        setCk('bf-blind-address', true);
+        setCk('bf-show-table', true);
+        setCk('bf-show-monthly-cost', false);
+        setCk('bf-include-vat', false);
+        setCk('bf-include-maint-vat', false);
+        setCk('bf-show-yield', true);
+        setCk('bf-show-map', true);
+        setCk('bf-show-district', true);
+        setCk('bf-show-simulator', true);
+        if (typeof showToast === 'function') showToast('💰 [매매·빌딩 추천 프리셋] 적용 완료 (수익률·취득세·상권리포트·LTV 대출계산기 ON)');
+    } else if (presetKey === 'internal') {
+        setCk('bf-blind-address', false);
+        setCk('bf-show-table', true);
+        setCk('bf-show-monthly-cost', true);
+        setCk('bf-include-vat', true);
+        setCk('bf-include-maint-vat', false);
+        setCk('bf-show-yield', true);
+        setCk('bf-show-map', true);
+        setCk('bf-show-district', true);
+        setCk('bf-show-simulator', true);
+        if (typeof showToast === 'function') showToast('🏢 [기업 내부보고용 프리셋] 적용 완료 (정확한 번지 공개 + 비교표·상권·시뮬레이터 풀옵션)');
+    }
+    onBriefingOptionToggle();
+}
+window.applyBriefingPreset = applyBriefingPreset;
+
+function generateSmartBriefingGeneralNote() {
+    syncEditorInputsToMemory();
+    const cName = (document.getElementById('bf-customer-name')?.value || '고객님').trim();
+    const items = _editingBriefingItems || [];
+    const generalNoteEl = document.getElementById('bf-general-note');
+    if (!generalNoteEl) return;
+
+    if (items.length === 0) {
+        fillDefaultBriefingGreeting();
+        if (typeof showToast === 'function') showToast('매물을 먼저 1건 이상 담아주시면 매물 스펙을 분석한 맞춤 총평이 자동 생성됩니다!');
+        return;
+    }
+
+    const saleItems = items.filter(it => it.tradeType === 'sale');
+    const rentItems = items.filter(it => it.tradeType !== 'sale');
+    const isAllSale = saleItems.length === items.length;
+    const isAllRent = rentItems.length === items.length;
+
+    const dongs = Array.from(new Set(items.map(it => {
+        const m = String(it.address || '').match(/([가-힣0-9]+(?:동|가|읍|면))/);
+        return m ? m[1] : '';
+    }).filter(Boolean)));
+    const areaVals = items.map(it => typeof parseAreaPyeongNumber === 'function' ? parseAreaPyeongNumber(it.area) : 0).filter(v => v > 0);
+    const minArea = areaVals.length ? Math.min(...areaVals) : 0;
+    const maxArea = areaVals.length ? Math.max(...areaVals) : 0;
+    const areaRangeText = areaVals.length
+        ? (minArea === maxArea ? `약 ${minArea}평` : `약 ${minArea}평~${maxArea}평대`)
+        : '';
+
+    const dongText = dongs.length > 0 ? `${dongs.slice(0, 3).join('·')} 일대` : '핵심 상권';
+    const badgesPool = Array.from(new Set(items.flatMap(it => Array.isArray(it.badges) ? it.badges : []))).slice(0, 4);
+    const badgeHighlight = badgesPool.length > 0 ? `(${badgesPool.join(', ')})` : '';
+
+    let text = '';
+    if (isAllSale) {
+        const salePrices = saleItems.map(it => Number(it.salePrice) || 0).filter(v => v > 0);
+        const minP = salePrices.length ? fmtAdminManwon(Math.min(...salePrices)) : '';
+        const maxP = salePrices.length ? fmtAdminManwon(Math.max(...salePrices)) : '';
+        const priceRange = salePrices.length ? (minP === maxP ? `${minP}원` : `${minP}원~${maxP}원`) : '';
+        const hasSelfUse = saleItems.every(it => (Number(it.rent) || 0) === 0);
+        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
+            `검토 중인 ${dongText} ${areaRangeText ? areaRangeText + ' ' : ''}추천 매매 물건 총 ${items.length}곳${priceRange ? ` (매매가 ${priceRange})` : ''}의 핵심 조건, 평당 단가, 입지·상권 4축 분석 및 자금·대출 시뮬레이션을 한눈에 비교하실 수 있도록 정리했습니다.\n` +
+            (hasSelfUse
+                ? `실입주·사옥 활용 기준 초기 자금과 예상 취득세·담보대출(LTV) 조건을 바로 대입해 보실 수 있으며, 가장 적합한 1순위 물건을 선택해 주시면 매매가 조율 및 잔금·명도 조건까지 책임 협상해 드리겠습니다.`
+                : `실투자금·임대수익률 및 대출 레버리지(ROE)까지 직접 시뮬레이션해 보실 수 있으며, 1순위 후보를 말씀해 주시면 매매가 조정 및 승계 조건을 최우선으로 조율해 드리겠습니다.`);
+    } else if (isAllRent) {
+        const initCaps = rentItems.map(it => (Number(it.deposit) || 0) + (Number(it.premium) || 0)).filter(v => v > 0);
+        const minInit = initCaps.length ? fmtAdminManwon(Math.min(...initCaps)) : '';
+        const maxInit = initCaps.length ? fmtAdminManwon(Math.max(...initCaps)) : '';
+        const initText = initCaps.length ? (minInit === maxInit ? `${minInit}원` : `${minInit}원~${maxInit}원`) : '';
+        const noPremCnt = rentItems.filter(it => (Number(it.premium) || 0) === 0 && !String(it.premiumText || '').includes('협의')).length;
+        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
+            `${dongText} 중심으로 ${areaRangeText ? areaRangeText + ' ' : ''}엄선한 추천 임대 매물 ${items.length}곳${badgeHighlight ? ' ' + badgeHighlight : ''}을 한눈에 비교하실 수 있게 정리했습니다.${initText ? ` 초기 필요자금 ${initText} 구간으로` : ''}${noPremCnt > 0 ? ` 무권리 물건 ${noPremCnt}건이 포함되어 초기 부담을 낮춘 구성입니다.` : ' 실입주 효율을 우선해 선별했습니다.'}\n` +
+            `각 매물 하단의 [렌트프리·실질임대료 계산기]와 [동네 4축 상권분석]을 함께 검토해 보신 뒤 1순위 매물을 찜·전달해 주시면 렌트프리 확보 및 임대료 조정을 최우선으로 협상해 드리겠습니다.`;
+    } else {
+        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
+            `${dongText} 추천 매물 총 ${items.length}곳(매매 ${saleItems.length}건 · 임대 ${rentItems.length}건${areaRangeText ? `, ${areaRangeText}` : ''})의 초기 자금, 평당 단가, 입지·상권 분석 및 맞춤형 재무 시뮬레이터를 한눈에 비교하실 수 있도록 준비했습니다.\n` +
+            `상단 비교표와 [1:1 정밀 나란히 비교]로 후보를 좁혀보신 뒤 마음에 드시는 매물을 선택해 주시면 가장 유리한 조건으로 책임 조율해 드리겠습니다.`;
+    }
+
+    generalNoteEl.value = text;
+    autoResizeBriefingTextarea(generalNoteEl);
+    if (typeof showToast === 'function') showToast('✨ 담긴 매물 스펙을 분석한 AI 맞춤 브리핑 총평이 자동 생성되었습니다!');
+}
+window.generateSmartBriefingGeneralNote = generateSmartBriefingGeneralNote;
+
+async function duplicateBriefingById(id) {
+    const src = (_briefingStore.briefings || []).find(b => String(b.id) === String(id));
+    if (!src) return;
+    const cloned = JSON.parse(JSON.stringify(src));
+    cloned.id = 'br_' + Date.now().toString(36);
+    const now = new Date();
+    cloned.createdAt = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}`;
+    cloned.updatedAt = Date.now();
+    cloned.title = `${src.title || '맞춤 매물 브리핑'} (복사본)`;
+    cloned.customerPicks = [];
+    cloned.viewCount = 0;
+    cloned.lastViewedAt = '';
+    cloned.lastViewedTs = 0;
+    cloned.lastViewDevice = '';
+
+    _briefingStore.briefings.unshift(cloned);
+    await saveBriefingData(_briefingStore);
+    renderSavedBriefingsList();
+    loadBriefingIntoEditor(cloned.id, true);
+    if (typeof showToast === 'function') {
+        showToast('📋 브리핑이 새 링크로 1초 복제되었습니다! 고객명만 수정해 바로 발송하세요.');
+    }
+}
+window.duplicateBriefingById = duplicateBriefingById;
+
+function openKakaoShareTemplatesModal(id) {
+    const b = (_briefingStore.briefings || []).find(item => String(item.id) === String(id));
+    if (!b) return;
+    const cName = b.customerName || '고객님';
+    const items = Array.isArray(b.items) ? b.items : [];
+    const brandedUrl = `https://www.choi114.com/briefing?id=${encodeURIComponent(b.id)}`;
+    const internalUrl = `https://www.choi114.com/briefing?id=${encodeURIComponent(b.id)}&mode=internal`;
+
+    const itemLines = items.map((it, i) => {
+        const addr = b.blindAddress
+            ? String(it.address || '').replace(/\s*\d+(?:-\d+)?\s*번지/g, '').replace(/\s*\d{2,4}\s*호/g, '').trim()
+            : (it.address || '');
+        const cFloor = it.currentFloor && it.currentFloor !== '-' ? it.currentFloor : (it.floor || '-');
+        const tradeLabel = it.tradeType === 'sale'
+            ? `매매 ${fmtAdminManwon(Number(it.salePrice) || 0)}원`
+            : `보증금 ${fmtAdminManwon(Number(it.deposit) || 0)} / 월 ${fmtAdminManwon(Number(it.rent) || 0)}`;
+        return `${i + 1}번 [매물 ${it.propNo || '-'}] ${addr} (${it.area || '-'}, ${cFloor}) · ${tradeLabel}`;
+    }).join('\n');
+
+    const tplAfter = `[${cName} 전용 맞춤 매물 브리핑 리포트]\n\n안녕하세요 ${cName}, 최가네부동산입니다!\n오늘 바쁘신 일정 중에도 함께 현장 둘러보시느라 고생 많으셨습니다.\n함께 보신 ${items.length}곳의 현장 사진, 초기 자금·조건 비교표, 동네 상권분석 및 실시간 계산기를 아래 전용 리포트에 정리해 드렸습니다.\n\n${itemLines ? `[오늘 검토 매물 요약]\n${itemLines}\n\n` : ''}▶ 스마트폰·PC 바로 비교하기:\n${brandedUrl}\n\n편하게 비교해 보시고 가장 마음에 드시는 1순위 매물을 찜·회신해 주시면 가장 유리한 조건으로 책임 협상하겠습니다!\n- 최가네부동산 드림 (010-3548-4000)`;
+
+    const tplBefore = `[${cName} 사전 추천 후보지 ${items.length}곳 비교 안내]\n\n안녕하세요 ${cName}, 최가네부동산입니다!\n요청하신 조건에 맞춰 현장 검증을 마친 추천 후보지 ${items.length}곳을 먼저 추려 브리핑 보드로 보내드립니다.\n\n${itemLines ? `[추천 후보 매물 요약]\n${itemLines}\n\n` : ''}▶ 현장 사진·조건·위치 미리 보기:\n${brandedUrl}\n\n미리 훑어보시고 현장 투어를 원하시는 번호(또는 ⭐ 관심 찜)를 알려주시면, 이동 동선에 맞춰 깔끔하게 투어 일정을 잡아드리겠습니다!\n- 최가네부동산 드림 (010-3548-4000)`;
+
+    const tplExec = `[${cName} 부동산 후보지 검토 리포트 (내부 보고용)]\n\n안녕하십니까.\n검토 대상 후보지 총 ${items.length}건에 대한 매물별 조건 비교표, 평당 단가, 입지·상권 분석, 위치 지도 및 첨부 공적장부를 정리한 내부 보고용 리포트 링크를 공유드립니다.\n\n${itemLines ? `[후보지 요약]\n${itemLines}\n\n` : ''}▶ 내부 보고용 리포트 열람 및 A4 PDF 저장:\n${internalUrl}\n\n(※ 위 링크는 중개사 상호가 제외된 깔끔한 내부 보고 전용 화면이며, 상단 [PDF 저장 / A4 인쇄] 버튼으로 바로 출력하실 수 있습니다.)`;
+
+    const sub = document.getElementById('bf-kakao-modal-subtitle');
+    if (sub) sub.textContent = `[${cName}] ${b.title || '맞춤 매물 브리핑'} (매물 ${items.length}건)`;
+    const elAfter = document.getElementById('bf-kakao-tpl-after');
+    const elBefore = document.getElementById('bf-kakao-tpl-before');
+    const elExec = document.getElementById('bf-kakao-tpl-exec');
+    if (elAfter) elAfter.value = tplAfter;
+    if (elBefore) elBefore.value = tplBefore;
+    if (elExec) elExec.value = tplExec;
+
+    const modal = document.getElementById('bf-kakao-templates-modal');
+    if (modal) modal.classList.remove('hidden');
+}
+window.openKakaoShareTemplatesModal = openKakaoShareTemplatesModal;
+
+function closeKakaoShareTemplatesModal() {
+    const modal = document.getElementById('bf-kakao-templates-modal');
+    if (modal) modal.classList.add('hidden');
+}
+window.closeKakaoShareTemplatesModal = closeKakaoShareTemplatesModal;
+
+function copyKakaoTemplateVariant(variant) {
+    const idMap = { after: 'bf-kakao-tpl-after', before: 'bf-kakao-tpl-before', exec: 'bf-kakao-tpl-exec' };
+    const labelMap = { after: '① 투어 후 감사 리포트', before: '② 투어 전 사전 후보지 제안', exec: '③ 임원 내부보고용' };
+    const el = document.getElementById(idMap[variant] || 'bf-kakao-tpl-after');
+    if (!el) return;
+    const text = el.value || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+    }
+    if (typeof showToast === 'function') {
+        showToast(`✅ [${labelMap[variant] || '안내문'}] 복사가 완료되었습니다! 카톡·문자창에 붙여넣기 하세요.`);
+    } else {
+        alert('복사되었습니다!\n\n' + text);
+    }
+}
+window.copyKakaoTemplateVariant = copyKakaoTemplateVariant;
 
 function fillDefaultBriefingGreeting() {
     const cName = (document.getElementById('bf-customer-name').value || '대표님').trim();
@@ -4411,6 +4729,91 @@ function removeBriefingItemPhoto(itemIdx, photoIdx) {
 }
 window.removeBriefingItemPhoto = removeBriefingItemPhoto;
 
+function moveBriefingItemPhoto(itemIdx, photoIdx, targetMode) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[itemIdx];
+    if (!item || !Array.isArray(item.photos) || item.photos.length < 2) return;
+    if (photoIdx < 0 || photoIdx >= item.photos.length) return;
+    if (targetMode === 'first') {
+        if (photoIdx === 0) return;
+        const [picked] = item.photos.splice(photoIdx, 1);
+        item.photos.unshift(picked);
+        renderBriefingEditorItems();
+        if (typeof showToast === 'function') showToast('⭐ 선택한 사진을 브리핑 1번 대표사진으로 지정했습니다!');
+        return;
+    }
+    const target = photoIdx + Number(targetMode);
+    if (target < 0 || target >= item.photos.length) return;
+    const tmp = item.photos[photoIdx];
+    item.photos[photoIdx] = item.photos[target];
+    item.photos[target] = tmp;
+    renderBriefingEditorItems();
+}
+window.moveBriefingItemPhoto = moveBriefingItemPhoto;
+
+function generateSmartItemComment(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+
+    const isSale = item.tradeType === 'sale';
+    const dep = Number(item.deposit) || 0;
+    const rent = Number(item.rent) || 0;
+    const maint = Number(item.managementFee) || 0;
+    const prem = Number(item.premium) || 0;
+    const saleP = Number(item.salePrice) || 0;
+    const pyeong = typeof parseAreaPyeongNumber === 'function' ? parseAreaPyeongNumber(item.area) : 0;
+    const districtRep = typeof getDeepDistrictReportByAddress === 'function'
+        ? getDeepDistrictReportByAddress(item.address, item.title)
+        : null;
+    const badges = Array.isArray(item.badges) ? item.badges.filter(Boolean) : [];
+    const floorStr = [item.currentFloor, item.totalFloor ? `(총 ${item.totalFloor})` : ''].filter(v => v && v !== '-').join(' ');
+
+    const lines = [];
+    if (districtRep && districtRep.zone) {
+        lines.push(`• 입지·상권 포인트 (${districtRep.areaLabel || ''}): ${districtRep.zone} — ${districtRep.traffic || ''}`);
+    } else if (item.address) {
+        lines.push(`• 입지 포인트: ${item.address} 일대 ${floorStr ? `${floorStr} ` : ''}우수 가시성 및 접근성 확보 매물입니다.`);
+    }
+
+    if (isSale) {
+        const perP = (saleP > 0 && pyeong > 0) ? Math.round(saleP / pyeong) : 0;
+        const yieldPct = (saleP > 0 && rent > 0 && (saleP - dep) > 0)
+            ? (((rent * 12) / (saleP - dep)) * 100).toFixed(2)
+            : '';
+        if (rent > 0) {
+            lines.push(`• 수익·가치 분석: 매매가 ${fmtAdminManwon(saleP)}원${perP > 0 ? `(평당 약 ${perP.toLocaleString()}만원)` : ''}, 실투자금 ${fmtAdminManwon(Math.max(saleP - dep, 0))}원 기준 연 수익률 약 ${yieldPct || '-'}% 수준으로 안정적인 임대수익과 자산가치 보유가 기대됩니다.`);
+        } else {
+            lines.push(`• 매입·사옥 활용 포인트: 매매가 ${fmtAdminManwon(saleP)}원${perP > 0 ? `(평당 약 ${perP.toLocaleString()}만원)` : ''}${pyeong > 0 ? `, 전용 약 ${pyeong}평` : ''} 규모로 직접 입주·사옥 활용 및 향후 임대 전환 가치가 뛰어난 물건입니다.`);
+        }
+        lines.push(`• 협상·실사 포인트: 매매가 세부 조율, 잔금 일정(2~3개월 협의) 및 담보대출(LTV 60~70%) 금융 조건까지 최가네부동산이 원스톱으로 브리핑·협상해 드립니다.`);
+    } else {
+        const perP = (rent > 0 && pyeong > 0) ? (Math.round((rent / pyeong) * 10) / 10) : 0;
+        const premLabel = prem > 0 ? `권리금 ${fmtAdminManwon(prem)}원` : (String(item.premiumText || '').includes('협의') ? '권리금 협의' : '무권리');
+        lines.push(`• 임대 조건 메리트: 보증금 ${fmtAdminManwon(dep)}원 / 월세 ${fmtAdminManwon(rent)}원${perP > 0 ? `(평당 약 ${perP}만원)` : ''}${maint > 0 ? ` · 공용관리비 ${fmtAdminManwon(maint)}원` : ''} · ${premLabel} 조건으로 초기 투자 부담과 월 고정비 효율이 우수합니다.`);
+        lines.push(`• 최가네 협상 포인트: 입주 시기 및 계약 기간에 따라 렌트프리(무상임대기간) 추가 확보 및 임대료·보증금 세부 조율을 최우선으로 협의해 드리겠습니다.`);
+    }
+
+    if (badges.length > 0) {
+        lines.push(`• 핵심 스펙 요약: ${badges.slice(0, 6).join(' · ')}`);
+    }
+    if (districtRep && districtRep.bestFit) {
+        lines.push(`• 추천 업종·활용처: ${districtRep.bestFit}`);
+    }
+
+    const commentText = lines.join('\n');
+    item.agentComment = commentText;
+    const ta = document.getElementById(`bf-item-${idx}-agentComment`);
+    if (ta) {
+        ta.value = commentText;
+        autoResizeBriefingTextarea(ta);
+    }
+    if (typeof showToast === 'function') {
+        showToast(`✨ ${idx + 1}번 매물 상권·수치 기반 AI 현장 코멘트가 자동 작성되었습니다!`);
+    }
+}
+window.generateSmartItemComment = generateSmartItemComment;
+
 async function handleBriefingPhotoUpload(itemIdx, inputEl) {
     if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
     syncEditorInputsToMemory();
@@ -4616,6 +5019,14 @@ function renderBriefingEditorItems() {
         const yieldPct = (saleP > 0 && rent > 0 && (saleP - dep) > 0)
             ? (((rent * 12) / (saleP - dep)) * 100).toFixed(2)
             : null;
+        const areaPyNum = typeof parseAreaPyeongNumber === 'function' ? parseAreaPyeongNumber(item.area) : 0;
+        const perPyeongBadge = areaPyNum > 0
+            ? (isSale && saleP > 0
+                ? `<span class="bg-blue-50 text-[#003891] border border-blue-200 px-2 py-0.5 rounded-md font-extrabold">평당 매매가 약 ${Math.round(saleP / areaPyNum).toLocaleString()}만원</span>`
+                : (!isSale && rent > 0
+                    ? `<span class="bg-blue-50 text-[#003891] border border-blue-200 px-2 py-0.5 rounded-md font-extrabold">평당 월세 약 ${(Math.round((rent / areaPyNum) * 10) / 10).toLocaleString()}만원</span>`
+                    : ''))
+            : '';
 
         const itemBadges = Array.isArray(item.badges) ? item.badges.map(cleanAdminBadge).filter(Boolean) : [];
         const allBadgePool = [...COMMERCIAL_CHECK_BADGES];
@@ -4634,9 +5045,17 @@ function renderBriefingEditorItems() {
 
         const photos = Array.isArray(item.photos) ? item.photos : [];
         const photosHtml = photos.map((pUrl, pIdx) => `
-            <div class="relative w-20 h-16 rounded-lg overflow-hidden border border-slate-300 group shrink-0 bg-slate-100">
-                <img src="${escAdminHtml(pUrl)}" alt="" class="w-full h-full object-cover" onerror="handlePostImgError(this, '${item.postId || idx}')" />
-                <button type="button" onclick="removeBriefingItemPhoto(${idx}, ${pIdx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 cursor-pointer" title="사진 제외">&times;</button>
+            <div class="relative w-28 rounded-lg overflow-hidden border ${pIdx === 0 ? 'border-[#003891] ring-2 ring-blue-200' : 'border-slate-300'} shrink-0 bg-slate-100 flex flex-col">
+                <div class="relative w-full h-18 bg-slate-200">
+                    <img src="${escAdminHtml(pUrl)}" alt="" class="w-full h-full object-cover" onerror="handlePostImgError(this, '${item.postId || idx}')" />
+                    ${pIdx === 0 ? '<span class="absolute top-0.5 left-0.5 bg-[#003891] text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs">⭐ 대표</span>' : `<span class="absolute top-0.5 left-0.5 bg-slate-900/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">${pIdx + 1}</span>`}
+                    <button type="button" onclick="removeBriefingItemPhoto(${idx}, ${pIdx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 cursor-pointer" title="사진 제외">&times;</button>
+                </div>
+                <div class="flex items-center justify-between bg-white border-t border-slate-200 px-1 py-0.5 gap-0.5">
+                    <button type="button" onclick="moveBriefingItemPhoto(${idx}, ${pIdx}, -1)" ${pIdx === 0 ? 'disabled' : ''} class="flex-1 text-[10px] font-bold py-0.5 rounded ${pIdx === 0 ? 'text-slate-300' : 'text-slate-700 hover:bg-slate-100 cursor-pointer'}" title="왼쪽으로 이동">◀</button>
+                    <button type="button" onclick="moveBriefingItemPhoto(${idx}, ${pIdx}, 'first')" ${pIdx === 0 ? 'disabled' : ''} class="flex-1 text-[10px] font-extrabold py-0.5 rounded ${pIdx === 0 ? 'text-amber-500' : 'text-[#003891] hover:bg-blue-50 cursor-pointer'}" title="1번 대표사진으로 지정">⭐</button>
+                    <button type="button" onclick="moveBriefingItemPhoto(${idx}, ${pIdx}, 1)" ${pIdx === photos.length - 1 ? 'disabled' : ''} class="flex-1 text-[10px] font-bold py-0.5 rounded ${pIdx === photos.length - 1 ? 'text-slate-300' : 'text-slate-700 hover:bg-slate-100 cursor-pointer'}" title="오른쪽으로 이동">▶</button>
+                </div>
             </div>
         `).join('');
 
@@ -4792,7 +5211,10 @@ function renderBriefingEditorItems() {
                         </div>
                         <div class="col-span-2 sm:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-slate-600">
                             <span>자동 계산 미리보기: 초기 필요자금 <b class="text-[#003891]">${fmtAdminManwon(initCap)}원</b> ${showMonthlyOpt ? `· 월 실제 고정비(월세${includeVatOpt && hasRentVat ? '+부가세' : ''}+공용관리비${hasMaintVat && maint > 0 ? '+부가세' : ''}) <b class="text-slate-900">월 ${fmtAdminManwon(monthlyTotal)}원</b>` : '· (월 고정비 합계 표시 해제됨)'}</span>
-                            ${yieldPct ? `<span class="bg-slate-200 text-slate-800 px-2.5 py-0.5 rounded-md font-extrabold">예상 연 수익률: ${yieldPct}%</span>` : ''}
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${perPyeongBadge}
+                                ${yieldPct ? `<span class="bg-slate-200 text-slate-800 px-2.5 py-0.5 rounded-md font-extrabold">예상 연 수익률: ${yieldPct}%</span>` : ''}
+                            </div>
                         </div>
                     </div>
 
@@ -4810,17 +5232,22 @@ function renderBriefingEditorItems() {
 
                     <!-- Row 5: Agent Comment (Spacious Auto-Expanding Textarea) -->
                     <div>
-                        <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                             <label for="bf-item-${idx}-agentComment" class="block text-xs sm:text-sm font-extrabold text-slate-900">최가네부동산 현장 브리핑 코멘트 / 협상 포인트</label>
-                            <span class="text-[11px] font-bold text-slate-400">내용이 길어지면 입력창이 자동으로 넓어집니다</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="generateSmartItemComment(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition">
+                                    <span class="material-symbols-outlined text-[14px]">auto_awesome</span> ✨ AI 현장 코멘트 자동 정리
+                                </button>
+                                <span class="hidden sm:inline text-[11px] font-bold text-slate-400">길어지면 자동 확장</span>
+                            </div>
                         </div>
                         <textarea id="bf-item-${idx}-agentComment" rows="6" oninput="syncEditorInputsToMemory(); autoResizeBriefingTextarea(this);" placeholder="예: 임대인분과 렌트프리 1개월 추가 협의 가능 / 주차 여건이 이 주변 최고입니다." class="w-full min-h-[160px] rounded-xl border-slate-300 bg-white text-sm leading-relaxed font-medium text-slate-900 p-3.5 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y">${escAdminHtml((item.agentComment || '').replace(/최이명\s*(대표)?소장(님)?/g, '최가네부동산'))}</textarea>
                     </div>
 
                     <!-- Row 6: Photos & Stealth Upload -->
                     <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <span class="font-bold text-slate-800">브리핑 노출 사진 (${photos.length}장)</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <span class="font-bold text-slate-800">브리핑 노출 사진 (${photos.length}장 · <span class="text-[#003891]">⭐ 대표지정 / ◀▶ 순서변경 가능</span>)</span>
                             <label class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1">
                                 <span class="material-symbols-outlined text-[14px]">upload</span>
                                 <span>+ 현장 사진 추가 업로드</span>
@@ -4935,6 +5362,8 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
         const includeMaintVat = document.getElementById('bf-include-maint-vat') ? document.getElementById('bf-include-maint-vat').checked : false;
         const showYield = document.getElementById('bf-show-yield').checked;
         const showMap = document.getElementById('bf-show-map') ? document.getElementById('bf-show-map').checked : true;
+        const showDistrictReport = document.getElementById('bf-show-district') ? document.getElementById('bf-show-district').checked : true;
+        const showSimulator = document.getElementById('bf-show-simulator') ? document.getElementById('bf-show-simulator').checked : true;
         const expiresAt = (document.getElementById('bf-expires-at').value || '').trim();
         const attachedMemoIds = Array.from(document.querySelectorAll('input[name="bf-attach-memo"]:checked')).map(cb => cb.value);
 
@@ -4961,12 +5390,13 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
         }
 
         const existingIdx = (_briefingStore.briefings || []).findIndex(b => String(b.id) === id);
+        const prevBriefing = existingIdx !== -1 ? _briefingStore.briefings[existingIdx] : null;
         const briefingObj = {
             id,
             customerName,
-            customerPhone: '',
+            customerPhone: prevBriefing ? (prevBriefing.customerPhone || '') : '',
             title,
-            createdAt: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].createdAt || dateStr) : dateStr,
+            createdAt: prevBriefing ? (prevBriefing.createdAt || dateStr) : dateStr,
             updatedAt: Date.now(),
             expiresAt,
             blindAddress,
@@ -4976,9 +5406,15 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
             includeMaintVat,
             showYield,
             showMap,
+            showDistrictReport,
+            showSimulator,
             generalNote,
             attachedMemoIds,
-            customerPicks: existingIdx !== -1 ? (_briefingStore.briefings[existingIdx].customerPicks || []) : [],
+            customerPicks: prevBriefing ? (prevBriefing.customerPicks || []) : [],
+            viewCount: prevBriefing ? (Number(prevBriefing.viewCount) || 0) : 0,
+            lastViewedAt: prevBriefing ? (prevBriefing.lastViewedAt || '') : '',
+            lastViewedTs: prevBriefing ? (Number(prevBriefing.lastViewedTs) || 0) : 0,
+            lastViewDevice: prevBriefing ? (prevBriefing.lastViewDevice || '') : '',
             items: _editingBriefingItems
         };
 
