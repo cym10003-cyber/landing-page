@@ -2135,13 +2135,18 @@
                     tableEl.classList.toggle('comp-5col', !showMonthlyCost);
                 }
 
+                const saleFlags = items.map(it => it.tradeType === 'sale' || (Number(it.salePrice) > 0 && Number(it.rent) === 0));
+                const allSale = saleFlags.length > 0 && saleFlags.every(Boolean);
+                const allLease = saleFlags.length > 0 && saleFlags.every(v => !v);
+                const condColLabel = allSale ? '매매 조건' : (allLease ? '임대 조건' : '임대·매매 조건');
+
                 const thead = document.getElementById('comparison-thead');
                 if (thead) {
                     thead.innerHTML = `
                         <tr class="bg-[#f4f7fc] text-slate-800 border-b border-slate-200 font-extrabold text-xs sm:text-sm">
                             <th class="comp-col-rank-addr py-3 px-2.5 sm:px-3 rounded-tl-xl">추천 순번 / 소재지</th>
                             <th class="comp-col-area-floor py-3 px-2.5 sm:px-3">면적(평수) / 해당층 · 총층</th>
-                            <th class="comp-col-basic-cond py-3 px-2.5 sm:px-3">기본 임대·매매 조건</th>
+                            <th class="comp-col-basic-cond py-3 px-2.5 sm:px-3">${condColLabel}</th>
                             <th class="comp-col-premium py-3 px-2.5 sm:px-3">권리금(시설비)</th>
                             <th class="comp-col-init-capital py-3 px-2.5 sm:px-3 bg-[#f0f5ff] text-[#003891] ${showMonthlyCost ? '' : 'rounded-tr-xl'}">초기 필요자금 합계</th>
                             ${showMonthlyCost ? `<th class="comp-col-monthly-cost py-3 px-2.5 sm:px-3 bg-[#f4f7fc] text-slate-900 rounded-tr-xl">월 실제 고정비 합계</th>` : ''}
@@ -2202,11 +2207,9 @@
                         }
 
                         const hasCustomPremText = item.premiumText && !item.premiumText.includes('무권리') && item.premiumText !== `${prem}` && item.premiumText !== formatManwon(prem);
-                        const premDisplay = isSale
-                            ? '매매 건'
-                            : (prem > 0
-                                ? (hasCustomPremText ? `${formatManwon(prem)} (${item.premiumText})` : formatManwon(prem))
-                                : (item.premiumText || '무권리'));
+                        const premDisplay = prem > 0
+                            ? (hasCustomPremText ? `${formatManwon(prem)} (${item.premiumText})` : formatManwon(prem))
+                            : (item.premiumText || '무권리');
 
                         const maintSubText = maint > 0
                             ? `공용관리비 ${formatManwon(maint)}${hasMaintVat ? `·부가세별도` : ''}`
@@ -2308,11 +2311,9 @@
                         }
 
                         const hasCustomPremText = item.premiumText && !item.premiumText.includes('무권리') && item.premiumText !== `${prem}` && item.premiumText !== formatManwon(prem);
-                        const premDisplay = isSale
-                            ? '매매 건'
-                            : (prem > 0
-                                ? (hasCustomPremText ? `${formatManwon(prem)} (${item.premiumText})` : formatManwon(prem))
-                                : (item.premiumText || '무권리'));
+                        const premDisplay = prem > 0
+                            ? (hasCustomPremText ? `${formatManwon(prem)} (${item.premiumText})` : formatManwon(prem))
+                            : (item.premiumText || '무권리');
 
                         const docCount = Array.isArray(item.officialDocs) ? item.officialDocs.length : 0;
 
@@ -2341,9 +2342,9 @@
                                         <div class="text-[11px] text-slate-600 mt-0.5 font-medium">${escHtml(floors.currentFloor)} · 총 ${escHtml(floors.totalFloor)}</div>
                                     </div>
                                     <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="text-[10px] font-bold text-slate-500 mb-0.5">기본 조건 / 권리금</div>
+                                        <div class="text-[10px] font-bold text-slate-500 mb-0.5">${isSale ? '매매 조건 / 권리금' : '임대 조건 / 권리금'}</div>
                                         <div class="font-extrabold text-slate-900 text-xs">${isSale ? `매매 ${formatManwon(saleP)}` : `보증금 ${formatManwon(dep)}`}</div>
-                                        <div class="text-[11px] text-slate-700 font-bold mt-0.5">${isSale ? `보 ${formatManwon(dep)} / 월 ${formatManwon(rent)}` : `월세 ${formatManwon(rent)}${hasRentVat && rent > 0 ? '·부가세별도' : ''} (${escHtml(premDisplay)})`}</div>
+                                        <div class="text-[11px] text-slate-700 font-bold mt-0.5">${isSale ? `보 ${formatManwon(dep)} / 월 ${formatManwon(rent)} (${escHtml(premDisplay)})` : `월세 ${formatManwon(rent)}${hasRentVat && rent > 0 ? '·부가세별도' : ''} (${escHtml(premDisplay)})`}</div>
                                     </div>
                                 </div>
 
