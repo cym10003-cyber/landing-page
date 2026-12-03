@@ -1203,7 +1203,7 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261204_v275"></script>
+    <script src="db.js?v=20261204_v276"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -3094,39 +3094,58 @@
                     </div>
                 ` : '';
 
-                // 4-Axis Deep District Commercial Analysis Card (Print & Internal-Report Safe!)
+                // 4-Axis Fact-Only Property & Location Briefing Card (Print, Mobile PDF & Internal-Report Safe; supports broker edits!)
                 let districtReportHtml = '';
-                if (showDistrict && typeof window.getDeepDistrictReportByAddress === 'function') {
-                    const dr = window.getDeepDistrictReportByAddress(item.address, item.title);
-                    if (dr && dr.zone) {
-                        const trendLabel = isSale ? '③ 매매 시세·자산가치 흐름' : '③ 임대 시세·공실 방어력';
-                        const trendVal = isSale ? dr.saleTrend : dr.rentTrend;
+                const customDr = (item.districtReport && typeof item.districtReport === 'object') ? item.districtReport : null;
+                const itemDrEnabled = !customDr || customDr.enabled !== false;
+                if (showDistrict && itemDrEnabled && typeof window.buildFactBasedBriefingReport === 'function') {
+                    const autoDr = window.buildFactBasedBriefingReport(item, {
+                        blindAddress: isBlind,
+                        includeVat,
+                        includeMaintVat
+                    });
+                    const useManual = Boolean(customDr && customDr.manualEdited);
+                    const pickAxisText = (key) => {
+                        if (customDr && typeof customDr[key] === 'string') {
+                            const trimmed = customDr[key].trim();
+                            if (trimmed || useManual) return cleanBrandTextForMode(trimmed);
+                        }
+                        return autoDr && autoDr[key] ? cleanBrandTextForMode(autoDr[key]) : '';
+                    };
+                    const drZone = (customDr && typeof customDr.zone === 'string' && (customDr.zone.trim() || useManual))
+                        ? cleanBrandTextForMode(customDr.zone.trim())
+                        : (autoDr ? cleanBrandTextForMode(autoDr.zone || '') : '');
+                    const axes = [
+                        { label: '① 교통 · 접근성 (팩트)', text: pickAxisText('axis1') },
+                        { label: '② 주변 시설 · 배후 현황 (팩트)', text: pickAxisText('axis2') },
+                        { label: '③ 해당 매물 수치 · 확인 스펙 (팩트)', text: pickAxisText('axis3') },
+                        { label: '④ 층수 · 면적 기준 적합 용도 (팩트)', text: pickAxisText('axis4') }
+                    ].filter(ax => ax.text);
+
+                    if (axes.length > 0) {
+                        const isAdminPrev = new URLSearchParams(window.location.search).get('preview') === 'admin';
+                        const adminEditLinkHtml = (isAdminPrev && b && b.id && !isInternalReportMode())
+                            ? `<a href="/admin.html?editBriefing=${encodeURIComponent(b.id)}&focusItem=${idx}" target="_blank" class="no-print px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold inline-flex items-center gap-0.5 transition" title="관리자 화면에서 이 매물의 4축 팩트 문구를 바로 수정합니다">✏️ 문구 수정</a>`
+                            : '';
                         districtReportHtml = `
                             <div class="briefing-district-box bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-2.5 print-subblock-avoid">
                                 <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
                                     <div class="text-xs sm:text-sm font-black text-[#0B2545] flex items-center gap-1.5">
-                                        <span class="material-symbols-outlined text-[18px] text-[#003891]">analytics</span>
-                                        <span>입지 · 상권 4축 심층 브리핑</span>
+                                        <span class="material-symbols-outlined text-[18px] text-[#003891]">fact_check</span>
+                                        <span>입지 · 매물 4축 팩트 브리핑</span>
                                     </div>
-                                    <span class="text-[11px] font-extrabold text-[#003891] bg-[#f0f5ff] px-2.5 py-0.5 rounded border border-blue-200">${escHtml(dr.zone)}</span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        ${drZone ? `<span class="text-[11px] font-extrabold text-[#003891] bg-[#f0f5ff] px-2.5 py-0.5 rounded border border-blue-200">${escHtml(drZone)}</span>` : ''}
+                                        ${adminEditLinkHtml}
+                                    </div>
                                 </div>
                                 <div class="briefing-district-body grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-[13px] leading-relaxed">
-                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="font-extrabold text-[#0B2545] mb-0.5">① 교통 · 접근성 · 유동</div>
-                                        <div class="text-slate-700 font-medium">${escHtml(dr.traffic)}</div>
-                                    </div>
-                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="font-extrabold text-[#0B2545] mb-0.5">② 핵심 배후수요 구조</div>
-                                        <div class="text-slate-700 font-medium">${escHtml(dr.demand)}</div>
-                                    </div>
-                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="font-extrabold text-[#0B2545] mb-0.5">${trendLabel}</div>
-                                        <div class="text-slate-700 font-medium">${escHtml(trendVal)}</div>
-                                    </div>
-                                    <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
-                                        <div class="font-extrabold text-[#0B2545] mb-0.5">④ 최적 업종 · 입지 포인트</div>
-                                        <div class="text-slate-700 font-medium">${escHtml(dr.bestFit)}</div>
-                                    </div>
+                                    ${axes.map(ax => `
+                                        <div class="bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/80">
+                                            <div class="font-extrabold text-[#0B2545] mb-1">${escHtml(ax.label)}</div>
+                                            <div class="text-slate-700 font-medium whitespace-pre-line">${escHtml(ax.text)}</div>
+                                        </div>
+                                    `).join('')}
                                 </div>
                             </div>
                         `;

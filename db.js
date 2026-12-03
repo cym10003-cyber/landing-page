@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261204_v275");
+console.log("Antigravity db.js version: 20261204_v276");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261204_v275";
+const APP_VERSION = "20261204_v276";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -5387,6 +5387,472 @@ function getDeepDistrictReportByAddress(address, titleHint = '') {
     };
 }
 window.getDeepDistrictReportByAddress = getDeepDistrictReportByAddress;
+
+// =========================================================================
+// 📊 브리핑 전용 100% 팩트 기반 입지·매물 4축 분석 엔진 (과장·추측·층수모순 원천 차단)
+// =========================================================================
+const DAEGU_FACT_GEO_DB = {
+    '범어동': {
+        roads: '달구벌대로·동대구로, 대구도시철도 2호선 범어역·수성구청역 라인',
+        surroundings: '대구지방법원·대구지방검찰청 법조타운, 수성구청, 범어네거리 금융·업무·의료 빌딩가 및 범어동 주거·학원 밀집 구역이 인접해 있습니다.'
+    },
+    '만촌동': {
+        roads: '달구벌대로·청호로·화랑로, 대구도시철도 2호선 만촌역·담티역 라인',
+        surroundings: '만촌네거리 상업·업무 밀집 구간, 만촌역 인근 주상복합 및 아파트 주거지, 수성구 학군(오성·경신·혜화·대륜 등) 및 생활·의료 시설이 형성되어 있습니다.'
+    },
+    '수성동1가': {
+        roads: '달구벌대로·신천동로·신천대로, 2호선 대구은행역·3호선 수성시장역 인접',
+        surroundings: '신천 수변 축, 수성동1가 대단지 아파트(신세계·롯데캐슬 등) 주거지 및 달구벌대로 업무·근린 상업시설이 인접해 있습니다.'
+    },
+    '수성동2가': {
+        roads: '달구벌대로·들안로·명덕로, 2호선 대구은행역·3호선 수성시장역 인접',
+        surroundings: '수성시장 일대 근린상권, 수성동 주거 단지 및 달구벌대로변 업무·병의원 시설이 분포한 구역입니다.'
+    },
+    '수성동3가': {
+        roads: '달구벌대로·들안로·신천동로, 2호선 대구은행역·범어역 및 3호선 수성시장역 인접',
+        surroundings: '수성네거리~범어네거리 사이 달구벌대로변 업무·금융·의료 빌딩가와 수성롯데캐슬 등 아파트 주거지가 인접해 있습니다.'
+    },
+    '수성동4가': {
+        roads: '달구벌대로·신천동로·동대구로 접근, 2호선 대구은행역·범어역 및 1호선 신천역 인접',
+        surroundings: '수성동4가 대단지 아파트 주거지와 달구벌대로·동대구로 업무·상업 축이 인접한 구역입니다.'
+    },
+    '황금동': {
+        roads: '동대구로·청수로·들안로, 대구도시철도 3호선 황금역·어린이세상역 라인',
+        surroundings: '황금네거리 중심 상업·의료 시설, 캐슬골드파크 등 대단지 아파트 주거지 및 들안길 외식 상권이 인접해 있습니다.'
+    },
+    '두산동': {
+        roads: '동대구로·들안로·용학로, 대구도시철도 3호선 황금역·수성못역 인접',
+        surroundings: '수성못 유원지, 들안길 먹거리타운, 두산오거리 상업·주상복합 단지가 인접해 있습니다.'
+    },
+    '중동': {
+        roads: '청수로·신천동로·수성로, 3호선 수성구민운동장역·황금역 접근',
+        surroundings: '수성구 중동 아파트·주택 주거지와 효성병원 등 의료·근린생활시설이 위치한 구역입니다.'
+    },
+    '상동': {
+        roads: '신천동로·수성로·들안로 교차 구간',
+        surroundings: '신천 수변, 수성못 북측 주거지 및 들안로변 근린상업시설이 인접해 있습니다.'
+    },
+    '지산동': {
+        roads: '지범로·용학로, 대구도시철도 3호선 지산역·수성못역 라인',
+        surroundings: '지산지구 대단지 아파트 주거지, 수성아트피아 및 지산네거리 근린·의료 상권이 형성되어 있습니다.'
+    },
+    '범물동': {
+        roads: '지범로·용학로, 대구도시철도 3호선 범물역·용지역 라인',
+        surroundings: '범물지구 아파트 대단지 주거 배후와 용지역 인근 근린·학원·의료 상권이 위치합니다.'
+    },
+    '신매동': {
+        roads: '달구벌대로·고산로, 대구도시철도 2호선 신매역·고산역·사월역 라인',
+        surroundings: '시지·신매광장 상업지구, 대단지 아파트 주거지 및 학원·병의원 밀집 구역이 형성되어 있습니다.'
+    },
+    '시지동': {
+        roads: '달구벌대로·유니버시아드로, 2호선 고산역·신매역·사월역 인접',
+        surroundings: '시지 주거 단지와 대구스타디움·수성알파시티 방향 생활 상권이 인접해 있습니다.'
+    },
+    '매호동': {
+        roads: '달구벌대로·고산로, 2호선 신매역·고산역 라인',
+        surroundings: '매호동 아파트 대단지 주거 배후와 신매광장·학원가 근린시설이 인접해 있습니다.'
+    },
+    '노변동': {
+        roads: '달구벌대로·유니버시아드로, 2호선 고산역·대공원역 인접',
+        surroundings: '노변지구 아파트 주거 단지, 대구스타디움 및 수성알파시티 업무지구가 인접해 있습니다.'
+    },
+    '대흥동': {
+        roads: '달구벌대로·유니버시아드로, 2호선 대공원역·고산역 및 수성IC 인접',
+        surroundings: '수성알파시티(SW·IT 업무지구), 대구스타디움, 대구미술관 및 롯데몰(예정지) 권역이 인접해 있습니다.'
+    },
+    '욱수동': {
+        roads: '달구벌대로·욱수천로, 2호선 사월역·신매역 인접',
+        surroundings: '시지 남측 아파트 주거지 및 근린생활시설이 위치한 구역입니다.'
+    },
+    '파동': {
+        roads: '파동로·신천대로·앞산터널로 접근',
+        surroundings: '파동 신규 아파트 단지 및 가창·수성못 연결 생활 상권이 인접해 있습니다.'
+    },
+    '동성로': {
+        roads: '중앙대로·달구벌대로·국채보상로, 1·2호선 반월당역·1호선 중앙로역 라인',
+        surroundings: '대구 중구 중심 상업지구(동성로), 백화점·금융·병의원·리테일 밀집 구역입니다.'
+    },
+    '삼덕동': {
+        roads: '달구벌대로·공평로·동덕로, 2호선 경대병원역·반월당역 인접',
+        surroundings: '경북대학교병원, 국채보상운동기념공원 및 삼덕동 상업·오피스·주거 혼합 구역이 위치합니다.'
+    },
+    '봉산동': {
+        roads: '달구벌대로·중앙대로, 1·2호선 반월당역·2호선 경대병원역 인접',
+        surroundings: '봉산문화거리, 반월당 업무·의료 지구 및 중구 주거·상업 혼합 구역입니다.'
+    },
+    '대봉동': {
+        roads: '달구벌대로·대봉로·신천대로, 2호선 경대병원역·3호선 건들바위역·대봉교역 인접',
+        surroundings: '김광석다시그리기길, 대봉동 웨딩·카페 상권 및 신축 주상복합 주거지가 인접해 있습니다.'
+    },
+    '남산동': {
+        roads: '달구벌대로·명덕로, 1·3호선 명덕역·2·3호선 청라언덕역·1·2호선 반월당역 인접',
+        surroundings: '남산동 대단지 신축 아파트 주거지 및 반월당·명덕 교차 업무·근린 구역입니다.'
+    },
+    '대신동': {
+        roads: '달구벌대로·큰장로, 2·3호선 청라언덕역·3호선 서문시장역 인접',
+        surroundings: '서문시장, 계명대학교 대구동산병원 및 대신동 아파트 주거지가 인접해 있습니다.'
+    },
+    '북성로': {
+        roads: '태평로·중앙대로·서성로, 1호선 대구역·중앙로역 및 대구권 광역철도 대구역 인접',
+        surroundings: '대구역 남측 도심 구간, 태평로 일대 신축 주상복합 단지 및 근대문화·공구골목 상업 구역이 위치합니다.'
+    },
+    '태평로': {
+        roads: '태평로·중앙대로, 1호선 대구역·3호선 달성공원역 인접',
+        surroundings: '대구역 인근 신축 주상복합 대단지 주거 배후 및 도심 업무·근린시설이 밀집해 있습니다.'
+    },
+    '신천동': {
+        roads: '동대구로·국채보상로·신천대로, KTX 동대구역 및 1호선 동대구역·신천역 라인',
+        surroundings: '동대구역 복합환승센터, 신세계백화점 대구점, 동대구 벤처밸리 업무지구 및 아파트 주거지가 인접해 있습니다.'
+    },
+    '신암동': {
+        roads: '아양로·동북로·신암로, 1호선 동대구역·신천역·동구청역·아양교역 인접',
+        surroundings: '동대구역 북측 신축 주거 단지, 파티마병원 및 평화시장 근린 구역이 위치합니다.'
+    },
+    '효목동': {
+        roads: '화랑로·동촌로, 1호선 동구청역·아양교역 인접',
+        surroundings: '동구청, 아양아트센터, 만촌·동대구 연결 주거 및 근린시설 구역입니다.'
+    },
+    '율하동': {
+        roads: '안심로·범안로, 1호선 율하역·용계역 라인',
+        surroundings: '율하지구 대단지 아파트 주거지, 율하체육공원 및 롯데아울렛 율하점이 인접해 있습니다.'
+    },
+    '봉무동': {
+        roads: '팔공로·이시아강변로, 팔공산IC·북대구IC 접근',
+        surroundings: '이시아폴리스 산업·업무·주거 복합단지 및 롯데아울렛 이시아폴리스점이 위치합니다.'
+    },
+    '각산동': {
+        roads: '안심로·이노밸리로, 1호선 각산역·안심역 인접',
+        surroundings: '대구신서혁신도시(공공기관·연구단지) 및 각산·신서 주거 단지가 인접해 있습니다.'
+    },
+    '감삼동': {
+        roads: '달구벌대로·와룡로, 2호선 감삼역·죽전역 라인',
+        surroundings: '죽전네거리~감삼역 일대 신축 주상복합 밀집 구역 및 달서구 업무·의료 상권이 형성되어 있습니다.'
+    },
+    '죽전동': {
+        roads: '달구벌대로·와룡로, 2호선 죽전역 라인',
+        surroundings: '죽전네거리 주상복합·업무 빌딩가, 대구의료원 및 서대구IC 접근 구역입니다.'
+    },
+    '용산동': {
+        roads: '달구벌대로·용산로, 2호선 용산역 라인',
+        surroundings: '대구지방법원 서부지원·서부지청, 용산지구 대단지 아파트 및 성서산업단지 인접 구역입니다.'
+    },
+    '이곡동': {
+        roads: '달구벌대로·성서로, 2호선 이곡역·성서산업단지역 라인',
+        surroundings: '성서산업단지 업무·제조 배후, 이곡동 아파트 주거지 및 이마트 성서점이 인접해 있습니다.'
+    },
+    '신당동': {
+        roads: '달구벌대로·계대동문로, 2호선 계명대역·강창역 라인',
+        surroundings: '계명대학교 성서캠퍼스, 계명대학교 동산병원 및 성서산업단지 배후가 인접해 있습니다.'
+    },
+    '상인동': {
+        roads: '월배로·상인로·앞산순환로, 1호선 상인역·월배역 라인',
+        surroundings: '상인네거리 중심 상업·의료·학원가, 롯데백화점 상인점 및 월배 대단지 아파트 주거지가 형성되어 있습니다.'
+    },
+    '진천동': {
+        roads: '월배로·진천로, 1호선 진천역·월배역 라인',
+        surroundings: '월배지구 대단지 아파트 주거 배후 및 진천네거리 생활·근린 상권이 위치합니다.'
+    },
+    '대곡동': {
+        roads: '비슬로·화원옥포로, 1호선 대곡역·남대구IC 인접',
+        surroundings: '대곡지구 아파트 주거지, 정부대구지방합동청사 및 대구수목원이 인접해 있습니다.'
+    },
+    '두류동': {
+        roads: '달구벌대로·서대구로, 2호선 두류역·내당역 라인',
+        surroundings: '두류네거리 상업·의료 구역, 두류공원·이월드 및 신청사 예정지 권역이 인접해 있습니다.'
+    },
+    '침산동': {
+        roads: '침산로·신천대로·노원로, 북대구IC 접근',
+        surroundings: '침산동 대단지 아파트 주거지, 대구삼성창조캠퍼스, 이마트 칠성점 및 북구 업무·상업 구역입니다.'
+    },
+    '칠성동': {
+        roads: '태평로·신천대로·침산로, 1호선 칠성시장역·대구역 인접',
+        surroundings: '칠성시장, 대구오페라하우스, 삼성창조캠퍼스 및 신축 주거 단지가 인접해 있습니다.'
+    },
+    '복현동': {
+        roads: '공항로·동북로·대학로, 복현오거리 교차 구역',
+        surroundings: '경북대학교·영진전문대학교 대학가 및 복현동 주거·근린 상권이 위치합니다.'
+    },
+    '동천동': {
+        roads: '칠곡중앙대로·동천로, 3호선 팔거역·동천역 라인',
+        surroundings: '칠곡3지구 중심 상업지구, 대단지 아파트 주거지 및 병의원·학원 밀집 구역입니다.'
+    },
+    '대명동': {
+        roads: '대명로·앞산순환로·중앙대로, 1호선 안지랑역·현충로역·영대병원역·교대역·대명역 라인',
+        surroundings: '영남대학교병원, 대구교육대학교, 계명대 대명캠퍼스 및 남구 주거·상업 구역이 인접해 있습니다.'
+    },
+    '봉덕동': {
+        roads: '신천대로·앞산순환로·이천로, 3호선 건들바위역·대봉교역 접근',
+        surroundings: '봉덕시장, 남구청, 캠프워커 인접 주거지 및 신축 아파트 단지가 위치합니다.'
+    },
+    '내당동': {
+        roads: '달구벌대로·서대구로, 2호선 내당역·반고개역·두류역 라인',
+        surroundings: '서구·달서구 경계 주거지, 반고개·두류네거리 근린·의료 상권이 인접해 있습니다.'
+    },
+    '평리동': {
+        roads: '서대구로·국채보상로·와룡로, 서대구역·서대구IC 인접',
+        surroundings: '평리뉴타운 신축 대단지 아파트, 서구청 및 서대구역세권 개발 구역이 인접해 있습니다.'
+    },
+    '중산동': {
+        roads: '달구벌대로·삼성현로, 2호선 정평역·사월역 인접',
+        surroundings: '경산 펜타힐즈 대단지 아파트, 중산호수공원, 이마트 경산점 및 수성구 경계 생활권입니다.'
+    },
+    '옥산동': {
+        roads: '경산로·성암로, 2호선 정평역·경산역 인접',
+        surroundings: '옥산지구 주거 단지 및 경산 서측 근린·학원 상권이 형성되어 있습니다.'
+    },
+    '정평동': {
+        roads: '대학로·달구벌대로, 2호선 정평역 라인',
+        surroundings: '정평역 역세권 주거 단지 및 남천 수변·근린 상권이 인접해 있습니다.'
+    },
+    '임당동': {
+        roads: '대학로·삼성현로, 2호선 임당역 라인',
+        surroundings: '임당역 역세권, 대임지구(조성 중) 및 영남대·경산 중심 생활권이 인접해 있습니다.'
+    }
+};
+
+const DAEGU_FACT_GU_FALLBACK = {
+    '수성구': { roads: '달구벌대로·동대구로·신천동로 및 도시철도 2·3호선 권역', surroundings: '수성구 주거·업무·교육·의료 시설이 분포한 구역입니다.' },
+    '중구': { roads: '달구벌대로·중앙대로·태평로 및 도시철도 1·2·3호선 환승 권역', surroundings: '대구 도심 중심 상업·업무·의료 및 신축 주상복합 밀집 구역입니다.' },
+    '동구': { roads: '동대구로·화랑로·안심로, KTX 동대구역 및 도시철도 1호선 권역', surroundings: '동대구역세권·신서혁신도시·이시아폴리스 등 업무·주거 구역이 분포합니다.' },
+    '서구': { roads: '달구벌대로·서대구로·와룡로, KTX 서대구역 및 도시철도 2호선 권역', surroundings: '평리뉴타운 주거 단지, 서대구역세권 및 산업·유통 시설이 분포합니다.' },
+    '남구': { roads: '대명로·앞산순환로·신천대로 및 도시철도 1·3호선 권역', surroundings: '대학병원·교육기관 및 대명·봉덕동 주거·근린 상권이 형성되어 있습니다.' },
+    '북구': { roads: '침산로·칠곡중앙대로·신천대로 및 도시철도 3호선 권역', surroundings: '침산·칠곡3지구 주거·상업지 및 대학·산업 배후가 분포합니다.' },
+    '달서구': { roads: '달구벌대로·월배로·와룡로 및 도시철도 1·2호선 권역', surroundings: '상인·월배·죽전·성서 대단지 주거지 및 산업·업무 배후가 분포합니다.' },
+    '달성군': { roads: '비슬로·테크노대로·달성중앙로 및 도시철도 1·2호선·현풍/화원IC 권역', surroundings: '다사·화원·옥포·테크노폴리스·국가산단 주거 및 산업 배후가 위치합니다.' },
+    '군위군': { roads: '중앙고속도로 군위IC·국도 5호선·28호선 권역', surroundings: '대구광역시 군위군 행정·생활권 및 공항 배후 권역입니다.' },
+    '경산시': { roads: '달구벌대로·대학로·경산로 및 도시철도 2호선(정평·임당·영남대역) 권역', surroundings: '펜타힐즈·중산·옥산·임당 주거지 및 대학가 배후가 형성되어 있습니다.' }
+};
+
+function findNearbyDaeguTransitFacts(coords) {
+    if (!Array.isArray(coords) || coords.length < 2) return { stations: [], landmark: null };
+    const lat = Number(coords[0]);
+    const lng = Number(coords[1]);
+    if (isNaN(lat) || isNaN(lng) || isDummyDefaultCoordinate(coords)) return { stations: [], landmark: null };
+
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const scored = DAEGU_GEO_LANDMARKS.map(lm => {
+        const dLat = toRad(lm.lat - lat);
+        const dLng = toRad(lm.lng - lng);
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(toRad(lat)) * Math.cos(toRad(lm.lat)) *
+                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return { ...lm, distanceMeters: Math.round(6371000 * c) };
+    }).sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+    const stations = [];
+    const seenSt = new Set();
+    for (const lm of scored) {
+        if (lm.distanceMeters > 1500) break;
+        if (/역$/.test(lm.shortName) && !seenSt.has(lm.shortName)) {
+            seenSt.add(lm.shortName);
+            stations.push(lm);
+            if (stations.length >= 2) break;
+        }
+    }
+
+    const landmark = scored.find(lm => lm.distanceMeters <= 350 && !/역$/.test(lm.shortName)) || null;
+    return { stations, landmark };
+}
+window.findNearbyDaeguTransitFacts = findNearbyDaeguTransitFacts;
+
+function parseBriefingFloorFact(item) {
+    const curRaw = String((item && item.currentFloor) || '').trim();
+    const floorRaw = String((item && item.floor) || '').trim();
+    const titleRaw = String((item && item.title) || '').trim();
+    const primary = (curRaw && curRaw !== '-') ? curRaw : (floorRaw.split('/')[0] || '').trim();
+    const combined = `${primary} ${titleRaw}`;
+
+    if (/통건물|통임대|전층|단독건물|건물\s*전체|사옥\s*통|1\s*[~-]\s*[2-9]\s*층/.test(combined)) {
+        return { tier: 'whole', floorNum: 0, label: primary || '통건물·전층' };
+    }
+    if (/(?:지하|B)\s*\d+/i.test(primary) && !/지상/.test(primary)) {
+        return { tier: 'basement', floorNum: -1, label: primary };
+    }
+    const mFloor = primary.match(/(?:지상\s*)?(\d+)\s*층/);
+    if (mFloor) {
+        const n = parseInt(mFloor[1], 10);
+        if (n === 1) return { tier: '1f', floorNum: 1, label: primary };
+        if (n === 2 || n === 3) return { tier: 'low', floorNum: n, label: primary };
+        if (n >= 4) return { tier: 'mid_high', floorNum: n, label: primary };
+    }
+    return { tier: 'unknown', floorNum: 0, label: primary || '' };
+}
+window.parseBriefingFloorFact = parseBriefingFloorFact;
+
+function fmtBriefingManwonFact(val) {
+    const n = Number(val) || 0;
+    if (n <= 0) return '0원';
+    const eok = Math.floor(n / 10000);
+    const rem = Math.round((n % 10000) * 10) / 10;
+    if (eok > 0 && rem > 0) return `${eok}억 ${rem.toLocaleString()}만원`;
+    if (eok > 0) return `${eok}억원`;
+    return `${(Math.round(n * 10) / 10).toLocaleString()}만원`;
+}
+
+function buildFactBasedBriefingReport(item, opts = {}) {
+    if (!item) return null;
+    const rawAddr = String(item.address || '').trim();
+    const rawTitle = String(item.title || '').trim();
+    const raw = `${rawAddr} ${rawTitle}`;
+    const mGu = raw.match(/(수성구|달서구|달성군|군위군|중구|동구|서구|남구|북구|경산시)/);
+    const gu = mGu ? mGu[1] : '';
+    const tokens = raw.match(/([가-힣]{1,6}(?:동[0-9]+가|로[0-9]+가|동|읍|면|리))(?![가-힣])/g) || [];
+    const cleaned = tokens
+        .map(t => t.trim())
+        .filter(t => !/^(?:광역시|특별시|경상북도|경상남도|대구시|부동산|자동차|운동|공동|활동|노동|유동|변동|자동|수동|이동|행동)$/.test(t));
+    const dongExact = cleaned.find(t => /(?:동[0-9]+가|로[0-9]+가|동|읍|면|리)$/.test(t)) || '';
+    const dongBase = dongExact.replace(/[0-9]+가$/, '');
+    const isGyeongsan = /경산|옥산동|정평동|중방동|중산동|사정동|임당|펜타힐즈/.test(raw);
+    const effGu = gu || (isGyeongsan ? '경산시' : '');
+
+    const geoFact = DAEGU_FACT_GEO_DB[dongExact]
+        || DAEGU_FACT_GEO_DB[dongBase]
+        || DAEGU_FACT_GU_FALLBACK[effGu]
+        || {
+            roads: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 주요 간선도로 인접 구간`,
+            surroundings: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 인근 주거·상업·업무 배후가 분포한 구역입니다.`
+        };
+
+    const transit = findNearbyDaeguTransitFacts(item.coordinates);
+    const floorInfo = parseBriefingFloorFact(item);
+    const areaPy = parseAreaPyeongNumber(item.area);
+    const areaStr = String(item.area || '').trim() || (areaPy > 0 ? `전용 약 ${areaPy}평` : '면적 확인 필요');
+    const isSale = item.tradeType === 'sale';
+    const saleP = Number(item.salePrice) || 0;
+    const dep = Number(item.deposit) || 0;
+    const rent = Number(item.rent) || 0;
+    const maint = Number(item.managementFee) || 0;
+    const prem = Number(item.premium) || 0;
+    const premText = String(item.premiumText || '').trim();
+    const badges = Array.isArray(item.badges) ? item.badges.filter(Boolean) : [];
+    const cFloor = (item.currentFloor && item.currentFloor !== '-') ? item.currentFloor : (floorInfo.label || '-');
+    const tFloor = (item.totalFloor && item.totalFloor !== '-') ? item.totalFloor : '';
+
+    // Header badge: 100% factual administrative + station + floor/area summary
+    const primaryStationLabel = transit.stations[0]
+        ? `${transit.stations[0].shortName} 인근`
+        : (transit.landmark ? `${transit.landmark.shortName} 인근` : '');
+    const zoneParts = [
+        [effGu, dongExact].filter(Boolean).join(' ') || '핵심 권역',
+        primaryStationLabel,
+        cFloor && cFloor !== '-' ? cFloor : '',
+        areaPy > 0 ? `${areaPy}평` : ''
+    ].filter(Boolean);
+    const zone = zoneParts.join(' · ');
+
+    // ① 교통 · 접근성 (팩트)
+    const axis1Parts = [];
+    if (transit.stations.length > 0) {
+        const stTexts = transit.stations.map(st => {
+            const roundedM = Math.max(10, Math.round(st.distanceMeters / 10) * 10);
+            const walkMin = Math.max(1, Math.round(roundedM / 65));
+            return `${st.shortName}(직선 약 ${roundedM}m · 도보 약 ${walkMin}분)`;
+        });
+        axis1Parts.push(`지하철 접근: ${stTexts.join(', ')}.`);
+    }
+    if (transit.landmark && (!transit.stations[0] || transit.landmark.distanceMeters < transit.stations[0].distanceMeters)) {
+        const lmM = Math.max(10, Math.round(transit.landmark.distanceMeters / 10) * 10);
+        axis1Parts.push(`주요 거점: ${transit.landmark.shortName} 직선 약 ${lmM}m.`);
+    }
+    axis1Parts.push(`인접 도로·노선: ${geoFact.roads}.`);
+    const accessBadges = badges.filter(b => /대로변|코너|주차|엘리베이터|역세권/.test(b));
+    if (accessBadges.length > 0) {
+        axis1Parts.push(`확인된 접근 여건: ${accessBadges.join(' · ')}.`);
+    }
+    const axis1 = axis1Parts.join(' ');
+
+    // ② 주변 시설 · 배후 현황 (팩트)
+    const areaHead = isGyeongsan
+        ? `경북 경산시 ${dongExact || ''}`.trim()
+        : `대구 ${effGu ? `${effGu} ` : ''}${dongExact || ''}`.trim();
+    const axis2 = `소재 권역: ${areaHead || '확인 기준'}. ${geoFact.surroundings}`;
+
+    // ③ 해당 매물 수치 · 확인 스펙 (팩트)
+    const axis3Parts = [];
+    if (isSale) {
+        const perP = (saleP > 0 && areaPy > 0) ? Math.round(saleP / areaPy) : 0;
+        axis3Parts.push(`매매가 ${fmtBriefingManwonFact(saleP)}${perP > 0 ? `(전용 평당 약 ${perP.toLocaleString()}만원)` : ''}.`);
+        if (rent > 0) {
+            const initCap = Math.max(saleP - dep, 0);
+            const yld = initCap > 0 ? (((rent * 12) / initCap) * 100).toFixed(2) : '';
+            axis3Parts.push(`임대 현황: 보증금 ${fmtBriefingManwonFact(dep)} / 월세 ${fmtBriefingManwonFact(rent)}${yld ? ` (실투자금 ${fmtBriefingManwonFact(initCap)} · 연 수익률 약 ${yld}%)` : ''}.`);
+        } else if (saleP > 0) {
+            const estTax = Math.round(saleP * 0.046);
+            axis3Parts.push(`직접 입주·사옥 활용 기준(임대 승계 없음) · 예상 취득세(4.6%) 약 ${fmtBriefingManwonFact(estTax)}.`);
+        }
+    } else {
+        const perP = (rent > 0 && areaPy > 0) ? (Math.round((rent / areaPy) * 10) / 10) : 0;
+        const premLabel = prem > 0
+            ? fmtBriefingManwonFact(prem)
+            : (/협의/.test(premText) ? '협의' : '무권리');
+        axis3Parts.push(`보증금 ${fmtBriefingManwonFact(dep)} / 월세 ${fmtBriefingManwonFact(rent)}${perP > 0 ? `(전용 평당 약 ${perP}만원)` : ''} · 권리금 ${premLabel}.`);
+    }
+    axis3Parts.push(`규모·층수: ${areaStr} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
+    if (maint > 0) {
+        axis3Parts.push(`공용관리비: 월 ${fmtBriefingManwonFact(maint)}${(opts.includeMaintVat || item.maintVat) ? '(부가세 별도)' : ''}.`);
+    }
+    const specBadges = badges.filter(b => !/역세권/.test(b));
+    if (specBadges.length > 0) {
+        axis3Parts.push(`확인 스펙: ${specBadges.slice(0, 7).join(' · ')}.`);
+    }
+    const axis3 = axis3Parts.join(' ');
+
+    // ④ 층수 · 면적 기준 적합 용도 (팩트 — 층수 모순 원천 차단!)
+    const isMedicalHint = /메디컬|병원|의원|클리닉|치과|피부과/.test(rawTitle);
+    const isIndustrialHint = /공장|창고|물류|제조|지식산업/.test(rawTitle);
+    const areaDesc = areaPy > 0 ? `전용 약 ${areaPy}평` : areaStr;
+    let axis4 = '';
+
+    if (isIndustrialHint) {
+        axis4 = `${cFloor} · ${areaDesc} 기준: 제조·가공·물류 창고, R&D 작업실, 유통·설비 사업장 용도에 적합합니다. (건축물대장상 용도 및 차량 진출입·층고 현장 확인 기준)`;
+    } else if (floorInfo.tier === 'whole') {
+        axis4 = `단독·통건물(${areaDesc}) 기준: 단독 사옥, 층별 복합 임대 운영(1층 근린상가 + 상층부 오피스·병의원·학원), 대형 전문시설 등 건물 전체 활용에 적합합니다.`;
+    } else if (floorInfo.tier === 'basement') {
+        axis4 = `${floorInfo.label || '지하층'} · ${areaDesc} 기준: 피트니스·필라테스·스크린골프·연습실, 스튜디오·공방, 창고·작업실 등 채광 제약이 적고 넓은 면적 효율이 중요한 업종에 적합합니다. (지하층 특성상 환기·배수·주차 여건 확인 기준)`;
+    } else if (floorInfo.tier === '1f') {
+        if (areaPy >= 50) {
+            axis4 = `지상 1층 · ${areaDesc} 대형 1층 매장 기준: 대형 식음료(F&B)·베이커리 카페·프랜차이즈 매장, 전시장·쇼룸, 약국·판매시설 등 보행 및 차량 전면 가시성이 필요한 업종에 적합합니다.`;
+        } else {
+            axis4 = `지상 1층 · ${areaDesc} 1층 매장 기준: 카페·음식점·테이크아웃, 소매판매점, 뷰티·생활서비스 매장 등 도로변 직접 유입이 중요한 1층 업종에 적합합니다.`;
+        }
+    } else if (floorInfo.tier === 'low') {
+        if (areaPy >= 50) {
+            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 저층 호실 기준: ${isMedicalHint ? '병의원·치과·한의원·전문 클리닉, ' : ''}병의원·학원·필라테스/피트니스, 법인 사무실, 중대형 전문음식점 등 간판 노출과 계단·엘리베이터 접근을 병행하는 업종에 적합합니다.`;
+        } else {
+            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 저층 호실 기준: 의원·미용실·에스테틱, 학원·교습소, 일반 사무실, 예약제 전문매장 등 2~3층 간판 가시성과 목적 방문을 활용하는 업종에 적합합니다.`;
+        }
+    } else if (floorInfo.tier === 'mid_high') {
+        if (areaPy >= 90) {
+            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 대형 고층 호실 기준: ${isMedicalHint ? '중대형 병의원·전문 클리닉·검진센터, ' : ''}법인 본사·지사·기관 사옥, 금융·보험·컨설팅 지점, 대형 학원·교육센터${isMedicalHint ? '' : ', 중대형 병의원·클리닉'} 등 엘리베이터 접근 기반 업무·목적방문 시설 용도에 적합합니다.`;
+        } else if (areaPy >= 40) {
+            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 고층 호실 기준: ${isMedicalHint ? '병의원·전문 클리닉, ' : ''}법인 사무실·지사, 전문 학원·어학원, 세무·법무·컨설팅 오피스, 스튜디오 등 엘리베이터 이용 목적방문 업종에 적합합니다.`;
+        } else {
+            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 고층 호실 기준: 일반 사무실·스타트업·전문직(세무/법무/노무) 오피스, 소규모 학원·교습소, 예약제 뷰티·상담 샵 등 고정 방문·업무 용도에 적합합니다.`;
+        }
+    } else {
+        axis4 = `${cFloor && cFloor !== '-' ? `${cFloor} · ` : ''}${areaDesc} 기준: 해당 호실의 층수·면적·주차 및 엘리베이터 여건에 맞춰 사무실·학원·병의원·근린생활시설 용도로 검토 가능합니다.`;
+    }
+    axis4 += ' ※ 업종별 인허가·건축물대장 용도 기준은 계약 전 최종 확인 적용.';
+
+    return {
+        enabled: true,
+        zone,
+        labels: {
+            axis1: '① 교통 · 접근성 (팩트)',
+            axis2: '② 주변 시설 · 배후 현황 (팩트)',
+            axis3: '③ 해당 매물 수치 · 확인 스펙 (팩트)',
+            axis4: '④ 층수 · 면적 기준 적합 용도 (팩트)'
+        },
+        axis1,
+        axis2,
+        axis3,
+        axis4,
+        floorTier: floorInfo.tier,
+        floorNum: floorInfo.floorNum
+    };
+}
+window.buildFactBasedBriefingReport = buildFactBasedBriefingReport;
 
 function parseKoreanWonToMan(rawStr) {
     const s = String(rawStr || '')
