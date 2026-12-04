@@ -1481,7 +1481,7 @@ ${conditionBlock}
         return `
             <div class="flex flex-col overflow-hidden bg-surface-container-lowest rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
                 ${backBarHtml}
-                <div class="w-full h-[144px] overflow-hidden bg-surface-container-high relative">
+                <div class="w-full h-[116px] md:h-[144px] overflow-hidden bg-surface-container-high relative">
                     <img src="${escMapHtml(item.image)}" alt="" data-id="${escMapHtml(item.id)}" onerror="handlePostImgError(this, '${escMapHtml(item.id)}')" class="w-full h-full object-cover">
                     ${hasArea ? `<span class="absolute bottom-2 right-2 bg-slate-900/85 backdrop-blur-xs text-white text-[11px] font-extrabold px-2 py-0.5 rounded-md shadow-sm">${escMapHtml(item.area)}</span>` : ''}
                 </div>
@@ -1719,6 +1719,7 @@ ${conditionBlock}
         const buildingGroups = groupListingsByBuilding(listings, SAME_BUILDING_RADIUS_METERS);
         const clusterArray = [];
 
+        const popupAutoPanTopLeft = window.innerWidth < 768 ? L.point(14, 68) : L.point(20, 24);
         for (const group of buildingGroups) {
             if (group.items.length === 1) {
                 const item = group.items[0];
@@ -1727,8 +1728,8 @@ ${conditionBlock}
                     maxWidth: 280,
                     closeButton: true,
                     autoPan: true,
-                    autoPanPaddingTopLeft: L.point(20, 24),
-                    autoPanPaddingBottomRight: L.point(20, 24)
+                    autoPanPaddingTopLeft: popupAutoPanTopLeft,
+                    autoPanPaddingBottomRight: L.point(14, 24)
                 });
                 clusterArray.push(marker);
                 markersMap.set(item.id, marker);
@@ -1745,8 +1746,8 @@ ${conditionBlock}
                     className: 'building-group-popup',
                     closeButton: true,
                     autoPan: true,
-                    autoPanPaddingTopLeft: L.point(20, 24),
-                    autoPanPaddingBottomRight: L.point(20, 24)
+                    autoPanPaddingTopLeft: popupAutoPanTopLeft,
+                    autoPanPaddingBottomRight: L.point(14, 24)
                 });
                 marker.on('click', () => {
                     if (window.innerWidth < 768) {
@@ -1782,12 +1783,15 @@ ${conditionBlock}
             markersClusterGroup.zoomToShowLayer(marker, () => {
                 const targetLatLng = group ? group.center : item.coordinates;
                 const targetZoom = 17;
-                // Position the pin in the lower-middle of the map so the full popup (with back-bar + photo) sits cleanly inside the viewport!
+                // Position the pin in the lower portion of the map so the full popup (with back-bar + photo) sits cleanly below the mobile filter bar!
                 let viewCenter = targetLatLng;
                 try {
                     const mapSize = editorMap.getSize();
                     const pt = editorMap.project(targetLatLng, targetZoom);
-                    pt.y -= Math.round(Math.min(mapSize.y * 0.24, 195));
+                    const yShift = window.innerWidth < 768
+                        ? Math.round(Math.min(mapSize.y * 0.30, 215))
+                        : Math.round(Math.min(mapSize.y * 0.24, 195));
+                    pt.y -= yShift;
                     viewCenter = editorMap.unproject(pt, targetZoom);
                 } catch (e) {}
 
