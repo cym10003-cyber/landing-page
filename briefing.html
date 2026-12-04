@@ -414,6 +414,19 @@
                 break-inside: avoid !important;
                 page-break-inside: avoid !important;
             }
+            .briefing-photo-frame.is-portrait-tall {
+                aspect-ratio: 4 / 5 !important;
+                max-height: 440px !important;
+                background-color: #f1f5f9 !important;
+            }
+            .briefing-photo-frame.is-portrait-mixed {
+                aspect-ratio: 4 / 3 !important;
+                background-color: #f1f5f9 !important;
+            }
+            .briefing-photo-frame.is-portrait-tall .briefing-photo-img,
+            .briefing-photo-frame.is-portrait-mixed .briefing-photo-img {
+                object-fit: contain !important;
+            }
 
             /* Attached Memo Warehouse Section */
             #memo-warehouse-section {
@@ -459,6 +472,24 @@
             #broker-footer-meta-sep {
                 display: inline !important;
             }
+        }
+        /* Smart Adaptive Photo Frame (Prevents vertical/portrait building photos from being cropped!) */
+        .briefing-photo-frame {
+            aspect-ratio: 4 / 3;
+        }
+        .briefing-photo-frame.is-portrait-tall,
+        .briefing-photo-frame.is-portrait-mixed {
+            aspect-ratio: 3 / 4;
+            background-color: #f1f5f9;
+        }
+        @media (min-width: 640px) {
+            .briefing-photo-frame.is-portrait-mixed {
+                aspect-ratio: 4 / 3;
+            }
+        }
+        .briefing-photo-frame.is-portrait-tall .briefing-photo-img,
+        .briefing-photo-frame.is-portrait-mixed .briefing-photo-img {
+            object-fit: contain !important;
         }
         #floating-quick-bar, #scroll-nav-up-down, #mobile-bottom-nav, #mobile-bottom-bar {
             display: none !important;
@@ -573,6 +604,19 @@
         }
         .pdf-capture-a4 .print-photos-grid.single-photo-grid {
             grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .pdf-capture-a4 .briefing-photo-frame.is-portrait-tall {
+            aspect-ratio: 4 / 5 !important;
+            max-height: 440px !important;
+            background-color: #f1f5f9 !important;
+        }
+        .pdf-capture-a4 .briefing-photo-frame.is-portrait-mixed {
+            aspect-ratio: 4 / 3 !important;
+            background-color: #f1f5f9 !important;
+        }
+        .pdf-capture-a4 .briefing-photo-frame.is-portrait-tall .briefing-photo-img,
+        .pdf-capture-a4 .briefing-photo-frame.is-portrait-mixed .briefing-photo-img {
+            object-fit: contain !important;
         }
         .pdf-capture-a4 #comparison-mobile-cards {
             display: none !important;
@@ -1591,17 +1635,23 @@
                 const timer = setTimeout(() => resolve(), 6500);
                 const finish = () => {
                     clearTimeout(timer);
-                    // Pre-crop object-cover photos to exact 4:3 canvas so html2canvas NEVER stretches aspect ratio and saves mobile RAM!
+                    // Pre-render field photos cleanly to match frame aspect ratio so html2canvas NEVER stretches or crops portrait building photos!
                     try {
-                        if (img.classList.contains('object-cover') && img.naturalWidth > 0 && img.naturalHeight > 0 && img.closest('.print-photo-item')) {
-                            const tw = 800, th = 600;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0 && img.closest('.print-photo-item')) {
+                            const frameEl = img.closest('.briefing-photo-frame');
+                            const isPortraitPhoto = (img.naturalHeight > img.naturalWidth * 1.06) || img.classList.contains('object-contain') || (frameEl && (frameEl.classList.contains('is-portrait-tall') || frameEl.classList.contains('is-portrait-mixed')));
+                            const isTallFrame = Boolean(frameEl && frameEl.classList.contains('is-portrait-tall'));
+                            const tw = isTallFrame ? 640 : 800;
+                            const th = isTallFrame ? 800 : 600;
                             const c = document.createElement('canvas');
                             c.width = tw;
                             c.height = th;
                             const cx = c.getContext('2d');
                             cx.fillStyle = '#f1f5f9';
                             cx.fillRect(0, 0, tw, th);
-                            const scale = Math.max(tw / img.naturalWidth, th / img.naturalHeight);
+                            const scale = isPortraitPhoto
+                                ? Math.min(tw / img.naturalWidth, th / img.naturalHeight)
+                                : Math.max(tw / img.naturalWidth, th / img.naturalHeight);
                             const dw = img.naturalWidth * scale;
                             const dh = img.naturalHeight * scale;
                             const dx = (tw - dw) / 2;
@@ -3094,8 +3144,8 @@
                 const photos = Array.isArray(item.photos) ? item.photos.filter(u => typeof u === 'string' && u.trim()) : [];
                 const renderPhotoCard = (url, pIdx) => `
                     <div class="print-photo-item rounded-lg overflow-hidden bg-white border border-slate-300 cursor-pointer group flex flex-col" onclick="openPhotoLightbox(${idx}, ${pIdx})">
-                        <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                            <img src="${escHtml(url)}" data-original-src="${escHtml(url)}" alt="${escHtml(title)} 사진 ${pIdx + 1}" loading="eager" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="handleBriefingPhotoImgError(this, ${idx}, ${pIdx})" />
+                        <div class="briefing-photo-frame relative bg-slate-100 overflow-hidden">
+                            <img src="${escHtml(url)}" data-original-src="${escHtml(url)}" alt="${escHtml(title)} 사진 ${pIdx + 1}" loading="eager" class="briefing-photo-img w-full h-full object-cover group-hover:scale-[1.03] transition duration-300" onload="handleBriefingPhotoLoad(this)" onerror="handleBriefingPhotoImgError(this, ${idx}, ${pIdx})" />
                             <span class="absolute top-2 right-2 bg-slate-900/65 backdrop-blur-xs text-white text-[11px] font-bold px-2 py-1 rounded no-print flex items-center gap-1 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-[13px]">zoom_in</span>
                                 <span>원본 확대</span>
@@ -3633,6 +3683,7 @@
             }).join('');
 
             initCardIndividualMaps();
+            initBriefingPhotoOrientations();
             updateBottomFavCtaBar();
         }
 
@@ -4263,6 +4314,60 @@
             }
         }
         window.handleBriefingPhotoImgError = handleBriefingPhotoImgError;
+
+        function syncBriefingPhotoGridLayout(gridEl) {
+            if (!gridEl) return;
+            const cards = Array.from(gridEl.querySelectorAll(':scope > .print-photo-item'));
+            for (let i = 0; i < cards.length; i += 2) {
+                const c1 = cards[i];
+                const c2 = cards[i + 1] || null;
+                const pair = c2 ? [c1, c2] : [c1];
+                const o1 = c1.dataset.orientation || '';
+                const o2 = c2 ? (c2.dataset.orientation || '') : '';
+                const hasLandscapePartner = Boolean(c2 && (o1 === 'landscape' || o2 === 'landscape'));
+
+                pair.forEach(card => {
+                    const frame = card.querySelector('.briefing-photo-frame');
+                    const img = card.querySelector('.briefing-photo-img');
+                    if (!frame || !img) return;
+                    const ori = card.dataset.orientation || '';
+                    frame.classList.remove('is-portrait-tall', 'is-portrait-mixed');
+                    if (ori === 'portrait') {
+                        img.classList.remove('object-cover');
+                        img.classList.add('object-contain');
+                        if (hasLandscapePartner) {
+                            frame.classList.add('is-portrait-mixed');
+                        } else {
+                            frame.classList.add('is-portrait-tall');
+                        }
+                    } else if (ori === 'landscape') {
+                        img.classList.remove('object-contain');
+                        img.classList.add('object-cover');
+                    }
+                });
+            }
+        }
+
+        function handleBriefingPhotoLoad(imgEl) {
+            if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
+            const card = imgEl.closest('.print-photo-item');
+            if (!card) return;
+            const isPortrait = imgEl.naturalHeight > imgEl.naturalWidth * 1.06;
+            card.dataset.orientation = isPortrait ? 'portrait' : 'landscape';
+            const gridEl = card.closest('.print-photos-grid');
+            if (gridEl) syncBriefingPhotoGridLayout(gridEl);
+        }
+        window.handleBriefingPhotoLoad = handleBriefingPhotoLoad;
+
+        function initBriefingPhotoOrientations() {
+            const imgs = document.querySelectorAll('.print-photo-item .briefing-photo-img');
+            imgs.forEach(img => {
+                if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    handleBriefingPhotoLoad(img);
+                }
+            });
+        }
+        window.initBriefingPhotoOrientations = initBriefingPhotoOrientations;
 
         async function handleDocPageImgError(imgEl, itemIdx, docIdx, pageIdx) {
             if (!imgEl) return;
