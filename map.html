@@ -1574,7 +1574,7 @@ ${conditionBlock}
         sheet.classList.remove('flex');
     };
 
-    window.openBuildingGroupSheet = function(groupId) {
+    window.openBuildingGroupSheet = function(groupId, highlightItemId = null) {
         const group = buildingGroupsMap.get(groupId);
         const sheet = document.getElementById('building-group-sheet');
         if (!group || !sheet) return;
@@ -1588,19 +1588,28 @@ ${conditionBlock}
         if (countEl) countEl.textContent = `총 ${group.items.length}건`;
         if (addrEl) addrEl.textContent = `${group.address || ''} · 매물을 눌러 상세 조건을 확인하세요`;
 
+        const orderedItems = highlightItemId
+            ? [
+                ...group.items.filter(it => String(it.id) === String(highlightItemId)),
+                ...group.items.filter(it => String(it.id) !== String(highlightItemId))
+              ]
+            : group.items;
+
         if (listEl) {
-            listEl.innerHTML = group.items.map(item => {
+            listEl.innerHTML = orderedItems.map(item => {
+                const isSelected = highlightItemId && String(item.id) === String(highlightItemId);
                 const hasArea = item.area && item.area !== '면적 정보 없음';
                 const propNo = getPropertyDisplayNumber(item.original || item);
                 const isFav = typeof isFavoritePost === 'function' && isFavoritePost(item.id);
                 return `
-                    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3 shadow-xs space-y-2.5">
+                    <div class="bg-white dark:bg-slate-900 rounded-xl border ${isSelected ? 'border-[#003891] ring-2 ring-[#003891]/20' : 'border-slate-200 dark:border-slate-700'} p-3 shadow-xs space-y-2.5">
                         <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" class="flex items-start gap-3 no-underline">
                             <div class="w-20 h-[68px] rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
                                 <img src="${escMapHtml(item.image)}" alt="" data-id="${escMapHtml(item.id)}" onerror="handlePostImgError(this, '${escMapHtml(item.id)}')" class="w-full h-full object-cover" loading="lazy">
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1 flex-wrap mb-1">
+                                    ${isSelected ? `<span class="bg-[#003891] text-amber-300 px-1.5 py-0.5 rounded text-[10px] font-black leading-none">선택 매물</span>` : ''}
                                     <span class="bg-[#0B2545] text-white px-1.5 py-0.5 rounded text-[10px] font-black leading-none">NO.${escMapHtml(propNo)}</span>
                                     <span class="bg-blue-50 text-[#003891] border border-blue-200 px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none">${escMapHtml(item.price)}</span>
                                     ${hasArea ? `<span class="bg-slate-800 text-white px-1.5 py-0.5 rounded text-[10px] font-bold leading-none">${escMapHtml(item.area)}</span>` : ''}
@@ -1783,7 +1792,24 @@ ${conditionBlock}
             markersClusterGroup.zoomToShowLayer(marker, () => {
                 const targetLatLng = group ? group.center : item.coordinates;
                 const targetZoom = 17;
-                // Position the pin in the lower portion of the map so the full popup (with back-bar + photo) sits cleanly below the mobile filter bar!
+
+                // On mobile, multi-listing buildings open the thumb-friendly Bottom Sheet directly (pin stays visible in upper map!)
+                if (window.innerWidth < 768 && group) {
+                    let mobCenter = targetLatLng;
+                    try {
+                        const pt = editorMap.project(targetLatLng, targetZoom);
+                        pt.y += Math.round(window.innerHeight * 0.16);
+                        mobCenter = editorMap.unproject(pt, targetZoom);
+                    } catch (e) {}
+                    marker.closePopup();
+                    editorMap.setView(mobCenter, targetZoom, { animate: true, duration: 0.45 });
+                    setTimeout(() => {
+                        window.openBuildingGroupSheet(group.groupId, item.id);
+                    }, 180);
+                    return;
+                }
+
+                // Position the pin in the lower portion of the map so the full popup (with back-bar + photo) sits cleanly inside the viewport!
                 let viewCenter = targetLatLng;
                 try {
                     const mapSize = editorMap.getSize();
