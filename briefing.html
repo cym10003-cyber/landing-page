@@ -128,7 +128,7 @@
         }
         @media (min-width: 640px) {
             .briefing-spec-strip {
-                grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr) minmax(0, 1.3fr);
+                grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, 1.15fr);
             }
         }
 
@@ -299,7 +299,7 @@
             }
             .briefing-spec-strip {
                 display: grid !important;
-                grid-template-columns: minmax(0, 1.58fr) minmax(0, 0.82fr) minmax(0, 1.3fr) !important;
+                grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, 1.15fr) !important;
             }
             .briefing-spec-cell {
                 padding: 7px 10px !important;
@@ -516,7 +516,7 @@
         }
         .pdf-capture-a4 .briefing-spec-strip {
             display: grid !important;
-            grid-template-columns: minmax(0, 1.58fr) minmax(0, 0.82fr) minmax(0, 1.3fr) !important;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, 1.15fr) !important;
         }
         .pdf-capture-a4 .briefing-spec-strip > div {
             border-top: 0 !important;
@@ -671,32 +671,32 @@
 </head>
 <body class="bg-[#f1f5f9] text-slate-900 min-h-screen pb-24 overflow-x-hidden">
 
-    <!-- Top Sticky Bar (Bright & High-Visibility, 100% Zero Horizontal Overflow on Mobile) -->
+    <!-- Top Sticky Bar (Bright & High-Visibility, 100% Zero Horizontal Overflow & Zero Overlap on Mobile) -->
     <header class="bg-white text-slate-900 sticky top-0 z-50 border-b border-slate-200 shadow-xs no-print">
-        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
-            <a href="/" class="flex items-center gap-2 sm:gap-2.5 group min-w-0">
-                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0B2545] text-white font-black flex items-center justify-center text-sm sm:text-base shadow-xs shrink-0 brand-only-block">최</div>
-                <div class="min-w-0">
-                    <div class="font-extrabold text-sm sm:text-base tracking-tight flex items-center gap-1.5 text-slate-900 whitespace-nowrap">
-                        <span class="text-[#0B2545] brand-name-text">최가네부동산</span>
-                        <span class="text-[10px] sm:text-[11px] font-extrabold bg-[#f0f5ff] text-[#003891] px-1.5 sm:px-2 py-0.5 rounded border border-blue-200 whitespace-nowrap">매물 브리핑</span>
+        <div class="max-w-6xl mx-auto px-2.5 sm:px-6 py-2 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-2">
+            <a href="/" class="flex items-center gap-1.5 sm:gap-2.5 group min-w-0 flex-1 overflow-hidden">
+                <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#0B2545] text-white font-black flex items-center justify-center text-xs sm:text-base shadow-xs shrink-0 brand-only-block">최</div>
+                <div class="min-w-0 overflow-hidden">
+                    <div class="font-extrabold text-[13px] sm:text-base tracking-tight flex items-center gap-1.5 text-slate-900 min-w-0">
+                        <span class="text-[#0B2545] brand-name-text truncate">최가네부동산</span>
+                        <span class="hidden sm:inline-flex text-[11px] font-extrabold bg-[#f0f5ff] text-[#003891] px-2 py-0.5 rounded border border-blue-200 whitespace-nowrap shrink-0">매물 브리핑</span>
                     </div>
                     <div class="hidden md:block text-[11px] text-slate-500 font-medium whitespace-nowrap brand-only-block">상가 · 사무실 · 병의원 · 빌딩 임대·매매 전문 · 010-3548-4000</div>
                 </div>
             </a>
 
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button type="button" id="bf-font-toggle-btn" onclick="toggleBriefingFontSize()" class="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0" title="글자 크기를 크게 키워서 편하게 볼 수 있습니다">
+            <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                <button type="button" id="bf-font-toggle-btn" onclick="toggleBriefingFontSize()" class="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0" title="글자 크기를 크게 키워서 편하게 볼 수 있습니다">
                     <span class="material-symbols-outlined text-[15px] sm:text-[16px]">text_increase</span>
                     <span id="bf-font-toggle-label">크게</span>
                 </button>
-                <button type="button" onclick="copyCurrentBriefingLink()" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0">
-                    <span class="material-symbols-outlined text-[15px] sm:text-[16px]">share</span>
+                <button type="button" onclick="copyCurrentBriefingLink()" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0">
+                    <span class="material-symbols-outlined text-[14px] sm:text-[16px]">share</span>
                     <span>링크복사</span>
                 </button>
                 <!-- Customer Standard Print / Mobile Direct PDF Button (Shown on customer share URLs; hidden when Admin preview toolbar is active) -->
-                <button type="button" id="customer-default-print-btn" onclick="printBriefingReport('branded')" class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-[11px] sm:text-xs md:text-sm font-extrabold flex items-center gap-1 sm:gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0">
-                    <span class="material-symbols-outlined text-[16px] sm:text-[18px] sm:hidden">picture_as_pdf</span>
+                <button type="button" id="customer-default-print-btn" onclick="printBriefingReport('branded')" class="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-[11px] sm:text-xs md:text-sm font-extrabold flex items-center gap-1 sm:gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0">
+                    <span class="material-symbols-outlined text-[15px] sm:text-[18px] sm:hidden">picture_as_pdf</span>
                     <span class="material-symbols-outlined text-[16px] sm:text-[18px] hidden sm:inline">print</span>
                     <span class="sm:hidden">PDF 저장</span>
                     <span class="hidden sm:inline">제안서 출력 (A4 인쇄/PDF)</span>
@@ -1271,6 +1271,36 @@
                 currentFloor: cur || '-',
                 totalFloor: tot || '-'
             };
+        }
+
+        function getBriefingItemDisplayArea(item, precomputedBm = null) {
+            const bm = precomputedBm || (typeof window.computeBuildingSummaryMetrics === 'function' ? window.computeBuildingSummaryMetrics(item) : null);
+            const rawArea = String((item && item.area) || '').trim();
+            const isPlaceholder = !rawArea || rawArea === '-' || rawArea.includes('아래 기재');
+            if (bm && bm.isWholeBuilding && (bm.land.pyeong > 0 || bm.gross.pyeong > 0) && isPlaceholder) {
+                const parts = [];
+                if (bm.land.pyeong > 0) parts.push(`대지 ${Number(bm.land.pyeong).toLocaleString()}평`);
+                if (bm.gross.pyeong > 0) parts.push(`연면적 ${Number(bm.gross.pyeong).toLocaleString()}평`);
+                return parts.join(' / ');
+            }
+            return rawArea || '-';
+        }
+
+        function buildExternalMapUrls(item, addrText) {
+            const safeAddr = String(addrText || (item && item.address) || (item && item.title) || '').trim();
+            const hasCoords = item && Array.isArray(item.coordinates) && item.coordinates.length === 2
+                && !isNaN(Number(item.coordinates[0])) && !isNaN(Number(item.coordinates[1]));
+            const lat = hasCoords ? Number(item.coordinates[0]) : 0;
+            const lng = hasCoords ? Number(item.coordinates[1]) : 0;
+            const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(safeAddr)}`;
+            const kakaoLabel = safeAddr.replace(/,/g, ' ').trim() || '매물 위치';
+            const kakaoMapUrl = hasCoords
+                ? `https://map.kakao.com/link/map/${encodeURIComponent(kakaoLabel)},${lat},${lng}`
+                : `https://map.kakao.com/link/search/${encodeURIComponent(kakaoLabel)}`;
+            const kakaoRouteUrl = hasCoords
+                ? `https://map.kakao.com/link/to/${encodeURIComponent(kakaoLabel)},${lat},${lng}`
+                : kakaoMapUrl;
+            return { hasCoords, lat, lng, naverMapUrl, kakaoMapUrl, kakaoRouteUrl };
         }
 
         function cleanBadgeText(b) {
@@ -2223,10 +2253,10 @@
             const lbl = document.getElementById('bf-font-toggle-label');
             if (btn && lbl) {
                 if (isLarge) {
-                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-[#003891] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-[#003891] transition cursor-pointer whitespace-nowrap shrink-0';
-                    lbl.textContent = '큰글씨 ON';
+                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-[#003891] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-[#003891] transition cursor-pointer whitespace-nowrap shrink-0';
+                    lbl.innerHTML = '<span class="sm:hidden">보통</span><span class="hidden sm:inline">큰글씨 ON</span>';
                 } else {
-                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0';
+                    btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0';
                     lbl.textContent = '크게';
                 }
             }
@@ -2848,7 +2878,7 @@
                                     </div>
                                 </td>
                                 <td class="comp-col-area-floor py-3 px-2.5 sm:px-3 align-middle">
-                                    <div class="font-extrabold text-slate-900 text-sm sm:text-[15px]">${escHtml(item.area || '-')}${isBestArea ? ` <span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 text-[10px] font-black">최대면적</span>` : ''}</div>
+                                    <div class="font-extrabold text-slate-900 text-sm sm:text-[15px] leading-snug break-keep">${escHtml(getBriefingItemDisplayArea(item))}${isBestArea ? ` <span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] border border-blue-200 text-[10px] font-black">최대면적</span>` : ''}</div>
                                     <div class="text-xs sm:text-sm text-slate-600 font-medium mt-0.5 leading-snug">해당층: ${escHtml(floors.currentFloor)} · 총층: ${escHtml(floors.totalFloor)}</div>
                                 </td>
                                 <td class="comp-col-basic-cond py-3 px-2.5 sm:px-3 align-middle">${basicCond}</td>
@@ -2929,7 +2959,7 @@
                                 <div class="grid grid-cols-2 gap-2 text-xs">
                                     <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
                                         <div class="text-[10px] font-bold text-slate-500 mb-0.5">면적 / 층수</div>
-                                        <div class="font-black text-slate-900 text-xs">${escHtml(item.area || '-')}</div>
+                                        <div class="font-black text-slate-900 text-xs leading-snug break-keep">${escHtml(getBriefingItemDisplayArea(item))}</div>
                                         <div class="text-[11px] text-slate-600 mt-0.5 font-medium">${escHtml(floors.currentFloor)} · 총 ${escHtml(floors.totalFloor)}</div>
                                     </div>
                                     <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
@@ -3234,14 +3264,11 @@
                     ? item.floorRows.filter(r => r && (String(r.floor || '').trim() || String(r.use || '').trim() || String(r.area || '').trim() || String(r.note || '').trim() || Number(r.deposit) || Number(r.rent) || Number(r.maint)))
                     : [];
 
-                // Format area display nicely for buildings (if area is placeholder or blank, use 대지/연면적)
-                let displayAreaText = item.area || '-';
-                if (isWholeBldg && (bm.land.pyeong > 0 || bm.gross.pyeong > 0) && (!item.area || item.area === '-' || item.area.includes('아래 기재'))) {
-                    displayAreaText = [
-                        bm.land.pyeong > 0 ? `대지 ${bm.land.pyeong}평` : '',
-                        bm.gross.pyeong > 0 ? `연면적 ${bm.gross.pyeong}평` : ''
-                    ].filter(Boolean).join(' / ');
-                }
+                // Format area display nicely for buildings (with thousands comma + zero-clipping wrap chunks)
+                const displayAreaText = getBriefingItemDisplayArea(item, bm);
+                const displayAreaHtml = displayAreaText.includes(' / ')
+                    ? displayAreaText.split(' / ').map((part, pIdx) => `${pIdx > 0 ? '<span class="text-slate-400 font-normal">/</span>' : ''}<span class="whitespace-nowrap">${escHtml(part.trim())}</span>`).join('')
+                    : `<span>${escHtml(displayAreaText)}</span>`;
 
                 // 🏢 Institutional Whole-Building Land & Architectural Spec Card (Print, Mobile PDF & Internal-Mode Safe)
                 let buildingSpecHtml = '';
@@ -3456,20 +3483,31 @@
                             <div class="briefing-card-pad-top p-4 sm:p-6 pb-2.5 sm:pb-3 space-y-3.5">
                                 <!-- Structured Proportional 3-Column Executive Spec Table Strip -->
                                 <div class="briefing-spec-strip border border-slate-200 rounded-lg bg-[#F8FAFC] divide-y sm:divide-y-0 sm:divide-x divide-slate-200 overflow-hidden">
-                                    <div onclick="const el=document.getElementById('card-map-box-${idx}'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});" class="briefing-spec-cell px-3.5 py-2 cursor-pointer hover:bg-blue-50/50 transition min-w-0" title="클릭 시 위치 지도로 이동">
-                                        <div class="text-[11px] font-bold text-slate-500">소재지 (위치)</div>
-                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-[#0B2545] mt-0.5 flex items-center gap-1">
+                                    <div onclick="const el=document.getElementById('card-map-box-${idx}'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});" class="briefing-spec-cell px-3.5 py-2.5 cursor-pointer hover:bg-blue-50/50 transition min-w-0" title="클릭 시 위치 지도로 이동">
+                                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                            <span class="text-[11px] font-bold text-slate-500">소재지 (위치)</span>
+                                            ${!isBlind ? (() => {
+                                                const ext = buildExternalMapUrls(item, addr);
+                                                return `
+                                                    <div class="inline-flex items-center gap-1 no-print" onclick="event.stopPropagation();">
+                                                        <a href="${ext.naverMapUrl}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-[#03C75A] hover:bg-[#02b350] text-white text-[10px] font-extrabold leading-tight transition shadow-2xs">네이버지도</a>
+                                                        <a href="${ext.kakaoMapUrl}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-[10px] font-extrabold leading-tight transition shadow-2xs">카카오맵</a>
+                                                    </div>
+                                                `;
+                                            })() : ''}
+                                        </div>
+                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-[#0B2545] mt-0.5 flex items-center gap-1 leading-snug break-keep">
                                             <span class="material-symbols-outlined text-[15px] text-[#003891] shrink-0">location_on</span>
                                             <span>${safeAddrHtml}</span>
                                         </div>
                                     </div>
-                                    <div class="briefing-spec-cell px-3.5 py-2 min-w-0">
+                                    <div class="briefing-spec-cell px-3.5 py-2.5 min-w-0">
                                         <div class="text-[11px] font-bold text-slate-500">${isWholeBldg ? '대지 / 연면적 규모' : '면적 규모'}</div>
-                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-[#003891] mt-0.5 whitespace-nowrap">${escHtml(displayAreaText)}</div>
+                                        <div class="briefing-spec-val text-sm sm:text-[14px] font-black text-[#003891] mt-0.5 leading-snug break-keep flex flex-wrap items-center gap-x-1.5 gap-y-0.5">${displayAreaHtml}</div>
                                     </div>
-                                    <div class="briefing-spec-cell px-3.5 py-2 min-w-0">
+                                    <div class="briefing-spec-cell px-3.5 py-2.5 min-w-0">
                                         <div class="text-[11px] font-bold text-slate-500">해당층 / 건물 총층</div>
-                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-slate-900 mt-0.5">${cleanCurFloor} <span class="text-slate-400 font-normal">/</span> <span class="text-slate-700 font-bold">총 ${cleanTotFloor}</span></div>
+                                        <div class="briefing-spec-val text-sm sm:text-[14px] font-black text-slate-900 mt-0.5 leading-snug break-keep">${cleanCurFloor} <span class="text-slate-400 font-normal">/</span> <span class="text-slate-700 font-bold">총 ${cleanTotFloor}</span></div>
                                     </div>
                                 </div>
 
@@ -3725,8 +3763,11 @@
                 }
 
                 const num = idx + 1;
-                const addr = maskTextBlind(item.address, b.blindAddress !== false);
+                const isBlind = b.blindAddress !== false;
+                const addr = maskTextBlind(item.address, isBlind);
                 const floors = getFloorParts(item);
+                const popupAreaText = getBriefingItemDisplayArea(item);
+                const extLinks = buildExternalMapUrls(item, addr);
 
                 bounds.push([lat, lng]);
 
@@ -3747,11 +3788,17 @@
 
                 const marker = L.marker([lat, lng], { icon }).addTo(_mapInstance);
                 marker.bindPopup(`
-                    <div style="font-family:Pretendard,sans-serif; min-width:180px;">
+                    <div style="font-family:Pretendard,sans-serif; min-width:190px;">
                         <div style="font-weight:800; color:#003891; font-size:12px;">${num}번 추천 매물 (번호: ${escHtml(item.propNo || '-')})</div>
                         <div style="font-weight:800; font-size:13px; margin-top:2px; color:#0f172a;">${escHtml(addr)}</div>
-                        <div style="font-weight:800; font-size:12px; color:#003891; margin-top:3px;">${escHtml(item.area || '-')}</div>
+                        <div style="font-weight:800; font-size:12px; color:#003891; margin-top:3px;">${escHtml(popupAreaText)}</div>
                         <div style="font-size:11px; color:#475569; margin-top:1px;">해당층: ${escHtml(floors.currentFloor)} · 총층: ${escHtml(floors.totalFloor)}</div>
+                        ${!isBlind ? `
+                            <div style="display:flex; gap:6px; margin-top:8px;">
+                                <a href="${extLinks.naverMapUrl}" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:6px; background:#03C75A; color:#ffffff; font-size:11px; font-weight:800; text-decoration:none;">네이버 지도</a>
+                                <a href="${extLinks.kakaoMapUrl}" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:6px; background:#FEE500; color:#0f172a; font-size:11px; font-weight:800; text-decoration:none;">카카오맵</a>
+                            </div>
+                        ` : ''}
                     </div>
                 `);
 
@@ -3768,6 +3815,25 @@
                     marker.openPopup();
                 };
                 jumpBtns.appendChild(btn);
+
+                // For single-item briefings, place 1-click Naver Map & Kakao Map right in the top map header bar!
+                if (validItems.length === 1 && !isBlind) {
+                    const naverA = document.createElement('a');
+                    naverA.href = extLinks.naverMapUrl;
+                    naverA.target = '_blank';
+                    naverA.rel = 'noopener';
+                    naverA.className = 'px-2.5 py-1 rounded-lg bg-[#03C75A] hover:bg-[#02b350] text-white text-xs font-extrabold flex items-center gap-1 transition shadow-2xs';
+                    naverA.textContent = '네이버 지도';
+                    jumpBtns.appendChild(naverA);
+
+                    const kakaoA = document.createElement('a');
+                    kakaoA.href = extLinks.kakaoMapUrl;
+                    kakaoA.target = '_blank';
+                    kakaoA.rel = 'noopener';
+                    kakaoA.className = 'px-2.5 py-1 rounded-lg bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-xs font-extrabold flex items-center gap-1 transition shadow-2xs';
+                    kakaoA.textContent = '카카오맵';
+                    jumpBtns.appendChild(kakaoA);
+                }
             });
 
             _mapAllBounds = bounds;
@@ -3789,9 +3855,10 @@
                 jumpBtns.appendChild(allBtn);
             }
 
-            // Render Field Tour Route Polyline & Distance Summary (when 2+ valid stops exist)
+            // Render Direct Naver/Kakao Map Action Bar & Field Tour Route (works for BOTH 1-item & multi-item briefings!)
             const routeBox = document.getElementById('map-tour-route-box');
             if (routeBox) {
+                const isBlind = b.blindAddress !== false;
                 if (validItems.length >= 2) {
                     const calcDistKm = (lat1, lon1, lat2, lon2) => {
                         const R = 6371;
@@ -3807,7 +3874,6 @@
                         L.polyline(routeLatLngs, { color: '#003891', weight: 2.5, opacity: 0.55, dashArray: '6, 8' }).addTo(_mapInstance);
                     } catch (e) {}
 
-                    const isBlind = b.blindAddress !== false;
                     let totalKm = 0;
                     const legs = [];
                     for (let i = 0; i < validItems.length - 1; i++) {
@@ -3830,16 +3896,43 @@
                                 <span class="material-symbols-outlined text-[16px] text-[#003891]">route</span>
                                 <span>현장 투어 추천 동선 (총 ${validItems.length}곳 · 구간합 약 ${totalKm.toFixed(1)}km · 이동 약 ${totalMin}분)</span>
                             </span>
-                            <span class="text-[11px] text-slate-500 font-bold">각 매물 카드에서 핀 위치·길찾기를 바로 열 수 있습니다</span>
+                            <span class="text-[11px] text-slate-500 font-bold">각 매물별 네이버 지도·카카오맵·길찾기를 바로 열 수 있습니다</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                             ${legs.map(l => `<span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-800">${escHtml(l)}</span>`).join('')}
-                            ${!isBlind ? validItems.map(v => {
-                                const lat = Number(v.item.coordinates[0]);
-                                const lng = Number(v.item.coordinates[1]);
-                                const lbl = String(v.item.address || v.item.title || '').replace(/,/g, ' ').trim();
-                                return `<a href="https://map.kakao.com/link/to/${encodeURIComponent(lbl)},${lat},${lng}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-[11px] font-extrabold transition">🧭 ${v.idx + 1}번 길찾기</a>`;
-                            }).join('') : ''}
+                        </div>
+                        ${!isBlind ? `
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80">
+                            ${validItems.map(v => {
+                                const ext = buildExternalMapUrls(v.item, v.item.address);
+                                return `
+                                    <div class="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1">
+                                        <span class="text-[11px] font-black text-[#003891]">${v.idx + 1}번</span>
+                                        <a href="${ext.naverMapUrl}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-[#03C75A] hover:bg-[#02b350] text-white text-[10px] font-extrabold transition">네이버지도</a>
+                                        <a href="${ext.kakaoMapUrl}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-[10px] font-extrabold transition">카카오맵</a>
+                                        <a href="${ext.kakaoRouteUrl}" target="_blank" rel="noopener" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-extrabold transition">길찾기</a>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                        ` : ''}
+                    `;
+                } else if (validItems.length === 1 && !isBlind) {
+                    const v0 = validItems[0];
+                    const addr0 = maskTextBlind(v0.item.address, false);
+                    const ext0 = buildExternalMapUrls(v0.item, addr0);
+                    routeBox.classList.remove('hidden');
+                    routeBox.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-extrabold text-[#0B2545] flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px] text-[#003891]">location_on</span>
+                                <span>현장 위치 바로 확인 · ${escHtml(addr0)}</span>
+                            </span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="${ext0.naverMapUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#03C75A] hover:bg-[#02b350] text-white text-[11px] font-extrabold transition shadow-2xs">네이버 지도 크게 보기</a>
+                                <a href="${ext0.kakaoMapUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#FEE500] hover:bg-[#fada0a] text-slate-900 text-[11px] font-extrabold transition shadow-2xs">카카오맵 크게 보기</a>
+                                <a href="${ext0.kakaoRouteUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold transition">🧭 카카오 길찾기</a>
+                            </div>
                         </div>
                     `;
                 } else {
