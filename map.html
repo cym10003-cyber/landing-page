@@ -1653,6 +1653,7 @@ ${conditionBlock}
             if (group.marker) group.marker.closePopup();
             window.openBuildingGroupSheet(groupId);
         } else if (group.marker) {
+            if (typeof group.marker._ensureGroupPopupBound === 'function') group.marker._ensureGroupPopupBound();
             group.marker.setPopupContent(buildBuildingGroupPopupHtml(group));
             group.marker.openPopup();
             const pop = group.marker.getPopup();
@@ -1665,6 +1666,7 @@ ${conditionBlock}
         if (!group || !group.marker) return;
         const item = group.items.find(it => String(it.id) === String(itemId));
         if (!item) return;
+        if (typeof group.marker._ensureGroupPopupBound === 'function') group.marker._ensureGroupPopupBound();
         group.marker.setPopupContent(buildSinglePropertyPopupHtml(item, group));
         group.marker.openPopup();
         const pop = group.marker.getPopup();
@@ -1750,28 +1752,40 @@ ${conditionBlock}
                 });
                 group.marker = marker;
                 buildingGroupsMap.set(group.groupId, group);
-                marker.bindPopup(buildBuildingGroupPopupHtml(group), {
-                    maxWidth: 328,
-                    className: 'building-group-popup',
-                    closeButton: true,
-                    autoPan: true,
-                    autoPanPaddingTopLeft: popupAutoPanTopLeft,
-                    autoPanPaddingBottomRight: L.point(14, 24)
-                });
+                const ensureGroupPopupBound = (m, grp) => {
+                    if (!m.getPopup()) {
+                        m.bindPopup(buildBuildingGroupPopupHtml(grp), {
+                            maxWidth: 328,
+                            className: 'building-group-popup',
+                            closeButton: true,
+                            autoPan: true,
+                            autoPanPaddingTopLeft: popupAutoPanTopLeft,
+                            autoPanPaddingBottomRight: L.point(14, 24)
+                        });
+                    }
+                };
+                marker._ensureGroupPopupBound = () => ensureGroupPopupBound(marker, group);
+
                 marker.on('click', () => {
                     if (window.innerWidth < 768) {
-                        marker.closePopup();
-                        // Shift map center slightly south so the tapped pin remains clearly visible above the bottom sheet
+                        // NEVER force zoom-in on mobile tap: keep current zoom so all surrounding listings remain visible!
                         try {
-                            const targetZoom = Math.max(editorMap.getZoom(), 16);
-                            const pt = editorMap.project(group.center, targetZoom);
-                            pt.y += Math.round(window.innerHeight * 0.16);
-                            const shiftedLatLng = editorMap.unproject(pt, targetZoom);
-                            editorMap.setView(shiftedLatLng, targetZoom, { animate: true });
+                            const curZoom = editorMap.getZoom();
+                            const mapSize = editorMap.getSize();
+                            const pinPx = editorMap.latLngToContainerPoint(group.center);
+                            // Only gently pan upward if the tapped pin would be hidden behind the bottom sheet
+                            if (pinPx.y > mapSize.y * 0.40 || pinPx.y < 64) {
+                                const pt = editorMap.project(group.center, curZoom);
+                                pt.y += Math.round(mapSize.y * 0.24);
+                                const shiftedLatLng = editorMap.unproject(pt, curZoom);
+                                editorMap.panTo(shiftedLatLng, { animate: true, duration: 0.25 });
+                            }
                         } catch (e) {}
                         window.openBuildingGroupSheet(group.groupId);
                     } else {
+                        ensureGroupPopupBound(marker, group);
                         marker.setPopupContent(buildBuildingGroupPopupHtml(group));
+                        marker.openPopup();
                     }
                 });
                 clusterArray.push(marker);
@@ -1791,21 +1805,21 @@ ${conditionBlock}
         if (marker) {
             markersClusterGroup.zoomToShowLayer(marker, () => {
                 const targetLatLng = group ? group.center : item.coordinates;
-                const targetZoom = 17;
+                const targetZoom = window.innerWidth < 768 ? Math.max(editorMap.getZoom(), 15) : 17;
 
                 // On mobile, multi-listing buildings open the thumb-friendly Bottom Sheet directly (pin stays visible in upper map!)
                 if (window.innerWidth < 768 && group) {
                     let mobCenter = targetLatLng;
                     try {
+                        const mapSize = editorMap.getSize();
                         const pt = editorMap.project(targetLatLng, targetZoom);
-                        pt.y += Math.round(window.innerHeight * 0.16);
+                        pt.y += Math.round(mapSize.y * 0.22);
                         mobCenter = editorMap.unproject(pt, targetZoom);
                     } catch (e) {}
-                    marker.closePopup();
-                    editorMap.setView(mobCenter, targetZoom, { animate: true, duration: 0.45 });
+                    editorMap.setView(mobCenter, targetZoom, { animate: true, duration: 0.35 });
                     setTimeout(() => {
                         window.openBuildingGroupSheet(group.groupId, item.id);
-                    }, 180);
+                    }, 160);
                     return;
                 }
 
@@ -1826,6 +1840,7 @@ ${conditionBlock}
                     if (opened) return;
                     opened = true;
                     if (group) {
+                        if (typeof marker._ensureGroupPopupBound === 'function') marker._ensureGroupPopupBound();
                         marker.setPopupContent(buildSinglePropertyPopupHtml(item, group));
                     }
                     marker.openPopup();
