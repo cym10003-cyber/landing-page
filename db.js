@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261204_v276");
+console.log("Antigravity db.js version: 20261204_v277");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261204_v276";
+const APP_VERSION = "20261204_v277";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -3911,16 +3911,50 @@ function parsePostToBriefingItem(post) {
             .replace(/\s+/g, ' ')
             .trim() || title;
 
+        const archAreaLine = getLineVal('건축면적');
+        const zoningLine = getLineVal('용도지역(?:\\/지구)?|용도지구');
+        const landCatLine = getLineVal('지목');
+        const roadLine = getLineVal('접도(?:현황)?|도로(?:폭|현황)?');
+        const bcrFarLine = getLineVal('건폐율(?:\\/용적률)?|용적률');
+        const mainUseLine = getLineVal('주용도|건축물\\s*용도|주구조');
+        const approvalLine = getLineVal('사용승인일|준공(?:연도|일)?');
+        const officialPriceLine = getLineVal('개별공시지가|공시지가');
+        const dirLine = getLineVal('방향(?:\\(주출입구\\))?');
+
+        const isWholeBuildingDetected = Boolean(
+            (daejiLine && yeonLine) ||
+            /통건물|통임대|상가건물|단독건물|빌딩매매|꼬마빌딩|사옥\s*매매|전층\s*매매/.test(`${title} ${content}`)
+        );
+        const buildingSpec = {
+            landArea: daejiLine || '',
+            buildingArea: archAreaLine || '',
+            grossFloorArea: yeonLine || '',
+            zoning: zoningLine || '',
+            landCategory: landCatLine || '',
+            roadAccess: roadLine || '',
+            bcrFar: bcrFarLine || '',
+            mainUseStructure: mainUseLine || '',
+            approvalDate: approvalLine || '',
+            parkingInfo: parkLine || '',
+            elevatorInfo: elevLine || '',
+            officialLandPrice: officialPriceLine || '',
+            direction: dirLine || '',
+            evacuationNote: ''
+        };
+
         return {
             itemId: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             postId: String(post.id || ''),
             propNo: String(propNo || ''),
             tradeType: isSale ? 'sale' : 'rent',
+            isBuilding: isWholeBuildingDetected,
+            buildingSpec,
+            floorRows: [],
             title: cleanTitle,
             address: locLine || post.address || '대구광역시',
-            currentFloor: curFloor || '-',
+            currentFloor: curFloor || (isWholeBuildingDetected ? '전층 (통건물)' : '-'),
             totalFloor: totFloor || '-',
-            floor: floorStr || '-',
+            floor: floorStr || (isWholeBuildingDetected ? '전층 (통건물)' : '-'),
             area: areaStr || '-',
             deposit,
             rent,
@@ -5656,15 +5690,94 @@ function findNearbyDaeguTransitFacts(coords) {
 }
 window.findNearbyDaeguTransitFacts = findNearbyDaeguTransitFacts;
 
+function parseAreaSqmAndPyeong(areaStr) {
+    const s = String(areaStr || '').replace(/,/g, '').trim();
+    if (!s) return { sqm: 0, pyeong: 0 };
+    const mSqm = s.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)/i);
+    const mPy = s.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+    let sqm = mSqm ? parseFloat(mSqm[1]) : 0;
+    let pyeong = mPy ? parseFloat(mPy[1]) : 0;
+    if (sqm > 0 && !pyeong) pyeong = Math.round((sqm / 3.3058) * 100) / 100;
+    else if (pyeong > 0 && !sqm) sqm = Math.round((pyeong * 3.3058) * 100) / 100;
+    else if (!sqm && !pyeong) {
+        const bare = s.match(/^([0-9]+(?:\.[0-9]+)?)$/);
+        if (bare) {
+            sqm = parseFloat(bare[1]);
+            pyeong = Math.round((sqm / 3.3058) * 100) / 100;
+        }
+    }
+    return {
+        sqm: Math.round(sqm * 100) / 100,
+        pyeong: Math.round(pyeong * 100) / 100
+    };
+}
+window.parseAreaSqmAndPyeong = parseAreaSqmAndPyeong;
+
+function computeBuildingSummaryMetrics(item) {
+    const bs = (item && item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
+    const rows = Array.isArray(item && item.floorRows) ? item.floorRows : [];
+    const saleP = Number(item && item.salePrice) || 0;
+
+    const land = parseAreaSqmAndPyeong(bs.landArea);
+    const bldg = parseAreaSqmAndPyeong(bs.buildingArea);
+    const gross = parseAreaSqmAndPyeong(bs.grossFloorArea);
+
+    const calcBcr = (land.sqm > 0 && bldg.sqm > 0) ? Math.round((bldg.sqm / land.sqm) * 1000) / 10 : 0;
+    const calcGrossRatio = (land.sqm > 0 && gross.sqm > 0) ? Math.round((gross.sqm / land.sqm) * 1000) / 10 : 0;
+    const salePerLandPyeong = (saleP > 0 && land.pyeong > 0) ? Math.round(saleP / land.pyeong) : 0;
+    const salePerGrossPyeong = (saleP > 0 && gross.pyeong > 0) ? Math.round(saleP / gross.pyeong) : 0;
+
+    let totalSqm = 0, totalPyeong = 0, totalDeposit = 0, totalRent = 0, totalMaint = 0;
+    let validRows = 0;
+    for (const r of rows) {
+        if (!r || typeof r !== 'object') continue;
+        const hasAnyText = Boolean(String(r.floor || '').trim() || String(r.use || '').trim() || String(r.area || '').trim() || String(r.note || '').trim() || Number(r.deposit) || Number(r.rent) || Number(r.maint));
+        if (!hasAnyText) continue;
+        validRows++;
+        const a = parseAreaSqmAndPyeong(r.area);
+        totalSqm += a.sqm;
+        totalPyeong += a.pyeong;
+        totalDeposit += Number(r.deposit) || 0;
+        totalRent += Number(r.rent) || 0;
+        totalMaint += Number(r.maint) || 0;
+    }
+
+    const hasSpecData = Object.values(bs).some(v => String(v || '').trim().length > 0);
+    const isWholeBuilding = Boolean(item && (item.isBuilding || hasSpecData || validRows > 0));
+
+    return {
+        isWholeBuilding,
+        hasSpecData,
+        land,
+        bldg,
+        gross,
+        calcBcr,
+        calcGrossRatio,
+        salePerLandPyeong,
+        salePerGrossPyeong,
+        floorTotals: {
+            count: validRows,
+            totalSqm: Math.round(totalSqm * 100) / 100,
+            totalPyeong: Math.round(totalPyeong * 100) / 100,
+            totalDeposit: Math.round(totalDeposit * 10) / 10,
+            totalRent: Math.round(totalRent * 10) / 10,
+            totalMaint: Math.round(totalMaint * 10) / 10,
+            hasAnyMoney: (totalDeposit > 0 || totalRent > 0 || totalMaint > 0)
+        }
+    };
+}
+window.computeBuildingSummaryMetrics = computeBuildingSummaryMetrics;
+
 function parseBriefingFloorFact(item) {
     const curRaw = String((item && item.currentFloor) || '').trim();
     const floorRaw = String((item && item.floor) || '').trim();
     const titleRaw = String((item && item.title) || '').trim();
     const primary = (curRaw && curRaw !== '-') ? curRaw : (floorRaw.split('/')[0] || '').trim();
     const combined = `${primary} ${titleRaw}`;
+    const bMetrics = computeBuildingSummaryMetrics(item);
 
-    if (/통건물|통임대|전층|단독건물|건물\s*전체|사옥\s*통|1\s*[~-]\s*[2-9]\s*층/.test(combined)) {
-        return { tier: 'whole', floorNum: 0, label: primary || '통건물·전층' };
+    if (bMetrics.isWholeBuilding || /통건물|통임대|전층|단독건물|건물\s*전체|사옥\s*통|1\s*[~-]\s*[2-9]\s*층/.test(combined)) {
+        return { tier: 'whole', floorNum: 0, label: primary && primary !== '-' ? primary : '전층 (통건물)' };
     }
     if (/(?:지하|B)\s*\d+/i.test(primary) && !/지상/.test(primary)) {
         return { tier: 'basement', floorNum: -1, label: primary };
@@ -5715,6 +5828,8 @@ function buildFactBasedBriefingReport(item, opts = {}) {
         };
 
     const transit = findNearbyDaeguTransitFacts(item.coordinates);
+    const bMetrics = computeBuildingSummaryMetrics(item);
+    const bs = (item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
     const floorInfo = parseBriefingFloorFact(item);
     const areaPy = parseAreaPyeongNumber(item.area);
     const areaStr = String(item.area || '').trim() || (areaPy > 0 ? `전용 약 ${areaPy}평` : '면적 확인 필요');
@@ -5729,15 +5844,21 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const cFloor = (item.currentFloor && item.currentFloor !== '-') ? item.currentFloor : (floorInfo.label || '-');
     const tFloor = (item.totalFloor && item.totalFloor !== '-') ? item.totalFloor : '';
 
-    // Header badge: 100% factual administrative + station + floor/area summary
+    // Header badge: 100% factual administrative + station + floor/area (or land/gross area for building!)
     const primaryStationLabel = transit.stations[0]
         ? `${transit.stations[0].shortName} 인근`
         : (transit.landmark ? `${transit.landmark.shortName} 인근` : '');
+    const bldgZoneSize = bMetrics.isWholeBuilding
+        ? [
+            bMetrics.land.pyeong > 0 ? `대지 ${bMetrics.land.pyeong}평` : '',
+            bMetrics.gross.pyeong > 0 ? `연면적 ${bMetrics.gross.pyeong}평` : '',
+            tFloor ? tFloor : '통건물'
+          ].filter(Boolean).join(' · ')
+        : [cFloor && cFloor !== '-' ? cFloor : '', areaPy > 0 ? `${areaPy}평` : ''].filter(Boolean).join(' · ');
     const zoneParts = [
         [effGu, dongExact].filter(Boolean).join(' ') || '핵심 권역',
         primaryStationLabel,
-        cFloor && cFloor !== '-' ? cFloor : '',
-        areaPy > 0 ? `${areaPy}평` : ''
+        bldgZoneSize
     ].filter(Boolean);
     const zone = zoneParts.join(' · ');
 
@@ -5755,9 +5876,15 @@ function buildFactBasedBriefingReport(item, opts = {}) {
         const lmM = Math.max(10, Math.round(transit.landmark.distanceMeters / 10) * 10);
         axis1Parts.push(`주요 거점: ${transit.landmark.shortName} 직선 약 ${lmM}m.`);
     }
+    if (bs.roadAccess) {
+        axis1Parts.push(`접도 현황: ${bs.roadAccess}.`);
+    }
     axis1Parts.push(`인접 도로·노선: ${geoFact.roads}.`);
     const accessBadges = badges.filter(b => /대로변|코너|주차|엘리베이터|역세권/.test(b));
-    if (accessBadges.length > 0) {
+    if (bs.parkingInfo || bs.elevatorInfo) {
+        const facBits = [bs.parkingInfo ? `주차 ${bs.parkingInfo}` : '', bs.elevatorInfo ? `승강기 ${bs.elevatorInfo}` : ''].filter(Boolean);
+        axis1Parts.push(`건물 설비: ${facBits.join(' · ')}.`);
+    } else if (accessBadges.length > 0) {
         axis1Parts.push(`확인된 접근 여건: ${accessBadges.join(' · ')}.`);
     }
     const axis1 = axis1Parts.join(' ');
@@ -5766,13 +5893,16 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const areaHead = isGyeongsan
         ? `경북 경산시 ${dongExact || ''}`.trim()
         : `대구 ${effGu ? `${effGu} ` : ''}${dongExact || ''}`.trim();
-    const axis2 = `소재 권역: ${areaHead || '확인 기준'}. ${geoFact.surroundings}`;
+    const zoningNote = bs.zoning ? ` 용도지역: ${bs.zoning}${bs.landCategory ? ` (지목: ${bs.landCategory})` : ''}.` : '';
+    const axis2 = `소재 권역: ${areaHead || '확인 기준'}.${zoningNote} ${geoFact.surroundings}`;
 
     // ③ 해당 매물 수치 · 확인 스펙 (팩트)
     const axis3Parts = [];
     if (isSale) {
-        const perP = (saleP > 0 && areaPy > 0) ? Math.round(saleP / areaPy) : 0;
-        axis3Parts.push(`매매가 ${fmtBriefingManwonFact(saleP)}${perP > 0 ? `(전용 평당 약 ${perP.toLocaleString()}만원)` : ''}.`);
+        const perUnitStr = bMetrics.isWholeBuilding && bMetrics.salePerLandPyeong > 0
+            ? `(대지 평당 약 ${bMetrics.salePerLandPyeong.toLocaleString()}만원${bMetrics.salePerGrossPyeong > 0 ? ` · 연면적 평당 약 ${bMetrics.salePerGrossPyeong.toLocaleString()}만원` : ''})`
+            : ((saleP > 0 && areaPy > 0) ? `(전용 평당 약 ${Math.round(saleP / areaPy).toLocaleString()}만원)` : '');
+        axis3Parts.push(`매매가 ${fmtBriefingManwonFact(saleP)}${perUnitStr}.`);
         if (rent > 0) {
             const initCap = Math.max(saleP - dep, 0);
             const yld = initCap > 0 ? (((rent * 12) / initCap) * 100).toFixed(2) : '';
@@ -5788,7 +5918,23 @@ function buildFactBasedBriefingReport(item, opts = {}) {
             : (/협의/.test(premText) ? '협의' : '무권리');
         axis3Parts.push(`보증금 ${fmtBriefingManwonFact(dep)} / 월세 ${fmtBriefingManwonFact(rent)}${perP > 0 ? `(전용 평당 약 ${perP}만원)` : ''} · 권리금 ${premLabel}.`);
     }
-    axis3Parts.push(`규모·층수: ${areaStr} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
+
+    if (bMetrics.isWholeBuilding) {
+        const bSpecBits = [
+            bs.landArea ? `대지 ${bs.landArea}` : '',
+            bs.buildingArea ? `건축 ${bs.buildingArea}` : '',
+            bs.grossFloorArea ? `연면적 ${bs.grossFloorArea}` : '',
+            tFloor ? `규모 ${tFloor}` : '',
+            bs.approvalDate ? `사용승인 ${bs.approvalDate}` : '',
+            bs.bcrFar ? `건폐/용적 ${bs.bcrFar}` : ''
+        ].filter(Boolean);
+        if (bSpecBits.length > 0) axis3Parts.push(`건축물 제원: ${bSpecBits.join(' · ')}.`);
+        if (bMetrics.floorTotals.count > 0) {
+            axis3Parts.push(`층별 구성: 총 ${bMetrics.floorTotals.count}개 층 기재${bMetrics.floorTotals.totalPyeong > 0 ? ` (층별 합계 약 ${bMetrics.floorTotals.totalPyeong}평)` : ''}.`);
+        }
+    } else {
+        axis3Parts.push(`규모·층수: ${areaStr} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
+    }
     if (maint > 0) {
         axis3Parts.push(`공용관리비: 월 ${fmtBriefingManwonFact(maint)}${(opts.includeMaintVat || item.maintVat) ? '(부가세 별도)' : ''}.`);
     }
@@ -5807,7 +5953,12 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     if (isIndustrialHint) {
         axis4 = `${cFloor} · ${areaDesc} 기준: 제조·가공·물류 창고, R&D 작업실, 유통·설비 사업장 용도에 적합합니다. (건축물대장상 용도 및 차량 진출입·층고 현장 확인 기준)`;
     } else if (floorInfo.tier === 'whole') {
-        axis4 = `단독·통건물(${areaDesc}) 기준: 단독 사옥, 층별 복합 임대 운영(1층 근린상가 + 상층부 오피스·병의원·학원), 대형 전문시설 등 건물 전체 활용에 적합합니다.`;
+        const bldgSizeLabel = [
+            bMetrics.land.pyeong > 0 ? `대지 약 ${bMetrics.land.pyeong}평` : '',
+            bMetrics.gross.pyeong > 0 ? `연면적 약 ${bMetrics.gross.pyeong}평` : '',
+            tFloor || ''
+        ].filter(Boolean).join(' · ') || areaDesc;
+        axis4 = `단독·통건물(${bldgSizeLabel}) 기준: 기업·법인 단독 사옥, 층별 복합 임대수익 운영(저층 근린상가 + 상층부 오피스·병의원·학원), 사옥 겸 일부 층 임대 운용 등 건물 전체 활용 목적에 적합합니다.`;
     } else if (floorInfo.tier === 'basement') {
         axis4 = `${floorInfo.label || '지하층'} · ${areaDesc} 기준: 피트니스·필라테스·스크린골프·연습실, 스튜디오·공방, 창고·작업실 등 채광 제약이 적고 넓은 면적 효율이 중요한 업종에 적합합니다. (지하층 특성상 환기·배수·주차 여건 확인 기준)`;
     } else if (floorInfo.tier === '1f') {

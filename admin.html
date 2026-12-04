@@ -871,11 +871,29 @@
                                 <span id="bf-items-count-label" class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 text-xs font-extrabold">현재 0건 (개수 제한 없이 무제한 추가 가능)</span>
                                 <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-bold">홈페이지 매물 조건(보증금·월세 등) 변경 시 브리핑에 자동 반영됨</span>
                             </div>
-                            <button type="button" onclick="addStealthBriefingItem()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs flex items-center gap-1 shadow-xs cursor-pointer self-start sm:self-auto">
-                                <span class="material-symbols-outlined text-[16px]">add_a_photo</span>
-                                <span>+ 홈페이지 미등록(비공개) 현장 매물 직접 추가</span>
-                            </button>
+                            <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                                <button type="button" onclick="addStealthBuildingBriefingItem()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs flex items-center gap-1 shadow-xs cursor-pointer">
+                                    <span class="material-symbols-outlined text-[16px]">apartment</span>
+                                    <span>🏢 + 통건물·빌딩 매매 직접 추가</span>
+                                </button>
+                                <button type="button" onclick="addStealthBriefingItem()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs flex items-center gap-1 shadow-xs cursor-pointer">
+                                    <span class="material-symbols-outlined text-[16px]">add_a_photo</span>
+                                    <span>+ 비공개 현장 매물(호실) 추가</span>
+                                </button>
+                            </div>
                         </div>
+                        <datalist id="bf-zoning-presets">
+                            <option value="일반상업지역"></option>
+                            <option value="중심상업지역"></option>
+                            <option value="근린상업지역"></option>
+                            <option value="준주거지역"></option>
+                            <option value="제1종일반주거지역"></option>
+                            <option value="제2종일반주거지역"></option>
+                            <option value="제3종일반주거지역"></option>
+                            <option value="준공업지역"></option>
+                            <option value="일반공업지역"></option>
+                            <option value="자연녹지지역"></option>
+                        </datalist>
 
                         <!-- 1-Second Property Search Box -->
                         <div class="bg-slate-50 dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
@@ -1799,7 +1817,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v276"></script>
+<script src="db.js?v=20261204_v277"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -4594,6 +4612,275 @@ function addStealthBriefingItem() {
 }
 window.addStealthBriefingItem = addStealthBriefingItem;
 
+function ensureItemBuildingDefaults(item) {
+    if (!item || typeof item !== 'object') return;
+    const prevBs = (item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
+    item.buildingSpec = {
+        landArea: prevBs.landArea || '',
+        buildingArea: prevBs.buildingArea || '',
+        grossFloorArea: prevBs.grossFloorArea || '',
+        zoning: prevBs.zoning || '',
+        landCategory: prevBs.landCategory || '',
+        roadAccess: prevBs.roadAccess || '',
+        bcrFar: prevBs.bcrFar || '',
+        mainUseStructure: prevBs.mainUseStructure || '',
+        approvalDate: prevBs.approvalDate || '',
+        parkingInfo: prevBs.parkingInfo || '',
+        elevatorInfo: prevBs.elevatorInfo || '',
+        officialLandPrice: prevBs.officialLandPrice || '',
+        direction: prevBs.direction || '',
+        evacuationNote: prevBs.evacuationNote || ''
+    };
+    if (!Array.isArray(item.floorRows)) item.floorRows = [];
+    const hasBsData = Object.values(item.buildingSpec).some(v => String(v || '').trim().length > 0);
+    if (item.isBuilding === undefined) {
+        item.isBuilding = hasBsData || item.floorRows.length > 0;
+    }
+}
+
+function addStealthBuildingBriefingItem() {
+    syncEditorInputsToMemory();
+    _editingBriefingItems.push({
+        itemId: 'bldg_' + Date.now(),
+        postId: '',
+        propNo: '빌딩-' + (_editingBriefingItems.length + 1),
+        tradeType: 'sale',
+        isBuilding: true,
+        title: '수성구 추천 통건물·빌딩 매매',
+        address: '대구광역시 수성구 범어동',
+        currentFloor: '전층 (통건물)',
+        totalFloor: '지하 1층~지상 5층',
+        floor: '전층 (통건물) / 총 지하 1층~지상 5층',
+        area: '대지 · 연면적 아래 기재',
+        deposit: 0,
+        rent: 0,
+        rentVat: false,
+        managementFee: 0,
+        maintVat: false,
+        premium: 0,
+        premiumText: '무권리',
+        salePrice: 0,
+        buildingSpec: {
+            landArea: '',
+            buildingArea: '',
+            grossFloorArea: '',
+            zoning: '일반상업지역',
+            landCategory: '대(垈)',
+            roadAccess: '',
+            bcrFar: '',
+            mainUseStructure: '근린생활시설·업무시설 / 철근콘크리트구조',
+            approvalDate: '',
+            parkingInfo: '',
+            elevatorInfo: '',
+            officialLandPrice: '',
+            direction: '',
+            evacuationNote: ''
+        },
+        floorRows: [
+            { floor: '지하 1층', use: '근린생활시설 / 주차·기계실', area: '', deposit: 0, rent: 0, maint: 0, note: '' },
+            { floor: '지상 1층', use: '근린생활시설', area: '', deposit: 0, rent: 0, maint: 0, note: '' },
+            { floor: '지상 2층', use: '근린생활시설 / 사무실', area: '', deposit: 0, rent: 0, maint: 0, note: '' },
+            { floor: '지상 3층', use: '업무시설 / 병의원·학원', area: '', deposit: 0, rent: 0, maint: 0, note: '' },
+            { floor: '지상 4층', use: '업무시설', area: '', deposit: 0, rent: 0, maint: 0, note: '' },
+            { floor: '지상 5층', use: '업무시설', area: '', deposit: 0, rent: 0, maint: 0, note: '' }
+        ],
+        badges: ['주차 편함', '엘리베이터 유', '대로변/코너', '역세권'],
+        agentComment: '통건물(빌딩) 매매 검토 물건입니다. 대지·건축·연면적 및 각 층별 임대차 현황표를 정리해 두었으며, 매매가·명도 및 대출 조건을 최우선으로 조율해 드리겠습니다.',
+        photos: [],
+        coordinates: [35.8593, 128.6253]
+    });
+    renderBriefingEditorItems();
+    if (typeof showToast === 'function') {
+        showToast('🏢 통건물·빌딩 매매 카드가 추가되었습니다! 대지·건축·연면적과 각 층별 현황을 입력해 주세요.');
+    }
+}
+window.addStealthBuildingBriefingItem = addStealthBuildingBriefingItem;
+
+function parseFloorsFromTotalFloorStr(totalStr) {
+    const s = String(totalStr || '');
+    const bm = s.match(/(?:지하|B)\s*(\d+)/i);
+    const gm = s.match(/(?:지상\s*)?(\d+)\s*층/g);
+    const bCount = bm ? Math.min(parseInt(bm[1], 10), 6) : 0;
+    let gCount = 0;
+    if (gm && gm.length > 0) {
+        const lastMatch = gm[gm.length - 1].match(/(\d+)/);
+        if (lastMatch) gCount = Math.min(parseInt(lastMatch[1], 10), 30);
+    }
+    if (gCount <= 0) gCount = 5;
+    const rows = [];
+    for (let b = bCount; b >= 1; b--) {
+        rows.push({ floor: `지하 ${b}층`, use: b === bCount ? '주차장 / 기계실' : '근린생활시설', area: '', deposit: 0, rent: 0, maint: 0, note: '' });
+    }
+    for (let g = 1; g <= gCount; g++) {
+        rows.push({ floor: `지상 ${g}층`, use: g === 1 ? '근린생활시설' : '근린생활시설 / 사무실', area: '', deposit: 0, rent: 0, maint: 0, note: '' });
+    }
+    return rows;
+}
+
+function toggleBriefingItemBuildingMode(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    ensureItemBuildingDefaults(item);
+    const cb = document.getElementById(`bf-item-${idx}-isBuilding`);
+    item.isBuilding = cb ? Boolean(cb.checked) : !item.isBuilding;
+    if (item.isBuilding) {
+        if (!item.floorRows || item.floorRows.length === 0) {
+            item.floorRows = parseFloorsFromTotalFloorStr(item.totalFloor || '지하 1층~지상 5층');
+        }
+        if (!item.currentFloor || item.currentFloor === '-' || (item.tradeType === 'sale' && item.currentFloor === '지상 1층')) {
+            item.currentFloor = '전층 (통건물)';
+        }
+    }
+    renderBriefingEditorItems();
+}
+window.toggleBriefingItemBuildingMode = toggleBriefingItemBuildingMode;
+
+function addBuildingFloorRow(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    ensureItemBuildingDefaults(item);
+    let nextLabel = `지상 ${item.floorRows.length + 1}층`;
+    if (item.floorRows.length > 0) {
+        const lastFloor = String(item.floorRows[item.floorRows.length - 1].floor || '');
+        const mG = lastFloor.match(/지상\s*(\d+)\s*층/);
+        const mB = lastFloor.match(/지하\s*(\d+)\s*층/);
+        if (mG) nextLabel = `지상 ${parseInt(mG[1], 10) + 1}층`;
+        else if (mB) {
+            const bn = parseInt(mB[1], 10);
+            nextLabel = bn > 1 ? `지하 ${bn - 1}층` : '지상 1층';
+        } else if (/옥탑/.test(lastFloor)) {
+            nextLabel = '옥탑층(추가)';
+        }
+    } else {
+        nextLabel = '지상 1층';
+    }
+    item.floorRows.push({ floor: nextLabel, use: '', area: '', deposit: 0, rent: 0, maint: 0, note: '' });
+    renderBriefingEditorItems();
+}
+window.addBuildingFloorRow = addBuildingFloorRow;
+
+function removeBuildingFloorRow(idx, rowIdx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item || !Array.isArray(item.floorRows)) return;
+    item.floorRows.splice(rowIdx, 1);
+    renderBriefingEditorItems();
+}
+window.removeBuildingFloorRow = removeBuildingFloorRow;
+
+function moveBuildingFloorRow(idx, rowIdx, dir) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item || !Array.isArray(item.floorRows)) return;
+    const target = rowIdx + Number(dir);
+    if (target < 0 || target >= item.floorRows.length) return;
+    const tmp = item.floorRows[rowIdx];
+    item.floorRows[rowIdx] = item.floorRows[target];
+    item.floorRows[target] = tmp;
+    renderBriefingEditorItems();
+}
+window.moveBuildingFloorRow = moveBuildingFloorRow;
+
+function quickGenerateBuildingFloors(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    ensureItemBuildingDefaults(item);
+    const hasContent = item.floorRows.some(r => String(r.area || '').trim() || Number(r.deposit) > 0 || Number(r.rent) > 0);
+    if (hasContent && !confirm('기존에 입력한 층별 면적·임대차 내역이 초기화되고 총층 기준으로 새로 생성됩니다. 계속하시겠습니까?')) return;
+    item.floorRows = parseFloorsFromTotalFloorStr(item.totalFloor || '지하 1층~지상 5층');
+    renderBriefingEditorItems();
+    if (typeof showToast === 'function') {
+        showToast(`⚡ [${item.totalFloor || '지하 1층~지상 5층'}] 기준 ${item.floorRows.length}개 층이 일괄 생성되었습니다!`);
+    }
+}
+window.quickGenerateBuildingFloors = quickGenerateBuildingFloors;
+
+function autoCalcBuildingBcrFar(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item || typeof computeBuildingSummaryMetrics !== 'function') return;
+    const bm = computeBuildingSummaryMetrics(item);
+    if (bm.land.sqm <= 0) {
+        if (typeof showToast === 'function') showToast('먼저 [대지면적]을 입력해 주세요! (예: 420.5㎡ 또는 127.2평)');
+        return;
+    }
+    const parts = [];
+    if (bm.calcBcr > 0) parts.push(`건폐율 약 ${bm.calcBcr}%`);
+    if (bm.calcGrossRatio > 0) parts.push(`용적률(연면적비) 약 ${bm.calcGrossRatio}%`);
+    if (parts.length === 0) {
+        if (typeof showToast === 'function') showToast('건축면적 또는 연면적을 입력하면 건폐율·용적률이 자동 계산됩니다.');
+        return;
+    }
+    const txt = parts.join(' / ');
+    item.buildingSpec.bcrFar = txt;
+    const el = document.getElementById(`bf-item-${idx}-bs-bcrFar`);
+    if (el) el.value = txt;
+    if (typeof showToast === 'function') showToast(`⚡ 자동 계산 반영 완료: ${txt}`);
+}
+window.autoCalcBuildingBcrFar = autoCalcBuildingBcrFar;
+
+function applyBuildingFloorTotalsToItem(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item || typeof computeBuildingSummaryMetrics !== 'function') return;
+    const bm = computeBuildingSummaryMetrics(item);
+    const ft = bm.floorTotals;
+    item.deposit = ft.totalDeposit;
+    item.rent = ft.totalRent;
+    if (ft.totalMaint > 0) item.managementFee = ft.totalMaint;
+    if (bm.land.pyeong > 0 || bm.gross.pyeong > 0) {
+        item.area = [
+            bm.land.pyeong > 0 ? `대지 ${bm.land.pyeong}평` : '',
+            bm.gross.pyeong > 0 ? `연면적 ${bm.gross.pyeong}평` : ''
+        ].filter(Boolean).join(' / ');
+    }
+    renderBriefingEditorItems();
+    if (typeof showToast === 'function') {
+        showToast(`🧮 층별 합계(보증금 ${fmtAdminManwon(ft.totalDeposit)}원 / 월세 ${fmtAdminManwon(ft.totalRent)}원)를 매물 조건에 반영했습니다!`);
+    }
+}
+window.applyBuildingFloorTotalsToItem = applyBuildingFloorTotalsToItem;
+
+function refreshBuildingLivePreview(idx) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item || typeof computeBuildingSummaryMetrics !== 'function') return;
+    const bm = computeBuildingSummaryMetrics(item);
+    const topStrip = document.getElementById(`bf-item-${idx}-bs-metrics-strip`);
+    if (topStrip) {
+        const badges = [];
+        if (bm.land.sqm > 0) badges.push(`대지 ${bm.land.sqm.toLocaleString()}㎡ (약 ${bm.land.pyeong}평)`);
+        if (bm.bldg.sqm > 0) badges.push(`건축 ${bm.bldg.sqm.toLocaleString()}㎡ (약 ${bm.bldg.pyeong}평)`);
+        if (bm.gross.sqm > 0) badges.push(`연면적 ${bm.gross.sqm.toLocaleString()}㎡ (약 ${bm.gross.pyeong}평)`);
+        if (bm.salePerLandPyeong > 0) badges.push(`대지 평당 약 ${bm.salePerLandPyeong.toLocaleString()}만원`);
+        if (bm.salePerGrossPyeong > 0) badges.push(`연면적 평당 약 ${bm.salePerGrossPyeong.toLocaleString()}만원`);
+        if (bm.calcBcr > 0) badges.push(`계산 건폐율 ${bm.calcBcr}%`);
+        topStrip.innerHTML = badges.length > 0
+            ? badges.map(t => `<span class="px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-900 font-extrabold text-[11px]">${escAdminHtml(t)}</span>`).join('')
+            : `<span class="text-[11px] text-slate-500">대지·건축·연면적을 입력하면 평수 환산·대지 평당 매매가·건폐율이 자동 계산됩니다.</span>`;
+    }
+    const ft = bm.floorTotals;
+    const footEl = document.getElementById(`bf-item-${idx}-floor-totals-bar`);
+    if (footEl) {
+        const annualRent = Math.round(ft.totalRent * 12 * 10) / 10;
+        const saleP = Number(item.salePrice) || 0;
+        const initCap = Math.max(saleP - ft.totalDeposit, 0);
+        const yld = (saleP > 0 && ft.totalRent > 0 && initCap > 0) ? (((ft.totalRent * 12) / initCap) * 100).toFixed(2) : '';
+        footEl.innerHTML = `
+            <span>층별 합계 (${ft.count}개 층):</span>
+            ${ft.totalSqm > 0 ? `<b class="text-slate-900">${ft.totalSqm.toLocaleString()}㎡ (약 ${ft.totalPyeong}평)</b>` : ''}
+            <span>보증금 <b class="text-[#003891]">${fmtAdminManwon(ft.totalDeposit)}원</b></span>
+            <span>월세 <b class="text-emerald-800">${fmtAdminManwon(ft.totalRent)}원</b></span>
+            ${ft.totalMaint > 0 ? `<span>관리비 <b>${fmtAdminManwon(ft.totalMaint)}원</b></span>` : ''}
+            ${annualRent > 0 ? `<span>연 임대수익 <b>${fmtAdminManwon(annualRent)}원</b>${yld ? ` (예상 연 ${yld}%)` : ''}</span>` : ''}
+        `;
+    }
+}
+window.refreshBuildingLivePreview = refreshBuildingLivePreview;
+
 function syncEditorInputsToMemory() {
     _editingBriefingItems.forEach((item, idx) => {
         const getVal = (suffix) => {
@@ -4660,6 +4947,42 @@ function syncEditorInputsToMemory() {
 
         const salePrice = getVal('salePrice');
         if (salePrice !== null) item.salePrice = parseFloat(salePrice) || 0;
+
+        // Whole-building toggle, 14 building specs, and dynamic floor rows
+        const isBldgEl = document.getElementById(`bf-item-${idx}-isBuilding`);
+        if (isBldgEl) item.isBuilding = Boolean(isBldgEl.checked);
+        const bsLand = getVal('bs-landArea');
+        if (bsLand !== null) {
+            ensureItemBuildingDefaults(item);
+            const bsKeys = [
+                'landArea', 'buildingArea', 'grossFloorArea', 'zoning', 'landCategory',
+                'roadAccess', 'bcrFar', 'mainUseStructure', 'approvalDate',
+                'parkingInfo', 'elevatorInfo', 'officialLandPrice', 'direction', 'evacuationNote'
+            ];
+            bsKeys.forEach(k => {
+                const v = getVal(`bs-${k}`);
+                if (v !== null) item.buildingSpec[k] = v.trim();
+            });
+        }
+        const floorTbody = document.getElementById(`bf-item-${idx}-floor-tbody`);
+        if (floorTbody) {
+            const trEls = Array.from(floorTbody.querySelectorAll('tr[data-floor-row-idx]'));
+            item.floorRows = trEls.map(tr => {
+                const rv = (cls) => {
+                    const inp = tr.querySelector(`.${cls}`);
+                    return inp ? inp.value : '';
+                };
+                return {
+                    floor: rv('bf-fl-floor').trim(),
+                    use: rv('bf-fl-use').trim(),
+                    area: rv('bf-fl-area').trim(),
+                    deposit: parseFloat(rv('bf-fl-deposit')) || 0,
+                    rent: parseFloat(rv('bf-fl-rent')) || 0,
+                    maint: parseFloat(rv('bf-fl-maint')) || 0,
+                    note: rv('bf-fl-note').trim()
+                };
+            });
+        }
 
         const comment = getVal('agentComment');
         if (comment !== null) item.agentComment = comment.trim();
@@ -5093,6 +5416,7 @@ function renderBriefingEditorItems() {
 
     container.innerHTML = _editingBriefingItems.map((item, idx) => {
         ensureItemFloorSplit(item);
+        ensureItemBuildingDefaults(item);
         const num = idx + 1;
         const isSale = item.tradeType === 'sale';
         const dep = Number(item.deposit) || 0;
@@ -5222,13 +5546,200 @@ function renderBriefingEditorItems() {
             `;
         }).join('');
 
+        const bs = item.buildingSpec || {};
+        const floorRows = Array.isArray(item.floorRows) ? item.floorRows : [];
+        const bm = typeof computeBuildingSummaryMetrics === 'function' ? computeBuildingSummaryMetrics(item) : null;
+        const bsMetricsBadges = [];
+        if (bm) {
+            if (bm.land.sqm > 0) bsMetricsBadges.push(`대지 ${bm.land.sqm.toLocaleString()}㎡ (약 ${bm.land.pyeong}평)`);
+            if (bm.bldg.sqm > 0) bsMetricsBadges.push(`건축 ${bm.bldg.sqm.toLocaleString()}㎡ (약 ${bm.bldg.pyeong}평)`);
+            if (bm.gross.sqm > 0) bsMetricsBadges.push(`연면적 ${bm.gross.sqm.toLocaleString()}㎡ (약 ${bm.gross.pyeong}평)`);
+            if (bm.salePerLandPyeong > 0) bsMetricsBadges.push(`대지 평당 약 ${bm.salePerLandPyeong.toLocaleString()}만원`);
+            if (bm.salePerGrossPyeong > 0) bsMetricsBadges.push(`연면적 평당 약 ${bm.salePerGrossPyeong.toLocaleString()}만원`);
+            if (bm.calcBcr > 0) bsMetricsBadges.push(`계산 건폐율 ${bm.calcBcr}%`);
+        }
+        const ft = bm ? bm.floorTotals : { count: 0, totalSqm: 0, totalPyeong: 0, totalDeposit: 0, totalRent: 0, totalMaint: 0 };
+        const ftAnnualRent = Math.round(ft.totalRent * 12 * 10) / 10;
+        const ftInitCap = Math.max(saleP - ft.totalDeposit, 0);
+        const ftYield = (saleP > 0 && ft.totalRent > 0 && ftInitCap > 0) ? (((ft.totalRent * 12) / ftInitCap) * 100).toFixed(2) : '';
+
+        const floorRowsHtml = floorRows.map((fr, rIdx) => `
+            <tr data-floor-row-idx="${rIdx}" class="border-b border-slate-200 hover:bg-slate-50/70">
+                <td class="p-1.5 w-24">
+                    <input type="text" value="${escAdminHtml(fr.floor || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="지상 1층" class="bf-fl-floor w-full rounded border-slate-300 text-xs font-extrabold p-1.5 bg-white text-slate-900" />
+                </td>
+                <td class="p-1.5 min-w-[140px]">
+                    <input type="text" value="${escAdminHtml(fr.use || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="예: 근린생활(카페) / 공실" class="bf-fl-use w-full rounded border-slate-300 text-xs font-semibold p-1.5 bg-white text-slate-900" />
+                </td>
+                <td class="p-1.5 w-36">
+                    <input type="text" value="${escAdminHtml(fr.area || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="예: 245.2㎡ (74.2평)" class="bf-fl-area w-full rounded border-slate-300 text-xs font-bold p-1.5 bg-white text-slate-900" />
+                </td>
+                <td class="p-1.5 w-24">
+                    <input type="number" step="any" value="${Number(fr.deposit) || 0}" oninput="refreshBuildingLivePreview(${idx})" class="bf-fl-deposit w-full rounded border-slate-300 text-xs font-bold p-1.5 bg-white text-right text-slate-900" />
+                </td>
+                <td class="p-1.5 w-24">
+                    <input type="number" step="any" value="${Number(fr.rent) || 0}" oninput="refreshBuildingLivePreview(${idx})" class="bf-fl-rent w-full rounded border-slate-300 text-xs font-bold p-1.5 bg-white text-right text-slate-900" />
+                </td>
+                <td class="p-1.5 w-20">
+                    <input type="number" step="any" value="${Number(fr.maint) || 0}" oninput="refreshBuildingLivePreview(${idx})" class="bf-fl-maint w-full rounded border-slate-300 text-xs font-bold p-1.5 bg-white text-right text-slate-900" />
+                </td>
+                <td class="p-1.5 min-w-[120px]">
+                    <input type="text" value="${escAdminHtml(fr.note || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="만기·명도·임차인 비고" class="bf-fl-note w-full rounded border-slate-300 text-xs font-medium p-1.5 bg-white text-slate-700" />
+                </td>
+                <td class="p-1.5 w-20 text-center whitespace-nowrap">
+                    <button type="button" onclick="moveBuildingFloorRow(${idx}, ${rIdx}, -1)" ${rIdx === 0 ? 'disabled' : ''} class="px-1 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-bold ${rIdx === 0 ? 'text-slate-300' : 'text-slate-700 hover:bg-slate-100 cursor-pointer'}" title="위로">▲</button>
+                    <button type="button" onclick="moveBuildingFloorRow(${idx}, ${rIdx}, 1)" ${rIdx === floorRows.length - 1 ? 'disabled' : ''} class="px-1 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-bold ${rIdx === floorRows.length - 1 ? 'text-slate-300' : 'text-slate-700 hover:bg-slate-100 cursor-pointer'}" title="아래로">▼</button>
+                    <button type="button" onclick="removeBuildingFloorRow(${idx}, ${rIdx})" class="px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-[10px] font-bold cursor-pointer" title="층 삭제">&times;</button>
+                </td>
+            </tr>
+        `).join('');
+
+        const buildingSectionHtml = item.isBuilding ? `
+            <!-- Row 2-B: Whole-Building Specifications & Per-Floor Area/Lease Breakdown -->
+            <div class="bg-emerald-50/60 dark:bg-slate-800/80 rounded-2xl border border-emerald-300 dark:border-emerald-800 p-3.5 sm:p-4 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-200">
+                    <div class="text-xs sm:text-sm font-black text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[18px] text-emerald-700">apartment</span>
+                        <span>🏢 통건물 · 빌딩 핵심 제원 &amp; 각 층별 현황 입력 (비워둔 칸은 손님 화면에서 자동 숨김)</span>
+                    </div>
+                    <span class="text-[11px] font-bold text-emerald-800 bg-white px-2.5 py-0.5 rounded-md border border-emerald-200">건축물대장 · 토지대장 기준</span>
+                </div>
+
+                <!-- 1) Core 3 Areas (Highlighted) + Auto Unit Price Strip -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block font-extrabold text-emerald-900 mb-1">대지면적 (㎡ 또는 평) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="bf-item-${idx}-bs-landArea" value="${escAdminHtml(bs.landArea || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="예: 420.5㎡ (약 127.2평)" class="w-full rounded-lg border-emerald-300 bg-white text-xs font-extrabold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-extrabold text-emerald-900 mb-1">건축면적 (㎡ 또는 평)</label>
+                        <input type="text" id="bf-item-${idx}-bs-buildingArea" value="${escAdminHtml(bs.buildingArea || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="예: 252.3㎡ (약 76.3평)" class="w-full rounded-lg border-emerald-300 bg-white text-xs font-extrabold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-extrabold text-emerald-900 mb-1">연면적 (㎡ 또는 평) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="bf-item-${idx}-bs-grossFloorArea" value="${escAdminHtml(bs.grossFloorArea || '')}" oninput="refreshBuildingLivePreview(${idx})" placeholder="예: 1,680.4㎡ (약 508.3평)" class="w-full rounded-lg border-emerald-300 bg-white text-xs font-extrabold p-2 text-slate-900" />
+                    </div>
+                </div>
+                <div id="bf-item-${idx}-bs-metrics-strip" class="flex flex-wrap items-center gap-1.5 bg-emerald-100/60 px-2.5 py-1.5 rounded-lg border border-emerald-200/80">
+                    ${bsMetricsBadges.length > 0
+                        ? bsMetricsBadges.map(t => `<span class="px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-900 font-extrabold text-[11px]">${escAdminHtml(t)}</span>`).join('')
+                        : `<span class="text-[11px] text-slate-600">대지·건축·연면적을 입력하면 평수 환산·대지 평당 매매가·건폐율이 자동 계산됩니다.</span>`}
+                </div>
+
+                <!-- 2) Land & Building Legal Specs (11 Essential Brokerage Fields) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">용도지역 / 지구</label>
+                        <input type="text" list="bf-zoning-presets" id="bf-item-${idx}-bs-zoning" value="${escAdminHtml(bs.zoning || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 일반상업지역" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">지목</label>
+                        <input type="text" id="bf-item-${idx}-bs-landCategory" value="${escAdminHtml(bs.landCategory || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 대(垈)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">접도 현황 (도로폭)</label>
+                        <input type="text" id="bf-item-${idx}-bs-roadAccess" value="${escAdminHtml(bs.roadAccess || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 왕복 6차선(35m) × 8m 코너" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block font-bold text-slate-700">건폐율 / 용적률</label>
+                            <button type="button" onclick="autoCalcBuildingBcrFar(${idx})" class="text-[10px] font-extrabold text-emerald-700 hover:underline cursor-pointer">⚡ 자동계산</button>
+                        </div>
+                        <input type="text" id="bf-item-${idx}-bs-bcrFar" value="${escAdminHtml(bs.bcrFar || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 59.8% / 398.5%" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">주용도 / 주구조</label>
+                        <input type="text" id="bf-item-${idx}-bs-mainUseStructure" value="${escAdminHtml(bs.mainUseStructure || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 근린생활시설·업무시설 / 철근콘크리트구조" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">사용승인일 (준공연도)</label>
+                        <input type="text" id="bf-item-${idx}-bs-approvalDate" value="${escAdminHtml(bs.approvalDate || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 2019. 05. 14" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">주출입구 방향</label>
+                        <input type="text" id="bf-item-${idx}-bs-direction" value="${escAdminHtml(bs.direction || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 남향 (대로변 기준)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">주차대수 (자주식·기계식)</label>
+                        <input type="text" id="bf-item-${idx}-bs-parkingInfo" value="${escAdminHtml(bs.parkingInfo || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 총 18대 (자주식 12 · 기계식 6)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">승강기 (엘리베이터)</label>
+                        <input type="text" id="bf-item-${idx}-bs-elevatorInfo" value="${escAdminHtml(bs.elevatorInfo || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 승객용 2대 (15인승)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">개별공시지가</label>
+                        <input type="text" id="bf-item-${idx}-bs-officialLandPrice" value="${escAdminHtml(bs.officialLandPrice || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: ㎡당 845만원 (평당 2,793만)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">명도 · 임대승계 · 특이사항</label>
+                        <input type="text" id="bf-item-${idx}-bs-evacuationNote" value="${escAdminHtml(bs.evacuationNote || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 3~5층 즉시 명도 가능 / 포괄양수도" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-2 text-slate-900" />
+                    </div>
+                </div>
+
+                <!-- 3) Dynamic Per-Floor Breakdown Table (Add / Batch Generate / Reorder / Delete / Sum to Item) -->
+                <div class="bg-white rounded-xl border border-emerald-200 overflow-hidden">
+                    <div class="px-3 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[16px] text-[#003891]">layers</span>
+                            <span>📋 건축물 각 층별 현황 · 면적 · 임대차 내역 (${floorRows.length}개 층)</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="quickGenerateBuildingFloors(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-[11px] font-extrabold cursor-pointer transition" title="위 [총층] 입력값 기준으로 지하~지상 층을 한 번에 생성합니다">
+                                ⚡ 총층 기준 일괄 생성
+                            </button>
+                            <button type="button" onclick="addBuildingFloorRow(${idx})" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition shadow-2xs">
+                                <span class="material-symbols-outlined text-[14px]">add</span> + 층 추가
+                            </button>
+                            <button type="button" onclick="applyBuildingFloorTotalsToItem(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-extrabold cursor-pointer transition shadow-2xs" title="층별 보증금·월세·관리비 합계를 아래 [보증금/월세/관리비] 칸에 자동 반영해 실투자금·수익률을 계산합니다">
+                                🧮 층별 합계 → 매물 조건 반영
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold text-[11px]">
+                                    <th class="p-2 w-24">층</th>
+                                    <th class="p-2">용도 / 현 업종</th>
+                                    <th class="p-2 w-36">층별 면적 (㎡/평)</th>
+                                    <th class="p-2 w-24 text-right">보증금(만원)</th>
+                                    <th class="p-2 w-24 text-right">월세(만원)</th>
+                                    <th class="p-2 w-20 text-right">관리비(만)</th>
+                                    <th class="p-2">비고 (만기·명도)</th>
+                                    <th class="p-2 w-20 text-center">순서/삭제</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bf-item-${idx}-floor-tbody">
+                                ${floorRowsHtml || `<tr><td colspan="8" class="p-4 text-center text-slate-400 text-xs">아직 층별 내역이 없습니다. 우측 상단 <b>[+ 층 추가]</b> 또는 <b>[⚡ 총층 기준 일괄 생성]</b> 버튼을 눌러 층을 추가하세요.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="bf-item-${idx}-floor-totals-bar" class="px-3 py-2 bg-[#f0f5ff] border-t border-blue-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-700">
+                        <span>층별 합계 (${ft.count}개 층):</span>
+                        ${ft.totalSqm > 0 ? `<b class="text-slate-900">${ft.totalSqm.toLocaleString()}㎡ (약 ${ft.totalPyeong}평)</b>` : ''}
+                        <span>보증금 <b class="text-[#003891]">${fmtAdminManwon(ft.totalDeposit)}원</b></span>
+                        <span>월세 <b class="text-emerald-800">${fmtAdminManwon(ft.totalRent)}원</b></span>
+                        ${ft.totalMaint > 0 ? `<span>관리비 <b>${fmtAdminManwon(ft.totalMaint)}원</b></span>` : ''}
+                        ${ftAnnualRent > 0 ? `<span>연 임대수익 <b>${fmtAdminManwon(ftAnnualRent)}원</b>${ftYield ? ` (예상 연 ${ftYield}%)` : ''}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        ` : '';
+
         return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-700 overflow-hidden shadow-xs">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border ${item.isBuilding ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-300 dark:border-slate-700'} overflow-hidden shadow-xs">
                 <!-- Card Header (Bright High-Visibility Style) -->
-                <div class="bg-[#f0f5ff] border-b border-blue-200 text-slate-900 px-4 py-3 flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
+                <div class="bg-[#f0f5ff] border-b border-blue-200 text-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="bg-[#003891] text-white font-extrabold text-xs sm:text-sm px-3 py-0.5 rounded-md shadow-xs">${num}번 브리핑 매물</span>
                         <span class="text-xs text-slate-700 font-extrabold bg-white px-2.5 py-0.5 rounded-md border border-slate-300">매물번호: ${escAdminHtml(item.propNo || '-')}</span>
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border cursor-pointer select-none transition text-xs font-extrabold ${item.isBuilding ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs' : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300'}" title="체크하면 대지·건축·연면적, 용도지역, 주차·승강기, 건축물 각 층별 현황 입력 칸이 열립니다">
+                            <input type="checkbox" id="bf-item-${idx}-isBuilding" ${item.isBuilding ? 'checked' : ''} onchange="toggleBriefingItemBuildingMode(${idx})" class="w-3.5 h-3.5 rounded text-emerald-600" />
+                            <span>🏢 통건물·빌딩 제원 &amp; 층별현황 입력</span>
+                        </label>
                     </div>
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="moveBriefingItem(${idx}, -1)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer" title="위로 이동">▲</button>
@@ -5269,12 +5780,12 @@ function renderBriefingEditorItems() {
                             <input type="text" id="bf-item-${idx}-address" value="${escAdminHtml(item.address)}" oninput="syncEditorInputsToMemory()" onchange="autoGeocodeBriefingItem(${idx}, true)" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                         <div>
-                            <label class="block font-extrabold text-[#003891] mb-1">면적 (평수)</label>
-                            <input type="text" id="bf-item-${idx}-area" value="${escAdminHtml(item.area)}" oninput="syncEditorInputsToMemory()" placeholder="예: 전용 약 35평" class="w-full rounded-lg border-blue-300 bg-[#f0f5ff]/50 text-xs font-extrabold p-2 text-slate-900" />
+                            <label class="block font-extrabold text-[#003891] mb-1">${item.isBuilding ? '대표 면적 요약 (대지/연면적)' : '면적 (평수)'}</label>
+                            <input type="text" id="bf-item-${idx}-area" value="${escAdminHtml(item.area)}" oninput="syncEditorInputsToMemory()" placeholder="${item.isBuilding ? '예: 대지 127평 / 연면적 508평' : '예: 전용 약 35평'}" class="w-full rounded-lg border-blue-300 bg-[#f0f5ff]/50 text-xs font-extrabold p-2 text-slate-900" />
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">해당층</label>
-                            <input type="text" id="bf-item-${idx}-currentFloor" value="${escAdminHtml(item.currentFloor)}" oninput="syncEditorInputsToMemory()" placeholder="예: 지상 3층" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
+                            <input type="text" id="bf-item-${idx}-currentFloor" value="${escAdminHtml(item.currentFloor)}" oninput="syncEditorInputsToMemory()" placeholder="${item.isBuilding ? '예: 전층 (통건물)' : '예: 지상 3층'}" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2" />
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">총층</label>
@@ -5282,14 +5793,16 @@ function renderBriefingEditorItems() {
                         </div>
                     </div>
 
+                    ${buildingSectionHtml}
+
                     <!-- Row 3: Financial Numbers (Man-won) - Calm Monochrome Palette -->
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
                         <div>
-                            <label class="block font-extrabold text-slate-800 mb-1">보증금 (만원)</label>
+                            <label class="block font-extrabold text-slate-800 mb-1">${item.isBuilding ? '총 보증금 (만원)' : '보증금 (만원)'}</label>
                             <input type="number" step="any" id="bf-item-${idx}-deposit" value="${dep}" oninput="syncEditorInputsToMemory()" class="w-full rounded-lg border-slate-300 text-xs font-extrabold p-2 text-slate-900" />
                         </div>
                         <div>
-                            <label class="block font-extrabold text-slate-800 mb-1">월세 (만원)</label>
+                            <label class="block font-extrabold text-slate-800 mb-1">${item.isBuilding ? '총 월세 (만원)' : '월세 (만원)'}</label>
                             <input type="number" step="any" id="bf-item-${idx}-rent" value="${rent}" oninput="syncEditorInputsToMemory()" class="w-full rounded-lg border-slate-300 text-xs font-extrabold p-2 text-slate-900" />
                             <label class="inline-flex items-center gap-1 mt-1.5 cursor-pointer select-none text-[11px] font-extrabold text-[#003891]">
                                 <input type="checkbox" id="bf-item-${idx}-rentVat" ${hasRentVat ? 'checked' : ''} onchange="syncEditorInputsToMemory(); renderBriefingEditorItems();" class="w-3.5 h-3.5 rounded text-[#003891]" />
@@ -5314,11 +5827,12 @@ function renderBriefingEditorItems() {
                         </div>
                         <div>
                             <label class="block font-extrabold text-slate-800 mb-1">매매가 (만원)</label>
-                            <input type="number" step="any" id="bf-item-${idx}-salePrice" value="${saleP}" oninput="syncEditorInputsToMemory()" class="w-full rounded-lg border-slate-300 text-xs font-extrabold p-2 text-slate-900" />
+                            <input type="number" step="any" id="bf-item-${idx}-salePrice" value="${saleP}" oninput="refreshBuildingLivePreview(${idx})" class="w-full rounded-lg border-slate-300 text-xs font-extrabold p-2 text-slate-900" />
                         </div>
                         <div class="col-span-2 sm:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-slate-600">
                             <span>자동 계산 미리보기: 초기 필요자금 <b class="text-[#003891]">${fmtAdminManwon(initCap)}원</b> ${showMonthlyOpt ? `· 월 실제 고정비(월세${includeVatOpt && hasRentVat ? '+부가세' : ''}+공용관리비${hasMaintVat && maint > 0 ? '+부가세' : ''}) <b class="text-slate-900">월 ${fmtAdminManwon(monthlyTotal)}원</b>` : '· (월 고정비 합계 표시 해제됨)'}</span>
                             <div class="flex flex-wrap items-center gap-1.5">
+                                ${bm && bm.salePerLandPyeong > 0 ? `<span class="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">대지 평당 약 ${bm.salePerLandPyeong.toLocaleString()}만원</span>` : ''}
                                 ${perPyeongBadge}
                                 ${yieldPct ? `<span class="bg-slate-200 text-slate-800 px-2.5 py-0.5 rounded-md font-extrabold">예상 연 수익률: ${yieldPct}%</span>` : ''}
                             </div>

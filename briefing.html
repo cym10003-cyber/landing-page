@@ -1203,7 +1203,7 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261204_v276"></script>
+    <script src="db.js?v=20261204_v277"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -1686,6 +1686,26 @@
                         forceNewPage: idx > 0,
                         gapMm: idx === 0 ? 3.5 : 0
                     });
+
+                    // 1.3) Whole-Building Legal Spec Table & Per-Floor Breakdown (atomic A4 blocks)
+                    const bldgSpecBox = cardEl.querySelector('.briefing-building-spec-box');
+                    if (bldgSpecBox) {
+                        blocks.push({
+                            label: `${idx + 1}번 매물 건축물·토지 제원표 정리 중...`,
+                            node: bldgSpecBox.cloneNode(true),
+                            forceNewPage: false,
+                            gapMm: 3
+                        });
+                    }
+                    const bldgFloorsBox = cardEl.querySelector('.briefing-building-floors-box');
+                    if (bldgFloorsBox) {
+                        blocks.push({
+                            label: `${idx + 1}번 매물 각 층별 현황표 정리 중...`,
+                            node: bldgFloorsBox.cloneNode(true),
+                            forceNewPage: false,
+                            gapMm: 3
+                        });
+                    }
 
                     // 1.5) 4-Axis District Commercial Insight Box (atomic block so text never slices across pages)
                     const distBox = cardEl.querySelector('.briefing-district-box');
@@ -2358,9 +2378,14 @@
             const maint = Number(item.managementFee) || 0;
             const prem = Number(item.premium) || 0;
             const saleP = Number(item.salePrice) || 0;
-            const pyeong = typeof window.parseAreaPyeongNumber === 'function'
+            const bMetrics = typeof window.computeBuildingSummaryMetrics === 'function' ? window.computeBuildingSummaryMetrics(item) : null;
+            let pyeong = typeof window.parseAreaPyeongNumber === 'function'
                 ? window.parseAreaPyeongNumber(item.area)
                 : (parseFloat((String(item.area || '').match(/([0-9]+(?:\.[0-9]+)?)\s*평/) || [])[1]) || 0);
+            if (bMetrics && bMetrics.isWholeBuilding) {
+                if (isSale && bMetrics.land.pyeong > 0) pyeong = bMetrics.land.pyeong;
+                else if (!pyeong && bMetrics.gross.pyeong > 0) pyeong = bMetrics.gross.pyeong;
+            }
 
             const hasRentVat = item.rentVat !== false;
             const hasMaintVat = _userToggledMaintVat ? ctx.includeMaintVat : (ctx.includeMaintVat || Boolean(item.maintVat));
@@ -3202,17 +3227,177 @@
                     </div>
                 ` : '';
 
+                const bm = typeof window.computeBuildingSummaryMetrics === 'function' ? window.computeBuildingSummaryMetrics(item) : null;
+                const isWholeBldg = Boolean(bm && bm.isWholeBuilding);
+                const bs = (item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
+                const validFloorRows = Array.isArray(item.floorRows)
+                    ? item.floorRows.filter(r => r && (String(r.floor || '').trim() || String(r.use || '').trim() || String(r.area || '').trim() || String(r.note || '').trim() || Number(r.deposit) || Number(r.rent) || Number(r.maint)))
+                    : [];
+
+                // Format area display nicely for buildings (if area is placeholder or blank, use 대지/연면적)
+                let displayAreaText = item.area || '-';
+                if (isWholeBldg && (bm.land.pyeong > 0 || bm.gross.pyeong > 0) && (!item.area || item.area === '-' || item.area.includes('아래 기재'))) {
+                    displayAreaText = [
+                        bm.land.pyeong > 0 ? `대지 ${bm.land.pyeong}평` : '',
+                        bm.gross.pyeong > 0 ? `연면적 ${bm.gross.pyeong}평` : ''
+                    ].filter(Boolean).join(' / ');
+                }
+
+                // 🏢 Institutional Whole-Building Land & Architectural Spec Card (Print, Mobile PDF & Internal-Mode Safe)
+                let buildingSpecHtml = '';
+                if (isWholeBldg && bm && bm.hasSpecData) {
+                    const fmtAreaWithConv = (rawTxt, parsed) => {
+                        const t = String(rawTxt || '').trim();
+                        if (!t) return '';
+                        if (parsed && parsed.sqm > 0 && parsed.pyeong > 0) {
+                            const hasSqm = /㎡|m2|m²/i.test(t);
+                            const hasPy = /평/.test(t);
+                            if (hasSqm && hasPy) return t;
+                            if (hasSqm) return `${t} (약 ${parsed.pyeong}평)`;
+                            if (hasPy) return `${parsed.sqm.toLocaleString()}㎡ (${t})`;
+                            return `${parsed.sqm.toLocaleString()}㎡ (약 ${parsed.pyeong}평)`;
+                        }
+                        return t;
+                    };
+                    const specEntries = [
+                        { label: '대지면적', val: fmtAreaWithConv(bs.landArea, bm.land), highlight: bm.salePerLandPyeong > 0 ? `평당 약 ${formatManwon(bm.salePerLandPyeong)}` : '' },
+                        { label: '건축면적', val: fmtAreaWithConv(bs.buildingArea, bm.bldg), highlight: bm.calcBcr > 0 ? `계산 건폐율 ${bm.calcBcr}%` : '' },
+                        { label: '연면적', val: fmtAreaWithConv(bs.grossFloorArea, bm.gross), highlight: bm.salePerGrossPyeong > 0 ? `평당 약 ${formatManwon(bm.salePerGrossPyeong)}` : '' },
+                        { label: '용도지역 · 지구', val: cleanBrandTextForMode(bs.zoning) },
+                        { label: '지목', val: cleanBrandTextForMode(bs.landCategory) },
+                        { label: '접도 현황 (도로폭)', val: cleanBrandTextForMode(bs.roadAccess) },
+                        { label: '건폐율 / 용적률', val: cleanBrandTextForMode(bs.bcrFar) },
+                        { label: '주용도 / 주구조', val: cleanBrandTextForMode(bs.mainUseStructure) },
+                        { label: '사용승인일 (준공)', val: cleanBrandTextForMode(bs.approvalDate) },
+                        { label: '주차대수', val: cleanBrandTextForMode(bs.parkingInfo) },
+                        { label: '승강기 (엘리베이터)', val: cleanBrandTextForMode(bs.elevatorInfo) },
+                        { label: '개별공시지가', val: cleanBrandTextForMode(bs.officialLandPrice) },
+                        { label: '주출입구 방향', val: cleanBrandTextForMode(bs.direction) },
+                        { label: '명도 · 임대승계 비고', val: cleanBrandTextForMode(bs.evacuationNote) }
+                    ].filter(e => e.val);
+
+                    if (specEntries.length > 0) {
+                        buildingSpecHtml = `
+                            <div class="briefing-building-spec-box bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-2.5 print-subblock-avoid">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
+                                    <div class="text-xs sm:text-sm font-black text-[#0B2545] flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-[18px] text-[#003891]">apartment</span>
+                                        <span>건축물 · 토지 핵심 제원표 (공적장부 기준)</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        ${bm.salePerLandPyeong > 0 ? `<span class="text-[11px] font-extrabold text-[#003891] bg-[#f0f5ff] px-2.5 py-0.5 rounded border border-blue-200">대지 평당 약 ${formatManwon(bm.salePerLandPyeong)}</span>` : ''}
+                                        ${bm.salePerGrossPyeong > 0 ? `<span class="text-[11px] font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">연면적 평당 약 ${formatManwon(bm.salePerGrossPyeong)}</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                                    ${specEntries.map(e => `
+                                        <div class="bg-[#F8FAFC] rounded-lg px-3 py-2 border border-slate-200/80 flex flex-col justify-between">
+                                            <div class="text-[11px] font-extrabold text-slate-500 flex items-center justify-between gap-1">
+                                                <span>${escHtml(e.label)}</span>
+                                                ${e.highlight ? `<span class="text-[10px] font-extrabold text-[#003891]">${escHtml(e.highlight)}</span>` : ''}
+                                            </div>
+                                            <div class="text-xs sm:text-[13px] font-black text-slate-900 mt-0.5 leading-snug">${escHtml(e.val)}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                // 📋 Per-Floor Architectural & Lease Breakdown Table (Print, Mobile PDF & Internal-Mode Safe)
+                let buildingFloorsHtml = '';
+                if (isWholeBldg && bm && validFloorRows.length > 0) {
+                    const ft = bm.floorTotals;
+                    const showMoneyCols = ft.hasAnyMoney;
+                    const annualRentSum = Math.round(ft.totalRent * 12 * 10) / 10;
+                    const rowsRendered = validFloorRows.map(r => {
+                        const a = typeof window.parseAreaSqmAndPyeong === 'function' ? window.parseAreaSqmAndPyeong(r.area) : { sqm: 0, pyeong: 0 };
+                        let areaCell = String(r.area || '').trim() || '-';
+                        if (areaCell !== '-' && a.sqm > 0 && a.pyeong > 0 && !(/㎡|m2|m²/i.test(areaCell) && /평/.test(areaCell))) {
+                            areaCell = /평/.test(areaCell) ? `${a.sqm.toLocaleString()}㎡ (${areaCell})` : `${areaCell} (${a.pyeong}평)`;
+                        }
+                        const rDep = Number(r.deposit) || 0;
+                        const rRent = Number(r.rent) || 0;
+                        const rMaint = Number(r.maint) || 0;
+                        return `
+                            <tr class="border-b border-slate-200/80 hover:bg-slate-50/70">
+                                <td class="py-2 px-2.5 font-black text-[#0B2545] whitespace-nowrap">${escHtml(r.floor || '-')}</td>
+                                <td class="py-2 px-2.5 font-bold text-slate-800">${escHtml(cleanBrandTextForMode(r.use || '-'))}</td>
+                                <td class="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap">${escHtml(areaCell)}</td>
+                                ${showMoneyCols ? `
+                                    <td class="py-2 px-2.5 text-right font-bold text-slate-800 whitespace-nowrap">${rDep > 0 ? formatManwon(rDep) : '-'}</td>
+                                    <td class="py-2 px-2.5 text-right font-extrabold text-[#003891] whitespace-nowrap">${rRent > 0 ? formatManwon(rRent) : '-'}</td>
+                                    <td class="py-2 px-2.5 text-right font-semibold text-slate-700 whitespace-nowrap">${rMaint > 0 ? formatManwon(rMaint) : '-'}</td>
+                                ` : ''}
+                                <td class="py-2 px-2.5 text-slate-600 font-medium">${escHtml(cleanBrandTextForMode(r.note || '-'))}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                    buildingFloorsHtml = `
+                        <div class="briefing-building-floors-box bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-2.5 print-subblock-avoid">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
+                                <div class="text-xs sm:text-sm font-black text-[#0B2545] flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-[18px] text-[#003891]">layers</span>
+                                    <span>건축물 각 층별 현황 · 면적${showMoneyCols ? ' · 임대차 내역표' : ' 내역표'} (총 ${validFloorRows.length}개 층)</span>
+                                </div>
+                                ${showMoneyCols && annualRentSum > 0 ? `<span class="text-[11px] font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">층별 합계 월 ${formatManwon(ft.totalRent)} (연 ${formatManwon(annualRentSum)})</span>` : ''}
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr class="bg-[#f4f7fc] text-slate-800 border-y border-slate-200 font-extrabold text-[11px]">
+                                            <th class="py-2 px-2.5 whitespace-nowrap">층</th>
+                                            <th class="py-2 px-2.5">용도 · 현 업종</th>
+                                            <th class="py-2 px-2.5 whitespace-nowrap">면적</th>
+                                            ${showMoneyCols ? `
+                                                <th class="py-2 px-2.5 text-right whitespace-nowrap">보증금</th>
+                                                <th class="py-2 px-2.5 text-right whitespace-nowrap">월세</th>
+                                                <th class="py-2 px-2.5 text-right whitespace-nowrap">관리비</th>
+                                            ` : ''}
+                                            <th class="py-2 px-2.5">비고</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${rowsRendered}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="bg-[#f0f5ff] border-t-2 border-[#003891]/30 font-black text-slate-900">
+                                            <td class="py-2 px-2.5 whitespace-nowrap text-[#003891]">합계</td>
+                                            <td class="py-2 px-2.5 text-slate-700 font-extrabold">총 ${validFloorRows.length}개 층</td>
+                                            <td class="py-2 px-2.5 whitespace-nowrap">${ft.totalSqm > 0 ? `${ft.totalSqm.toLocaleString()}㎡ (약 ${ft.totalPyeong}평)` : '-'}</td>
+                                            ${showMoneyCols ? `
+                                                <td class="py-2 px-2.5 text-right whitespace-nowrap text-[#003891]">${ft.totalDeposit > 0 ? formatManwon(ft.totalDeposit) : '-'}</td>
+                                                <td class="py-2 px-2.5 text-right whitespace-nowrap text-[#003891]">${ft.totalRent > 0 ? formatManwon(ft.totalRent) : '-'}</td>
+                                                <td class="py-2 px-2.5 text-right whitespace-nowrap">${ft.totalMaint > 0 ? formatManwon(ft.totalMaint) : '-'}</td>
+                                            ` : ''}
+                                            <td class="py-2 px-2.5 text-[11px] font-bold text-slate-600">${showMoneyCols && annualRentSum > 0 ? `연 임대수익 ${formatManwon(annualRentSum)}` : '건축물 현황 기준'}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }
+
                 const gridColsClass = (showMonthlyCost && !isSale) ? 'grid-cols-2 sm:grid-cols-5 pdf-kpi-5col' : 'grid-cols-2 sm:grid-cols-4';
                 const premSubLine = prem > 0
                     ? (item.premiumText && !item.premiumText.includes('무권리') ? `권리금 ${formatManwon(prem)} (${escHtml(item.premiumText)})` : `권리금 ${formatManwon(prem)}`)
                     : `권리금 : ${escHtml(item.premiumText || '무권리')}`;
+
+                const primarySaleUnitVal = (isWholeBldg && bm && bm.salePerLandPyeong > 0) ? bm.salePerLandPyeong : salePerPyeong;
+                const primarySaleUnitLabel = (isWholeBldg && bm && bm.salePerLandPyeong > 0) ? '대지 평당 매매가' : '평당 매매가';
+                const primarySaleUnitSub = (isWholeBldg && bm && bm.salePerLandPyeong > 0)
+                    ? (bm.salePerGrossPyeong > 0 ? `연면적 평당 약 ${formatManwon(bm.salePerGrossPyeong)}` : `대지 ${bm.land.pyeong}평 환산`)
+                    : (pyeong > 0 ? `표시 면적(${pyeong}평) 환산` : '면적 기준 단가');
 
                 // Smart Sale KPI Grid (Avoids blank "-" cards when direct-use / HQ sale has rent === 0!)
                 const saleKpiGridHtml = (rent > 0 || dep > 0) ? `
                     <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                         <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">매매가</div>
                         <div class="briefing-kpi-value text-base sm:text-xl font-black text-slate-900 mt-1">${formatManwon(saleP)}</div>
-                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891] font-bold mt-0.5">${salePerPyeong > 0 ? `평당 약 ${formatManwon(salePerPyeong)}` : '매도 희망가'}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-[#003891] font-bold mt-0.5">${primarySaleUnitVal > 0 ? `${isWholeBldg && bm && bm.salePerLandPyeong > 0 ? '대지 ' : ''}평당 약 ${formatManwon(primarySaleUnitVal)}` : '매도 희망가'}</div>
                     </div>
                     <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                         <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">기보증금</div>
@@ -3236,9 +3421,9 @@
                         <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">매도 희망가 (권리금 ${escHtml(item.premiumText || '무권리')})</div>
                     </div>
                     <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
-                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">평당 매매가</div>
-                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${salePerPyeong > 0 ? formatManwon(salePerPyeong) : '-'}</div>
-                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">${pyeong > 0 ? `표시 면적(${pyeong}평) 환산` : '면적 기준 단가'}</div>
+                        <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">${primarySaleUnitLabel}</div>
+                        <div class="briefing-kpi-value text-base sm:text-xl font-black text-[#003891] mt-1">${primarySaleUnitVal > 0 ? formatManwon(primarySaleUnitVal) : '-'}</div>
+                        <div class="briefing-kpi-sub text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">${primarySaleUnitSub}</div>
                     </div>
                     <div class="briefing-kpi-card bg-[#F8FAFC] rounded-lg p-2.5 sm:p-3.5 border border-slate-200 flex flex-col justify-between min-w-0">
                         <div class="text-[11px] sm:text-xs font-extrabold text-slate-500">${maint > 0 ? '공용관리비 / 취득세 참고' : '예상 취득세(4.6%) 참고'}</div>
@@ -3264,7 +3449,7 @@
                                 <div class="flex items-center gap-2">
                                     ${yieldBadgeHtml}
                                     <span class="briefing-card-badge text-xs font-bold bg-white/15 text-white px-2.5 py-0.5 rounded border border-white/20 whitespace-nowrap">매물번호 NO.${escHtml(item.propNo || '-')}</span>
-                                    <span class="briefing-card-badge text-xs font-black bg-white text-[#0B2545] px-2.5 py-0.5 rounded whitespace-nowrap">${isSale ? '매매' : '임대'}</span>
+                                    <span class="briefing-card-badge text-xs font-black bg-white text-[#0B2545] px-2.5 py-0.5 rounded whitespace-nowrap">${isWholeBldg ? (isSale ? '통건물 매매' : '통건물 임대') : (isSale ? '매매' : '임대')}</span>
                                 </div>
                             </div>
 
@@ -3279,8 +3464,8 @@
                                         </div>
                                     </div>
                                     <div class="briefing-spec-cell px-3.5 py-2 min-w-0">
-                                        <div class="text-[11px] font-bold text-slate-500">면적 규모</div>
-                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-[#003891] mt-0.5 whitespace-nowrap">${escHtml(item.area || '-')}</div>
+                                        <div class="text-[11px] font-bold text-slate-500">${isWholeBldg ? '대지 / 연면적 규모' : '면적 규모'}</div>
+                                        <div class="briefing-spec-val text-sm sm:text-[14.5px] font-black text-[#003891] mt-0.5 whitespace-nowrap">${escHtml(displayAreaText)}</div>
                                     </div>
                                     <div class="briefing-spec-cell px-3.5 py-2 min-w-0">
                                         <div class="text-[11px] font-bold text-slate-500">해당층 / 건물 총층</div>
@@ -3332,6 +3517,10 @@
                         <div class="briefing-card-pad-body px-4 sm:px-6 pb-4 sm:pb-6 pt-2 space-y-4">
                             <!-- Agent Field Briefing Comment -->
                             ${commentHtml}
+
+                            <!-- Whole-Building Legal Spec Table & Per-Floor Area/Lease Breakdown -->
+                            ${buildingSpecHtml}
+                            ${buildingFloorsHtml}
 
                             <!-- 4-Axis Deep District Commercial Analysis Card -->
                             ${districtReportHtml}
