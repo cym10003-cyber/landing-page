@@ -520,7 +520,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#003891] text-amber-300 shrink-0">
-            <span class="material-symbols-outlined text-[16px]">apartment</span>
+            <span id="bgs-icon" class="material-symbols-outlined text-[16px]">apartment</span>
           </span>
           <h3 id="bgs-title" class="font-black text-sm text-slate-900 dark:text-white truncate">같은 건물 매물</h3>
           <span id="bgs-count-badge" class="px-2 py-0.5 rounded-full bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-black shrink-0">0건</span>
@@ -1579,11 +1579,13 @@ ${conditionBlock}
         const sheet = document.getElementById('building-group-sheet');
         if (!group || !sheet) return;
 
+        const iconEl = document.getElementById('bgs-icon');
         const titleEl = document.getElementById('bgs-title');
         const countEl = document.getElementById('bgs-count-badge');
         const addrEl = document.getElementById('bgs-address');
         const listEl = document.getElementById('bgs-list');
 
+        if (iconEl) iconEl.textContent = 'apartment';
         if (titleEl) titleEl.textContent = group.label || '같은 건물 매물';
         if (countEl) countEl.textContent = `총 ${group.items.length}건`;
         if (addrEl) addrEl.textContent = `${group.address || ''} · 매물을 눌러 상세 조건을 확인하세요`;
@@ -1639,6 +1641,74 @@ ${conditionBlock}
                     </div>
                 `;
             }).join('');
+            listEl.scrollTop = 0;
+        }
+
+        sheet.classList.remove('hidden');
+        sheet.classList.add('flex');
+    };
+
+    window.openSingleListingSheet = function(item) {
+        const sheet = document.getElementById('building-group-sheet');
+        if (!item || !sheet) return;
+
+        const iconEl = document.getElementById('bgs-icon');
+        const titleEl = document.getElementById('bgs-title');
+        const countEl = document.getElementById('bgs-count-badge');
+        const addrEl = document.getElementById('bgs-address');
+        const listEl = document.getElementById('bgs-list');
+
+        const propNo = getPropertyDisplayNumber(item.original || item);
+        const hasArea = item.area && item.area !== '면적 정보 없음';
+        const isFav = typeof isFavoritePost === 'function' && isFavoritePost(item.id);
+        const showStation = item.nearestStation && (item.nearestStation.distance <= 600 || item.nearestStation.fromText);
+
+        if (iconEl) iconEl.textContent = 'home';
+        if (titleEl) titleEl.textContent = item.address || '매물 미리보기';
+        if (countEl) countEl.textContent = `NO.${propNo}`;
+        if (addrEl) {
+            addrEl.textContent = showStation
+                ? `🚇 ${item.nearestStation.name} (${item.nearestStation.distance}m · 도보 ${item.nearestStation.walkMin}분)`
+                : '매물을 눌러 상세 조건·사진을 확인하세요';
+        }
+
+        if (listEl) {
+            listEl.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-[#003891]/30 p-3 shadow-xs space-y-2.5">
+                    <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" class="flex items-start gap-3 no-underline">
+                        <div class="w-24 h-[78px] rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-200 relative">
+                            <img src="${escMapHtml(item.image)}" alt="" data-id="${escMapHtml(item.id)}" onerror="handlePostImgError(this, '${escMapHtml(item.id)}')" class="w-full h-full object-cover" loading="lazy">
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1 flex-wrap mb-1">
+                                <span class="bg-blue-50 text-[#003891] border border-blue-200 px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none">${escMapHtml(item.price)}</span>
+                                ${hasArea ? `<span class="bg-slate-800 text-white px-1.5 py-0.5 rounded text-[10px] font-bold leading-none">${escMapHtml(item.area)}</span>` : ''}
+                                ${item.isFloor1 ? `<span class="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none">1층</span>` : ''}
+                                ${item.isMookwonri ? `<span class="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none">무권리</span>` : ''}
+                            </div>
+                            <div class="font-extrabold text-slate-900 dark:text-white text-[13px] leading-snug line-clamp-2">${escMapHtml(item.title)}</div>
+                        </div>
+                    </a>
+                    ${item.description ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2 rounded-lg border border-slate-100 dark:border-slate-700/60 leading-snug line-clamp-2 font-medium">${escMapHtml(item.description)}</div>` : ''}
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="toggleFavoriteById('${escMapHtml(item.id)}')" class="fav-btn-${escMapHtml(item.id)} w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 cursor-pointer active:scale-95">
+                            <span class="material-symbols-outlined text-[18px] ${isFav ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${isFav ? 1 : 0};">favorite</span>
+                        </button>
+                        <a href="tel:010-3548-4000" class="flex-1 h-9 rounded-lg bg-[#003891] text-white text-xs font-extrabold flex items-center justify-center gap-1 no-underline active:scale-95">
+                            <span class="material-symbols-outlined text-[15px] text-amber-300">call</span>
+                            <span>전화</span>
+                        </a>
+                        <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="prepareKakaoConsultationFromMap('${escMapHtml(item.id)}')" class="flex-1 h-9 rounded-lg bg-[#FEE500] text-[#191600] text-xs font-extrabold flex items-center justify-center gap-1 no-underline active:scale-95">
+                            <span class="material-symbols-outlined text-[15px]">chat</span>
+                            <span>카톡</span>
+                        </a>
+                        <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" class="flex-[1.2] h-9 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-1 no-underline active:scale-95">
+                            <span>상세보기</span>
+                            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                        </a>
+                    </div>
+                </div>
+            `;
             listEl.scrollTop = 0;
         }
 
@@ -1731,16 +1801,46 @@ ${conditionBlock}
         const clusterArray = [];
 
         const popupAutoPanTopLeft = window.innerWidth < 768 ? L.point(14, 68) : L.point(20, 24);
+        const gentlePanForMobileSheet = (latLng, minY, maxRatio, shiftRatio) => {
+            try {
+                const curZoom = editorMap.getZoom();
+                const mapSize = editorMap.getSize();
+                const pinPx = editorMap.latLngToContainerPoint(latLng);
+                if (pinPx.y > mapSize.y * maxRatio || pinPx.y < minY) {
+                    const pt = editorMap.project(latLng, curZoom);
+                    pt.y += Math.round(mapSize.y * shiftRatio);
+                    const shiftedLatLng = editorMap.unproject(pt, curZoom);
+                    editorMap.panTo(shiftedLatLng, { animate: true, duration: 0.25 });
+                }
+            } catch (e) {}
+        };
+
         for (const group of buildingGroups) {
             if (group.items.length === 1) {
                 const item = group.items[0];
                 const marker = L.marker(item.coordinates, { icon: customIcon, groupCount: 1 });
-                marker.bindPopup(buildSinglePropertyPopupHtml(item, null), {
-                    maxWidth: 280,
-                    closeButton: true,
-                    autoPan: true,
-                    autoPanPaddingTopLeft: popupAutoPanTopLeft,
-                    autoPanPaddingBottomRight: L.point(14, 24)
+                const ensureSoloPopupBound = (m, it) => {
+                    if (!m.getPopup()) {
+                        m.bindPopup(buildSinglePropertyPopupHtml(it, null), {
+                            maxWidth: 280,
+                            closeButton: true,
+                            autoPan: true,
+                            autoPanPaddingTopLeft: popupAutoPanTopLeft,
+                            autoPanPaddingBottomRight: L.point(14, 24)
+                        });
+                    }
+                };
+                marker._ensureSoloPopupBound = () => ensureSoloPopupBound(marker, item);
+
+                marker.on('click', () => {
+                    if (window.innerWidth < 768) {
+                        // NEVER force zoom-in on mobile tap; show clean Bottom Sheet with zero nav/filter overlap
+                        gentlePanForMobileSheet(item.coordinates, 92, 0.48, 0.16);
+                        window.openSingleListingSheet(item);
+                    } else {
+                        ensureSoloPopupBound(marker, item);
+                        marker.openPopup();
+                    }
                 });
                 clusterArray.push(marker);
                 markersMap.set(item.id, marker);
@@ -1769,18 +1869,7 @@ ${conditionBlock}
                 marker.on('click', () => {
                     if (window.innerWidth < 768) {
                         // NEVER force zoom-in on mobile tap: keep current zoom so all surrounding listings remain visible!
-                        try {
-                            const curZoom = editorMap.getZoom();
-                            const mapSize = editorMap.getSize();
-                            const pinPx = editorMap.latLngToContainerPoint(group.center);
-                            // Only gently pan upward if the tapped pin would be hidden behind the bottom sheet
-                            if (pinPx.y > mapSize.y * 0.40 || pinPx.y < 64) {
-                                const pt = editorMap.project(group.center, curZoom);
-                                pt.y += Math.round(mapSize.y * 0.24);
-                                const shiftedLatLng = editorMap.unproject(pt, curZoom);
-                                editorMap.panTo(shiftedLatLng, { animate: true, duration: 0.25 });
-                            }
-                        } catch (e) {}
+                        gentlePanForMobileSheet(group.center, 108, 0.40, 0.24);
                         window.openBuildingGroupSheet(group.groupId);
                     } else {
                         ensureGroupPopupBound(marker, group);
@@ -1807,18 +1896,22 @@ ${conditionBlock}
                 const targetLatLng = group ? group.center : item.coordinates;
                 const targetZoom = window.innerWidth < 768 ? Math.max(editorMap.getZoom(), 15) : 17;
 
-                // On mobile, multi-listing buildings open the thumb-friendly Bottom Sheet directly (pin stays visible in upper map!)
-                if (window.innerWidth < 768 && group) {
+                // On mobile, both multi-listing buildings and solo pins open the thumb-friendly Bottom Sheet directly (pin stays visible in upper map!)
+                if (window.innerWidth < 768) {
                     let mobCenter = targetLatLng;
                     try {
                         const mapSize = editorMap.getSize();
                         const pt = editorMap.project(targetLatLng, targetZoom);
-                        pt.y += Math.round(mapSize.y * 0.22);
+                        pt.y += Math.round(mapSize.y * (group ? 0.22 : 0.16));
                         mobCenter = editorMap.unproject(pt, targetZoom);
                     } catch (e) {}
                     editorMap.setView(mobCenter, targetZoom, { animate: true, duration: 0.35 });
                     setTimeout(() => {
-                        window.openBuildingGroupSheet(group.groupId, item.id);
+                        if (group) {
+                            window.openBuildingGroupSheet(group.groupId, item.id);
+                        } else {
+                            window.openSingleListingSheet(item);
+                        }
                     }, 160);
                     return;
                 }
@@ -1828,9 +1921,7 @@ ${conditionBlock}
                 try {
                     const mapSize = editorMap.getSize();
                     const pt = editorMap.project(targetLatLng, targetZoom);
-                    const yShift = window.innerWidth < 768
-                        ? Math.round(Math.min(mapSize.y * 0.30, 215))
-                        : Math.round(Math.min(mapSize.y * 0.24, 195));
+                    const yShift = Math.round(Math.min(mapSize.y * 0.24, 195));
                     pt.y -= yShift;
                     viewCenter = editorMap.unproject(pt, targetZoom);
                 } catch (e) {}
@@ -1842,6 +1933,8 @@ ${conditionBlock}
                     if (group) {
                         if (typeof marker._ensureGroupPopupBound === 'function') marker._ensureGroupPopupBound();
                         marker.setPopupContent(buildSinglePropertyPopupHtml(item, group));
+                    } else if (typeof marker._ensureSoloPopupBound === 'function') {
+                        marker._ensureSoloPopupBound();
                     }
                     marker.openPopup();
                     const pop = marker.getPopup();
