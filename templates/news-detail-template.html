@@ -1567,7 +1567,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const heroHtml = `
                     <div class="relative rounded-xl overflow-hidden shadow-card-soft bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(0)">
-                        <img data-gallery-idx="0" src="${hero.url}" alt="${hero.alt}" onerror="handlePostImgError(this, '${post.id}')" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                        <img data-gallery-idx="0" src="${hero.url}" alt="${hero.alt}" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         <div class="absolute top-3 right-3 bg-slate-900/75 backdrop-blur-sm text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md no-print">
                             <span class="material-symbols-outlined text-[15px]">photo_library</span>
                             <span>사진 총 ${total}장 · 클릭해 크게 보기</span>
@@ -1582,7 +1582,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             const isLastPreviewWithMore = (i === previewGrid.length - 1) && extraGrid.length > 0;
                             return `
                                 <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${idx})">
-                                    <img data-gallery-idx="${idx}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                    <img data-gallery-idx="${idx}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                                     ${isLastPreviewWithMore ? `
                                         <div class="absolute inset-0 bg-slate-900/55 flex flex-col items-center justify-center text-white font-black text-sm sm:text-base no-print">
                                             <span>+${extraGrid.length}장 더보기</span>
@@ -1599,7 +1599,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div id="detail-extra-photos" class="hidden grid-cols-2 gap-2.5 mt-2.5">
                         ${extraGrid.map((img, i) => `
                             <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${i + 5})">
-                                <img data-gallery-idx="${i + 5}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                <img data-gallery-idx="${i + 5}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             </div>
                         `).join('')}
                     </div>

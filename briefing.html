@@ -3090,12 +3090,12 @@
                     `;
                 }
 
-                // Photos Grid (Large 2-Column Executive Gallery on Screen & A4 Print)
-                const photos = (item.photos && item.photos.length > 0) ? item.photos : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'];
+                // Photos Grid (Large 2-Column Executive Gallery on Screen & A4 Print) — NEVER substitute fake Unsplash stock photos!
+                const photos = Array.isArray(item.photos) ? item.photos.filter(u => typeof u === 'string' && u.trim()) : [];
                 const renderPhotoCard = (url, pIdx) => `
                     <div class="print-photo-item rounded-lg overflow-hidden bg-white border border-slate-300 cursor-pointer group flex flex-col" onclick="openPhotoLightbox(${idx}, ${pIdx})">
                         <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                            <img src="${escHtml(url)}" alt="${escHtml(title)} 사진 ${pIdx + 1}" loading="eager" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.src='https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'" />
+                            <img src="${escHtml(url)}" data-original-src="${escHtml(url)}" alt="${escHtml(title)} 사진 ${pIdx + 1}" loading="eager" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="handleBriefingPhotoImgError(this, ${idx}, ${pIdx})" />
                             <span class="absolute top-2 right-2 bg-slate-900/65 backdrop-blur-xs text-white text-[11px] font-bold px-2 py-1 rounded no-print flex items-center gap-1 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-[13px]">zoom_in</span>
                                 <span>원본 확대</span>
@@ -3570,6 +3570,7 @@
                             ${cardMapHtml}
 
                             <!-- Large 2-Column Field Photos & Floor Plan Grid -->
+                            ${photos.length > 0 ? `
                             <div class="space-y-3 pt-1">
                                 <div class="print-subblock-avoid space-y-2.5">
                                     <div class="briefing-photos-header flex items-center justify-between pb-1.5 border-b border-slate-200">
@@ -3589,6 +3590,7 @@
                                 </div>
                                 ` : ''}
                             </div>
+                            ` : ''}
 
                             <!-- Official Public Records & Floor Plans (Hidden on PDF Print) -->
                             ${renderOfficialDocsSectionHtml(item, idx)}
@@ -3969,7 +3971,7 @@
                                 const url = typeof p === 'string' ? p : p.url;
                                 return `
                                     <a href="${escHtml(url)}" target="_blank" class="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 shrink-0 block hover:opacity-80 transition" title="사진 크게 보기">
-                                        <img src="${escHtml(url)}" class="w-full h-full object-cover" />
+                                        <img src="${escHtml(url)}" data-original-src="${escHtml(url)}" onerror="handleBriefingPhotoImgError(this)" class="w-full h-full object-cover" />
                                     </a>
                                 `;
                             }).join('')}
@@ -4186,12 +4188,81 @@
         function toGithubRawFallbackUrl(url) {
             if (!url || typeof url !== 'string') return '';
             // Convert https://cdn.jsdelivr.net/gh/owner/repo@branch/path to https://raw.githubusercontent.com/owner/repo/main/path
-            const m = url.match(/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)(?:@[^/]+)?\/(.+?)(?:\?.*)?$/);
+            const m = url.match(/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)(?:@[^/]+)?\/(.+?)(?:\?.*)?$/);
             if (m) {
                 return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/main/${m[3]}?t=${Date.now()}`;
             }
             return '';
         }
+
+        function buildBriefingImageFallbackCandidates(originalUrl) {
+            if (!originalUrl || typeof originalUrl !== 'string') return [];
+            let owner = '';
+            let repo = '';
+            let relPath = '';
+            const jsd = originalUrl.match(/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)(?:@[^/]+)?\/(.+?)(?:\?.*)?$/);
+            const raw = !jsd && originalUrl.match(/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/[^/]+\/(.+?)(?:\?.*)?$/);
+            const stat = !jsd && !raw && originalUrl.match(/cdn\.statically\.io\/gh\/([^/]+)\/([^/]+)\/[^/]+\/(.+?)(?:\?.*)?$/);
+            const m = jsd || raw || stat;
+            if (!m) return [];
+            owner = m[1];
+            repo = m[2];
+            relPath = m[3];
+
+            const list = [
+                `https://raw.githubusercontent.com/${owner}/${repo}/main/${relPath}`,
+                `https://fastly.jsdelivr.net/gh/${owner}/${repo}@main/${relPath}`,
+                `https://gcore.jsdelivr.net/gh/${owner}/${repo}@main/${relPath}`,
+                `https://cdn.statically.io/gh/${owner}/${repo}/main/${relPath}`,
+                `https://raw.githubusercontent.com/${owner}/${repo}/main/${relPath}?retry=${Date.now()}`
+            ];
+            return list.filter(u => u !== originalUrl);
+        }
+
+        function handleBriefingPhotoImgError(imgEl, itemIdx = -1, photoIdx = -1) {
+            if (!imgEl) return;
+            const originalSrc = imgEl.getAttribute('data-original-src') || imgEl.getAttribute('src') || '';
+            if (!originalSrc || originalSrc.startsWith('data:')) return;
+            if (!imgEl.getAttribute('data-original-src')) {
+                imgEl.setAttribute('data-original-src', originalSrc);
+            }
+
+            const step = Number(imgEl.dataset.fallbackStep || '0');
+            const candidates = buildBriefingImageFallbackCandidates(originalSrc);
+            if (step < candidates.length) {
+                imgEl.dataset.fallbackStep = String(step + 1);
+                const nextUrl = candidates[step];
+                const applyNext = () => {
+                    imgEl.addEventListener('load', () => {
+                        try {
+                            if (itemIdx >= 0 && photoIdx >= 0 && _briefing && _briefing.items && _briefing.items[itemIdx] && Array.isArray(_briefing.items[itemIdx].photos)) {
+                                _briefing.items[itemIdx].photos[photoIdx] = nextUrl;
+                            }
+                        } catch (e) {}
+                    }, { once: true });
+                    imgEl.src = nextUrl;
+                };
+                if (step === candidates.length - 1) {
+                    setTimeout(applyNext, 900);
+                } else {
+                    applyNext();
+                }
+                return;
+            }
+
+            // NEVER substitute an unrelated stock/Unsplash photo for a real uploaded listing photo!
+            imgEl.onerror = null;
+            imgEl.removeAttribute('onerror');
+            imgEl.style.opacity = '0';
+            const parent = imgEl.parentElement;
+            if (parent && !parent.querySelector('.briefing-img-retry-badge')) {
+                const badge = document.createElement('div');
+                badge.className = 'briefing-img-retry-badge absolute inset-0 flex flex-col items-center justify-center bg-slate-100 text-slate-500 text-xs font-bold p-3 text-center gap-1';
+                badge.innerHTML = '<span class="material-symbols-outlined text-[22px] text-slate-400">broken_image</span><span>사진을 불러오지 못했습니다</span><span class="text-[11px] font-medium text-slate-400">새로고침하면 다시 표시됩니다</span>';
+                parent.appendChild(badge);
+            }
+        }
+        window.handleBriefingPhotoImgError = handleBriefingPhotoImgError;
 
         async function handleDocPageImgError(imgEl, itemIdx, docIdx, pageIdx) {
             if (!imgEl) return;
@@ -4230,13 +4301,19 @@
 
         async function handleLightboxMainImgError(imgEl) {
             if (!imgEl) return;
-            const curSrc = imgEl.getAttribute('src') || '';
-            if (!curSrc || curSrc.startsWith('data:')) return;
+            const originalSrc = imgEl.getAttribute('data-original-src') || imgEl.getAttribute('src') || '';
+            if (!originalSrc || originalSrc.startsWith('data:')) return;
+            if (!imgEl.getAttribute('data-original-src')) {
+                imgEl.setAttribute('data-original-src', originalSrc);
+            }
 
-            const rawUrl = toGithubRawFallbackUrl(curSrc);
-            if (rawUrl && !curSrc.includes('raw.githubusercontent.com')) {
-                imgEl.src = rawUrl;
-                _lightboxPhotos[_lightboxIndex] = rawUrl;
+            const step = Number(imgEl.dataset.fallbackStep || '0');
+            const candidates = buildBriefingImageFallbackCandidates(originalSrc);
+            if (step < candidates.length) {
+                imgEl.dataset.fallbackStep = String(step + 1);
+                const nextUrl = candidates[step];
+                imgEl.src = nextUrl;
+                _lightboxPhotos[_lightboxIndex] = nextUrl;
                 return;
             }
 
@@ -4384,9 +4461,8 @@
             if (!_briefing || !Array.isArray(_briefing.items)) return;
             const item = _briefing.items[itemIdx];
             if (!item) return;
-            const photos = (Array.isArray(item.photos) && item.photos.length > 0)
-                ? item.photos
-                : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'];
+            const photos = Array.isArray(item.photos) ? item.photos.filter(u => typeof u === 'string' && u.trim()) : [];
+            if (photos.length === 0) return;
 
             _lightboxPhotos = photos;
             _lightboxIndex = Math.max(0, Math.min(photoIdx, photos.length - 1));
@@ -4469,7 +4545,12 @@
             const thumbs = document.getElementById('lightbox-thumbs');
             const dlBtn = document.getElementById('lightbox-download-btn');
 
-            if (img) img.src = _lightboxPhotos[_lightboxIndex] || '';
+            if (img) {
+                const curUrl = _lightboxPhotos[_lightboxIndex] || '';
+                img.dataset.fallbackStep = '0';
+                img.setAttribute('data-original-src', curUrl);
+                img.src = curUrl;
+            }
             if (counter) counter.textContent = `${_lightboxIndex + 1} / ${total}`;
             if (caption) caption.textContent = _lightboxTitle;
             if (dlBtn) {
@@ -4492,7 +4573,7 @@
                 } else {
                     thumbs.innerHTML = _lightboxPhotos.map((u, idx) => `
                         <button type="button" onclick="goToLightboxPhoto(${idx})" class="w-14 h-11 rounded-lg overflow-hidden border-2 transition shrink-0 cursor-pointer ${idx === _lightboxIndex ? 'border-white scale-105 shadow-md' : 'border-transparent opacity-55 hover:opacity-90'}">
-                            <img src="${escHtml(u)}" alt="" onerror="const r=toGithubRawFallbackUrl(this.src); if(r && !this.src.includes('raw.githubusercontent.com')) this.src=r;" class="w-full h-full object-cover" />
+                            <img src="${escHtml(u)}" data-original-src="${escHtml(u)}" alt="" onerror="handleBriefingPhotoImgError(this)" class="w-full h-full object-cover" />
                         </button>
                     `).join('');
                 }

@@ -19,6 +19,7 @@ const ALLOWED_IMG_HOSTS = new Set([
   'choi114.com',
   'cdn.jsdelivr.net',
   'fastly.jsdelivr.net',
+  'gcore.jsdelivr.net',
   'raw.githubusercontent.com',
   'cdn.statically.io',
   'images.unsplash.com',
@@ -55,12 +56,18 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'Host not allowed' });
     }
     try {
-      const upstream = await fetch(target.toString(), {
-        headers: {
-          'User-Agent': 'Choi114BriefingPDF/1.0 (+https://www.choi114.com)',
-          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+      const fetchHeaders = {
+        'User-Agent': 'Choi114BriefingPDF/1.0 (+https://www.choi114.com)',
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+      };
+      let upstream = await fetch(target.toString(), { headers: fetchHeaders });
+      if (!upstream.ok) {
+        const jsdMatch = target.toString().match(/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)(?:@[^/]+)?\/(.+?)(?:\?.*)?$/);
+        if (jsdMatch) {
+          const fallbackUrl = `https://raw.githubusercontent.com/${jsdMatch[1]}/${jsdMatch[2]}/main/${jsdMatch[3]}`;
+          upstream = await fetch(fallbackUrl, { headers: fetchHeaders });
         }
-      });
+      }
       if (!upstream.ok) return res.status(upstream.status).end();
       const contentType = upstream.headers.get('content-type') || 'image/jpeg';
       if (!contentType.startsWith('image/') && !contentType.includes('octet-stream')) {

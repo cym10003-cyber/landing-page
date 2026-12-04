@@ -5949,7 +5949,7 @@ function renderBriefingEditorItems() {
         const photosHtml = photos.map((pUrl, pIdx) => `
             <div class="relative w-28 rounded-lg overflow-hidden border ${pIdx === 0 ? 'border-[#003891] ring-2 ring-blue-200' : 'border-slate-300'} shrink-0 bg-slate-100 flex flex-col">
                 <div class="relative w-full h-18 bg-slate-200">
-                    <img src="${escAdminHtml(pUrl)}" alt="" class="w-full h-full object-cover" onerror="handlePostImgError(this, '${item.postId || idx}')" />
+                    <img src="${escAdminHtml(pUrl)}" alt="" class="w-full h-full object-cover" onerror="handlePostImgError(this, '${item.postId || idx}', { noStockFallback: true })" />
                     ${pIdx === 0 ? '<span class="absolute top-0.5 left-0.5 bg-[#003891] text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs">⭐ 대표</span>' : `<span class="absolute top-0.5 left-0.5 bg-slate-900/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">${pIdx + 1}</span>`}
                     <button type="button" onclick="removeBriefingItemPhoto(${idx}, ${pIdx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 cursor-pointer" title="사진 제외">&times;</button>
                 </div>
