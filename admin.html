@@ -872,6 +872,11 @@
                                 <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-bold">홈페이지 매물 조건(보증금·월세 등) 변경 시 브리핑에 자동 반영됨</span>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                                <label class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs flex items-center gap-1 shadow-xs cursor-pointer transition" title="정부24·세움터 건축물대장 또는 토지이음 토지이용계획확인원 PDF를 올리면 새 매물 카드가 제원·각 층별 현황까지 자동 채워집니다">
+                                    <span class="material-symbols-outlined text-[16px]">document_scanner</span>
+                                    <span>📄 건축물대장 PDF로 자동 추가</span>
+                                    <input type="file" accept=".pdf,application/pdf" id="bf-create-from-ledger-input" class="hidden" onchange="handleCreateBriefingItemFromLedgerPdf(this)" />
+                                </label>
                                 <button type="button" onclick="addStealthBuildingBriefingItem()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs flex items-center gap-1 shadow-xs cursor-pointer">
                                     <span class="material-symbols-outlined text-[16px]">apartment</span>
                                     <span>🏢 + 통건물·빌딩 매매 직접 추가</span>
@@ -1817,7 +1822,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v277"></script>
+<script src="db.js?v=20261204_v278"></script>
 <script src="broker-suite.js?v=20261129_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -5309,6 +5314,440 @@ async function handleCustomOfficialDocUpload(itemIdx, inputEl) {
 }
 window.handleCustomOfficialDocUpload = handleCustomOfficialDocUpload;
 
+function isDefaultPlaceholderBriefingTitle(title) {
+    const t = String(title || '').trim();
+    if (!t) return true;
+    return /^(수성구 추천 통건물·빌딩 매매|수성구 추천 상가|비공개 현장 매물|신규 브리핑 매물|제목 미입력)$/.test(t);
+}
+
+function isDefaultPlaceholderBriefingAddress(addr) {
+    const a = String(addr || '').trim();
+    if (!a) return true;
+    return /^(대구광역시\s*수성구\s*범어동|수성구\s*범어동|대구광역시\s*수성구)$/.test(a);
+}
+
+function buildLedgerAutoFillSummaryText(parsed, appliedInfo) {
+    const bits = [];
+    if (parsed.isJeonyu) {
+        if (parsed.currentFloor) bits.push(parsed.currentFloor);
+        if (parsed.areaSummary) bits.push(parsed.areaSummary);
+        if (parsed.jeonyuUse) bits.push(`용도 ${parsed.jeonyuUse}`);
+    } else if (parsed.isLandUsePlan) {
+        if (parsed.buildingSpec.landCategory) bits.push(`지목 ${parsed.buildingSpec.landCategory}`);
+        if (parsed.buildingSpec.landArea) bits.push(`면적 ${parsed.buildingSpec.landArea}`);
+        if (parsed.buildingSpec.officialLandPrice) bits.push(`공시지가 ${parsed.buildingSpec.officialLandPrice}`);
+        if (parsed.buildingSpec.roadAccess) bits.push(`접도 인식`);
+    } else {
+        if (parsed.buildingSpec.landArea) bits.push(`대지 ${parsed.buildingSpec.landArea}`);
+        if (parsed.buildingSpec.grossFloorArea) bits.push(`연면적 ${parsed.buildingSpec.grossFloorArea}`);
+        if (parsed.floorRows && parsed.floorRows.length > 0) bits.push(`각 층별 ${parsed.floorRows.length}개 층`);
+        if (parsed.buildingSpec.parkingInfo) bits.push(`주차 ${parsed.buildingSpec.parkingInfo}`);
+        if (parsed.buildingSpec.elevatorInfo) bits.push(`승강기 ${parsed.buildingSpec.elevatorInfo}`);
+        if (parsed.buildingSpec.approvalDate) bits.push(`사용승인 ${parsed.buildingSpec.approvalDate}`);
+    }
+    const detail = bits.length > 0 ? bits.join(' · ') : `${appliedInfo.filledCount}개 항목 반영`;
+    return `📄 [${parsed.docKind}] 자동입력 완료! ${detail}`;
+}
+
+function applyParsedLedgerToBriefingItem(itemIdx, parsed) {
+    syncEditorInputsToMemory();
+    const item = _editingBriefingItems[itemIdx];
+    if (!item || !parsed || !parsed.ok) return { filledCount: 0, floorCount: 0 };
+    ensureItemBuildingDefaults(item);
+
+    let filledCount = 0;
+    let addressUpdated = false;
+    const prevAddress = String(item.address || '').trim();
+
+    if (parsed.address) {
+        if (!parsed.isLandUsePlan || isDefaultPlaceholderBriefingAddress(prevAddress)) {
+            if (prevAddress !== parsed.address) {
+                item.address = parsed.address;
+                item.coordinates = null;
+                item._lastGeocodedAddr = '';
+                item._addressDirty = true;
+                addressUpdated = true;
+                filledCount++;
+            }
+        }
+    }
+
+    if (parsed.isJeonyu) {
+        // 집합건축물대장(전유부) — 단일 호실 매물 자동입력
+        if (parsed.currentFloor) {
+            item.currentFloor = parsed.currentFloor;
+            filledCount++;
+        }
+        if (parsed.areaSummary) {
+            item.area = parsed.areaSummary;
+            filledCount++;
+        }
+        if (item.currentFloor || item.totalFloor) {
+            item.floor = `${item.currentFloor || '-'}${item.totalFloor ? ' / 총 ' + item.totalFloor : ''}`;
+        }
+        if (isDefaultPlaceholderBriefingTitle(item.title)) {
+            const dongMatch = String(parsed.address || '').match(/([가-힣]+(?:동\d*가|동|읍|면))/);
+            const dongTag = dongMatch ? dongMatch[1] : '';
+            const titleParts = [
+                parsed.buildingName || dongTag,
+                parsed.hoName || parsed.currentFloor,
+                parsed.jeonyuUse ? `(${parsed.jeonyuUse})` : ''
+            ].filter(Boolean);
+            if (titleParts.length > 0) {
+                item.title = titleParts.join(' ');
+                filledCount++;
+            }
+        }
+    } else if (parsed.isLandUsePlan) {
+        // 토지이용계획확인원 — 기존 건축물대장 데이터(층별표 등)는 유지하고 토지·공시지가·접도 보강!
+        item.isBuilding = true;
+        const bs = item.buildingSpec;
+        const pbs = parsed.buildingSpec || {};
+        if (pbs.landCategory) { bs.landCategory = pbs.landCategory; filledCount++; }
+        if (pbs.officialLandPrice) { bs.officialLandPrice = pbs.officialLandPrice; filledCount++; }
+        if (pbs.roadAccess) { bs.roadAccess = pbs.roadAccess; filledCount++; }
+        if (pbs.landArea && !bs.landArea) { bs.landArea = pbs.landArea; filledCount++; }
+        if (pbs.zoning && !bs.zoning) { bs.zoning = pbs.zoning; filledCount++; }
+        // Refresh representative area summary if land area was added
+        if (bs.landArea && (!item.area || item.area === '대지 · 연면적 아래 기재' || /^연면적\s/.test(item.area))) {
+            const bmNow = typeof computeBuildingSummaryMetrics === 'function' ? computeBuildingSummaryMetrics(item) : null;
+            if (bmNow && bmNow.land.pyeong > 0) {
+                const bits = [`대지 ${bmNow.land.pyeong.toLocaleString()}평`];
+                if (bmNow.gross.pyeong > 0) bits.push(`연면적 ${bmNow.gross.pyeong.toLocaleString()}평`);
+                item.area = bits.join(' / ');
+            }
+        }
+    } else {
+        // 일반건축물대장 / 집합건축물대장(표제부) / 총괄표제부 — 통건물 제원 & 각 층별 현황 자동입력!
+        item.isBuilding = true;
+        if (!item.tradeType) item.tradeType = 'sale';
+
+        if (parsed.totalFloor) {
+            item.totalFloor = parsed.totalFloor;
+            filledCount++;
+        }
+        if (parsed.currentFloor) {
+            item.currentFloor = parsed.currentFloor;
+        } else if (!item.currentFloor || item.currentFloor === '-') {
+            item.currentFloor = '전층 (통건물)';
+        }
+        item.floor = `${item.currentFloor}${item.totalFloor ? ' / 총 ' + item.totalFloor : ''}`;
+
+        const bs = item.buildingSpec;
+        const pbs = parsed.buildingSpec || {};
+        const specKeys = [
+            'landArea', 'buildingArea', 'grossFloorArea', 'zoning',
+            'bcrFar', 'mainUseStructure', 'approvalDate', 'parkingInfo',
+            'elevatorInfo', 'landCategory', 'roadAccess', 'officialLandPrice'
+        ];
+        specKeys.forEach(k => {
+            if (pbs[k]) {
+                bs[k] = pbs[k];
+                filledCount++;
+            }
+        });
+
+        // Update representative area summary (keeping existing landArea if this PDF had only 연면적)
+        const bmAfter = typeof computeBuildingSummaryMetrics === 'function' ? computeBuildingSummaryMetrics(item) : null;
+        if (bmAfter && (bmAfter.land.pyeong > 0 || bmAfter.gross.pyeong > 0)) {
+            const areaBits = [];
+            if (bmAfter.land.pyeong > 0) areaBits.push(`대지 ${(Math.round(bmAfter.land.pyeong * 10) / 10).toLocaleString()}평`);
+            if (bmAfter.gross.pyeong > 0) areaBits.push(`연면적 ${(Math.round(bmAfter.gross.pyeong * 10) / 10).toLocaleString()}평`);
+            item.area = areaBits.join(' / ');
+            filledCount++;
+        } else if (parsed.areaSummary) {
+            item.area = parsed.areaSummary;
+            filledCount++;
+        }
+
+        // Fill title ONLY if empty or default placeholder (never overwrite broker's custom title)
+        if (isDefaultPlaceholderBriefingTitle(item.title)) {
+            const dongMatch = String(parsed.address || '').match(/([가-힣]+(?:동\d*가|동|읍|면))/);
+            const dongTag = dongMatch ? dongMatch[1] : '';
+            if (parsed.buildingName) {
+                item.title = `${dongTag ? dongTag + ' ' : ''}${parsed.buildingName} 통건물 매매`.trim();
+            } else if (dongTag) {
+                item.title = `${dongTag} ${parsed.totalFloor || ''} 통건물·빌딩 매매`.replace(/\s+/g, ' ').trim();
+            }
+            filledCount++;
+        }
+
+        // Populate per-floor rows while preserving already-typed deposit/rent/maint/note for matching floors!
+        if (Array.isArray(parsed.floorRows) && parsed.floorRows.length > 0) {
+            const existingByFloor = new Map();
+            (item.floorRows || []).forEach(r => {
+                const key = String(r.floor || '').replace(/\s+/g, '');
+                if (key && (Number(r.deposit) > 0 || Number(r.rent) > 0 || Number(r.maint) > 0 || (r.note && r.note.trim()))) {
+                    existingByFloor.set(key, r);
+                }
+            });
+            item.floorRows = parsed.floorRows.map(fr => {
+                const key = String(fr.floor || '').replace(/\s+/g, '');
+                const prev = existingByFloor.get(key);
+                return {
+                    floor: fr.floor,
+                    use: fr.use,
+                    area: fr.area,
+                    deposit: prev ? (Number(prev.deposit) || 0) : 0,
+                    rent: prev ? (Number(prev.rent) || 0) : 0,
+                    maint: prev ? (Number(prev.maint) || 0) : 0,
+                    note: prev ? (prev.note || '') : ''
+                };
+            });
+            filledCount += item.floorRows.length;
+        }
+
+        // Auto-add detected badges (엘리베이터 유, 주차 편함) without duplicates
+        if (Array.isArray(parsed.badgesDetected) && parsed.badgesDetected.length > 0) {
+            if (!Array.isArray(item.badges)) item.badges = [];
+            parsed.badgesDetected.forEach(b => {
+                if (b && !item.badges.includes(b)) item.badges.push(b);
+            });
+        }
+    }
+
+    // Auto-refresh 4-axis fact report if broker hasn't manually edited it
+    if ((!item.districtReport || !item.districtReport.manualEdited) && typeof buildFactBasedBriefingReport === 'function') {
+        const freshDr = buildFactBasedBriefingReport(item);
+        if (freshDr) {
+            item.districtReport = {
+                enabled: item.districtReport ? item.districtReport.enabled !== false : true,
+                zone: freshDr.zone || '',
+                axis1: freshDr.axis1 || '',
+                axis2: freshDr.axis2 || '',
+                axis3: freshDr.axis3 || '',
+                axis4: freshDr.axis4 || '',
+                manualEdited: false
+            };
+        }
+    }
+
+    renderBriefingEditorItems();
+
+    // Auto-geocode newly extracted address so map pin & subway distance update accurately!
+    if (addressUpdated && item.address) {
+        autoGeocodeBriefingItem(itemIdx, false).then(() => {
+            // Re-sync 4-axis fact report with exact geocoded subway distance if not manually edited
+            const curItem = _editingBriefingItems[itemIdx];
+            if (curItem && (!curItem.districtReport || !curItem.districtReport.manualEdited) && typeof buildFactBasedBriefingReport === 'function') {
+                const freshDr2 = buildFactBasedBriefingReport(curItem);
+                if (freshDr2) {
+                    curItem.districtReport = {
+                        enabled: curItem.districtReport ? curItem.districtReport.enabled !== false : true,
+                        zone: freshDr2.zone || '',
+                        axis1: freshDr2.axis1 || '',
+                        axis2: freshDr2.axis2 || '',
+                        axis3: freshDr2.axis3 || '',
+                        axis4: freshDr2.axis4 || '',
+                        manualEdited: false
+                    };
+                    renderBriefingEditorItems();
+                }
+            }
+        }).catch(() => {});
+    }
+
+    return {
+        filledCount,
+        floorCount: Array.isArray(parsed.floorRows) ? parsed.floorRows.length : 0
+    };
+}
+window.applyParsedLedgerToBriefingItem = applyParsedLedgerToBriefingItem;
+
+async function attachSingleOfficialPdfFile(itemIdx, docType, file) {
+    const item = _editingBriefingItems[itemIdx];
+    if (!item || !file) return;
+    if (!Array.isArray(item.officialDocs)) item.officialDocs = [];
+
+    if (typeof showToast === 'function') {
+        showToast(`[${docType}] PDF 원본 저장 및 고화질 사진 변환 중입니다...`);
+    }
+    const pdfUrl = typeof uploadDocFile === 'function'
+        ? await uploadDocFile(file, 'official_pdf')
+        : await uploadImageFile(file);
+
+    let pageImages = [];
+    try {
+        const pageFiles = await convertPdfFileToPageImageBlobs(file);
+        for (let i = 0; i < pageFiles.length; i++) {
+            if (typeof showToast === 'function') {
+                showToast(`[${docType}] ${i + 1}/${pageFiles.length}페이지 사진 업로드 중...`);
+            }
+            const imgUrl = await uploadImageFile(pageFiles[i]);
+            if (imgUrl) pageImages.push(imgUrl);
+        }
+    } catch (convErr) {
+        console.warn('PDF client-side image conversion warning:', convErr);
+    }
+
+    item.officialDocs.push({
+        id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        docType,
+        fileName: file.name,
+        pdfUrl,
+        pageImages,
+        pageCount: pageImages.length || 1,
+        uploadedAt: Date.now()
+    });
+    renderBriefingEditorItems();
+    if (typeof showToast === 'function') {
+        showToast(`[${docType}] 공적장부 첨부까지 완료되었습니다! (하단 [저장 및 링크 생성]을 눌러 반영하세요)`);
+    }
+}
+
+async function handleBuildingLedgerAutoFillUpload(itemIdx, inputEl) {
+    if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
+    const file = inputEl.files[0];
+    inputEl.value = '';
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf) {
+        alert('정부24·세움터(건축물대장) 또는 토지이음(토지이용계획확인원)에서 저장한 PDF 파일을 선택해 주세요.');
+        return;
+    }
+    if (typeof parseKoreanBuildingLedgerPdf !== 'function') {
+        alert('건축물대장 파싱 엔진이 로드되지 않았습니다. 페이지를 새로고침해 주세요.');
+        return;
+    }
+    try {
+        if (typeof showToast === 'function') {
+            showToast('📄 공적장부 PDF에서 제원 및 각 층별 현황을 자동 추출하고 있습니다...');
+        }
+        const parsed = await parseKoreanBuildingLedgerPdf(file);
+        if (!parsed || !parsed.ok) {
+            alert((parsed && parsed.error) || 'PDF에서 건축물대장 정보를 추출하지 못했습니다.');
+            return;
+        }
+        const appliedInfo = applyParsedLedgerToBriefingItem(itemIdx, parsed);
+        const summaryMsg = buildLedgerAutoFillSummaryText(parsed, appliedInfo);
+        if (typeof showToast === 'function') {
+            showToast(summaryMsg);
+        }
+
+        // Offer 1-click attachment to Row 7 Official Docs so broker never has to upload twice!
+        const targetDocType = parsed.isLandUsePlan ? '토지이용계획확인원' : '건축물대장';
+        const curItem = _editingBriefingItems[itemIdx];
+        const alreadyAttached = curItem && Array.isArray(curItem.officialDocs)
+            && curItem.officialDocs.some(d => d && d.fileName === file.name && d.docType === targetDocType);
+        if (!alreadyAttached) {
+            setTimeout(async () => {
+                const wantAttach = confirm(
+                    `${summaryMsg}\n\n방금 올리신 [${targetDocType}] PDF를 손님 브리핑 하단 공적장부(원본 PDF 다운로드 + 고화질 사진 열람)에도 함께 첨부할까요?`
+                );
+                if (wantAttach) {
+                    try {
+                        await attachSingleOfficialPdfFile(itemIdx, targetDocType, file);
+                    } catch (attachErr) {
+                        console.error('Auto-attach official doc error:', attachErr);
+                        alert(`[${targetDocType}] 공적장부 첨부 중 오류가 발생했습니다: ` + (attachErr.message || attachErr));
+                    }
+                }
+            }, 150);
+        }
+    } catch (err) {
+        console.error('handleBuildingLedgerAutoFillUpload error:', err);
+        alert('건축물대장 PDF 분석 중 오류가 발생했습니다: ' + (err.message || err));
+    }
+}
+window.handleBuildingLedgerAutoFillUpload = handleBuildingLedgerAutoFillUpload;
+
+async function handleCreateBriefingItemFromLedgerPdf(inputEl) {
+    if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
+    const file = inputEl.files[0];
+    inputEl.value = '';
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf) {
+        alert('정부24·세움터(건축물대장) 또는 토지이음(토지이용계획확인원)에서 저장한 PDF 파일을 선택해 주세요.');
+        return;
+    }
+    if (typeof parseKoreanBuildingLedgerPdf !== 'function') {
+        alert('건축물대장 파싱 엔진이 로드되지 않았습니다. 페이지를 새로고침해 주세요.');
+        return;
+    }
+    try {
+        if (typeof showToast === 'function') {
+            showToast('📄 공적장부 PDF를 분석해 새 브리핑 매물 카드를 생성하고 있습니다...');
+        }
+        const parsed = await parseKoreanBuildingLedgerPdf(file);
+        if (!parsed || !parsed.ok) {
+            alert((parsed && parsed.error) || 'PDF에서 건축물대장 정보를 추출하지 못했습니다.');
+            return;
+        }
+        syncEditorInputsToMemory();
+        const isWhole = !parsed.isJeonyu;
+        const newIdx = _editingBriefingItems.length;
+        _editingBriefingItems.push({
+            itemId: (isWhole ? 'bldg_' : 'stealth_') + Date.now(),
+            postId: '',
+            propNo: (isWhole ? '빌딩-' : '현장-') + (newIdx + 1),
+            tradeType: isWhole ? 'sale' : 'rent',
+            isBuilding: isWhole,
+            title: isWhole ? '수성구 추천 통건물·빌딩 매매' : '신규 브리핑 매물',
+            address: '',
+            currentFloor: isWhole ? '전층 (통건물)' : (parsed.currentFloor || ''),
+            totalFloor: parsed.totalFloor || '',
+            floor: '',
+            area: parsed.areaSummary || '',
+            deposit: 0,
+            rent: 0,
+            rentVat: !isWhole,
+            managementFee: 0,
+            maintVat: false,
+            premium: 0,
+            premiumText: '무권리',
+            salePrice: 0,
+            buildingSpec: {
+                landArea: '',
+                buildingArea: '',
+                grossFloorArea: '',
+                zoning: '',
+                landCategory: '',
+                roadAccess: '',
+                bcrFar: '',
+                mainUseStructure: '',
+                approvalDate: '',
+                parkingInfo: '',
+                elevatorInfo: '',
+                officialLandPrice: '',
+                direction: '',
+                evacuationNote: ''
+            },
+            floorRows: [],
+            badges: [],
+            agentComment: isWhole
+                ? '공적장부(건축물대장) 기준 제원 및 각 층별 현황을 정리한 통건물·빌딩 검토 물건입니다. 매매가·명도 및 임대 승계 조건을 최우선으로 조율해 드리겠습니다.'
+                : '건축물대장 기준 면적·층수 팩트를 반영한 추천 매물입니다. 현장 확인 및 조건 협의를 신속히 도와드리겠습니다.',
+            photos: [],
+            officialDocs: [],
+            coordinates: null
+        });
+
+        const appliedInfo = applyParsedLedgerToBriefingItem(newIdx, parsed);
+        const summaryMsg = buildLedgerAutoFillSummaryText(parsed, appliedInfo);
+        if (typeof showToast === 'function') {
+            showToast(summaryMsg);
+        }
+
+        const targetDocType = parsed.isLandUsePlan ? '토지이용계획확인원' : '건축물대장';
+        setTimeout(async () => {
+            const wantAttach = confirm(
+                `${summaryMsg}\n\n방금 올리신 [${targetDocType}] PDF를 손님 브리핑 하단 공적장부(원본 PDF 다운로드 + 고화질 사진 열람)에도 함께 첨부할까요?`
+            );
+            if (wantAttach) {
+                try {
+                    await attachSingleOfficialPdfFile(newIdx, targetDocType, file);
+                } catch (attachErr) {
+                    console.error('Auto-attach official doc error:', attachErr);
+                    alert(`[${targetDocType}] 공적장부 첨부 중 오류가 발생했습니다: ` + (attachErr.message || attachErr));
+                }
+            }
+        }, 150);
+    } catch (err) {
+        console.error('handleCreateBriefingItemFromLedgerPdf error:', err);
+        alert('건축물대장 PDF 분석 중 오류가 발생했습니다: ' + (err.message || err));
+    }
+}
+window.handleCreateBriefingItemFromLedgerPdf = handleCreateBriefingItemFromLedgerPdf;
+
 async function handleOfficialDocUpload(itemIdx, docType, inputEl) {
     if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
     syncEditorInputsToMemory();
@@ -5317,10 +5756,26 @@ async function handleOfficialDocUpload(itemIdx, docType, inputEl) {
     if (!Array.isArray(item.officialDocs)) item.officialDocs = [];
 
     const files = Array.from(inputEl.files);
+    let parsedLedgerCandidate = null;
     for (const file of files) {
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
         try {
             if (isPdf) {
+                // Auto-detect Korean Building Ledger / Land Use Plan when uploaded in Row 7
+                if (!parsedLedgerCandidate && (docType === '건축물대장' || docType === '토지이용계획확인원') && typeof parseKoreanBuildingLedgerPdf === 'function') {
+                    try {
+                        const parsed = await parseKoreanBuildingLedgerPdf(file);
+                        if (parsed && parsed.ok) {
+                            const hasSpecData = Object.values(parsed.buildingSpec || {}).some(Boolean)
+                                || (parsed.floorRows && parsed.floorRows.length > 0)
+                                || parsed.jeonyuSqm > 0;
+                            if (hasSpecData) parsedLedgerCandidate = parsed;
+                        }
+                    } catch (parseErr) {
+                        console.warn('Silent ledger parse check skipped:', parseErr);
+                    }
+                }
+
                 if (typeof showToast === 'function') {
                     showToast(`[${docType}] PDF 원본 저장 및 고화질 사진 변환 중입니다...`);
                 }
@@ -5378,6 +5833,22 @@ async function handleOfficialDocUpload(itemIdx, docType, inputEl) {
     renderBriefingEditorItems();
     if (typeof showToast === 'function') {
         showToast(`[${docType}] 등록 및 사진 변환이 완료되었습니다! (하단 [저장 및 링크 생성]을 눌러 반영하세요)`);
+    }
+
+    // Offer 1-click auto-fill right after uploading a recognized 건축물대장 / 토지이용계획확인원 PDF
+    if (parsedLedgerCandidate) {
+        const previewSummary = buildLedgerAutoFillSummaryText(parsedLedgerCandidate, { filledCount: 1 });
+        setTimeout(() => {
+            const wantFill = confirm(
+                `📄 업로드하신 [${parsedLedgerCandidate.docKind}] PDF에서 건물 제원 및 층별 현황을 자동 인식했습니다!\n\n${previewSummary.replace(/^📄\s*/, '')}\n\n이 내용으로 매물 제원 및 각 층별 현황표를 자동으로 채울까요?`
+            );
+            if (wantFill) {
+                const appliedInfo = applyParsedLedgerToBriefingItem(itemIdx, parsedLedgerCandidate);
+                if (typeof showToast === 'function') {
+                    showToast(buildLedgerAutoFillSummaryText(parsedLedgerCandidate, appliedInfo));
+                }
+            }
+        }, 120);
     }
 }
 window.handleOfficialDocUpload = handleOfficialDocUpload;
@@ -5602,7 +6073,13 @@ function renderBriefingEditorItems() {
                         <span class="material-symbols-outlined text-[18px] text-emerald-700">apartment</span>
                         <span>🏢 통건물 · 빌딩 핵심 제원 &amp; 각 층별 현황 입력 (비워둔 칸은 손님 화면에서 자동 숨김)</span>
                     </div>
-                    <span class="text-[11px] font-bold text-emerald-800 bg-white px-2.5 py-0.5 rounded-md border border-emerald-200">건축물대장 · 토지대장 기준</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-extrabold cursor-pointer transition shadow-2xs" title="건축물대장(일반/집합/총괄) 또는 토지이용계획확인원 PDF를 올리면 대지·건축·연면적, 용도지역, 건폐율/용적률, 주차·승강기, 사용승인일, 각 층별 현황까지 자동 채워집니다">
+                            <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                            <span>📄 건축물대장·토지이음 PDF 자동입력</span>
+                            <input type="file" accept=".pdf,application/pdf" class="hidden" onchange="handleBuildingLedgerAutoFillUpload(${idx}, this)" />
+                        </label>
+                    </div>
                 </div>
 
                 <!-- 1) Core 3 Areas (Highlighted) + Auto Unit Price Strip -->
@@ -5739,6 +6216,11 @@ function renderBriefingEditorItems() {
                         <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border cursor-pointer select-none transition text-xs font-extrabold ${item.isBuilding ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs' : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300'}" title="체크하면 대지·건축·연면적, 용도지역, 주차·승강기, 건축물 각 층별 현황 입력 칸이 열립니다">
                             <input type="checkbox" id="bf-item-${idx}-isBuilding" ${item.isBuilding ? 'checked' : ''} onchange="toggleBriefingItemBuildingMode(${idx})" class="w-3.5 h-3.5 rounded text-emerald-600" />
                             <span>🏢 통건물·빌딩 제원 &amp; 층별현황 입력</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer transition shadow-xs" title="정부24·세움터 건축물대장(통건물/전유부) 또는 토지이음 토지이용계획확인원 PDF를 올리면 제원·층별현황이 자동 채워집니다">
+                            <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                            <span>📄 건축물대장 PDF 자동입력</span>
+                            <input type="file" accept=".pdf,application/pdf" id="bf-item-${idx}-ledger-autofill-input" class="hidden" onchange="handleBuildingLedgerAutoFillUpload(${idx}, this)" />
                         </label>
                     </div>
                     <div class="flex items-center gap-1">
