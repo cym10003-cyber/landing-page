@@ -385,15 +385,15 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), 11000);
   try {
+    const modelId = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.2,
             responseMimeType: 'application/json'
           }
         }),
