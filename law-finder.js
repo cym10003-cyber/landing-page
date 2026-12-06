@@ -285,9 +285,9 @@
         return { lawName, no: parseInt(m[2], 10), branch: m[3] || '' };
     }
 
-    async function callLawEndpoint(action, bodyObj) {
+    async function callLawEndpoint(action, bodyObj, bypassCache = false) {
         const cacheKey = `${action}::${JSON.stringify(bodyObj || {})}`;
-        if (_rpcCache.has(cacheKey)) return _rpcCache.get(cacheKey);
+        if (!bypassCache && _rpcCache.has(cacheKey)) return _rpcCache.get(cacheKey);
 
         const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
         const endpoint = (typeof window.LAW_SEARCH_API_URL === 'string' && window.LAW_SEARCH_API_URL.trim())
@@ -315,8 +315,8 @@
         return payload.data;
     }
 
-    async function callLawBrief(query) {
-        return await callLawEndpoint('law-brief', { query });
+    async function callLawBrief(query, bypassCache = false) {
+        return await callLawEndpoint('law-brief', { query }, bypassCache);
     }
 
     function articleDataToPlainText(d) {
@@ -378,11 +378,23 @@
             ? `🤖 ${esc(modelTag)} 실시간 심층 실무 분석`
             : (summary.engine === 'broker-curated' ? '🤖 AI 부동산 실무 핵심 정리 · 법령 직연동' : '🤖 AI 조회 결과 핵심 요약');
 
+        const fallbackNote = summary.fallbackFrom ? `
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
+                    ⚡ ${esc(summary.fallbackFrom)} 무료 서버 일시 혼잡으로 고속 백업 자동 전환됨
+                </span>
+                <button type="button" onclick="window.__lfRetryPrimary('${prefix}')"
+                    class="px-2.5 py-0.5 rounded-lg bg-white hover:bg-blue-50 text-[#003891] border border-[#003891]/30 font-extrabold text-[11px] cursor-pointer transition">
+                    🔄 ${esc(summary.fallbackFrom)}로 다시 분석
+                </button>
+            </div>` : '';
+
         return `
         <section class="bg-gradient-to-br from-[#f0f6ff] via-white to-[#f8fafc] dark:from-slate-800 dark:to-slate-900 rounded-2xl border-2 border-[#003891]/30 p-4 sm:p-5 shadow-xs space-y-3.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-blue-200/70">
                 <div class="space-y-1">
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#003891] text-white text-[11px] font-black">${badgeLabel}</span>
+                    ${fallbackNote}
                     <h4 class="text-base font-black text-[#0B2545] dark:text-white">${esc(summary.title || '실무 심층 정리')}</h4>
                 </div>
                 <button type="button" onclick="window.__lfCopySummary('${prefix}')"
@@ -1091,7 +1103,7 @@
             }
         }
 
-        async function runSituationSearch() {
+        async function runSituationSearch(bypassCache = false) {
             const q = ($('sit-input').value || '').trim();
             if (!q) { notify('검색할 실무 상황이나 법령·조문을 입력해 주세요.'); return; }
 
@@ -1102,9 +1114,9 @@
                 return;
             }
 
-            showListLoading(`"${q}" Gemini AI 심층 실무 분석 및 공식 법령 조회 중... (5~10초 소요)`);
+            showListLoading(`"${q}" Gemini 4 심층 실무 분석 및 공식 법령 조회 중... (약 10~20초 소요)`);
             try {
-                const payload = await callLawBrief(q);
+                const payload = await callLawBrief(q, bypassCache);
                 const summary = payload.summary || null;
                 const list = Array.isArray(payload.items) ? payload.items : [];
                 state.lastSummaryText = summary ? summaryToPlainText(summary) : '';
@@ -1555,11 +1567,11 @@
             $('results').classList.remove('hidden');
         });
 
-        $('sit-btn').addEventListener('click', runSituationSearch);
-        $('sit-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runSituationSearch(); } });
+        $('sit-btn').addEventListener('click', () => runSituationSearch(false));
+        $('sit-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runSituationSearch(false); } });
         container.querySelectorAll('.lf-sit-preset').forEach(b => b.addEventListener('click', () => {
             $('sit-input').value = b.dataset.lfSit || '';
-            runSituationSearch();
+            runSituationSearch(false);
         }));
 
         // 46-law category switcher
@@ -1631,6 +1643,7 @@
         state.precGotoPage = (p) => { if (p >= 1) runPrecedentSearch(p, false); };
         state.ordLoadMore = () => { if (state.ord) runOrdinanceSearch((state.ord.page || 1) + 1, true); };
         state.openOrdinance = (mst) => openOrdinance(mst, true);
+        state.retryPrimary = () => runSituationSearch(true);
         state.selectLaw = (lawName) => {
             setMode('article');
             $('art-law').value = lawName;
@@ -1651,6 +1664,7 @@
     window.__lfPrecGotoPage = (p, page) => { const s = _instances.get(p); if (s) s.precGotoPage(page); };
     window.__lfOrdLoadMore = (p) => { const s = _instances.get(p); if (s) s.ordLoadMore(); };
     window.__lfOpenOrdinance = (p, mst) => { const s = _instances.get(p); if (s) s.openOrdinance(mst); };
+    window.__lfRetryPrimary = (p) => { const s = _instances.get(p); if (s) s.retryPrimary(); };
     window.__lfSelectLaw = (p, law) => { const s = _instances.get(p); if (s) s.selectLaw(law); };
     window.__lfCopyDetail = (p) => { const s = _instances.get(p); if (s && s.lastCopyText) copyText(s.lastCopyText, '법령 원문/요약이 복사되었습니다!'); };
     window.__lfCopySummary = (p) => { const s = _instances.get(p); if (s && s.lastSummaryText) copyText(s.lastSummaryText, 'AI 심층 실무 정리가 복사되었습니다!'); };

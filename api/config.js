@@ -8,7 +8,7 @@ const GEMINI_MODEL_CONFIG = {
     "id": "gemini-4-hydrogen",
     "label": "Gemini 4 Hydrogen",
     "thinking": "LOW",
-    "timeout": 25000
+    "timeout": 42000
   },
   "fallback": {
     "id": "gemini-3.5-flash-lite",
@@ -667,9 +667,10 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || items.length === 0) return null;
 
-  const contextBlocks = items.slice(0, 10).map((it, i) => {
+  // Keep top 7 most authoritative statutes (trimmed to 800 chars) so Gemini 4 Hydrogen responds rapidly without timeout
+  const contextBlocks = items.slice(0, 7).map((it, i) => {
     const head = `[${i + 1}] ${it['법령명'] || ''} ${it['조문'] || ''} (${it['조문제목'] || ''}, 시행 ${it['시행일자'] || '-'})`;
-    const body = String(it['발췌'] || '').slice(0, 1200);
+    const body = String(it['발췌'] || '').slice(0, 800);
     return `${head}\n${body}`;
   }).join('\n\n');
 
@@ -707,21 +708,31 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
   const reqModel = requestedModel && GEMINI_MODEL_LABELS[requestedModel] ? requestedModel : '';
   const candidates = [];
   if (reqModel) {
-    candidates.push({ id: reqModel, thinking: /lite/i.test(reqModel) ? null : 'LOW', timeout: 28000 });
+    candidates.push({ id: reqModel, thinking: /lite/i.test(reqModel) ? null : 'LOW', timeout: 42000, retry503: true });
   }
   const customModel = (process.env.GEMINI_MODEL || '').trim();
   if (customModel && !candidates.some(c => c.id === customModel)) {
-    candidates.push({ id: customModel, thinking: /lite/i.test(customModel) ? null : 'LOW', timeout: 25000 });
+    candidates.push({ id: customModel, thinking: /lite/i.test(customModel) ? null : 'LOW', timeout: 42000, retry503: true });
   }
-  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 25000 };
+  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 42000 };
   const fallbackCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback) || { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 12000 };
-  const defaults = [primaryCfg, fallbackCfg];
+  const defaults = [
+    Object.assign({ retry503: true }, primaryCfg, { timeout: Math.max(primaryCfg.timeout || 0, 42000) }),
+    Object.assign({ retry503: false }, fallbackCfg)
+  ];
   for (const d of defaults) {
     if (d && d.id && !candidates.some(c => c.id === d.id)) candidates.push(d);
   }
 
-  for (const cand of candidates) {
-    const res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+  let primaryFailedLabel = '';
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i];
+    let res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+    // Transient Google Free-Tier 503 ("high demand") usually succeeds on an immediate retry
+    if (!res.ok && cand.retry503 && (res.status === 503 || res.status === 429)) {
+      await new Promise(r => setTimeout(r, 1200));
+      res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, Math.min(cand.timeout, 35000));
+    }
     if (res.ok) {
       const { parsed, modelId } = res;
       const cleanList = Array.isArray(parsed.checklist)
@@ -731,6 +742,7 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
         engine: 'gemini-ai',
         model: modelId,
         modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
+        fallbackFrom: primaryFailedLabel || undefined,
         title: parsed.title || `"${query}" AI 심층 실무 정리`,
         headline: parsed.headline,
         points: parsed.points.slice(0, 8),
@@ -738,6 +750,9 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
         specialClause: String(parsed.specialClause || '').trim(),
         caution: String(parsed.caution || '').trim()
       };
+    }
+    if (i === 0) {
+      primaryFailedLabel = GEMINI_MODEL_LABELS[cand.id] || cand.id;
     }
   }
   return null;
