@@ -142,7 +142,7 @@ async function main() {
       id: primary.id,
       label: primary.label,
       thinking: primary.isLite ? null : 'LOW',
-      timeout: 42000
+      timeout: 20000
     },
     fallback: {
       id: fallback.id,

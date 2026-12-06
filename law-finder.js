@@ -315,8 +315,10 @@
         return payload.data;
     }
 
-    async function callLawBrief(query, bypassCache = false) {
-        return await callLawEndpoint('law-brief', { query }, bypassCache);
+    async function callLawBrief(query, bypassCache = false, model = '') {
+        const body = { query };
+        if (model) body.model = model;
+        return await callLawEndpoint('law-brief', body, bypassCache);
     }
 
     function articleDataToPlainText(d) {
@@ -1103,7 +1105,7 @@
             }
         }
 
-        async function runSituationSearch(bypassCache = false) {
+        async function runSituationSearch(bypassCache = false, forceModel = '') {
             const q = ($('sit-input').value || '').trim();
             if (!q) { notify('검색할 실무 상황이나 법령·조문을 입력해 주세요.'); return; }
 
@@ -1116,11 +1118,12 @@
 
             showListLoading(`"${q}" Gemini 4 심층 실무 분석 및 공식 법령 조회 중... (약 10~20초 소요)`);
             try {
-                const payload = await callLawBrief(q, bypassCache);
+                const payload = await callLawBrief(q, bypassCache, forceModel);
                 const summary = payload.summary || null;
                 const list = Array.isArray(payload.items) ? payload.items : [];
                 state.lastSummaryText = summary ? summaryToPlainText(summary) : '';
                 state.lastClauseText = (summary && summary.specialClause) ? summary.specialClause : '';
+                state.lastFallbackFromId = (summary && summary.fallbackFromId) ? summary.fallbackFromId : '';
                 state.hasList = list.length > 0 || Boolean(summary);
 
                 if (!summary && list.length === 0) {
@@ -1643,7 +1646,7 @@
         state.precGotoPage = (p) => { if (p >= 1) runPrecedentSearch(p, false); };
         state.ordLoadMore = () => { if (state.ord) runOrdinanceSearch((state.ord.page || 1) + 1, true); };
         state.openOrdinance = (mst) => openOrdinance(mst, true);
-        state.retryPrimary = () => runSituationSearch(true);
+        state.retryPrimary = () => runSituationSearch(true, state.lastFallbackFromId || '');
         state.selectLaw = (lawName) => {
             setMode('article');
             $('art-law').value = lawName;
