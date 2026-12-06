@@ -233,16 +233,18 @@
 
         // 2. Customer name / title hint
         let customerName = '';
+        const badNameRe = /^(?:안녕|안녕하|여보세요|감사|문의|방금|저기|혹시|소장님|최가네|최이명|부동산|중개사|고객님?|의뢰인|손님)/;
         const namePatterns = [
-            /(?:고객|의뢰인|손님|문의자)\s*[:(]\s*([가-힣A-Za-z0-9]{2,12}(?:\s*(?:대표님|원장님|이사님|팀장님|과장님|실장님|사장님|부장님|님|대표|원장|이사))?)/,
+            /(?:고객|의뢰인|손님|문의자)\s*\(\s*([가-힣A-Za-z0-9\s]{2,14}?)(?:\s*[,)\d])/,
             /([가-힣]{2,4}\s*(?:대표님|원장님|이사님|팀장님|과장님|실장님|사장님|부장님|선생님))/,
-            /(?:성함|이름)\s*[:은는]\s*([가-힣]{2,5})/
+            /([가-힣]{2,4}\s*(?:대표|원장|이사|팀장|과장|실장|사장|부장))(?:\s*(?:입니다|인데요|예요|에요|이구요|구요|께서|가|이|은|는|[,.]))/,
+            /(?:성함|이름|고객명)\s*[:은는]\s*([가-힣]{2,5}(?:\s*(?:대표님?|원장님?|이사님?|님))?)/
         ];
         for (const rx of namePatterns) {
             const m = cleaned.match(rx);
             if (m && m[1]) {
-                const candidate = m[1].trim();
-                if (!/최가네|최이명|소장|부동산|중개사/.test(candidate)) {
+                const candidate = m[1].replace(/\s+/g, ' ').trim();
+                if (candidate.length >= 2 && !badNameRe.test(candidate) && !/최가네|최이명|소장|부동산|중개사/.test(candidate)) {
                     customerName = candidate;
                     break;
                 }
@@ -811,9 +813,18 @@
 
     function buildSmartReplyMessage(st) {
         const rawName = String(st.customerName || '').trim();
-        const honorific = rawName
-            ? (/(님|대표|원장|이사|팀장|실장|과장|사장|부장|당|법인|센터|병원|의원|회사)$/.test(rawName) ? (rawName.endsWith('님') ? rawName : `${rawName}님`) : `${rawName} 고객님`)
-            : '고객님';
+        let honorific = '고객님';
+        if (rawName) {
+            if (rawName.endsWith('님')) {
+                honorific = rawName;
+            } else if (/(당|법인|센터|병원|의원|회사|협회|조합|재단|학교|기관|교회|사무소)$/.test(rawName)) {
+                honorific = `${rawName} 담당자님`;
+            } else if (/(대표|원장|이사|팀장|실장|과장|사장|부장|선생)$/.test(rawName)) {
+                honorific = `${rawName}님`;
+            } else {
+                honorific = `${rawName} 고객님`;
+            }
+        }
         const isFormal = st.tone !== 'warm';
         const greeting = isFormal
             ? `안녕하세요, ${honorific}.\n대구 상업용 부동산 전문 최가네부동산입니다.`
@@ -933,13 +944,13 @@
                     st.briefingViewed
                         ? `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}브리핑 자료 살펴보신 뒤 혹시 마음에 드시는 매물이나 비교해 보고 싶으신 부분이 있으실지 안부 여쭙습니다.${urlBlock}`
                         : `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}맞춤 매물 브리핑 링크가 업무 중 묻히셨을까 봐 편하게 다시 한번 전달드립니다.${urlBlock}`,
-                    propBlock ? propBlock.trim() : '',
-                    extraBlock ? extraBlock.trim() : '',
+                    propBlock ? `\n${propBlock.trim()}` : '',
+                    extraBlock ? `\n${extraBlock.trim()}` : '',
                     '',
                     '보신 매물 외에 원하시는 가격대·평수·위치가 조금 달라지셨다면 말씀만 해 주세요. 최신 신규·비공개 매물로 다시 깔끔하게 추려드리겠습니다.',
                     '',
                     closing
-                ].filter(Boolean).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+                ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
         }
     }
 
@@ -1193,11 +1204,18 @@
         if (!b) return;
         const items = Array.isArray(b.items) ? b.items : [];
         const propSummary = items.map((it, idx) => {
-            const isSale = it.tradeType === '매매';
+            const isSale = String(it.tradeType || '').includes('매매') || (Number(it.salePrice) > 0 && !Number(it.rent));
             const priceTxt = isSale
                 ? `매매 ${baFormatManwon(it.salePrice)}`
                 : `보증금 ${baFormatManwon(it.deposit)} / 월세 ${baFormatManwon(it.rent)}`;
-            const areaTxt = it.area || (it.buildingSpec && it.buildingSpec.grossFloorArea ? `연면적 ${it.buildingSpec.grossFloorArea}` : '');
+            const rawArea = String(it.area || '').trim();
+            const isPlaceholderArea = !rawArea || /아래\s*기재|별도\s*기재/.test(rawArea);
+            const spec = it.buildingSpec || {};
+            const specAreaParts = [
+                spec.landArea ? `대지 ${spec.landArea}` : '',
+                spec.grossFloorArea ? `연면적 ${spec.grossFloorArea}` : ''
+            ].filter(Boolean);
+            const areaTxt = isPlaceholderArea ? specAreaParts.join(' · ') : rawArea;
             return `${idx + 1}) ${it.title || it.address || '추천 매물'} (${areaTxt ? areaTxt + ' · ' : ''}${priceTxt})`;
         }).join('\n');
 
