@@ -615,9 +615,36 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
   const tid = setTimeout(() => controller.abort(), timeoutMs);
   const t0 = Date.now();
   try {
+    // Gemini 4 models share maxOutputTokens across thinking + final output;
+    // 8192 truncates long Korean JSON mid-string, so use 32768 + strict responseSchema.
     const generationConfig = {
       responseMimeType: 'application/json',
-      maxOutputTokens: 8192
+      maxOutputTokens: 32768,
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          title: { type: 'STRING' },
+          headline: { type: 'STRING' },
+          points: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                label: { type: 'STRING' },
+                text: { type: 'STRING' }
+              },
+              required: ['label', 'text']
+            }
+          },
+          checklist: {
+            type: 'ARRAY',
+            items: { type: 'STRING' }
+          },
+          specialClause: { type: 'STRING' },
+          caution: { type: 'STRING' }
+        },
+        required: ['title', 'headline', 'points', 'checklist', 'specialClause', 'caution']
+      }
     };
     if (thinkingLevel) {
       generationConfig.thinkingConfig = { thinkingLevel };
