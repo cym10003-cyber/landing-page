@@ -314,6 +314,11 @@ export default async function handler(req, res) {
       target.lastViewedAt = nowKst;
       target.lastViewedTs = nowTs;
       target.lastViewDevice = device;
+      if (!Array.isArray(target.viewHistory)) target.viewHistory = [];
+      target.viewHistory.unshift({ at: nowKst, ts: nowTs, device, staySec: 0 });
+      if (target.viewHistory.length > 15) {
+        target.viewHistory = target.viewHistory.slice(0, 15);
+      }
       dataObj.updatedAt = nowTs;
       const saved = await saveDataToGithub(dataObj, `briefing: track view on ${briefingId} [skip ci] [skip vercel]`);
       return res.status(200).json({
@@ -322,6 +327,57 @@ export default async function handler(req, res) {
         lastViewedAt: target.lastViewedAt,
         lastViewDevice: target.lastViewDevice
       });
+    }
+
+    if (action === 'track_engagement') {
+      const briefingId = String(body.briefingId || '').trim();
+      const event = String(body.event || '').trim();
+      if (!briefingId || !['dwell', 'pdf', 'call', 'map', 'fav'].includes(event)) {
+        return res.status(400).json({ ok: false, error: 'Invalid engagement payload' });
+      }
+      const { dataObj } = await fetchCurrentData();
+      const bIdx = dataObj.briefings.findIndex(b => String(b.id) === briefingId);
+      if (bIdx === -1) {
+        return res.status(404).json({ ok: false, error: 'Briefing not found' });
+      }
+      const target = dataObj.briefings[bIdx];
+      const nowTs = Date.now();
+      let changed = false;
+
+      if (event === 'dwell') {
+        const staySec = Math.max(0, Math.min(3600, Math.round(Number(body.staySec) || 0)));
+        if (staySec >= 5) {
+          target.totalStaySec = (Number(target.totalStaySec) || 0) + staySec;
+          target.maxStaySec = Math.max(Number(target.maxStaySec) || 0, staySec);
+          if (Array.isArray(target.viewHistory) && target.viewHistory.length > 0 && (nowTs - Number(target.viewHistory[0].ts || 0)) < 3600000) {
+            target.viewHistory[0].staySec = Math.max(Number(target.viewHistory[0].staySec) || 0, staySec);
+          }
+          changed = true;
+        }
+      } else if (event === 'pdf') {
+        target.pdfCount = (Number(target.pdfCount) || 0) + 1;
+        changed = true;
+      } else if (event === 'call') {
+        target.callCount = (Number(target.callCount) || 0) + 1;
+        changed = true;
+      } else if (event === 'map') {
+        target.mapClickCount = (Number(target.mapClickCount) || 0) + 1;
+        changed = true;
+      } else if (event === 'fav') {
+        const favCount = Math.max(0, Math.min(50, Math.round(Number(body.favCount) || 0)));
+        if (favCount !== (Number(target.favCount) || 0)) {
+          target.favCount = favCount;
+          changed = true;
+        }
+      }
+
+      if (!changed) {
+        return res.status(200).json({ ok: true, skipped: true });
+      }
+      target.lastEngagedTs = nowTs;
+      dataObj.updatedAt = nowTs;
+      const saved = await saveDataToGithub(dataObj, `briefing: track ${event} on ${briefingId} [skip ci] [skip vercel]`);
+      return res.status(200).json({ ok: saved.ok, event });
     }
 
     return res.status(400).json({ error: 'Unknown action' });

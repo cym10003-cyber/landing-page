@@ -1680,6 +1680,7 @@
             if (_isGeneratingMobilePdf) return;
             _isGeneratingMobilePdf = true;
             _pendingPdfMode = mode;
+            if (typeof trackBriefingEngagementEvent === 'function') trackBriefingEngagementEvent('pdf');
 
             const wantInternal = mode === 'internal';
             setInternalReportScreenMode(wantInternal);
@@ -2319,8 +2320,73 @@
         }
         window.toggleBriefingFontSize = toggleBriefingFontSize;
 
+        let _bfEngagementInit = false;
+        let _bfPageEnteredTs = Date.now();
+        let _bfDwellSent = false;
+        const _bfEngageLastTs = {};
+
+        function trackBriefingEngagementEvent(eventType, extra = {}) {
+            if (_isAdminViewer || !_briefing || !_briefing.id) return;
+            const now = Date.now();
+            if (eventType !== 'dwell' && _bfEngageLastTs[eventType] && (now - _bfEngageLastTs[eventType]) < 4000) {
+                return;
+            }
+            _bfEngageLastTs[eventType] = now;
+            const payload = JSON.stringify({
+                action: 'track_engagement',
+                briefingId: _briefing.id,
+                event: eventType,
+                ...extra
+            });
+            try {
+                if (navigator.sendBeacon) {
+                    const blob = new Blob([payload], { type: 'application/json' });
+                    navigator.sendBeacon('/api/briefing', blob);
+                    return;
+                }
+            } catch (e) {}
+            fetch('/api/briefing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: payload,
+                keepalive: true
+            }).catch(() => {});
+        }
+
+        function initBriefingEngagementTracking() {
+            if (_isAdminViewer || _bfEngagementInit) return;
+            _bfEngagementInit = true;
+            _bfPageEnteredTs = Date.now();
+
+            const flushDwell = () => {
+                if (_bfDwellSent) return;
+                const staySec = Math.round((Date.now() - _bfPageEnteredTs) / 1000);
+                if (staySec >= 5) {
+                    _bfDwellSent = true;
+                    trackBriefingEngagementEvent('dwell', { staySec });
+                }
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') flushDwell();
+            });
+            window.addEventListener('pagehide', flushDwell);
+            window.addEventListener('beforeprint', () => trackBriefingEngagementEvent('pdf'));
+
+            document.addEventListener('click', (e) => {
+                const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!a) return;
+                const href = String(a.getAttribute('href') || '');
+                if (href.startsWith('tel:')) {
+                    trackBriefingEngagementEvent('call');
+                } else if (href.includes('map.naver.com') || href.includes('map.kakao.com')) {
+                    trackBriefingEngagementEvent('map');
+                }
+            }, { passive: true });
+        }
+
         function trackBriefingCustomerView(briefingId) {
             if (!briefingId) return;
+            initBriefingEngagementTracking();
             const sessKey = `choi_bf_viewed_${briefingId}`;
             try {
                 if (sessionStorage.getItem(sessKey)) return;
@@ -2396,6 +2462,7 @@
             else _customerFavSet.add(key);
             saveCustomerBriefingState();
             updateBottomFavCtaBar();
+            trackBriefingEngagementEvent('fav', { favCount: _customerFavSet.size });
             const isFav = _customerFavSet.has(key);
             const btn = document.getElementById(`card-fav-btn-${idx}`);
             if (btn) {

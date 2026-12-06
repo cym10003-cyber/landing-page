@@ -929,6 +929,94 @@ async function handleLawSearch(req, res, body) {
   }
 }
 
+async function handleTranscribeAudio(req, res, body) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({
+      ok: false,
+      needsApiKey: true,
+      error: '음성파일(.m4a/.mp3) 자동 전사에는 Vercel 환경변수 GEMINI_API_KEY 설정이 필요합니다. (실시간 마이크 받아쓰기와 갤럭시AI·클로바노트 텍스트 붙여넣기는 API 키 없이 지금 바로 무료로 사용하실 수 있습니다.)'
+    });
+  }
+
+  const audioBase64 = String((body && body.audioBase64) || '').trim();
+  const mimeType = String((body && body.mimeType) || 'audio/mp4').trim();
+  if (!audioBase64) {
+    return res.status(400).json({ ok: false, error: '전사할 음성 파일 데이터가 비어 있습니다.' });
+  }
+  if (audioBase64.length > 5_500_000) {
+    return res.status(413).json({
+      ok: false,
+      error: '음성 파일 용량이 너무 큽니다(약 4MB 이하 권장). 길이가 긴 녹음은 클로바노트/갤럭시AI 요약 텍스트를 붙여넣어 주세요.'
+    });
+  }
+
+  const allowedMimes = new Set([
+    'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/mpeg', 'audio/mp3',
+    'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/ogg', 'audio/aac', 'audio/flac'
+  ]);
+  const safeMime = allowedMimes.has(mimeType.toLowerCase()) ? mimeType.toLowerCase() : 'audio/mp4';
+
+  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
+  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
+  const audioModels = [...new Set([fallbackId, primaryId, 'gemini-2.5-flash'])];
+
+  let lastErr = '음성 전사에 실패했습니다.';
+  for (const modelId of audioModels) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 35000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const gemRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            role: 'user',
+            parts: [
+              {
+                text: '다음 한국어 부동산 중개 상담 녹음을 사실 그대로 정확하게 전사해 주세요. 추측하거나 없는 내용을 덧붙이지 말고, 들리는 대화 내용(지역명, 평수, 보증금, 월세, 매매가, 권리금, 업종, 층수, 일정, 요청사항 등 숫자·고유명사)을 화자 구분과 함께 깔끔한 한국어 텍스트로만 출력해 주세요.'
+              },
+              {
+                inline_data: {
+                  mime_type: safeMime,
+                  data: audioBase64
+                }
+              }
+            ]
+          }]
+        }),
+        signal: controller.signal
+      });
+
+      if (!gemRes.ok) {
+        const errTxt = await gemRes.text().catch(() => '');
+        lastErr = `음성 전사 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 120)}`;
+        continue;
+      }
+
+      const gemJson = await gemRes.json();
+      const parts = (gemJson && gemJson.candidates && gemJson.candidates[0] && gemJson.candidates[0].content && Array.isArray(gemJson.candidates[0].content.parts))
+        ? gemJson.candidates[0].content.parts
+        : [];
+      const transcript = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+      if (!transcript) {
+        lastErr = '음성에서 인식된 한국어 대화가 없습니다.';
+        continue;
+      }
+      return res.status(200).json({ ok: true, transcript, model: modelId });
+    } catch (err) {
+      const isTimeout = err && err.name === 'AbortError';
+      lastErr = isTimeout
+        ? '음성 전사 시간이 초과되었습니다. 파일 길이를 나누거나 텍스트로 붙여넣어 주세요.'
+        : `음성 전사 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+  return res.status(502).json({ ok: false, error: lastErr });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -977,9 +1065,19 @@ export default async function handler(req, res) {
       return await handleLawSearch(req, res, body);
     }
 
+    const isTranscribeAudio =
+      (req.query && req.query.action === 'transcribe-audio') ||
+      (body && body.action === 'transcribe-audio') ||
+      String(req.url || '').includes('action=transcribe-audio');
+
+    if (isTranscribeAudio) {
+      return await handleTranscribeAudio(req, res, body);
+    }
+
     return res.status(200).json({
       authenticated: true,
-      github_token: githubToken
+      github_token: githubToken,
+      gemini_configured: Boolean((process.env.GEMINI_API_KEY || '').trim())
     });
   }
 

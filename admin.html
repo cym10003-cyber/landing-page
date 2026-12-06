@@ -700,7 +700,27 @@
                         </div>
                     </div>
 
-                    <div id="saved-briefings-list" class="grid grid-cols-1 gap-3 max-h-[420px] overflow-y-auto pr-1">
+                    <!-- Live Briefing Engagement Tracking KPI Strip & Filters -->
+                    <div id="briefing-engagement-kpi-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" onclick="setSavedBriefingsFilter('all')" data-bf-filter="all" class="bf-filter-pill text-left p-2.5 rounded-xl bg-[#0B2545] text-white border border-[#0B2545] shadow-xs cursor-pointer transition">
+                            <div class="text-[10px] font-bold opacity-80">전체 브리핑</div>
+                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-total">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        </button>
+                        <button type="button" onclick="setSavedBriefingsFilter('viewed')" data-bf-filter="viewed" class="bf-filter-pill text-left p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer transition">
+                            <div class="text-[10px] font-extrabold text-emerald-700">👀 고객 열람 완료</div>
+                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-viewed">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        </button>
+                        <button type="button" onclick="setSavedBriefingsFilter('unread')" data-bf-filter="unread" class="bf-filter-pill text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 cursor-pointer transition">
+                            <div class="text-[10px] font-extrabold text-slate-500">⏳ 미열람 (팔로업)</div>
+                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-unread">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        </button>
+                        <button type="button" onclick="setSavedBriefingsFilter('hot')" data-bf-filter="hot" class="bf-filter-pill text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer transition">
+                            <div class="text-[10px] font-extrabold text-amber-800">🔥 고관심 (픽·PDF·전화)</div>
+                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-hot">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        </button>
+                    </div>
+
+                    <div id="saved-briefings-list" class="grid grid-cols-1 gap-3 max-h-[460px] overflow-y-auto pr-1">
                         <!-- Populated by JS -->
                     </div>
                 </div>
@@ -767,6 +787,9 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" onclick="generateSmartBriefingGeneralNote()" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-extrabold flex items-center gap-1 shadow-2xs cursor-pointer transition">
                                         <span class="material-symbols-outlined text-[14px]">psychology</span> ✨ 담긴 매물 기반 AI 맞춤 총평 자동 생성
+                                    </button>
+                                    <button type="button" onclick="toggleKoreanVoiceInput('bf-general-note', this, { continuous: true, newline: true, onDone: () => { const el = document.getElementById('bf-general-note'); if (el && typeof autoResizeBriefingTextarea === 'function') autoResizeBriefingTextarea(el); } })" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition">
+                                        <span>🎤 말로 입력</span>
                                     </button>
                                     <button type="button" onclick="fillDefaultBriefingGreeting()" class="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer">
                                         <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> 기본 감사 인사말 채우기
@@ -1284,9 +1307,15 @@
                         <p class="text-xs text-slate-500 mt-0.5">반복 서류·매물 탐색·광고 점검·계약서 초안·현장 확인표까지 한곳에서 자동화해 대표님의 상담 시간을 아껴드립니다.</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                     <button type="button" id="bs-subtab-btn-matcher" onclick="switchBrokerSuiteSubTab('matcher')" class="px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-xs cursor-pointer transition whitespace-nowrap">
                         <span>🔍 자연어 매물 매칭</span>
+                    </button>
+                    <button type="button" id="bs-subtab-btn-voice" onclick="switchBrokerSuiteSubTab('voice')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <span>🎙️ 음성·녹취 분석</span>
+                    </button>
+                    <button type="button" id="bs-subtab-btn-reply" onclick="switchBrokerSuiteSubTab('reply')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <span>💬 카톡·문자 답장</span>
                     </button>
                     <button type="button" id="bs-subtab-btn-finder" onclick="switchBrokerSuiteSubTab('finder')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
                         <span>🏛️ 사용승인일 주소찾기</span>
@@ -1315,10 +1344,11 @@
                     <h3 class="font-black text-base text-[#0B2545] dark:text-white flex items-center gap-1.5">
                         <span>🔍 한 줄 자연어 매물 매칭기 → 브리핑 바로 연결</span>
                     </h3>
-                    <p class="text-xs text-slate-500">손님 상담 전화 받으면서 조건을 말하듯 한 줄로 적으시면, 280여 개 매물 DB에서 적합도 순으로 후보를 추려 원클릭 브리핑 보드로 바로 넘겨드립니다.</p>
+                    <p class="text-xs text-slate-500">손님 상담 전화 받으면서 조건을 말하듯 한 줄로 적거나 마이크(🎤)로 말씀하시면, 270여 개 매물 DB에서 적합도 순으로 후보를 추려 원클릭 브리핑 보드로 바로 넘겨드립니다.</p>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input type="text" id="bs-matcher-input" onkeydown="if(event.key==='Enter'){event.preventDefault();runNaturalPropertyMatcher();}" placeholder="예: 수성구 범어동 20평대 무권리 사무실 월세 200 이하 주차 편함" class="flex-1 rounded-xl border-slate-300 text-sm font-bold p-3 bg-slate-50 focus:bg-white focus:border-[#003891]" />
+                    <button type="button" onclick="toggleKoreanVoiceInput('bs-matcher-input', this, { replace: true, onDone: (txt) => { if (txt) runNaturalPropertyMatcher(txt); } })" class="px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-sm shrink-0 cursor-pointer shadow-2xs transition whitespace-nowrap" title="말로 조건을 말하면 바로 후보 매물을 찾아드립니다">🎤 말로 검색</button>
                     <button type="button" onclick="runNaturalPropertyMatcher()" class="px-5 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm shrink-0 cursor-pointer shadow-xs">🤖 후보 매물 추리기</button>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1345,6 +1375,16 @@
                 <div id="bs-matcher-results" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1">
                     <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-300">위 예시 버튼 중 하나를 클릭하시거나 손님 조건을 자유롭게 입력해 보세요.</div>
                 </div>
+            </div>
+
+            <!-- SUB-TOOL 1B: 🎙️ 음성·녹취 상담 분석 → 매물 자동 매칭 -->
+            <div id="bs-subview-voice" class="hidden">
+                <div id="bs-voice-mount"></div>
+            </div>
+
+            <!-- SUB-TOOL 1C: 💬 상황별 카톡·문자 답장 원클릭 생성기 -->
+            <div id="bs-subview-reply" class="hidden">
+                <div id="bs-reply-mount"></div>
             </div>
 
             <!-- SUB-TOOL 2: 등기부등본·건축물대장 PDF 자동 분석기 -->
@@ -1841,7 +1881,8 @@
 <script src="db.js?v=20261204_v278"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
 <script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261206_v5"></script>
+<script src="broker-suite.js?v=20261206_v6"></script>
+<script src="broker-automation.js?v=20261206_v1"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -3376,10 +3417,15 @@ window.handleDelete = handleDelete;
                                 ` : ''}
                             </div>
 
-                            <div class="flex justify-between items-center pt-1">
-                                <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
-                                    <span class="material-symbols-outlined text-[15px]">search</span> 상세·메모
-                                </button>
+                            <div class="flex justify-between items-center gap-1.5 pt-1 flex-wrap">
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
+                                        <span class="material-symbols-outlined text-[15px]">search</span> 상세·메모
+                                    </button>
+                                    <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded-lg font-black transition cursor-pointer">
+                                        💬 카톡답장
+                                    </button>
+                                </div>
                                 <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg font-bold transition cursor-pointer">
                                     <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
                                 </button>
@@ -3429,10 +3475,13 @@ window.handleDelete = handleDelete;
                             <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
                             <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
                             <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
-                            <td class="px-1 py-3 text-center whitespace-nowrap w-44">
+                            <td class="px-1 py-3 text-center whitespace-nowrap w-52">
                                 <div class="flex items-center justify-center gap-1 flex-nowrap">
                                     <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기 및 상담메모">
                                         <span class="material-symbols-outlined text-[13px]">search</span> 상세
+                                    </button>
+                                    <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded text-[11px] font-black transition shadow-xs cursor-pointer" title="고객 조건이 자동 입력된 카톡·문자 답장 생성기 열기">
+                                        💬 답장
                                     </button>
                                     <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
                                         <span class="material-symbols-outlined text-[13px]">call</span> 전화
@@ -3452,6 +3501,7 @@ window.handleDelete = handleDelete;
             }
         }
         window.renderFilteredLeads = renderFilteredLeads;
+        window.getAdminLeadsList = () => Array.isArray(_adminLeadsCache) ? _adminLeadsCache : [];
 
         async function renderClientLeadsTab() {
             try {
@@ -4028,27 +4078,81 @@ function switchBriefingSubTab(sub) {
 }
 window.switchBriefingSubTab = switchBriefingSubTab;
 
+window.getAdminBriefingsList = () => (_briefingStore && Array.isArray(_briefingStore.briefings)) ? _briefingStore.briefings : [];
+
+let _savedBriefingFilter = 'all';
+
+function formatBriefingStayDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s <= 0) return '';
+    if (s < 60) return `${s}초`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return rem > 0 ? `${m}분 ${rem}초` : `${m}분`;
+}
+
+function isHotBriefingEngagement(b) {
+    if (!b) return false;
+    const picks = Array.isArray(b.customerPicks) ? b.customerPicks.length : 0;
+    return picks > 0
+        || (Number(b.pdfCount) || 0) > 0
+        || (Number(b.callCount) || 0) > 0
+        || (Number(b.favCount) || 0) > 0
+        || (Number(b.maxStaySec) || 0) >= 60;
+}
+
+function setSavedBriefingsFilter(filterKey) {
+    _savedBriefingFilter = filterKey || 'all';
+    document.querySelectorAll('#briefing-engagement-kpi-bar .bf-filter-pill').forEach(btn => {
+        const active = btn.dataset.bfFilter === _savedBriefingFilter;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-[#003891]', active);
+        btn.classList.toggle('shadow-md', active);
+        btn.classList.toggle('opacity-75', !active);
+    });
+    renderSavedBriefingsList();
+}
+window.setSavedBriefingsFilter = setSavedBriefingsFilter;
+
 function renderSavedBriefingsList() {
     const container = document.getElementById('saved-briefings-list');
     const badge = document.getElementById('briefing-count-badge');
     const allList = _briefingStore.briefings || [];
     if (badge) badge.textContent = allList.length;
+
+    const viewedCount = allList.filter(b => (Number(b.viewCount) || 0) > 0).length;
+    const unreadCount = allList.length - viewedCount;
+    const hotCount = allList.filter(isHotBriefingEngagement).length;
+    const setKpi = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setKpi('bf-kpi-total', allList.length);
+    setKpi('bf-kpi-viewed', viewedCount);
+    setKpi('bf-kpi-unread', unreadCount);
+    setKpi('bf-kpi-hot', hotCount);
+
     if (!container) return;
 
     const searchQ = (document.getElementById('saved-briefings-search')?.value || '').trim().toLowerCase();
-    const list = searchQ
-        ? allList.filter(b => {
+    let list = allList;
+    if (_savedBriefingFilter === 'viewed') {
+        list = list.filter(b => (Number(b.viewCount) || 0) > 0);
+    } else if (_savedBriefingFilter === 'unread') {
+        list = list.filter(b => (Number(b.viewCount) || 0) === 0);
+    } else if (_savedBriefingFilter === 'hot') {
+        list = list.filter(isHotBriefingEngagement);
+    }
+    if (searchQ) {
+        list = list.filter(b => {
             const cName = (b.customerName || '').toLowerCase();
             const t = (b.title || '').toLowerCase();
             const propNos = (b.items || []).map(it => String(it.propNo || '').toLowerCase()).join(' ');
             return cName.includes(searchQ) || t.includes(searchQ) || propNos.includes(searchQ);
-        })
-        : allList;
+        });
+    }
 
     if (list.length === 0) {
         container.innerHTML = `
             <div class="text-center py-8 text-muted text-sm bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                ${searchQ ? '검색 조건에 맞는 브리핑 보드가 없습니다.' : '아직 생성된 손님 맞춤 브리핑이 없습니다. 아래 작성 폼에서 첫 브리핑을 만들어 보세요!'}
+                ${(searchQ || _savedBriefingFilter !== 'all') ? '선택한 필터 또는 검색 조건에 맞는 브리핑 보드가 없습니다.' : '아직 생성된 손님 맞춤 브리핑이 없습니다. 아래 작성 폼에서 첫 브리핑을 만들어 보세요!'}
             </div>
         `;
         return;
@@ -4060,10 +4164,55 @@ function renderSavedBriefingsList() {
         const picks = Array.isArray(b.customerPicks) ? b.customerPicks : [];
         const latestPick = picks.length > 0 ? picks[0] : null;
         const vCnt = Number(b.viewCount) || 0;
+        const maxStay = Number(b.maxStaySec) || 0;
+        const totalStay = Number(b.totalStaySec) || 0;
+        const pdfCnt = Number(b.pdfCount) || 0;
+        const callCnt = Number(b.callCount) || 0;
+        const mapCnt = Number(b.mapClickCount) || 0;
+        const favCnt = Number(b.favCount) || 0;
+        const history = Array.isArray(b.viewHistory) ? b.viewHistory : [];
+
         const lastViewMeta = [b.lastViewedAt, b.lastViewDevice].filter(Boolean).join(' · ');
         const viewBadgeHtml = vCnt > 0
             ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-[11px]" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
             : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 font-bold text-[11px]" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
+
+        const extraBadges = [];
+        if (maxStay > 0) {
+            const stayLabel = formatBriefingStayDuration(maxStay);
+            const totalLabel = totalStay > maxStay ? ` / 누적 ${formatBriefingStayDuration(totalStay)}` : '';
+            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-[11px]" title="고객 브리핑 체류 시간 (최대 ${stayLabel}${totalLabel})">⏱️ 체류 ${stayLabel}</span>`);
+        }
+        if (pdfCnt > 0) {
+            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-[11px]" title="고객이 PDF 저장 또는 인쇄를 실행한 횟수">📄 PDF ${pdfCnt}회</span>`);
+        }
+        if (callCnt > 0) {
+            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-[11px]" title="브리핑 내 전화 버튼 클릭 횟수">📞 전화 ${callCnt}회</span>`);
+        }
+        if (mapCnt > 0) {
+            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-[11px]" title="네이버지도·카카오맵 위치 클릭 횟수">🗺️ 지도 ${mapCnt}회</span>`);
+        }
+        if (favCnt > 0) {
+            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-[11px]" title="고객 관심 매물 찜 클릭 횟수">⭐ 찜 ${favCnt}건</span>`);
+        }
+
+        const historyHtml = history.length > 0 ? `
+            <details class="mt-1 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px]">
+                <summary class="cursor-pointer font-bold text-slate-600 dark:text-slate-300 select-none">
+                    📋 열람 타임라인 보기 (최근 ${Math.min(history.length, 10)}회 기록)
+                </summary>
+                <div class="mt-1.5 space-y-1 border-t border-slate-200 dark:border-slate-700 pt-1.5">
+                    ${history.slice(0, 10).map((h, i) => `
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                            <span class="font-mono text-slate-400">#${i + 1}</span>
+                            <span class="font-bold">${escAdminHtml(h.at || '-')}</span>
+                            ${h.device ? `<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">${escAdminHtml(h.device)}</span>` : ''}
+                            ${Number(h.staySec) > 0 ? `<span class="text-indigo-700 dark:text-indigo-300 font-extrabold">⏱️ ${formatBriefingStayDuration(h.staySec)}</span>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            </details>
+        ` : '';
 
         const picksHtml = latestPick ? (
             picks.length === 1
@@ -4099,6 +4248,7 @@ function renderSavedBriefingsList() {
                             매물 ${itemCount}건
                         </span>
                         ${viewBadgeHtml}
+                        ${extraBadges.join('')}
                         ${b.expiresAt ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px]">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
                         <span class="text-[11px] text-slate-400 font-medium">${escAdminHtml(b.createdAt || '')}</span>
                     </div>
@@ -4109,9 +4259,13 @@ function renderSavedBriefingsList() {
                         ${escAdminHtml(shareUrl)}
                     </div>
                     ${picksHtml}
+                    ${historyHtml}
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="openSmartReplyGenerator({ briefingId: '${escAdminHtml(b.id)}' })" class="px-2.5 py-2 rounded-lg bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 font-black text-xs flex items-center gap-1 shadow-2xs cursor-pointer" title="열람 여부·매물 목록이 자동 채워진 6대 상황별 카톡·문자 답장 생성기 열기">
+                        <span>💬 맞춤 답장</span>
+                    </button>
                     <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer">
                         <span class="material-symbols-outlined text-[15px]">link</span> 링크
                     </button>
@@ -4345,6 +4499,13 @@ async function duplicateBriefingById(id) {
     cloned.lastViewedAt = '';
     cloned.lastViewedTs = 0;
     cloned.lastViewDevice = '';
+    cloned.viewHistory = [];
+    cloned.totalStaySec = 0;
+    cloned.maxStaySec = 0;
+    cloned.pdfCount = 0;
+    cloned.callCount = 0;
+    cloned.mapClickCount = 0;
+    cloned.favCount = 0;
 
     _briefingStore.briefings.unshift(cloned);
     await saveBriefingData(_briefingStore);
@@ -6355,9 +6516,12 @@ function renderBriefingEditorItems() {
                     <div>
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                             <label for="bf-item-${idx}-agentComment" class="block text-xs sm:text-sm font-extrabold text-slate-900">최가네부동산 현장 브리핑 코멘트 / 협상 포인트</label>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="generateSmartItemComment(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition">
                                     <span class="material-symbols-outlined text-[14px]">auto_awesome</span> ✨ AI 현장 코멘트 자동 정리
+                                </button>
+                                <button type="button" onclick="toggleKoreanVoiceInput('bf-item-${idx}-agentComment', this, { continuous: true, newline: true, onDone: () => { if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory(); const el = document.getElementById('bf-item-${idx}-agentComment'); if (el && typeof autoResizeBriefingTextarea === 'function') autoResizeBriefingTextarea(el); } })" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition">
+                                    <span>🎤 말로 입력</span>
                                 </button>
                                 <span class="hidden sm:inline text-[11px] font-bold text-slate-400">길어지면 자동 확장</span>
                             </div>
@@ -6587,6 +6751,13 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
             lastViewedAt: prevBriefing ? (prevBriefing.lastViewedAt || '') : '',
             lastViewedTs: prevBriefing ? (Number(prevBriefing.lastViewedTs) || 0) : 0,
             lastViewDevice: prevBriefing ? (prevBriefing.lastViewDevice || '') : '',
+            viewHistory: prevBriefing && Array.isArray(prevBriefing.viewHistory) ? prevBriefing.viewHistory : [],
+            totalStaySec: prevBriefing ? (Number(prevBriefing.totalStaySec) || 0) : 0,
+            maxStaySec: prevBriefing ? (Number(prevBriefing.maxStaySec) || 0) : 0,
+            pdfCount: prevBriefing ? (Number(prevBriefing.pdfCount) || 0) : 0,
+            callCount: prevBriefing ? (Number(prevBriefing.callCount) || 0) : 0,
+            mapClickCount: prevBriefing ? (Number(prevBriefing.mapClickCount) || 0) : 0,
+            favCount: prevBriefing ? (Number(prevBriefing.favCount) || 0) : 0,
             items: _editingBriefingItems
         };
 

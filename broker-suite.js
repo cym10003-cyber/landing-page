@@ -315,10 +315,12 @@
 
     let _bsFinderMounted = false;
     let _bsLawMounted = false;
+    let _bsVoiceMounted = false;
+    let _bsReplyMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
-        const keys = ['matcher', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'];
+        const keys = ['matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'];
         keys.forEach(k => {
             const btn = document.getElementById(`bs-subtab-btn-${k}`);
             const pane = document.getElementById(`bs-subview-${k}`);
@@ -330,6 +332,18 @@
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
 
+        if (sub === 'voice' && !_bsVoiceMounted && typeof window.mountVoiceConsultationTool === 'function') {
+            window.mountVoiceConsultationTool('bs-voice-mount');
+            _bsVoiceMounted = true;
+        }
+        if (sub === 'reply') {
+            if (!_bsReplyMounted && typeof window.mountKakaoReplyTool === 'function') {
+                window.mountKakaoReplyTool('bs-reply-mount');
+                _bsReplyMounted = true;
+            } else if (typeof window.refreshKakaoReplyDataSources === 'function') {
+                window.refreshKakaoReplyDataSources();
+            }
+        }
         if (sub === 'finder' && !_bsFinderMounted && typeof window.mountBuildingFinder === 'function') {
             window.mountBuildingFinder('bs-finder-mount', { embedded: true, prefix: 'bs_bf' });
             _bsFinderMounted = true;
@@ -718,6 +732,97 @@
         renderMatcherResults();
     }
     window.runNaturalPropertyMatcher = runNaturalPropertyMatcher;
+    window.parseNaturalPropertyQuery = parseNaturalPropertyQuery;
+    window.getBrokerSuitePosts = async function(force = false) {
+        return await ensureBrokerSuitePostsLoaded(force);
+    };
+    window.matchBrokerProperties = async function(queryStr, includePrivate = false) {
+        await ensureBrokerSuitePostsLoaded(false);
+        const q = String(queryStr || '').trim();
+        const p = parseNaturalPropertyQuery(q);
+        const pool = _bsAllPosts.filter(m => includePrivate || !m.isPrivate);
+        const rawTokens = q.split(/\s+/).filter(w => w.length >= 2);
+        const scored = [];
+        for (const m of pool) {
+            let score = 0;
+            let maxScore = 0;
+            const reasons = [];
+            const warnings = [];
+            if (p.freeKeywords.includes(m.propNo)) { score += 100; maxScore += 100; reasons.push(`매물번호 #${m.propNo} 일치`); }
+            if (p.locations.length > 0) {
+                maxScore += 30;
+                const matchedLocs = p.locations.filter(loc => m.combined.includes(loc));
+                if (matchedLocs.length > 0) { score += Math.min(30, 20 + matchedLocs.length * 5); reasons.push(`지역 일치 (${matchedLocs.join(', ')})`); }
+                else warnings.push('지역 불일치');
+            }
+            if (p.tradeType) {
+                maxScore += 20;
+                if ((p.tradeType === 'sale' && m.isSale) || (p.tradeType === 'rent' && !m.isSale)) score += 20;
+                else { score -= 25; warnings.push(m.isSale ? '매매 매물' : '임대 매물'); }
+            }
+            if (p.bizTypes.length > 0) {
+                maxScore += 18;
+                let hitBiz = false;
+                for (const bt of p.bizTypes) {
+                    if (bt === '사무실' && /사무실|오피스|사옥/.test(m.combined)) hitBiz = true;
+                    if (bt === '상가' && /상가|매장|점포|근린생활/.test(m.combined)) hitBiz = true;
+                    if (bt === '병의원' && /병원|의원|병의원|클리닉|치과|한의원|의료/.test(m.combined)) hitBiz = true;
+                    if (bt === '카페·식당' && /카페|커피|식당|음식점|근린생활|1층/.test(m.combined)) hitBiz = true;
+                    if (bt === '학원' && /학원|교습소|교육|필라테스|헬스/.test(m.combined)) hitBiz = true;
+                    if (bt === '뷰티' && /뷰티|미용|네일|피부|상가/.test(m.combined)) hitBiz = true;
+                    if (bt === '빌딩·건물' && /빌딩|건물|상가주택|통매매/.test(m.combined)) hitBiz = true;
+                }
+                if (hitBiz) { score += 18; reasons.push('업종 적합'); } else warnings.push('업종 확인 필요');
+            }
+            if (p.minPyeong > 0 || p.maxPyeong > 0) {
+                maxScore += 20;
+                if (m.primaryPyeong > 0) {
+                    const inMin = !p.minPyeong || m.primaryPyeong >= p.minPyeong;
+                    const inMax = !p.maxPyeong || m.primaryPyeong <= p.maxPyeong;
+                    if (inMin && inMax) { score += 20; reasons.push(`면적 적합 (${m.primaryPyeong}평)`); }
+                    else if ((!p.minPyeong || m.primaryPyeong >= p.minPyeong * 0.78) && (!p.maxPyeong || m.primaryPyeong <= p.maxPyeong * 1.25)) { score += 10; warnings.push(`면적 근접 (${m.primaryPyeong}평)`); }
+                    else warnings.push(`면적 차이 (${m.primaryPyeong}평)`);
+                }
+            }
+            if (p.maxRent > 0) {
+                maxScore += 20;
+                if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent) { score += 20; reasons.push(`월세 예산 내 (${bsFormatManwon(m.rent)})`); }
+                else if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent * 1.18) { score += 10; warnings.push(`월세 소폭 초과 (${bsFormatManwon(m.rent)})`); }
+                else if (!m.isSale && m.rent > 0) warnings.push(`월세 초과 (${bsFormatManwon(m.rent)})`);
+            }
+            if (p.maxDeposit > 0) {
+                maxScore += 14;
+                if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit) { score += 14; reasons.push(`보증금 예산 내 (${bsFormatManwon(m.deposit)})`); }
+                else if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit * 1.2) { score += 7; warnings.push(`보증금 소폭 초과`); }
+            }
+            if (p.maxSale > 0) {
+                maxScore += 22;
+                if (m.isSale && m.salePrice > 0 && m.salePrice <= p.maxSale) { score += 22; reasons.push(`매매가 예산 내 (${bsFormatManwon(m.salePrice)})`); }
+                else if (m.isSale && m.salePrice > 0 && m.salePrice <= p.maxSale * 1.15) { score += 10; warnings.push(`매매가 소폭 초과 (${bsFormatManwon(m.salePrice)})`); }
+            }
+            if (p.floorReq) {
+                maxScore += 15;
+                const ok = (p.floorReq === '1f' && m.floorNum === 1) || (p.floorReq === 'low' && m.floorNum >= 1 && m.floorNum <= 3) || (p.floorReq === 'high' && m.floorNum >= 5) || (p.floorReq === 'basement' && m.floorNum === -1);
+                if (ok) { score += 15; reasons.push(`층수 일치 (${m.currentFloor || `${m.floorNum}층`})`); } else warnings.push(`층수 상이 (${m.currentFloor || '-'})`);
+            }
+            for (const tr of p.traits) {
+                maxScore += 8;
+                const hit = (tr === '무권리' && m.isNoPremium) || (tr === '인테리어 완비' && m.hasInterior) || (tr === '주차 편리' && m.hasParking) || (tr === '역세권' && m.isStationNear) || (tr === '엘리베이터' && m.hasElevator) || (tr === '즉시입주' && m.isImmediate) || (tr === '대로변/코너' && m.isCornerRoad) || (tr === '렌트프리' && m.hasRentFree);
+                if (hit) { score += 8; reasons.push(tr); }
+            }
+            if (maxScore === 0) {
+                let hits = 0;
+                for (const tk of rawTokens) { if (m.combined.toLowerCase().includes(tk.toLowerCase())) hits++; }
+                if (hits > 0) { maxScore = rawTokens.length * 20; score = hits * 20; reasons.push(`키워드 ${hits}/${rawTokens.length}건 일치`); }
+            }
+            if (maxScore > 0 && score > 0) {
+                const pct = Math.max(1, Math.min(100, Math.round((score / maxScore) * 100)));
+                if (pct >= 35) scored.push({ meta: m, pct, score, reasons, warnings });
+            }
+        }
+        scored.sort((a, b) => (b.pct - a.pct) || (b.score - a.score) || (a.meta.ageDays - b.meta.ageDays));
+        return { parsed: p, totalPool: pool.length, results: scored.slice(0, 15) };
+    };
 
     function toggleMatcherSelect(id) {
         if (_bsMatcherSelectedIds.has(id)) _bsMatcherSelectedIds.delete(id);
