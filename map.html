@@ -1716,37 +1716,60 @@ ${conditionBlock}
         sheet.classList.add('flex');
     };
 
+    let _centerPopupReqId = 0;
+    function openManagedMapPopup(latLng, html, opts = {}) {
+        const isGroupPopup = Boolean(opts.isGroup);
+        const popup = L.popup({
+            maxWidth: isGroupPopup ? 328 : 280,
+            className: isGroupPopup ? 'building-group-popup' : '',
+            closeButton: true,
+            autoPan: true,
+            autoPanPaddingTopLeft: L.point(24, 36),
+            autoPanPaddingBottomRight: L.point(20, 24),
+            offset: isGroupPopup ? L.point(0, -38) : L.point(0, -14)
+        })
+            .setLatLng(latLng)
+            .setContent(html);
+
+        editorMap.openPopup(popup);
+        requestAnimationFrame(() => {
+            try { if (editorMap.hasLayer(popup)) popup.update(); } catch (e) {}
+        });
+        setTimeout(() => {
+            try { if (editorMap.hasLayer(popup)) popup.update(); } catch (e) {}
+        }, 180);
+        return popup;
+    }
+
     window.openBuildingGroupView = function(groupId) {
         const group = buildingGroupsMap.get(groupId);
         if (!group) return;
         if (window.innerWidth < 768) {
-            if (group.marker) group.marker.closePopup();
+            editorMap.closePopup();
             window.openBuildingGroupSheet(groupId);
-        } else if (group.marker) {
-            if (typeof group.marker._ensureGroupPopupBound === 'function') group.marker._ensureGroupPopupBound();
-            group.marker.setPopupContent(buildBuildingGroupPopupHtml(group));
-            group.marker.openPopup();
-            const pop = group.marker.getPopup();
-            if (pop) pop.update();
+        } else {
+            openManagedMapPopup(group.center, buildBuildingGroupPopupHtml(group), { isGroup: true });
         }
     };
 
     window.selectListingFromBuildingGroup = function(groupId, itemId) {
         const group = buildingGroupsMap.get(groupId);
-        if (!group || !group.marker) return;
+        if (!group) return;
         const item = group.items.find(it => String(it.id) === String(itemId));
         if (!item) return;
-        if (typeof group.marker._ensureGroupPopupBound === 'function') group.marker._ensureGroupPopupBound();
-        group.marker.setPopupContent(buildSinglePropertyPopupHtml(item, group));
-        group.marker.openPopup();
-        const pop = group.marker.getPopup();
-        if (pop) pop.update();
+        if (window.innerWidth < 768) {
+            editorMap.closePopup();
+            window.openBuildingGroupSheet(groupId, item.id);
+        } else {
+            openManagedMapPopup(group.center, buildSinglePropertyPopupHtml(item, group), { isGroup: true });
+        }
     };
 
     // Rendering Function
     function renderListAndMarkers(listings) {
-        // Close mobile bottom sheet whenever filters/search re-render
+        // Close mobile bottom sheet & any open PC popup whenever filters/search re-render
         if (typeof window.closeBuildingGroupSheet === 'function') window.closeBuildingGroupSheet();
+        editorMap.closePopup();
 
         // 1. Update List Count
         document.getElementById('list-count').innerText = listings.length;
@@ -1800,7 +1823,6 @@ ${conditionBlock}
         const buildingGroups = groupListingsByBuilding(listings, SAME_BUILDING_RADIUS_METERS);
         const clusterArray = [];
 
-        const popupAutoPanTopLeft = window.innerWidth < 768 ? L.point(14, 68) : L.point(20, 24);
         const gentlePanForMobileSheet = (latLng, minY, maxRatio, shiftRatio) => {
             try {
                 const curZoom = editorMap.getZoom();
@@ -1819,27 +1841,16 @@ ${conditionBlock}
             if (group.items.length === 1) {
                 const item = group.items[0];
                 const marker = L.marker(item.coordinates, { icon: customIcon, groupCount: 1 });
-                const ensureSoloPopupBound = (m, it) => {
-                    if (!m.getPopup()) {
-                        m.bindPopup(buildSinglePropertyPopupHtml(it, null), {
-                            maxWidth: 280,
-                            closeButton: true,
-                            autoPan: true,
-                            autoPanPaddingTopLeft: popupAutoPanTopLeft,
-                            autoPanPaddingBottomRight: L.point(14, 24)
-                        });
-                    }
-                };
-                marker._ensureSoloPopupBound = () => ensureSoloPopupBound(marker, item);
 
-                marker.on('click', () => {
+                marker.on('click', (e) => {
+                    _centerPopupReqId += 1;
+                    if (e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
                     if (window.innerWidth < 768) {
                         // NEVER force zoom-in on mobile tap; show clean Bottom Sheet with zero nav/filter overlap
                         gentlePanForMobileSheet(item.coordinates, 92, 0.48, 0.16);
                         window.openSingleListingSheet(item);
                     } else {
-                        ensureSoloPopupBound(marker, item);
-                        marker.openPopup();
+                        openManagedMapPopup(item.coordinates, buildSinglePropertyPopupHtml(item, null), { isGroup: false });
                     }
                 });
                 clusterArray.push(marker);
@@ -1852,29 +1863,16 @@ ${conditionBlock}
                 });
                 group.marker = marker;
                 buildingGroupsMap.set(group.groupId, group);
-                const ensureGroupPopupBound = (m, grp) => {
-                    if (!m.getPopup()) {
-                        m.bindPopup(buildBuildingGroupPopupHtml(grp), {
-                            maxWidth: 328,
-                            className: 'building-group-popup',
-                            closeButton: true,
-                            autoPan: true,
-                            autoPanPaddingTopLeft: popupAutoPanTopLeft,
-                            autoPanPaddingBottomRight: L.point(14, 24)
-                        });
-                    }
-                };
-                marker._ensureGroupPopupBound = () => ensureGroupPopupBound(marker, group);
 
-                marker.on('click', () => {
+                marker.on('click', (e) => {
+                    _centerPopupReqId += 1;
+                    if (e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
                     if (window.innerWidth < 768) {
                         // NEVER force zoom-in on mobile tap: keep current zoom so all surrounding listings remain visible!
                         gentlePanForMobileSheet(group.center, 108, 0.40, 0.24);
                         window.openBuildingGroupSheet(group.groupId);
                     } else {
-                        ensureGroupPopupBound(marker, group);
-                        marker.setPopupContent(buildBuildingGroupPopupHtml(group));
-                        marker.openPopup();
+                        openManagedMapPopup(group.center, buildBuildingGroupPopupHtml(group), { isGroup: true });
                     }
                 });
                 clusterArray.push(marker);
@@ -1888,11 +1886,13 @@ ${conditionBlock}
     }
 
     function centerAndPopup(item) {
+        const reqId = ++_centerPopupReqId;
         if (typeof window.closeBuildingGroupSheet === 'function') window.closeBuildingGroupSheet();
         const marker = markersMap.get(item.id);
         const group = itemToGroupMap.get(item.id) || null;
         if (marker) {
             markersClusterGroup.zoomToShowLayer(marker, () => {
+                if (reqId !== _centerPopupReqId) return;
                 const targetLatLng = group ? group.center : item.coordinates;
                 const targetZoom = window.innerWidth < 768 ? Math.max(editorMap.getZoom(), 15) : 17;
 
@@ -1907,6 +1907,7 @@ ${conditionBlock}
                     } catch (e) {}
                     editorMap.setView(mobCenter, targetZoom, { animate: true, duration: 0.35 });
                     setTimeout(() => {
+                        if (reqId !== _centerPopupReqId) return;
                         if (group) {
                             window.openBuildingGroupSheet(group.groupId, item.id);
                         } else {
@@ -1928,17 +1929,13 @@ ${conditionBlock}
 
                 let opened = false;
                 const openNow = () => {
-                    if (opened) return;
+                    if (opened || reqId !== _centerPopupReqId) return;
                     opened = true;
-                    if (group) {
-                        if (typeof marker._ensureGroupPopupBound === 'function') marker._ensureGroupPopupBound();
-                        marker.setPopupContent(buildSinglePropertyPopupHtml(item, group));
-                    } else if (typeof marker._ensureSoloPopupBound === 'function') {
-                        marker._ensureSoloPopupBound();
-                    }
-                    marker.openPopup();
-                    const pop = marker.getPopup();
-                    if (pop) pop.update();
+                    openManagedMapPopup(
+                        targetLatLng,
+                        buildSinglePropertyPopupHtml(item, group),
+                        { isGroup: Boolean(group) }
+                    );
                 };
 
                 editorMap.once('moveend', () => setTimeout(openNow, 60));
