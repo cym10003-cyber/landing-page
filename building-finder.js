@@ -46,6 +46,7 @@
     };
 
     const PAGE_SIZE = 50;
+    const FONT_SCALE_STORAGE_KEY = 'choi_suite_font_scale_v1';
 
     let _meta = null;
     let _metaPromise = null;
@@ -54,6 +55,89 @@
 
     // Active mounted state per container prefix
     const _instances = new Map();
+
+    // Shared font-scale stylesheet & state (synced with law-finder.js, also works standalone on /building-finder)
+    function ensureSuiteFontScaleCss() {
+        if (document.getElementById('choi-suite-font-scale-css')) return;
+        const st = document.createElement('style');
+        st.id = 'choi-suite-font-scale-css';
+        st.textContent = `
+            /* 보통 (기본보다 읽기 편하게 13~15px 기준) */
+            .choi-scalable.scale-md .text-\\[10px\\] { font-size: 11.5px !important; line-height: 1.4 !important; }
+            .choi-scalable.scale-md .text-\\[11px\\] { font-size: 12.5px !important; line-height: 1.45 !important; }
+            .choi-scalable.scale-md .text-xs { font-size: 13.5px !important; line-height: 1.55 !important; }
+            .choi-scalable.scale-md .text-\\[13px\\] { font-size: 14.5px !important; line-height: 1.6 !important; }
+            .choi-scalable.scale-md .text-sm { font-size: 15px !important; line-height: 1.6 !important; }
+            .choi-scalable.scale-md .text-base { font-size: 16.5px !important; line-height: 1.5 !important; }
+            .choi-scalable.scale-md pre { font-size: 12.5px !important; }
+
+            /* 크게 (기본값 — 데스크톱/모바일에서 또렷하게 읽기 좋음) */
+            .choi-scalable.scale-lg .text-\\[10px\\] { font-size: 12.5px !important; line-height: 1.45 !important; }
+            .choi-scalable.scale-lg .text-\\[11px\\] { font-size: 14px !important; line-height: 1.5 !important; }
+            .choi-scalable.scale-lg .text-xs { font-size: 15px !important; line-height: 1.65 !important; }
+            .choi-scalable.scale-lg .text-\\[13px\\] { font-size: 16px !important; line-height: 1.7 !important; }
+            .choi-scalable.scale-lg .text-sm { font-size: 16.5px !important; line-height: 1.7 !important; }
+            .choi-scalable.scale-lg .text-base { font-size: 18.5px !important; line-height: 1.55 !important; }
+            .choi-scalable.scale-lg .text-lg { font-size: 20px !important; line-height: 1.45 !important; }
+            .choi-scalable.scale-lg input, .choi-scalable.scale-lg select { font-size: 16px !important; }
+            .choi-scalable.scale-lg pre { font-size: 13.5px !important; line-height: 1.5 !important; }
+
+            /* 아주 크게 (큰 글씨 모드) */
+            .choi-scalable.scale-xl .text-\\[10px\\] { font-size: 14px !important; line-height: 1.45 !important; }
+            .choi-scalable.scale-xl .text-\\[11px\\] { font-size: 15.5px !important; line-height: 1.55 !important; }
+            .choi-scalable.scale-xl .text-xs { font-size: 17px !important; line-height: 1.7 !important; }
+            .choi-scalable.scale-xl .text-\\[13px\\] { font-size: 18px !important; line-height: 1.75 !important; }
+            .choi-scalable.scale-xl .text-sm { font-size: 19px !important; line-height: 1.75 !important; }
+            .choi-scalable.scale-xl .text-base { font-size: 21px !important; line-height: 1.55 !important; }
+            .choi-scalable.scale-xl .text-lg { font-size: 23px !important; line-height: 1.45 !important; }
+            .choi-scalable.scale-xl input, .choi-scalable.scale-xl select { font-size: 18px !important; }
+            .choi-scalable.scale-xl pre { font-size: 15px !important; line-height: 1.55 !important; }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function getSavedFontScale() {
+        try {
+            const v = localStorage.getItem(FONT_SCALE_STORAGE_KEY);
+            if (v === 'md' || v === 'lg' || v === 'xl') return v;
+        } catch (_) {}
+        return 'lg';
+    }
+
+    function applyGlobalSuiteFontScale(scale) {
+        const clean = (scale === 'md' || scale === 'lg' || scale === 'xl') ? scale : 'lg';
+        try { localStorage.setItem(FONT_SCALE_STORAGE_KEY, clean); } catch (_) {}
+        document.querySelectorAll('.choi-scalable').forEach(el => {
+            el.classList.remove('scale-md', 'scale-lg', 'scale-xl');
+            el.classList.add(`scale-${clean}`);
+        });
+        document.querySelectorAll('.choi-font-scale-btn').forEach(btn => {
+            const active = btn.dataset.scale === clean;
+            btn.className = active
+                ? 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-[#0B2545] text-white font-black text-xs whitespace-nowrap cursor-pointer transition'
+                : 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs whitespace-nowrap cursor-pointer transition';
+        });
+    }
+    if (typeof window.applyGlobalSuiteFontScale !== 'function') {
+        window.applyGlobalSuiteFontScale = applyGlobalSuiteFontScale;
+    }
+
+    function renderFontScaleToolbar() {
+        const cur = getSavedFontScale();
+        const mk = (sc, lbl) => {
+            const cls = sc === cur
+                ? 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-[#0B2545] text-white font-black text-xs whitespace-nowrap cursor-pointer transition'
+                : 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs whitespace-nowrap cursor-pointer transition';
+            return `<button type="button" data-scale="${sc}" onclick="window.applyGlobalSuiteFontScale('${sc}')" class="${cls}">${lbl}</button>`;
+        };
+        return `
+            <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0" role="group" aria-label="글자 크기 조절">
+                <span class="px-1.5 text-[11px] font-extrabold text-slate-500 whitespace-nowrap">글자크기</span>
+                ${mk('md', '보통')}
+                ${mk('lg', '크게')}
+                ${mk('xl', '아주 크게')}
+            </div>`;
+    }
 
     function getMirrors() {
         const list = [];
@@ -434,9 +518,9 @@
         const purpOpts = PURPOSE_GROUPS.map(g => `<option value="${g.id}">${escHtml(g.label)}</option>`).join('');
 
         return `
-        <div class="bf-root space-y-4" data-bf-prefix="${prefix}">
+        <div class="bf-root choi-scalable scale-${getSavedFontScale()} space-y-4" data-bf-prefix="${prefix}">
             <!-- Header Bar -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-700">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-700">
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <h3 class="font-black text-base sm:text-lg text-[#0B2545] dark:text-white flex items-center gap-1.5">
@@ -444,12 +528,14 @@
                             <span>사용승인일로 건물 주소 찾기</span>
                         </h3>
                         <span class="px-2 py-0.5 rounded-full bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold">대구광역시 · 경산시</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold">매월 자동 갱신</span>
                     </div>
                     <p id="${prefix}-meta-subtitle" class="text-xs text-slate-500 mt-1">
                         국토교통부 건축HUB(hub.go.kr) 건축물대장 표제부·총괄표제부 공식 데이터를 불러오는 중...
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${renderFontScaleToolbar()}
                     ${isEmbedded ? `
                     <a href="/building-finder" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition">
                         <span class="material-symbols-outlined text-[15px]">open_in_new</span>
@@ -556,7 +642,7 @@
                         <div class="flex gap-1">
                             <input type="text" id="${prefix}-area" placeholder="예: 100~200"
                                 class="w-full py-2 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold min-w-0" />
-                            <select id="${prefix}-area-unit" class="w-16 py-2 pl-2.5 pr-6 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-extrabold shrink-0">
+                            <select id="${prefix}-area-unit" class="w-20 py-2 pl-2.5 pr-6 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-extrabold shrink-0">
                                 <option value="pyeong">평</option>
                                 <option value="sqm">㎡</option>
                             </select>
@@ -631,6 +717,7 @@
     function mountBuildingFinder(containerId, opts = {}) {
         const container = document.getElementById(containerId);
         if (!container) return null;
+        ensureSuiteFontScaleCss();
 
         const prefix = opts.prefix || `bf_${containerId.replace(/[^a-zA-Z0-9]/g, '_')}`;
         container.innerHTML = buildMarkup(prefix, opts);
