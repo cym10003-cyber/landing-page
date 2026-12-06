@@ -368,6 +368,7 @@ const GEMINI_MODEL_LABELS = {
 async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, timeoutMs) {
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), timeoutMs);
+  const t0 = Date.now();
   try {
     const generationConfig = {
       responseMimeType: 'application/json',
@@ -388,7 +389,12 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
         signal: controller.signal
       }
     );
-    if (!resp.ok) return null;
+    const ms = Date.now() - t0;
+    if (!resp.ok) {
+      const errJson = await resp.json().catch(() => null);
+      const errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message).slice(0, 120) : `HTTP ${resp.status}`;
+      return { ok: false, modelId, status: resp.status, ms, reason: errMsg };
+    }
     const j = await resp.json();
     const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && Array.isArray(j.candidates[0].content.parts))
       ? j.candidates[0].content.parts
@@ -396,15 +402,17 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
     // Thinking models may return thought parts before the actual JSON answer
     const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
     const raw = answerPart && answerPart.text;
-    if (!raw) return null;
+    if (!raw) return { ok: false, modelId, status: 200, ms, reason: 'empty-text' };
     const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
     const parsed = JSON.parse(cleaned);
     if (parsed && parsed.headline && Array.isArray(parsed.points) && parsed.points.length > 0) {
-      return { parsed, modelId };
+      return { ok: true, parsed, modelId, status: 200, ms };
     }
-    return null;
-  } catch (_) {
-    return null;
+    return { ok: false, modelId, status: 200, ms, reason: 'invalid-schema' };
+  } catch (err) {
+    const ms = Date.now() - t0;
+    const reason = err && err.name === 'AbortError' ? 'timeout' : (err && err.message ? String(err.message).slice(0, 100) : 'error');
+    return { ok: false, modelId, status: 0, ms, reason };
   } finally {
     clearTimeout(tid);
   }
@@ -451,25 +459,27 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
     contextBlocks
   ].filter(Boolean).join('\n');
 
-  // Highest Free-Tier models first, with automatic fallback cascade
+  // Highest Free-Tier models first (LOW thinking keeps high Gemini 4 quality with fast 6-12s latency)
   const candidates = [];
   const customModel = (process.env.GEMINI_MODEL || '').trim();
   if (customModel) {
-    candidates.push({ id: customModel, thinking: 'MEDIUM', timeout: 26000 });
+    candidates.push({ id: customModel, thinking: 'LOW', timeout: 22000 });
   }
   const defaults = [
-    { id: 'gemini-4-hydrogen', thinking: 'MEDIUM', timeout: 28000 },
-    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 16000 },
-    { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 10000 }
+    { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 22000 },
+    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 18000 },
+    { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 12000 }
   ];
   for (const d of defaults) {
     if (!candidates.some(c => c.id === d.id)) candidates.push(d);
   }
 
+  const attempts = [];
   for (const cand of candidates) {
-    const hit = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
-    if (hit) {
-      const { parsed, modelId } = hit;
+    const res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+    attempts.push({ model: res.modelId, ok: res.ok, status: res.status, ms: res.ms, reason: res.reason || undefined });
+    if (res.ok) {
+      const { parsed, modelId } = res;
       const cleanList = Array.isArray(parsed.checklist)
         ? parsed.checklist.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8)
         : [];
@@ -477,6 +487,7 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
         engine: 'gemini-ai',
         model: modelId,
         modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
+        attempts,
         title: parsed.title || `"${query}" AI 심층 실무 정리`,
         headline: parsed.headline,
         points: parsed.points.slice(0, 8),
