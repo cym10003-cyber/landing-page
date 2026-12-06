@@ -1204,16 +1204,30 @@
         if (!b) return;
         const items = Array.isArray(b.items) ? b.items : [];
         const propSummary = items.map((it, idx) => {
-            const isSale = String(it.tradeType || '').includes('매매') || (Number(it.salePrice) > 0 && !Number(it.rent));
-            const priceTxt = isSale
-                ? `매매 ${baFormatManwon(it.salePrice)}`
-                : `보증금 ${baFormatManwon(it.deposit)} / 월세 ${baFormatManwon(it.rent)}`;
+            const tType = String(it.tradeType || '').toLowerCase();
+            const isSale = tType === 'sale' || tType.includes('매매') || Number(it.salePrice) > 0;
+            let priceTxt = '';
+            if (isSale) {
+                priceTxt = `매매 ${baFormatManwon(it.salePrice)}`;
+                if (Number(it.deposit) > 0 || Number(it.rent) > 0) {
+                    priceTxt += ` · 기보증금 ${baFormatManwon(it.deposit)} / 월세 ${baFormatManwon(it.rent)}`;
+                }
+            } else {
+                priceTxt = `보증금 ${baFormatManwon(it.deposit)} / 월세 ${baFormatManwon(it.rent)}`;
+            }
             const rawArea = String(it.area || '').trim();
             const isPlaceholderArea = !rawArea || /아래\s*기재|별도\s*기재/.test(rawArea);
+            const fmtSqm = (val) => {
+                const s = String(val || '').trim();
+                if (!s) return '';
+                if (/㎡|m²|평/i.test(s)) return s;
+                const num = Number(s.replace(/,/g, ''));
+                return Number.isFinite(num) && num > 0 ? `${num.toLocaleString()}㎡` : s;
+            };
             const spec = it.buildingSpec || {};
             const specAreaParts = [
-                spec.landArea ? `대지 ${spec.landArea}` : '',
-                spec.grossFloorArea ? `연면적 ${spec.grossFloorArea}` : ''
+                spec.landArea ? `대지 ${fmtSqm(spec.landArea)}` : '',
+                spec.grossFloorArea ? `연면적 ${fmtSqm(spec.grossFloorArea)}` : ''
             ].filter(Boolean);
             const areaTxt = isPlaceholderArea ? specAreaParts.join(' · ') : rawArea;
             return `${idx + 1}) ${it.title || it.address || '추천 매물'} (${areaTxt ? areaTxt + ' · ' : ''}${priceTxt})`;
