@@ -1,0 +1,43 @@
+name: Refresh Free-Tier Gemini Model
+
+on:
+  schedule:
+    # 매월 1일 새벽 03:00 KST (UTC 전일 18:00) 자동 체크 및 최상위 무료 모델 업그레이드
+    - cron: '0 18 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-gemini-model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check Google AI Studio Free-Tier models
+        run: node scripts/refresh-gemini-models.mjs
+
+      - name: Verify syntax
+        run: |
+          node --check config/gemini-models.mjs
+          node --check api/config.js
+
+      - name: Commit and push if upgraded
+        run: |
+          if git diff --quiet config/gemini-models.mjs; then
+            echo "No Free-Tier Gemini model upgrade needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          PRIMARY=$(node -e "import('./config/gemini-models.mjs').then(m => console.log(m.GEMINI_MODEL_CONFIG.primary.id))")
+          git add config/gemini-models.mjs
+          git commit -m "Auto-upgrade Free-Tier Gemini model to ${PRIMARY}"
+          git push origin main

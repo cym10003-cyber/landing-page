@@ -7,27 +7,94 @@
 
     const FONT_SCALE_STORAGE_KEY = 'choi_suite_font_scale_v1';
 
-    const CORE_LAWS = [
-        '공인중개사법',
-        '상가건물 임대차보호법',
-        '주택임대차보호법',
-        '민법',
-        '건축법',
-        '의료법',
-        '장애인·노인·임산부 등의 편의증진 보장에 관한 법률',
-        '부동산 거래신고 등에 관한 법률',
-        '집합건물의 소유 및 관리에 관한 법률',
-        '주차장법'
+    const LAW_CATEGORIES = [
+        {
+            id: 'trade',
+            label: '🏠 매매·중개·등기·세금 (10)',
+            laws: [
+                '공인중개사법',
+                '부동산 거래신고 등에 관한 법률',
+                '민법',
+                '부동산등기법',
+                '부동산 실권리자명의 등기에 관한 법률',
+                '지방세법',
+                '소득세법',
+                '종합부동산세법',
+                '감정평가 및 감정평가사에 관한 법률',
+                '전자문서 및 전자거래 기본법'
+            ]
+        },
+        {
+            id: 'lease',
+            label: '🔑 임대차·주택·집합건물 (9)',
+            laws: [
+                '상가건물 임대차보호법',
+                '주택임대차보호법',
+                '집합건물의 소유 및 관리에 관한 법률',
+                '민간임대주택에 관한 특별법',
+                '주택법',
+                '공동주택관리법',
+                '도시 및 주거환경정비법',
+                '빈집 및 소규모주택 정비에 관한 특례법',
+                '전세사기피해자 지원 및 주거안정에 관한 특별법'
+            ]
+        },
+        {
+            id: 'building',
+            label: '🏗️ 건축·토지·농지·주차 (11)',
+            laws: [
+                '건축법',
+                '국토의 계획 및 이용에 관한 법률',
+                '주차장법',
+                '장애인·노인·임산부 등의 편의증진 보장에 관한 법률',
+                '농지법',
+                '산지관리법',
+                '개발제한구역의 지정 및 관리에 관한 특별조치법',
+                '도시개발법',
+                '도로법',
+                '하수도법',
+                '공간정보의 구축 및 관리 등에 관한 법률'
+            ]
+        },
+        {
+            id: 'license',
+            label: '🏪 업종별 인허가·소방·위생 (16)',
+            laws: [
+                '의료법',
+                '약사법',
+                '식품위생법',
+                '공중위생관리법',
+                '학원의 설립·운영 및 과외교습에 관한 법률',
+                '체육시설의 설치·이용에 관한 법률',
+                '다중이용업소의 안전관리에 관한 특별법',
+                '소방시설 설치 및 관리에 관한 법률',
+                '영유아보육법',
+                '노인복지법',
+                '관광진흥법',
+                '게임산업진흥에 관한 법률',
+                '음악산업진흥에 관한 법률',
+                '수의사법',
+                '동물보호법',
+                '교육환경 보호에 관한 법률'
+            ]
+        }
     ];
 
+    const ALL_CORE_LAWS = LAW_CATEGORIES.flatMap(c => c.laws);
+
     const SITUATION_PRESETS = [
-        { label: '🏥 한의원 개설 (용도·장애인편의시설)', query: '한의원 개설 방법 근린생활시설 장애인편의시설' },
+        { label: '🏥 한의원·의원 개설 (용도·편의시설)', query: '한의원 개설 방법 근린생활시설 장애인편의시설' },
+        { label: '💊 약국 개설 (담합·전용통로)', query: '약국 개설 요건 약사법 전용통로 근린생활시설' },
         { label: '🍽️ 음식점·카페 개설 (50㎡ 기준)', query: '음식점 카페 개설 용도 장애인편의시설 50제곱미터' },
-        { label: '🏫 학원·교습소 개설 요건', query: '학원 교습소 개설 용도 500제곱미터 유해업소' },
+        { label: '🏫 학원·교습소·스터디카페', query: '학원 교습소 개설 용도 500제곱미터 유해업소' },
+        { label: '🐾 동물병원·애견미용·호텔', query: '동물병원 애견미용실 애견호텔 개설 요건 용도' },
+        { label: '✂️ 미용실·네일·숙박업', query: '미용실 피부관리 네일샵 숙박업 개설 공중위생관리법' },
+        { label: '🏗️ 용도변경·부설주차장·이행강제금', query: '건축물 용도변경 부설주차장 위반건축물 이행강제금' },
+        { label: '🌾 농지취득(농취증)·개발행위', query: '농지취득자격증명 농지전용 토지 개발행위허가' },
         { label: '💰 상가 권리금 회수 방해', query: '상가 권리금 회수 기회 방해 손해배상' },
-        { label: '📢 중개대상물 표시·광고 명시사항', query: '중개대상물 표시 광고 필수 명시사항' },
-        { label: '🏠 주택 묵시적 갱신 해지 통보', query: '주택 임대차 묵시적 갱신 해지 통보' },
-        { label: '📝 계약금 해약금 해제 (배액상환)', query: '계약금 해약금 해제 배액 상환' }
+        { label: '🏠 주택 묵시적 갱신·대항력', query: '주택 임대차 묵시적 갱신 해지 통보' },
+        { label: '📢 중개대상물 표시·광고·보수', query: '중개대상물 표시 광고 필수 명시사항' },
+        { label: '📝 계약금·가계약 해제·누수하자', query: '계약금 해약금 해제 배액 상환' }
     ];
 
     const PENALTY_PRESETS = [
@@ -44,7 +111,10 @@
         '임대차 원상복구 범위',
         '중개보수 손해배상',
         '계약금 해약금 해제',
-        '묵시적 갱신 해지'
+        '묵시적 갱신 해지',
+        '누수 하자담보책임',
+        '약국 개설 구내 분할',
+        '집합건물 관리비 승계'
     ];
 
     const ORDINANCE_PRESETS = [
@@ -711,16 +781,24 @@
                 </div>
             </div>
 
-            <!-- MODE 2: 법령·조문 직접조회 -->
+            <!-- MODE 2: 법령·조문 직접조회 (46개 부동산·임대차·매매·업종별 인허가 법령 디렉토리 + 대한민국 전체 법령 실시간 연동) -->
             <div id="${prefix}-panel-article" class="hidden bg-slate-50/90 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span class="font-extrabold text-slate-500">부동산 핵심 법령:</span>
-                    ${CORE_LAWS.map(l => `<button type="button" data-lf-law="${esc(l)}" class="lf-law-chip px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 text-slate-700 hover:text-[#003891] border border-slate-200 font-bold cursor-pointer transition">${esc(l)}</button>`).join('')}
+                <div class="px-3 py-2 rounded-xl bg-blue-50/90 border border-blue-200/80 text-xs text-[#0B2545] leading-relaxed">
+                    <span class="font-black text-[#003891]">📌 대한민국 현행 전체 법령(5,400여 개) 실시간 직연동</span> — 아래 <b>${ALL_CORE_LAWS.length}개 부동산·매매·임대차·인허가 핵심 법령</b>을 눌러 전체 목차를 바로 열거나, 목록에 없는 법령도 아래 입력창에 직접 입력해 조회할 수 있습니다.
+                </div>
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="핵심 법령 분야">
+                        <button type="button" data-lf-lawcat="all" class="lf-lawcat-btn px-2.5 py-1.5 rounded-lg bg-[#0B2545] text-white font-black text-xs cursor-pointer transition">📚 전체 (${ALL_CORE_LAWS.length})</button>
+                        ${LAW_CATEGORIES.map(c => `<button type="button" data-lf-lawcat="${esc(c.id)}" class="lf-lawcat-btn px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs cursor-pointer transition">${esc(c.label)}</button>`).join('')}
+                    </div>
+                    <div id="${prefix}-law-chip-box" class="flex flex-wrap items-center gap-1.5 text-[11px] max-h-[180px] overflow-y-auto p-2.5 rounded-xl bg-white border border-slate-200/90">
+                        ${LAW_CATEGORIES.flatMap(c => c.laws.map(l => `<button type="button" data-lf-law="${esc(l)}" data-lf-cat="${esc(c.id)}" class="lf-law-chip px-2.5 py-1 rounded-full bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-[#003891] border border-slate-200 font-bold cursor-pointer transition">${esc(l)}</button>`)).join('')}
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                     <div class="sm:col-span-5">
-                        <label class="block text-xs font-extrabold text-slate-600 mb-1">법령명</label>
-                        <input type="text" id="${prefix}-art-law" value="공인중개사법" placeholder="예: 상가건물 임대차보호법"
+                        <label class="block text-xs font-extrabold text-slate-600 mb-1">법령명 (모든 대한민국 현행 법령 입력 가능)</label>
+                        <input type="text" id="${prefix}-art-law" value="공인중개사법" placeholder="예: 상가건물 임대차보호법, 약사법, 농지법"
                             class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold py-2.5 px-3" />
                     </div>
                     <div class="sm:col-span-3">
@@ -734,10 +812,10 @@
                     </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-200/80">
-                    <input type="text" id="${prefix}-art-kw" placeholder="위 법령 안에서 키워드로 조문 찾기 (예: 권리금, 광고, 보수)"
+                    <input type="text" id="${prefix}-art-kw" placeholder="위 법령 안에서 키워드로 조문 찾기 (예: 권리금, 광고, 보수, 용도변경)"
                         class="flex-1 rounded-xl border-slate-300 bg-white text-sm font-bold py-2 px-3" />
                     <button type="button" id="${prefix}-art-kw-btn" class="px-4 py-2 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0">법령 내 키워드 검색</button>
-                    <button type="button" id="${prefix}-law-find-btn" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-xs cursor-pointer shrink-0">법령명 검색</button>
+                    <button type="button" id="${prefix}-law-find-btn" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-xs cursor-pointer shrink-0">전체 법령명 검색</button>
                 </div>
             </div>
 
@@ -764,16 +842,32 @@
                 </div>
             </div>
 
-            <!-- MODE 4: 판례 검색 -->
+            <!-- MODE 4: 판례 검색 (전체 판례 페이지네이션 + 본문/사건명/참조법령 + 법원·기간 필터) -->
             <div id="${prefix}-panel-precedent" class="hidden bg-slate-50/90 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="text" id="${prefix}-prec-input" placeholder="쟁점 키워드 또는 사건번호 (예: 권리금 회수 방해, 원상복구, 2026다201337)"
+                    <input type="text" id="${prefix}-prec-input" placeholder="쟁점 키워드, 참조법령 또는 사건번호 (예: 권리금 회수 방해, 공인중개사법, 민법 제565조, 2026다201337)"
                         class="flex-1 rounded-xl border-slate-300 bg-white text-sm font-bold py-2.5 px-3.5" />
-                    <select id="${prefix}-prec-court" class="rounded-xl border-slate-300 bg-white text-xs font-bold py-2.5 px-3 shrink-0">
+                    <button type="button" id="${prefix}-prec-btn" class="px-5 py-2.5 rounded-xl bg-[#003891] hover:bg-[#0B2545] text-white font-black text-sm shrink-0 cursor-pointer transition">⚖️ 전체 판례 검색</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select id="${prefix}-prec-scope" class="rounded-xl border-slate-300 bg-white text-xs font-bold py-2 px-3">
+                        <option value="full_text">판결문 본문 포함 검색 (추천)</option>
+                        <option value="title">사건명에서만 검색</option>
+                        <option value="ref_law">참조법령으로 판례 찾기 (예: 민법 제565조)</option>
+                    </select>
+                    <select id="${prefix}-prec-court" class="rounded-xl border-slate-300 bg-white text-xs font-bold py-2 px-3">
                         <option value="">전체 법원</option>
                         <option value="대법원">대법원만</option>
+                        <option value="대구고등법원">대구고등법원</option>
+                        <option value="대구지방법원">대구지방법원</option>
+                        <option value="서울고등법원">서울고등법원</option>
                     </select>
-                    <button type="button" id="${prefix}-prec-btn" class="px-5 py-2.5 rounded-xl bg-[#003891] hover:bg-[#0B2545] text-white font-black text-sm shrink-0 cursor-pointer transition">⚖️ 판례 검색</button>
+                    <select id="${prefix}-prec-period" class="rounded-xl border-slate-300 bg-white text-xs font-bold py-2 px-3">
+                        <option value="">전체 선고기간</option>
+                        <option value="3">최근 3년 판례</option>
+                        <option value="5">최근 5년 판례</option>
+                        <option value="10">최근 10년 판례</option>
+                    </select>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span class="font-extrabold text-slate-500">자주 찾는 쟁점:</span>
@@ -1161,11 +1255,135 @@
             }
         }
 
-        async function runPrecedentSearch() {
+        const PREC_PAGE_SIZE = 50;
+        const ORD_PAGE_SIZE = 50;
+
+        function computeDateFromYmd(yearsBack) {
+            const y = Number(yearsBack);
+            if (!y || y <= 0) return '';
+            const now = new Date();
+            now.setFullYear(now.getFullYear() - y);
+            const yyyy = String(now.getFullYear());
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}${mm}${dd}`;
+        }
+
+        function renderPrecedentListView() {
+            const pState = state.prec;
+            if (!pState) return;
+            const filterKw = (pState.filterText || '').trim().toLowerCase();
+            const items = filterKw
+                ? pState.items.filter(it => `${it['법원명'] || ''} ${it['사건번호'] || ''} ${it['사건명'] || ''} ${it['사건종류'] || ''} ${it['선고일자'] || ''}`.toLowerCase().includes(filterKw))
+                : pState.items;
+            const total = pState.total || pState.items.length;
+            const totalPages = Math.max(1, Math.ceil(total / PREC_PAGE_SIZE));
+            const hasMore = pState.loadedPages < totalPages && pState.items.length < total;
+
+            // Build compact page-jump bar around current page
+            const curP = pState.currentPage || 1;
+            const pageNums = [];
+            const startP = Math.max(1, curP - 2);
+            const endP = Math.min(totalPages, curP + 2);
+            if (startP > 1) pageNums.push(1);
+            if (startP > 2) pageNums.push('…');
+            for (let p = startP; p <= endP; p++) pageNums.push(p);
+            if (endP < totalPages - 1) pageNums.push('…');
+            if (endP < totalPages) pageNums.push(totalPages);
+
+            const pageBarHtml = totalPages > 1 ? `
+                <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    <button type="button" ${curP <= 1 ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${prefix}', ${curP - 1})"
+                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-xs font-bold cursor-pointer">◀ 이전</button>
+                    ${pageNums.map(pn => pn === '…'
+                        ? `<span class="px-1 text-xs text-slate-400">…</span>`
+                        : `<button type="button" onclick="window.__lfPrecGotoPage('${prefix}', ${pn})"
+                            class="px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${pn === curP ? 'bg-[#0B2545] text-white' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'}">${pn}</button>`).join('')}
+                    <button type="button" ${curP >= totalPages ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${prefix}', ${curP + 1})"
+                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-xs font-bold cursor-pointer">다음 ▶</button>
+                    <span class="text-xs text-slate-500 font-semibold ml-1">(${curP} / ${totalPages.toLocaleString()} 페이지)</span>
+                </div>` : '';
+
+            $('results').innerHTML = `
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="text-sm font-extrabold text-slate-700">
+                        총 <span class="text-[#003891]">${total.toLocaleString()}건</span> 중
+                        <span class="text-[#0B2545]">${pState.items.length.toLocaleString()}건</span> 불러옴
+                        ${filterKw ? `<span class="text-emerald-700 ml-1">(필터 일치 ${items.length.toLocaleString()}건)</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" id="${prefix}-prec-filter" value="${esc(pState.filterText || '')}"
+                            placeholder="불러온 판례 내 결과 재검색 (사건명·법원·연도)"
+                            class="w-full sm:w-64 rounded-lg border-slate-300 bg-slate-50 focus:bg-white text-xs font-bold py-1.5 px-2.5" />
+                    </div>
+                </div>
+                ${items.length === 0
+                    ? `<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">불러온 ${pState.items.length}건 중 "${esc(pState.filterText)}"에 일치하는 판례가 없습니다. 아래에서 다음 페이지를 더 불러와 보세요.</div>`
+                    : items.map((it, idx) => `
+                        <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-[#003891]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                    <span class="text-slate-400 font-bold">#${((pState.pageOffset || 0) + idx + 1).toLocaleString()}</span>
+                                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-black">${esc(it['법원명'] || '')}</span>
+                                    <span class="font-extrabold text-[#003891]">${esc(it['사건번호'] || '')}</span>
+                                    <span class="text-slate-400 font-semibold">${esc(fmtDate(it['선고일자']))} 선고</span>
+                                    ${it['사건종류'] ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">${esc(it['사건종류'])}</span>` : ''}
+                                </div>
+                                <div class="text-sm font-black text-slate-900">${esc(it['사건명'] || '')}</div>
+                            </div>
+                            <button type="button" onclick="window.__lfOpenPrecedent('${prefix}', '${esc(it['prec_id'] || '')}')"
+                                class="px-3.5 py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0">판결요지 보기</button>
+                        </div>`).join('')}
+                <div class="space-y-2.5 pt-2">
+                    ${hasMore ? `
+                    <div class="text-center">
+                        <button type="button" id="${prefix}-prec-load-more" onclick="window.__lfPrecLoadMore('${prefix}')"
+                            class="px-6 py-2.5 rounded-xl bg-[#003891] hover:bg-[#0B2545] text-white font-black text-sm shadow-xs cursor-pointer transition">
+                            ➕ 다음 ${Math.min(PREC_PAGE_SIZE, total - pState.items.length)}건 더 불러오기 (현재 ${pState.items.length.toLocaleString()} / 전체 ${total.toLocaleString()}건)
+                        </button>
+                    </div>` : ''}
+                    ${pageBarHtml}
+                </div>`;
+
+            const filterInput = $(`prec-filter`);
+            if (filterInput) {
+                filterInput.addEventListener('input', (e) => {
+                    state.prec.filterText = e.target.value || '';
+                    const pos = e.target.selectionStart;
+                    renderPrecedentListView();
+                    const reFocus = $(`prec-filter`);
+                    if (reFocus) {
+                        reFocus.focus();
+                        try { reFocus.setSelectionRange(pos, pos); } catch (_) {}
+                    }
+                });
+            }
+        }
+
+        function buildPrecedentQueryArgs(page) {
             const q = ($('prec-input').value || '').trim();
-            if (!q) { notify('판례 쟁점 키워드나 사건번호를 입력해 주세요.'); return; }
-            const court = $('prec-court').value;
-            if (/^\d{4}[가-힣]{1,3}\d+$/.test(q)) {
+            const scope = ($('prec-scope') && $('prec-scope').value) || 'full_text';
+            const court = ($('prec-court') && $('prec-court').value) || '';
+            const period = ($('prec-period') && $('prec-period').value) || '';
+            const args = { display: PREC_PAGE_SIZE, page };
+            if (scope === 'ref_law') {
+                args.ref_law = q;
+            } else {
+                args.query = q;
+                args.full_text = (scope !== 'title');
+            }
+            if (court) args.court = court;
+            if (period) {
+                const df = computeDateFromYmd(period);
+                if (df) args.date_from = df;
+            }
+            return args;
+        }
+
+        async function runPrecedentSearch(targetPage = 1, appendMode = false) {
+            const q = ($('prec-input').value || '').trim();
+            if (!q) { notify('판례 쟁점 키워드, 참조법령 또는 사건번호를 입력해 주세요.'); return; }
+            if (!appendMode && targetPage === 1 && /^\d{4}[가-힣]{1,3}\d+$/.test(q)) {
                 state.hasList = false;
                 showDetailLoading(`사건번호 ${q} 판례 조회 중...`, false);
                 try {
@@ -1178,35 +1396,55 @@
                 return;
             }
 
-            showListLoading(`"${q}" 판례 검색 중...`);
+            if (appendMode) {
+                const btn = $('prec-load-more');
+                if (btn) { btn.disabled = true; btn.textContent = '다음 판례 불러오는 중...'; }
+            } else {
+                showListLoading(`"${q}" 판례 ${targetPage > 1 ? `${targetPage}페이지 ` : ''}검색 중...`);
+            }
+
             try {
-                const args = { query: q, full_text: true, display: 15 };
-                if (court) args.court = court;
+                const args = buildPrecedentQueryArgs(targetPage);
                 const d = await callLawApi('search_precedent', args);
                 const list = Array.isArray(d['결과']) ? d['결과'] : [];
-                state.hasList = list.length > 0;
-                if (list.length === 0) {
-                    $('results').innerHTML = `<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">일치하는 판례가 없습니다. 핵심 키워드를 1~2단어로 줄여 검색해 보세요.</div>`;
+                const total = Number(d['총건수'] || list.length);
+                state.hasList = total > 0 || list.length > 0;
+
+                if (!appendMode && list.length === 0) {
+                    $('results').innerHTML = `<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">일치하는 판례가 없습니다. 핵심 키워드를 1~2단어로 줄이거나 [전체 법원 / 전체 기간]으로 넓혀 검색해 보세요.</div>`;
                     return;
                 }
-                $('results').innerHTML = `
-                    <div class="text-sm font-extrabold text-slate-600 px-1">총 <span class="text-[#003891]">${Number(d['총건수'] || list.length).toLocaleString()}건</span> 중 최신 ${list.length}건 표시</div>
-                    ${list.map(it => `
-                        <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-[#003891]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
-                            <div class="space-y-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-black">${esc(it['법원명'] || '')}</span>
-                                    <span class="font-extrabold text-[#003891]">${esc(it['사건번호'] || '')}</span>
-                                    <span class="text-slate-400 font-semibold">${esc(fmtDate(it['선고일자']))} 선고</span>
-                                    ${it['사건종류'] ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">${esc(it['사건종류'])}</span>` : ''}
-                                </div>
-                                <div class="text-sm font-black text-slate-900">${esc(it['사건명'] || '')}</div>
-                            </div>
-                            <button type="button" onclick="window.__lfOpenPrecedent('${prefix}', '${esc(it['prec_id'] || '')}')"
-                                class="px-3.5 py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0">판결요지 보기</button>
-                        </div>`).join('')}`;
+
+                if (appendMode && state.prec) {
+                    const seen = new Set(state.prec.items.map(x => String(x['prec_id'] || x['사건번호'])));
+                    for (const it of list) {
+                        const k = String(it['prec_id'] || it['사건번호']);
+                        if (!seen.has(k)) {
+                            seen.add(k);
+                            state.prec.items.push(it);
+                        }
+                    }
+                    state.prec.total = total;
+                    state.prec.currentPage = targetPage;
+                    state.prec.loadedPages = Math.max(state.prec.loadedPages, targetPage);
+                } else {
+                    state.prec = {
+                        total,
+                        currentPage: targetPage,
+                        loadedPages: targetPage,
+                        pageOffset: (targetPage - 1) * PREC_PAGE_SIZE,
+                        items: list,
+                        filterText: ''
+                    };
+                }
+                renderPrecedentListView();
             } catch (e) {
-                showListError(e);
+                if (appendMode) {
+                    notify(`추가 판례 불러오기 오류: ${e.message || e}`);
+                    renderPrecedentListView();
+                } else {
+                    showListError(e);
+                }
             }
         }
 
@@ -1221,39 +1459,76 @@
             }
         }
 
-        async function runOrdinanceSearch() {
+        function renderOrdinanceListView() {
+            const oState = state.ord;
+            if (!oState) return;
+            const total = oState.total || oState.items.length;
+            const hasMore = oState.items.length < total;
+            $('results').innerHTML = `
+                <div class="text-sm font-extrabold text-slate-600 px-1">총 <span class="text-emerald-700">${total.toLocaleString()}건</span> 중 ${oState.items.length.toLocaleString()}건 표시</div>
+                ${oState.items.map(it => `
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-emerald-500/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-black">${esc(it['지자체'] || '')}</span>
+                                <span class="text-slate-400 font-semibold">${esc(it['종류'] || '')} · 시행 ${esc(fmtDate(it['시행일자']))}</span>
+                            </div>
+                            <div class="text-sm font-black text-slate-900">${esc(it['자치법규명'] || '')}</div>
+                        </div>
+                        <button type="button" onclick="window.__lfOpenOrdinance('${prefix}', '${esc(it['자치법규일련번호'] || '')}')"
+                            class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs cursor-pointer shrink-0">조례 전문 보기</button>
+                    </div>`).join('')}
+                ${hasMore ? `
+                <div class="text-center pt-2">
+                    <button type="button" id="${prefix}-ord-load-more" onclick="window.__lfOrdLoadMore('${prefix}')"
+                        class="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer transition">
+                        ➕ 다음 ${Math.min(ORD_PAGE_SIZE, total - oState.items.length)}건 더 불러오기 (${oState.items.length.toLocaleString()} / ${total.toLocaleString()}건)
+                    </button>
+                </div>` : ''}`;
+        }
+
+        async function runOrdinanceSearch(targetPage = 1, appendMode = false) {
             const q = ($('ord-input').value || '').trim();
             if (!q) { notify('조회할 지자체와 조례 키워드를 입력해 주세요.'); return; }
-            showListLoading(`"${q}" 자치법규(조례) 검색 중...`);
+            if (appendMode) {
+                const btn = $('ord-load-more');
+                if (btn) { btn.disabled = true; btn.textContent = '추가 조례 불러오는 중...'; }
+            } else {
+                showListLoading(`"${q}" 자치법규(조례) 검색 중...`);
+            }
             try {
-                const d = await callLawApi('search_ordinances', { query: q, display: 15 });
+                const d = await callLawApi('search_ordinances', { query: q, display: ORD_PAGE_SIZE, page: targetPage });
                 const list = Array.isArray(d['자치법규']) ? d['자치법규'] : [];
-                state.hasList = list.length > 0;
-                if (list.length === 0) {
+                const total = Number(d['전체건수'] || list.length);
+                state.hasList = total > 0 || list.length > 0;
+                if (!appendMode && list.length === 0) {
                     $('results').innerHTML = `<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">일치하는 조례가 없습니다. (예: "대구광역시 주차장", "경산시 건축")</div>`;
                     return;
                 }
-                if (list.length === 1 && list[0]['자치법규일련번호']) {
+                if (!appendMode && list.length === 1 && list[0]['자치법규일련번호']) {
                     state.hasList = false;
                     await openOrdinance(list[0]['자치법규일련번호'], false);
                     return;
                 }
-                $('results').innerHTML = `
-                    <div class="text-sm font-extrabold text-slate-600 px-1">총 <span class="text-emerald-700">${Number(d['전체건수'] || list.length).toLocaleString()}건</span> 중 ${list.length}건 표시</div>
-                    ${list.map(it => `
-                        <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-emerald-500/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
-                            <div class="space-y-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-black">${esc(it['지자체'] || '')}</span>
-                                    <span class="text-slate-400 font-semibold">${esc(it['종류'] || '')} · 시행 ${esc(fmtDate(it['시행일자']))}</span>
-                                </div>
-                                <div class="text-sm font-black text-slate-900">${esc(it['자치법규명'] || '')}</div>
-                            </div>
-                            <button type="button" onclick="window.__lfOpenOrdinance('${prefix}', '${esc(it['자치법규일련번호'] || '')}')"
-                                class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs cursor-pointer shrink-0">조례 전문 보기</button>
-                        </div>`).join('')}`;
+                if (appendMode && state.ord) {
+                    const seen = new Set(state.ord.items.map(x => String(x['자치법규일련번호'] || x['자치법규명'])));
+                    for (const it of list) {
+                        const k = String(it['자치법규일련번호'] || it['자치법규명']);
+                        if (!seen.has(k)) { seen.add(k); state.ord.items.push(it); }
+                    }
+                    state.ord.total = total;
+                    state.ord.page = targetPage;
+                } else {
+                    state.ord = { total, page: targetPage, items: list };
+                }
+                renderOrdinanceListView();
             } catch (e) {
-                showListError(e);
+                if (appendMode) {
+                    notify(`추가 조례 불러오기 오류: ${e.message || e}`);
+                    renderOrdinanceListView();
+                } else {
+                    showListError(e);
+                }
             }
         }
 
@@ -1287,6 +1562,22 @@
             runSituationSearch();
         }));
 
+        // 46-law category switcher
+        container.querySelectorAll('.lf-lawcat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cat = btn.dataset.lfLawcat || 'all';
+                container.querySelectorAll('.lf-lawcat-btn').forEach(b => {
+                    const active = b.dataset.lfLawcat === cat;
+                    b.className = active
+                        ? 'lf-lawcat-btn px-2.5 py-1.5 rounded-lg bg-[#0B2545] text-white font-black text-xs cursor-pointer transition'
+                        : 'lf-lawcat-btn px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs cursor-pointer transition';
+                });
+                container.querySelectorAll('.lf-law-chip').forEach(chip => {
+                    chip.classList.toggle('hidden', cat !== 'all' && chip.dataset.lfCat !== cat);
+                });
+            });
+        });
+
         container.querySelectorAll('.lf-law-chip').forEach(b => b.addEventListener('click', () => {
             $('art-law').value = b.dataset.lfLaw || '';
             $('art-no').value = '';
@@ -1315,18 +1606,19 @@
             openPenalties($('pen-law').value, $('pen-no').value, false);
         }));
 
-        $('prec-btn').addEventListener('click', runPrecedentSearch);
-        $('prec-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runPrecedentSearch(); } });
+        $('prec-btn').addEventListener('click', () => runPrecedentSearch(1, false));
+        $('prec-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runPrecedentSearch(1, false); } });
         container.querySelectorAll('.lf-prec-preset').forEach(b => b.addEventListener('click', () => {
             $('prec-input').value = b.dataset.lfPrec || '';
-            runPrecedentSearch();
+            if ($('prec-scope')) $('prec-scope').value = 'full_text';
+            runPrecedentSearch(1, false);
         }));
 
-        $('ord-btn').addEventListener('click', runOrdinanceSearch);
-        $('ord-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runOrdinanceSearch(); } });
+        $('ord-btn').addEventListener('click', () => runOrdinanceSearch(1, false));
+        $('ord-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runOrdinanceSearch(1, false); } });
         container.querySelectorAll('.lf-ord-preset').forEach(b => b.addEventListener('click', () => {
             $('ord-input').value = b.dataset.lfOrd || '';
-            runOrdinanceSearch();
+            runOrdinanceSearch(1, false);
         }));
 
         state.openArticle = (law, no, br, mst) => openArticle(law, no, br, mst, true);
@@ -1335,6 +1627,9 @@
         state.openPenalties = (law, rawNo) => openPenalties(law, rawNo, true);
         state.openArticleList = openArticleList;
         state.openPrecedent = openPrecedent;
+        state.precLoadMore = () => { if (state.prec) runPrecedentSearch((state.prec.loadedPages || 1) + 1, true); };
+        state.precGotoPage = (p) => { if (p >= 1) runPrecedentSearch(p, false); };
+        state.ordLoadMore = () => { if (state.ord) runOrdinanceSearch((state.ord.page || 1) + 1, true); };
         state.openOrdinance = (mst) => openOrdinance(mst, true);
         state.selectLaw = (lawName) => {
             setMode('article');
@@ -1352,6 +1647,9 @@
     window.__lfOpenPenalties = (p, law, rawNo) => { const s = _instances.get(p); if (s) s.openPenalties(law, rawNo); };
     window.__lfOpenArticleList = (p, law) => { const s = _instances.get(p); if (s) s.openArticleList(law); };
     window.__lfOpenPrecedent = (p, id) => { const s = _instances.get(p); if (s) s.openPrecedent(id); };
+    window.__lfPrecLoadMore = (p) => { const s = _instances.get(p); if (s) s.precLoadMore(); };
+    window.__lfPrecGotoPage = (p, page) => { const s = _instances.get(p); if (s) s.precGotoPage(page); };
+    window.__lfOrdLoadMore = (p) => { const s = _instances.get(p); if (s) s.ordLoadMore(); };
     window.__lfOpenOrdinance = (p, mst) => { const s = _instances.get(p); if (s) s.openOrdinance(mst); };
     window.__lfSelectLaw = (p, law) => { const s = _instances.get(p); if (s) s.selectLaw(law); };
     window.__lfCopyDetail = (p) => { const s = _instances.get(p); if (s && s.lastCopyText) copyText(s.lastCopyText, '법령 원문/요약이 복사되었습니다!'); };
