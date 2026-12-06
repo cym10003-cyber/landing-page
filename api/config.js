@@ -616,35 +616,10 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
   const t0 = Date.now();
   try {
     // Gemini 4 models share maxOutputTokens across thinking + final output;
-    // 8192 truncates long Korean JSON mid-string, so use 32768 + strict responseSchema.
+    // keep 32768 without heavy responseSchema grammar decoding so Gemini 4 Hydrogen finishes quickly and cleanly.
     const generationConfig = {
       responseMimeType: 'application/json',
-      maxOutputTokens: 32768,
-      responseSchema: {
-        type: 'OBJECT',
-        properties: {
-          title: { type: 'STRING' },
-          headline: { type: 'STRING' },
-          points: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                label: { type: 'STRING' },
-                text: { type: 'STRING' }
-              },
-              required: ['label', 'text']
-            }
-          },
-          checklist: {
-            type: 'ARRAY',
-            items: { type: 'STRING' }
-          },
-          specialClause: { type: 'STRING' },
-          caution: { type: 'STRING' }
-        },
-        required: ['title', 'headline', 'points', 'checklist', 'specialClause', 'caution']
-      }
+      maxOutputTokens: 32768
     };
     if (thinkingLevel) {
       generationConfig.thinkingConfig = { thinkingLevel };
@@ -711,19 +686,18 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
     : '';
 
   const prompt = [
-    '당신은 대한민국에서 20년 경력의 베테랑 공인중개사·부동산 행정 전문 자문가입니다.',
-    '대표님이 손님(임차인·임대인·매수인)과 상담하거나 계약서를 작성할 때 바로 실전에 써먹을 수 있도록, 겉핥기 요약이 아니라 **실무에서 정말 필요한 구체적이고 상세한 브리핑**을 작성해 주세요.',
+    '당신은 대한민국 20년 경력의 베테랑 공인중개사·부동산 행정 전문 자문가입니다.',
+    '내부 추론은 최소한으로 짧게 마치고, 대표님이 손님 상담·계약에 바로 쓸 수 있는 **구체적이고 밀도 높은 실무 브리핑**을 즉시 JSON으로 출력하세요.',
     '',
-    '[작성 원칙 — 반드시 지키세요]',
-    '1. 질문에 특정 조건(준공연도, 전용/연면적 ㎡·평, 층수, 업종, 기존 용도 등)이 있으면 맨 위 headline과 각 항목에서 **그 조건에 딱 맞춰 직접 판정·적용**해 설명하세요.',
-    '2. points는 **반드시 5개~7개 항목**으로 충분히 상세하게 나눠 작성하세요. (단순 2~3개 요약 금지!)',
-    '   - 업종 개설·인허가·용도변경 질문이라면: ① 건축물대장 용도 기준 및 용도변경 절차(기재내용변경/신고/허가 구분), ② 장애인편의시설 기준(면적·층수 기준 및 2022.5.1 / 1998.4.11 등 기존건물 경과조치·예외 여부), ③ 구조상 곤란 시 적용 완화·대체 방법, ④ 소방·다중이용업소·주차장·정화조·승강기 등 부대시설 실무 체크, ⑤ 보건소·구청 인허가(개설신고) 필수 시설기준 및 절차, ⑥ 위반 시 행정처분·과태료·이행강제금 리스크 등 해당 주제에 맞는 실무 쟁점을 빠짐없이 다루세요.',
-    '   - 임대차·매매·분쟁·중개보수 질문이라면: ① 핵심 법리 및 요건, ② 기간·금액·비율 등 구체적 수치 기준, ③ 예외·적용 제외 사유, ④ 판례/실무 쟁점 및 입증 방법(내용증명·문자 등), ⑤ 절차 및 대응 순서, ⑥ 위반 시 손해배상·과태료 기준 등을 5~7개 항목으로 상세히 다루세요.',
-    '3. 각 point의 text는 **최소 3~5문장 이상**으로 구체적 숫자(㎡와 평 환산 병기), 기준일, 예외 조건, 실무 팁을 꼼꼼하게 적으세요. 단, 확실하지 않은 법령 조문번호나 숫자를 지어내지 말고, 지자체(구청 건축과·복지과·보건소·소방서)마다 해석이 달라질 수 있는 부분은 명확히 구분해 안내하세요.',
-    '4. checklist에는 대표님이 계약 전 건축물대장·현장·관공서에서 바로 확인할 **구체적 점검 항목 4~6개**를 적으세요.',
-    '5. specialClause에는 실제 임대차/매매계약서에 바로 복사해 넣을 수 있는 **실전 계약서 특약 문구 1~2문장**을 작성하세요.',
-    '6. 반드시 아래 순수 JSON 형식으로만 답하세요 (마크다운 코드펜스 금지):',
-    '{"title":"구체적인 브리핑 제목","headline":"질문 조건에 대한 2~3문장 핵심 결론","points":[{"label":"1. 항목 제목 (관련 법령·조문/별표)","text":"3~5문장 이상의 상세한 실무 설명"}],"checklist":["현장/관공서 확인 항목 1","항목 2","항목 3","항목 4"],"specialClause":"실제 계약서에 넣을 추천 특약 문구","caution":"실무 사고 예방 주의사항 및 예외 2~3문장"}',
+    '[작성 원칙]',
+    '1. 질문에 특정 조건(준공연도, 평수/㎡, 층수, 업종, 기존 용도 등)이 있으면 headline과 각 항목에서 그 조건에 딱 맞춰 직접 판정하세요.',
+    '2. points는 **반드시 5~6개 항목**으로 나눠 작성하세요. (단순 2~3개 요약 금지)',
+    '   - 업종 개설·인허가·용도변경: ① 건축물 용도·용도변경 절차, ② 장애인편의시설 기준 및 기존건물(2022.5.1 이전 등) 경과조치·예외, ③ 적용 완화·대체 방법, ④ 소방·주차·정화조·부대시설, ⑤ 구청·보건소 인허가 시설기준·절차, ⑥ 위반 시 행정처분·과태료 리스크',
+    '   - 임대차·매매·분쟁·중개보수: ① 핵심 법리·요건, ② 기간·금액·비율 수치 기준, ③ 예외·적용 제외, ④ 판례/입증 방법, ⑤ 대응 절차, ⑥ 손해배상·과태료 기준',
+    '3. 각 point의 text는 군더더기 없이 **핵심 수치(㎡·평), 기준일, 예외 조건, 실무 팁 중심으로 2~4문장(약 180~280자)**으로 알차게 작성하세요. 근거 없는 조문번호나 숫자는 지어내지 말고, 지자체별 해석 차이가 있는 부분은 관할 구청·보건소 사전 확인을 명시하세요.',
+    '4. checklist는 계약 전 현장·관공서 점검 항목 **4~5개**, specialClause는 바로 복사해 쓰는 **실전 계약서 특약 문구 1~2문장**으로 작성하세요.',
+    '5. 마크다운 코드펜스 없이 아래 순수 JSON으로만 응답하세요:',
+    '{"title":"브리핑 제목","headline":"2문장 핵심 결론","points":[{"label":"1. 항목 제목 (근거 법령·별표)","text":"구체적 실무 설명 2~4문장"}],"checklist":["점검 1","점검 2","점검 3","점검 4"],"specialClause":"추천 계약서 특약 문구","caution":"실무 주의사항 및 예외 1~2문장"}',
     '',
     `[질문] ${query}`,
     curatedNotes,
