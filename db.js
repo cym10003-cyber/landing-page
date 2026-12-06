@@ -3228,7 +3228,7 @@ window.showToast = showToast;
 // --- Floating Quick Bar & Drawer Modal Injection ---
 function initFloatingQuickBar() {
     const path = window.location.pathname.toLowerCase();
-    if (path.includes('admin') || path.includes('news-write')) return;
+    if (path.includes('admin') || path.includes('news-write') || path.includes('cardnews') || path.includes('building-finder') || path.includes('skills-admin')) return;
     if (document.getElementById('floating-quick-bar')) return;
 
     // 1. Floating Pill Widget Button (Cleared cleanly above mobile bottom bar, footer Agent Login, and Leaflet map attribution)

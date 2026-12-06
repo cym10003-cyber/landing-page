@@ -1,12 +1,16 @@
 // =========================================================================
-// 최가네부동산공인중개사사무소 카드뉴스 & PNG 자동 생성 엔진 (cardnews-generator.js)
-// - Pretendard 네이티브 렌더링 (한글 단어 끊김 방지, 숫자 tabular-nums)
-// - posts.json 원본 18~19종 법정 필수 기재사항 100% 자동 반영 & 과태료 안전 검증
-// - 인스타 4:5 (1080x1350) + 네이버 블로그 1:1 (1080x1080) 실시간 미리보기 & PNG/ZIP 자동 추출
-// - AI 한도 소모 0 / 브라우저 내 100% 클라이언트 사이드 렌더링
+// 최가네부동산공인중개사사무소 카드뉴스 & PNG 자동 생성 엔진 (cardnews-generator.js v2)
+// - 제작한 카드뉴스 보관함 (목록 · 추가 · 저장 · 복제 · 삭제 / GitHub + localStorage 동기화)
+// - 1p~8p 모든 텍스트 100% 자유 수정 (슬라이드별 전체 편집기 + 카드 위 직접 수정 양방향 동기화)
+// - Pretendard 네이티브 렌더링 (한글 단어 끊김 방지, tabular-nums)
+// - posts.json 18~19종 법정 필수 기재사항 자동 반영 & 실시간 과태료 안전 검증
+// - 인스타 4:5 (1080x1350) + 블로그 1:1 (1080x1080) PNG / ZIP 자동 추출 (AI 한도 0)
 // =========================================================================
 (function () {
     'use strict';
+
+    const LIBRARY_LOCAL_KEY = 'choi_cardnews_library_v1';
+    const LIBRARY_GH_PATH = 'data/cardnews.json';
 
     const BROKER = {
         office: '최가네부동산공인중개사사무소',
@@ -28,14 +32,14 @@
     const PRICE_KEYWORDS = ['보증금', '월세', '매매가', '관리비', '권리금', '분양가', '전세가'];
 
     const SLIDE_META = [
-        { key: '01_cover', label: '1p 표지' },
-        { key: '02_specs_summary', label: '2p 핵심 요약' },
-        { key: '03_location', label: '3p 입지·노출' },
-        { key: '04_facilities', label: '4p 시설·옵션' },
-        { key: '05_space_plan', label: '5p 공간·업종' },
-        { key: '06_insight', label: '6p 전문가 인사이트' },
-        { key: '07_legal_details', label: '7p 상세 정보 (법정)' },
-        { key: '08_cta', label: '8p 상담 문의' }
+        { key: '01_cover', short: '1p', label: '1p 표지' },
+        { key: '02_specs_summary', short: '2p', label: '2p 핵심 요약' },
+        { key: '03_location', short: '3p', label: '3p 입지·노출' },
+        { key: '04_facilities', short: '4p', label: '4p 시설·옵션' },
+        { key: '05_space_plan', short: '5p', label: '5p 공간·업종' },
+        { key: '06_insight', short: '6p', label: '6p 인사이트' },
+        { key: '07_legal_details', short: '7p', label: '7p 상세 정보' },
+        { key: '08_cta', short: '8p', label: '8p 상담 문의' }
     ];
 
     const PHOTO_SLOTS = [
@@ -65,14 +69,20 @@
     const state = {
         posts: [],
         listings: [],
+        library: [], // Saved card news projects [{ projectId, projectName, postId, listingNo, updatedAt, coverThumb, data }]
+        activeProjectId: null,
         currentPost: null,
         data: null,
-        ratio: '4x5', // '4x5' | '1x1'
+        ratio: '4x5',
+        activeEditSlide: 0, // 0..7
         includeBuildingPhotos: true,
-        editable: false,
+        editable: true, // 카드 위 직접 클릭 수정 기본 활성화!
         activePhotoSlot: 'cover',
         dataUriCache: new Map(),
-        isExporting: false
+        fontEmbedCss: undefined,
+        isExporting: false,
+        isSaving: false,
+        dirty: false
     };
 
     function esc(s) {
@@ -84,10 +94,38 @@
             .replace(/'/g, '&#39;');
     }
 
+    function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+        const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+    }
+
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+    }
+
     function formatKoreanMoney(raw) {
         return String(raw || '').trim().replace(/(?<!\d)(\d{4,})(만원|원)/g, (_, num, unit) => {
             return Number(num).toLocaleString('ko-KR') + unit;
         });
+    }
+
+    function formatTimeLabel(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}.${dd} ${hh}:${mi}`;
     }
 
     function extractListingNo(post) {
@@ -149,10 +187,20 @@
         return related;
     }
 
-    function verifyLegalSpecs(specMap, isSale) {
+    function verifyLegalSpecsFromList(specs, isSale) {
+        const specMap = {};
+        (specs || []).forEach(sp => {
+            const k = (sp.rawKey || sp.key || '').trim();
+            const v = (sp.value || '').trim();
+            if (k && v) {
+                specMap[k] = v;
+                if (k.includes('위치')) specMap['위치'] = v;
+                if (k.includes('주차')) specMap['주차'] = v;
+            }
+        });
         const warnings = [];
         const checks = [
-            ['위치', ['위치', '소재지']],
+            ['위치', ['위치', '소재지', '위치(소재지)']],
             ['면적', ['면적', '전용면적', '연면적']],
             ['방 수', ['방 수']],
             ['욕실 수', ['욕실 수']],
@@ -187,7 +235,6 @@
         const title = post.title || '';
         const listingNo = extractListingNo(post);
 
-        // 1) 매물정보 18~19종 블록 추출
         let infoSection = content;
         const mStart = content.match(/매물정보/);
         const mEnd = content.match(/⭐\s*매물특징|주요중개\s*이력/);
@@ -208,7 +255,6 @@
             specMap[key] = val;
         }
 
-        // 2) 특징 & 인사이트
         const features = [];
         const featRe = /🔎\s*([^\n]+)/g;
         let fm;
@@ -224,7 +270,6 @@
         }
         const insightPara = extractSection(/(?:최가네부동산의|최소장의)\s*전문가\s*인사이트/);
 
-        // 3) 이미지 목록 및 슬롯 배정
         const ownImgs = extractImages(content).map((im, i) => ({ ...im, tag: `매물 사진 #${i + 1}` }));
         const related = includeBuildingPhotos ? findRelatedBuildingPhotos(posts, post) : {};
         const gallery = [];
@@ -259,7 +304,6 @@
             agent: 'agent.jpg'
         };
 
-        // 4) 거래유형 & 스펙 정리
         const tradeType = specMap['거래형태'] || '';
         const isSale = tradeType.includes('매매') || Boolean(specMap['매매가']);
         const locationFull = specMap['위치'] || post.address || '';
@@ -351,6 +395,23 @@
             priceText = `보증금 ${depShort} / 월세 ${rentShort} (부가세별도 · 공용관리비 ${feeShort})`;
         }
 
+        const rentClean = rent.replace(/\s*부가세별도.*/, '').trim();
+        const usageShort = usage.replace(/,?\s*\(건축물[^)]*\)/g, '').trim().replace(/,$/, '');
+
+        const s2Cards = [
+            { label: '위치(소재지)', value: `${locationFull}\n(${(subTags[0] || '핵심 입지')})` },
+            { label: '면적', value: areaRaw.replace(/,\s*/, '\n') },
+            {
+                label: isSale ? '매매가 · 거래형태' : '임대료 · 거래형태',
+                value: isSale
+                    ? `매매가 ${salePrice}\n(${tradeType || '매매계약'})`
+                    : `보증금 ${deposit} / 월세 ${rentClean}\n(임대차 월세 · 부가세별도)`
+            },
+            { label: '관리비 · 권리금', value: `공용관리비 ${commonFee || '없음'} ·\n${premium || '협의'}` },
+            { label: '승인일 · 방향', value: `${approvalDate} 사용승인\n${direction}` },
+            { label: '입주 · 용도', value: `${moveIn} ·\n${usageShort}` }
+        ];
+
         const s3Points = [];
         if (content.includes('고산역') && content.includes('수성IC')) {
             s3Points.push({ title: '초역세권 교통 허브', desc: '대구 2호선 고산역 초역세권 & 수성IC 인접, 대구·경산·영남권 광역 이동 최적' });
@@ -396,6 +457,7 @@
             const pPy = (perFloorM[1].match(/[\d.]+평/) || [''])[0];
             const pSq = (perFloorM[1].match(/\([\d.]+㎡\)/) || [''])[0];
             s5 = {
+                badge: '04  |  공간 활용 · 추천 업종',
                 head1: '층별 약',
                 headAccent: pPy,
                 head2: `${pSq} 입체 복합 운영`,
@@ -404,10 +466,12 @@
                     { floor: '2F', sub: `(약 ${pPy})`, desc: '고객 상담존 · 확장 전시 공간 또는 오피스 (호텔식 화장실 2개)' },
                     { floor: '3F', sub: `(약 ${pPy})`, desc: '본사 임직원 업무공간 · 임원실 · 회의실 · 백오피스' }
                 ],
+                recLabel: '추천 업종',
                 recBiz
             };
         } else {
             s5 = {
+                badge: '04  |  공간 활용 · 추천 업종',
                 head1: '전용',
                 headAccent: pyShort.replace('약 ', ''),
                 head2: '효율적인 공간 활용 제안',
@@ -416,6 +480,7 @@
                     { floor: 'ZONE 2', sub: '메인 업무존', desc: '개방감 있는 핵심 업무 · 영업 · 진료 공간' },
                     { floor: 'ZONE 3', sub: '지원 공간', desc: '임원실 · 미팅룸 · 창고 및 스태프 휴게실' }
                 ],
+                recLabel: '추천 업종',
                 recBiz
             };
         }
@@ -439,167 +504,383 @@
             }
         ];
 
-        const usageShort = usage.replace(/,?\s*\(건축물[^)]*\)/g, '').trim().replace(/,$/, '');
-
         return {
             id: String(post.id || ''),
             listingNo,
             title,
             date: post.date || '',
             isSale,
-            locationFull,
-            locationShort,
-            areaRaw,
-            pyShort,
-            deposit,
-            rent,
-            salePrice,
-            commonFee,
-            indivFee,
-            premium,
-            approvalDate,
-            direction,
-            usage,
-            usageShort,
-            moveIn,
-            parkingReg,
-            parkingDisplay,
-            elevator,
-            targetFloors,
-            tradeType,
-            specs: enrichedSpecs,
-            warnings: verifyLegalSpecs(specMap, isSale),
             relatedUsed: Object.entries(related).map(([k, v]) => `${k}(#${v.fromListing})`),
             gallery,
             images,
-            slide1: {
+            specs: enrichedSpecs,
+            s1: {
+                ribbonLeft: `${BROKER.shortOffice} 추천 매물`,
+                ribbonRight: `매물번호 ${listingNo}`,
                 line1: locationShort,
                 line2Accent,
                 line2Main,
                 subTags: subTags.join(' · '),
-                priceText
+                priceText,
+                swipeText: '밀어서 보기 →',
+                siteText: BROKER.website
             },
-            slide3: {
+            s2: {
+                badgeNum: '01',
+                badgeLabel: '핵심 조건 요약',
+                subNo: `매물번호 ${listingNo}`,
+                titleAccent: '핵심 조건',
+                titleMain: '한눈에 보기',
+                cards: s2Cards,
+                footLeft: `개별관리비 ${indivFee || '실비정산'}`,
+                footRight: `${targetFloors} ${isWhole ? '전 층 단독 사용' : '즉시 상담 가능'}`
+            },
+            s3: {
+                badgeNum: '02',
+                badgeLabel: '입지 · 노출 강점',
                 titleTop: content.includes('고속도로') ? '달구벌대로 + 고속도로' : `${locationShort} 핵심 입지`,
                 titleBotNavy: content.includes('고속도로') ? '이중 노출' : '유동인구 ·',
                 titleBotGold: content.includes('고속도로') ? '압도적 광고효과' : '압도적 가시성',
-                points: s3Points
+                points: s3Points,
+                footerOffice: BROKER.office,
+                footerDesc: '대구 상업용 부동산 전문'
             },
-            slide4: {
+            s4: {
+                badgeNum: '03',
+                badgeLabel: '시설 · 옵션',
                 titleTop: '초기 세팅비 확 줄이는',
                 titleBot: approvalDate >= '2020' ? '풀옵션 준신축 컨디션' : '실속 있는 내부 컨디션',
-                items: s4Items
+                items: s4Items,
+                footerOffice: BROKER.office,
+                footerDesc: '대구 상업용 부동산 전문'
             },
-            slide5: s5,
-            slide6: {
+            s5,
+            s6: {
+                badgeNum: '05',
+                badgeLabel: '전문가 인사이트',
                 title1: `왜 ${dongToken}`,
                 title2: `${listingNo}번`,
                 title3: isWhole ? '단독 통건물인가?' : '추천 매물인가?',
                 quote,
                 kpis
+            },
+            s7: {
+                tag: '06  |  공인중개사법 표시·광고 의무 기재사항',
+                title: `매물번호 ${listingNo} 상세 정보`,
+                footerLine1: `${BROKER.office}  |  대표 ${BROKER.rep}  |  ${BROKER.phone}`,
+                footerLine2: `${BROKER.address}  |  등록번호 ${BROKER.regNo}  |  매수신청대리인 ${BROKER.auctionReg}`
+            },
+            s8: {
+                pill: '상가 · 사무실 · 사옥 중개 전문',
+                subNo: `매물번호 ${listingNo}`,
+                headline: '현장 투어 ·\n맞춤 상담',
+                repPrefix: `${BROKER.shortOffice} 대표소장`,
+                repName: BROKER.rep,
+                phone: BROKER.phone,
+                tel: `(유선 ${BROKER.tel})`,
+                ch1Label: '지도로 보는 실매물',
+                ch1Val: BROKER.website,
+                ch2: `인스타 ${BROKER.insta}`,
+                ch3Label: '네이버 블로그',
+                ch3Val: BROKER.blogName,
+                trustLine1: BROKER.trustLine1,
+                trustLine2: BROKER.trustLine2,
+                legal1: `${BROKER.office}  |  대표 ${BROKER.rep}`,
+                legal2: BROKER.address,
+                legal3: `등록번호 ${BROKER.regNoFull}  |  매수신청대리인 ${BROKER.auctionReg}`
             }
         };
     }
 
+    // ================= PERSISTENT CARD NEWS LIBRARY (GitHub + localStorage) =================
+    async function loadLibrary() {
+        let remoteItems = null;
+        try {
+            if (typeof window.loadConfig === 'function') {
+                const cfg = await window.loadConfig();
+                if (cfg && cfg.github_token && cfg.github_owner && cfg.github_repo) {
+                    const url = `https://api.github.com/repos/${cfg.github_owner}/${cfg.github_repo}/contents/${LIBRARY_GH_PATH}?t=${Date.now()}`;
+                    const res = await fetch(url, {
+                        headers: {
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Authorization': `token ${cfg.github_token}`
+                        },
+                        cache: 'no-store'
+                    });
+                    if (res.ok) {
+                        const json = await res.json();
+                        const parsed = JSON.parse(base64ToUtf8(json.content));
+                        if (parsed && Array.isArray(parsed.items)) remoteItems = parsed.items;
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn('[cardnews] remote library load skipped:', err);
+        }
+
+        let localItems = [];
+        try {
+            const raw = localStorage.getItem(LIBRARY_LOCAL_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.items)) localItems = parsed.items;
+            }
+        } catch (_) {}
+
+        if (remoteItems && remoteItems.length) {
+            state.library = remoteItems;
+            try { localStorage.setItem(LIBRARY_LOCAL_KEY, JSON.stringify({ updatedAt: Date.now(), items: remoteItems })); } catch (_) {}
+        } else {
+            state.library = localItems;
+        }
+    }
+
+    async function persistLibraryToStorage() {
+        const payload = { updatedAt: Date.now(), items: state.library };
+        try {
+            localStorage.setItem(LIBRARY_LOCAL_KEY, JSON.stringify(payload));
+        } catch (err) {
+            console.warn('[cardnews] localStorage save failed:', err);
+        }
+
+        let syncedCloud = false;
+        try {
+            if (typeof window.loadConfig === 'function') {
+                const cfg = await window.loadConfig();
+                if (cfg && cfg.github_token && cfg.github_owner && cfg.github_repo) {
+                    const apiUrl = `https://api.github.com/repos/${cfg.github_owner}/${cfg.github_repo}/contents/${LIBRARY_GH_PATH}`;
+                    let sha = null;
+                    const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+                        headers: {
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Authorization': `token ${cfg.github_token}`
+                        },
+                        cache: 'no-store'
+                    });
+                    if (getRes.ok) {
+                        const existing = await getRes.json();
+                        sha = existing.sha || null;
+                    }
+                    const body = {
+                        message: `chore(cardnews): save cardnews library (${state.library.length} items)`,
+                        content: utf8ToBase64(JSON.stringify(payload, null, 2))
+                    };
+                    if (sha) body.sha = sha;
+                    const putRes = await fetch(apiUrl, {
+                        method: 'PUT',
+                        headers: {
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Authorization': `token ${cfg.github_token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(body)
+                    });
+                    if (putRes.ok) syncedCloud = true;
+                }
+            }
+        } catch (err) {
+            console.warn('[cardnews] GitHub sync failed (local saved):', err);
+        }
+        return syncedCloud;
+    }
+
+    async function saveCurrentProject(asCopy = false) {
+        if (!state.data || state.isSaving) return;
+        if (document.activeElement && document.activeElement.hasAttribute('data-edit-path')) {
+            document.activeElement.blur();
+        }
+        state.isSaving = true;
+        try {
+            const nameInput = document.getElementById('cn-project-name');
+            const defaultName = `[#${state.data.listingNo}] ${state.data.s1.line1} ${state.data.s1.line2Accent} ${state.data.s1.line2Main}`.trim();
+            const rawName = (nameInput && nameInput.value.trim()) || defaultName;
+            const projectName = asCopy ? `${rawName} (사본)` : rawName;
+
+            const snapshot = deepClone(state.data);
+            // 용량 최적화: data URI 캐시가 아니라 원본 URL 저장
+            const existingIdx = asCopy ? -1 : state.library.findIndex(x => x.projectId === state.activeProjectId);
+            const item = {
+                projectId: (existingIdx >= 0) ? state.activeProjectId : `cn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                projectName,
+                postId: state.data.id,
+                listingNo: state.data.listingNo,
+                coverThumb: state.data.images.cover || '',
+                updatedAt: Date.now(),
+                data: snapshot
+            };
+
+            if (existingIdx >= 0) {
+                state.library.splice(existingIdx, 1);
+            }
+            state.library.unshift(item);
+            state.activeProjectId = item.projectId;
+            state.dirty = false;
+            if (nameInput) nameInput.value = item.projectName;
+
+            renderLibraryList();
+            const synced = await persistLibraryToStorage();
+            showToast(synced ? '✅ 보관함에 저장 및 클라우드 동기화 완료!' : '✅ 보관함에 저장되었습니다 (브라우저 로컬 저장)');
+        } finally {
+            state.isSaving = false;
+        }
+    }
+
+    function openProjectFromLibrary(projectId) {
+        const item = state.library.find(x => x.projectId === projectId);
+        if (!item || !item.data) return;
+        state.activeProjectId = item.projectId;
+        state.data = deepClone(item.data);
+        state.currentPost = state.posts.find(p => String(p.id) === String(item.postId)) || null;
+        state.dirty = false;
+
+        const nameInput = document.getElementById('cn-project-name');
+        if (nameInput) nameInput.value = item.projectName || '';
+        const searchInput = document.getElementById('cn-listing-search');
+        if (searchInput) searchInput.value = item.listingNo || '';
+        populateListingSelect('');
+        const selectEl = document.getElementById('cn-listing-select');
+        if (selectEl && item.postId) selectEl.value = String(item.postId);
+
+        refreshAllViews();
+        showToast(`📂 "${item.projectName}" 불러옴`);
+    }
+
+    async function deleteProjectFromLibrary(projectId) {
+        const item = state.library.find(x => x.projectId === projectId);
+        if (!item) return;
+        if (!window.confirm(`"${item.projectName}" 카드뉴스를 보관함에서 삭제할까요?`)) return;
+        state.library = state.library.filter(x => x.projectId !== projectId);
+        if (state.activeProjectId === projectId) state.activeProjectId = null;
+        renderLibraryList();
+        await persistLibraryToStorage();
+        showToast('🗑️ 보관함에서 삭제했습니다.');
+    }
+
+    function startNewProjectFromPost(post) {
+        if (!post) return;
+        state.activeProjectId = null;
+        state.currentPost = post;
+        state.data = parseListingData(state.posts, post, state.includeBuildingPhotos);
+        state.dirty = false;
+
+        const nameInput = document.getElementById('cn-project-name');
+        if (nameInput) {
+            nameInput.value = `[#${state.data.listingNo}] ${state.data.s1.line1} ${state.data.s1.line2Accent} ${state.data.s1.line2Main}`.trim();
+        }
+        const searchInput = document.getElementById('cn-listing-search');
+        if (searchInput) searchInput.value = state.data.listingNo;
+        const selectEl = document.getElementById('cn-listing-select');
+        if (selectEl) selectEl.value = String(post.id);
+
+        refreshAllViews();
+    }
+
+    // ================= DEEP PATH GET/SET (for bidirectional live editing) =================
+    function setByPath(obj, path, value) {
+        const parts = path.split('.');
+        let cur = obj;
+        for (let i = 0; i < parts.length - 1; i++) {
+            const p = /^\d+$/.test(parts[i]) ? Number(parts[i]) : parts[i];
+            if (cur[p] == null) return;
+            cur = cur[p];
+        }
+        const last = /^\d+$/.test(parts[parts.length - 1]) ? Number(parts[parts.length - 1]) : parts[parts.length - 1];
+        cur[last] = value;
+    }
+
     function formatPriceBoxHtml(priceText) {
-        // 숫자+억/만/원 강조를 자동 스타일링
         return esc(priceText)
             .replace(/([\d,.]+(?:억원|억|만원|만|원))/g, '<span class="gold">$1</span>')
             .replace(/(\([^)]+\))/g, '<span class="muted">$1</span>');
     }
 
-    function buildSlideElementHtml(d, ratio, slideIndex) {
-        const no = esc(d.listingNo);
-        const editAttr = state.editable ? ' contenteditable="true" spellcheck="false"' : '';
-        const b = BROKER;
+    function editableAttr(path) {
+        return state.editable ? ` contenteditable="true" spellcheck="false" data-edit-path="${esc(path)}"` : '';
+    }
 
+    function multilineHtml(text) {
+        return String(text == null ? '' : text).split('\n').map(esc).join('<br>');
+    }
+
+    // ================= SLIDE RENDERER (1080x1350 & 1080x1080) =================
+    function buildSlideElementHtml(d, ratio, slideIndex) {
         if (slideIndex === 0) {
+            const s = d.s1;
             return `
             <section class="cn-slide slide-1 ratio-${ratio}" data-slide="01_cover">
                 <img class="s1-bg" crossorigin="anonymous" src="${esc(d.images.cover)}" alt="매물 대표 사진" />
                 <div class="s1-grad"></div>
                 <div class="s1-top-ribbon">
-                    <span>${esc(b.shortOffice)} 추천 매물</span>
+                    <span${editableAttr('s1.ribbonLeft')}>${esc(s.ribbonLeft)}</span>
                     <div class="sep"></div>
-                    <span>매물번호 ${no}</span>
+                    <span${editableAttr('s1.ribbonRight')}>${esc(s.ribbonRight)}</span>
                 </div>
                 <div class="s1-content">
-                    <div class="s1-h1-1"${editAttr}>${esc(d.slide1.line1)}</div>
-                    <div class="s1-h1-2"${editAttr}><span class="gold">${esc(d.slide1.line2Accent)}</span>${esc(d.slide1.line2Main)}</div>
-                    <div class="s1-sub"${editAttr}>${esc(d.slide1.subTags)}</div>
-                    <div class="s1-price-box"${editAttr}>${formatPriceBoxHtml(d.slide1.priceText)}</div>
+                    <div class="s1-h1-1"${editableAttr('s1.line1')}>${esc(s.line1)}</div>
+                    <div class="s1-h1-2"><span class="gold"${editableAttr('s1.line2Accent')}>${esc(s.line2Accent)}</span><span${editableAttr('s1.line2Main')}>${esc(s.line2Main)}</span></div>
+                    <div class="s1-sub"${editableAttr('s1.subTags')}>${esc(s.subTags)}</div>
+                    <div class="s1-price-box"${editableAttr('s1.priceText')}>${formatPriceBoxHtml(s.priceText)}</div>
                     <div class="s1-footer">
-                        <span class="s1-swipe">밀어서 보기 →</span>
+                        <span class="s1-swipe"${editableAttr('s1.swipeText')}>${esc(s.swipeText)}</span>
                         <span class="vsep">|</span>
-                        <span class="site">${esc(b.website)}</span>
+                        <span class="site"${editableAttr('s1.siteText')}>${esc(s.siteText)}</span>
                     </div>
                 </div>
             </section>`;
         }
 
         if (slideIndex === 1) {
-            const rentClean = d.rent.replace(/\s*부가세별도.*/, '').trim();
-            const priceLabel = d.isSale ? '매매가 · 거래형태' : '임대료 · 거래형태';
-            const priceVal = d.isSale
-                ? `매매가 ${d.salePrice}\n(${d.tradeType || '매매계약'})`
-                : `보증금 ${d.deposit} / 월세 ${rentClean}\n(임대차 월세 · 부가세별도)`;
-            const dirClean = d.direction.includes('(') ? d.direction : d.direction;
-            const cards = [
-                [ICONS.pin, '위치(소재지)', `${d.locationFull}\n(${(d.slide1.subTags.split(' · ')[0] || '핵심 입지')})`],
-                [ICONS.layers, '면적', d.areaRaw.replace(/,\s*/, '\n')],
-                [ICONS.won, priceLabel, priceVal],
-                [ICONS.doc, '관리비 · 권리금', `공용관리비 ${d.commonFee || '없음'} ·\n${d.premium || '협의'}`],
-                [ICONS.bldg, '승인일 · 방향', `${d.approvalDate} 사용승인\n${dirClean}`],
-                [ICONS.store, '입주 · 용도', `${d.moveIn} ·\n${d.usageShort}`]
-            ];
-            const cardsHtml = cards.map(([ic, lb, vl]) => `
+            const s = d.s2;
+            const icons = [ICONS.pin, ICONS.layers, ICONS.won, ICONS.doc, ICONS.bldg, ICONS.store];
+            const cardsHtml = s.cards.map((c, idx) => `
                 <div class="spec-mini-card">
-                    <div class="mini-icon">${ic}</div>
+                    <div class="mini-icon">${icons[idx % icons.length]}</div>
                     <div class="mini-accent"></div>
                     <div class="mini-body">
-                        <div class="mini-label">${esc(lb)}</div>
-                        <div class="mini-val"${editAttr}>${vl.split('\n').map(esc).join('<br>')}</div>
+                        <div class="mini-label"${editableAttr(`s2.cards.${idx}.label`)}>${esc(c.label)}</div>
+                        <div class="mini-val"${editableAttr(`s2.cards.${idx}.value`)}>${multilineHtml(c.value)}</div>
                     </div>
                 </div>`).join('');
             return `
             <section class="cn-slide slide-2 ratio-${ratio}" data-slide="02_specs_summary">
                 <div class="s2-hero">
                     <img crossorigin="anonymous" src="${esc(d.images.showroom)}" alt="내부 전경" />
-                    <div class="s2-tag"><span class="num">01</span><span class="lbl">핵심 조건 요약</span></div>
+                    <div class="s2-tag"><span class="num"${editableAttr('s2.badgeNum')}>${esc(s.badgeNum)}</span><span class="lbl"${editableAttr('s2.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
                 </div>
                 <div class="s2-body">
-                    <div class="s2-subno">매물번호 ${no}</div>
-                    <div class="s2-title"><span class="accent">핵심 조건</span> 한눈에 보기</div>
+                    <div class="s2-subno"${editableAttr('s2.subNo')}>${esc(s.subNo)}</div>
+                    <div class="s2-title"><span class="accent"${editableAttr('s2.titleAccent')}>${esc(s.titleAccent)}</span> <span${editableAttr('s2.titleMain')}>${esc(s.titleMain)}</span></div>
                     <div class="s2-grid">${cardsHtml}</div>
                 </div>
                 <div class="s2-foot">
-                    <span>개별관리비 ${esc(d.indivFee || '실비정산')}</span>
+                    <span${editableAttr('s2.footLeft')}>${esc(s.footLeft)}</span>
                     <span class="bar">|</span>
-                    <span>${esc(d.targetFloors)} ${d.slide6.title3.startsWith('단독') ? '전 층 단독 사용' : '즉시 상담 가능'}</span>
+                    <span${editableAttr('s2.footRight')}>${esc(s.footRight)}</span>
                 </div>
             </section>`;
         }
 
         if (slideIndex === 2) {
+            const s = d.s3;
             const pIcons = [ICONS.pin, ICONS.bldg, ICONS.car];
-            const ptsHtml = d.slide3.points.slice(0, 3).map((pt, i) => `
+            const ptsHtml = s.points.map((pt, i) => `
                 <div class="s3-card">
                     <div class="s3-icon-box">${pIcons[i % 3]}</div>
                     <div class="s3-text">
-                        <div class="s3-card-title"${editAttr}>${esc(pt.title)}</div>
-                        <div class="s3-card-desc"${editAttr}>${esc(pt.desc)}</div>
+                        <div class="s3-card-title"${editableAttr(`s3.points.${i}.title`)}>${esc(pt.title)}</div>
+                        <div class="s3-card-desc"${editableAttr(`s3.points.${i}.desc`)}>${multilineHtml(pt.desc)}</div>
                     </div>
                 </div>`).join('');
             return `
             <section class="cn-slide slide-3 ratio-${ratio}" data-slide="03_location">
                 <div class="s3-top">
                     <div class="s3-badge-row">
-                        <span class="s3-num">02</span>
-                        <span class="s3-tag-txt">입지 · 노출 강점</span>
+                        <span class="s3-num"${editableAttr('s3.badgeNum')}>${esc(s.badgeNum)}</span>
+                        <span class="s3-tag-txt"${editableAttr('s3.badgeLabel')}>${esc(s.badgeLabel)}</span>
                     </div>
-                    <div class="s3-title"${editAttr}>
-                        ${esc(d.slide3.titleTop)}<br>
-                        ${esc(d.slide3.titleBotNavy)} <span class="gold">${esc(d.slide3.titleBotGold)}</span>
+                    <div class="s3-title">
+                        <span${editableAttr('s3.titleTop')}>${esc(s.titleTop)}</span><br>
+                        <span${editableAttr('s3.titleBotNavy')}>${esc(s.titleBotNavy)}</span> <span class="gold"${editableAttr('s3.titleBotGold')}>${esc(s.titleBotGold)}</span>
                     </div>
                 </div>
                 <div class="s3-photos">
@@ -608,32 +889,33 @@
                 </div>
                 <div class="s3-list">${ptsHtml}</div>
                 <div class="brand-footer">
-                    <span class="gold">${esc(b.office)}</span>
+                    <span class="gold"${editableAttr('s3.footerOffice')}>${esc(s.footerOffice)}</span>
                     <span class="sep">|</span>
-                    <span>대구 상업용 부동산 전문</span>
+                    <span${editableAttr('s3.footerDesc')}>${esc(s.footerDesc)}</span>
                 </div>
             </section>`;
         }
 
         if (slideIndex === 3) {
-            const itemsHtml = d.slide4.items.slice(0, 4).map(it => `
+            const s = d.s4;
+            const itemsHtml = s.items.map((it, i) => `
                 <div class="s4-item">
-                    <div class="s4-num">${esc(it.num)}</div>
+                    <div class="s4-num"${editableAttr(`s4.items.${i}.num`)}>${esc(it.num)}</div>
                     <div class="s4-item-body">
-                        <div class="s4-item-title"${editAttr}>${esc(it.title)}</div>
-                        <div class="s4-item-desc"${editAttr}>${esc(it.desc)}</div>
+                        <div class="s4-item-title"${editableAttr(`s4.items.${i}.title`)}>${esc(it.title)}</div>
+                        <div class="s4-item-desc"${editableAttr(`s4.items.${i}.desc`)}>${multilineHtml(it.desc)}</div>
                     </div>
                 </div>`).join('');
             return `
             <section class="cn-slide slide-4 ratio-${ratio}" data-slide="04_facilities">
                 <div class="s4-header">
                     <div class="s4-num-block">
-                        <div class="s4-num-big">03</div>
-                        <div class="s4-num-sub">시설 · 옵션</div>
+                        <div class="s4-num-big"${editableAttr('s4.badgeNum')}>${esc(s.badgeNum)}</div>
+                        <div class="s4-num-sub"${editableAttr('s4.badgeLabel')}>${esc(s.badgeLabel)}</div>
                     </div>
                     <div class="s4-title-wrap">
-                        <div class="s4-t1"${editAttr}>${esc(d.slide4.titleTop)}</div>
-                        <div class="s4-t2"${editAttr}>${esc(d.slide4.titleBot)}</div>
+                        <div class="s4-t1"${editableAttr('s4.titleTop')}>${esc(s.titleTop)}</div>
+                        <div class="s4-t2"${editableAttr('s4.titleBot')}>${esc(s.titleBot)}</div>
                     </div>
                 </div>
                 <div class="s4-main">
@@ -645,29 +927,30 @@
                     <div class="s4-panel">${itemsHtml}</div>
                 </div>
                 <div class="brand-footer">
-                    <span class="gold">${esc(b.office)}</span>
+                    <span class="gold"${editableAttr('s4.footerOffice')}>${esc(s.footerOffice)}</span>
                     <span class="sep">|</span>
-                    <span>대구 상업용 부동산 전문</span>
+                    <span${editableAttr('s4.footerDesc')}>${esc(s.footerDesc)}</span>
                 </div>
             </section>`;
         }
 
         if (slideIndex === 4) {
+            const s = d.s5;
             const cIcons = [ICONS.store, ICONS.bldg, ICONS.layers];
-            const colsHtml = d.slide5.cols.slice(0, 3).map((c, i) => `
+            const colsHtml = s.cols.map((c, i) => `
                 <div class="s5-col">
                     <div class="s5-col-icon">${cIcons[i % 3]}</div>
-                    <div class="s5-col-floor"${editAttr}>${esc(c.floor)}</div>
-                    <div class="s5-col-sub"${editAttr}>${esc(c.sub)}</div>
+                    <div class="s5-col-floor"${editableAttr(`s5.cols.${i}.floor`)}>${esc(c.floor)}</div>
+                    <div class="s5-col-sub"${editableAttr(`s5.cols.${i}.sub`)}>${esc(c.sub)}</div>
                     <div class="s5-col-divider"></div>
-                    <div class="s5-col-desc"${editAttr}>${esc(c.desc)}</div>
+                    <div class="s5-col-desc"${editableAttr(`s5.cols.${i}.desc`)}>${multilineHtml(c.desc)}</div>
                 </div>`).join('');
             return `
             <section class="cn-slide slide-5 ratio-${ratio}" data-slide="05_space_plan">
                 <div class="s5-top">
-                    <div class="s5-badge">04  |  공간 활용 · 추천 업종</div>
-                    <div class="s5-h1"${editAttr}>${esc(d.slide5.head1)} <span class="gold">${esc(d.slide5.headAccent)}</span></div>
-                    <div class="s5-h2"${editAttr}>${esc(d.slide5.head2)}</div>
+                    <div class="s5-badge"${editableAttr('s5.badge')}>${esc(s.badge)}</div>
+                    <div class="s5-h1"><span${editableAttr('s5.head1')}>${esc(s.head1)}</span> <span class="gold"${editableAttr('s5.headAccent')}>${esc(s.headAccent)}</span></div>
+                    <div class="s5-h2"${editableAttr('s5.head2')}>${esc(s.head2)}</div>
                 </div>
                 <div class="s5-sheet">
                     <div class="s5-photos">
@@ -676,34 +959,35 @@
                     </div>
                     <div class="s5-cols">${colsHtml}</div>
                     <div class="s5-rec">
-                        <div class="s5-rec-lbl">추천 업종</div>
-                        <div class="s5-rec-val"${editAttr}>${esc(d.slide5.recBiz)}</div>
+                        <div class="s5-rec-lbl"${editableAttr('s5.recLabel')}>${esc(s.recLabel || '추천 업종')}</div>
+                        <div class="s5-rec-val"${editableAttr('s5.recBiz')}>${esc(s.recBiz)}</div>
                     </div>
                 </div>
             </section>`;
         }
 
         if (slideIndex === 5) {
+            const s = d.s6;
             const kIcons = [ICONS.won, ICONS.bldg, ICONS.key];
-            const kpisHtml = d.slide6.kpis.slice(0, 3).map((k, i) => `
+            const kpisHtml = s.kpis.map((k, i) => `
                 <div class="s6-kpi">
                     <div class="s6-kpi-icon">${kIcons[i % 3]}</div>
-                    <div class="s6-kpi-big"${editAttr}>${esc(k.big)}</div>
-                    <div class="s6-kpi-desc"${editAttr}>${esc(k.desc)}</div>
+                    <div class="s6-kpi-big"${editableAttr(`s6.kpis.${i}.big`)}>${esc(k.big)}</div>
+                    <div class="s6-kpi-desc"${editableAttr(`s6.kpis.${i}.desc`)}>${multilineHtml(k.desc)}</div>
                 </div>`).join('');
             return `
             <section class="cn-slide slide-6 ratio-${ratio}" data-slide="06_insight">
                 <img class="s6-bg" crossorigin="anonymous" src="${esc(d.images.showroom)}" alt="" />
                 <div class="s6-wrap">
                     <div>
-                        <div class="s6-badge"><span class="box">05</span> 전문가 인사이트</div>
-                        <div class="s6-title"${editAttr}>
-                            ${esc(d.slide6.title1)}<br>
-                            <span class="gold">${esc(d.slide6.title2)}</span><br>
-                            ${esc(d.slide6.title3)}
+                        <div class="s6-badge"><span class="box"${editableAttr('s6.badgeNum')}>${esc(s.badgeNum)}</span> <span${editableAttr('s6.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
+                        <div class="s6-title">
+                            <span${editableAttr('s6.title1')}>${esc(s.title1)}</span><br>
+                            <span class="gold"${editableAttr('s6.title2')}>${esc(s.title2)}</span><br>
+                            <span${editableAttr('s6.title3')}>${esc(s.title3)}</span>
                         </div>
-                        <div class="s6-quote"${editAttr}>
-                            <span class="q">“</span> ${esc(d.slide6.quote)} <span class="q">”</span>
+                        <div class="s6-quote">
+                            <span class="q">“</span> <span${editableAttr('s6.quote')}>${multilineHtml(s.quote)}</span> <span class="q">”</span>
                         </div>
                     </div>
                     <div class="s6-kpis">${kpisHtml}</div>
@@ -712,38 +996,40 @@
         }
 
         if (slideIndex === 6) {
+            const s = d.s7;
             const specs = d.specs;
             const isOdd = specs.length % 2 === 1;
             const rowCount = Math.ceil(specs.length / 2) || 9;
             const cardsHtml = specs.map((sp, idx) => {
-                const isPrice = PRICE_KEYWORDS.some(pk => sp.rawKey.includes(pk));
+                const isPrice = PRICE_KEYWORDS.some(pk => (sp.rawKey || sp.key || '').includes(pk));
                 const spanCls = isOdd && idx === specs.length - 1 ? ' span-2' : '';
                 const priceCls = isPrice ? ' is-price' : '';
-                const lines = sp.value.split('\n');
-                const multiCls = (lines.length > 1 || sp.value.length > 24) ? ' is-multiline' : '';
+                const lines = String(sp.value || '').split('\n');
+                const multiCls = (lines.length > 1 || String(sp.value || '').length > 24) ? ' is-multiline' : '';
                 return `
                 <div class="s7-card${priceCls}${spanCls}">
                     <div class="s7-bar"></div>
                     <div class="s7-inner">
-                        <div class="s7-label"><span class="s7-idx">${String(idx + 1).padStart(2, '0')}</span> ${esc(sp.key)}</div>
-                        <div class="s7-val${multiCls}"${editAttr}>${lines.map(esc).join('<br>')}</div>
+                        <div class="s7-label"><span class="s7-idx">${String(idx + 1).padStart(2, '0')}</span> <span${editableAttr(`specs.${idx}.key`)}>${esc(sp.key)}</span></div>
+                        <div class="s7-val${multiCls}"${editableAttr(`specs.${idx}.value`)}>${multilineHtml(sp.value)}</div>
                     </div>
                 </div>`;
             }).join('');
             return `
             <section class="cn-slide slide-7 ratio-${ratio}" data-slide="07_legal_details">
                 <div class="s7-header">
-                    <div class="s7-tag">06  |  공인중개사법 표시·광고 의무 기재사항</div>
-                    <div class="s7-title">매물번호 ${no} 상세 정보</div>
+                    <div class="s7-tag"${editableAttr('s7.tag')}>${esc(s.tag)}</div>
+                    <div class="s7-title"${editableAttr('s7.title')}>${esc(s.title)}</div>
                 </div>
                 <div class="s7-grid-wrap" style="grid-template-rows: repeat(${rowCount}, minmax(0, 1fr));">${cardsHtml}</div>
                 <div class="s7-footer">
-                    <div class="s7-f1">${esc(b.office)}  |  대표 ${esc(b.rep)}  |  ${esc(b.phone)}</div>
-                    <div class="s7-f2">${esc(b.address)}  |  등록번호 ${esc(b.regNo)}  |  매수신청대리인 ${esc(b.auctionReg)}</div>
+                    <div class="s7-f1"${editableAttr('s7.footerLine1')}>${esc(s.footerLine1)}</div>
+                    <div class="s7-f2"${editableAttr('s7.footerLine2')}>${esc(s.footerLine2)}</div>
                 </div>
             </section>`;
         }
 
+        const s = d.s8;
         return `
         <section class="cn-slide slide-8 ratio-${ratio}" data-slide="08_cta">
             <div class="s8-diag">
@@ -751,68 +1037,67 @@
             </div>
             <div class="s8-main">
                 <div class="s8-top-center">
-                    <div class="s8-pill">상가 · 사무실 · 사옥 중개 전문</div>
-                    <div class="s8-no">매물번호 ${no}</div>
-                    <div class="s8-h1">현장 투어 ·<br>맞춤 상담</div>
+                    <div class="s8-pill"${editableAttr('s8.pill')}>${esc(s.pill)}</div>
+                    <div class="s8-no"${editableAttr('s8.subNo')}>${esc(s.subNo)}</div>
+                    <div class="s8-h1"${editableAttr('s8.headline')}>${multilineHtml(s.headline)}</div>
                 </div>
                 <div class="s8-profile-row">
                     <div class="s8-avatar">
-                        <img crossorigin="anonymous" src="${esc(d.images.agent)}" alt="대표소장 ${esc(b.rep)}" />
+                        <img crossorigin="anonymous" src="${esc(d.images.agent)}" alt="대표소장 ${esc(s.repName)}" />
                     </div>
                     <div class="s8-contact-card">
                         <div class="s8-phone-circle">${ICONS.phone}</div>
-                        <div class="s8-rep">${esc(b.shortOffice)} 대표소장 <span class="gold">${esc(b.rep)}</span></div>
-                        <div class="s8-tel-main">${esc(b.phone)}</div>
-                        <div class="s8-tel-sub">(유선 ${esc(b.tel)})</div>
+                        <div class="s8-rep"><span${editableAttr('s8.repPrefix')}>${esc(s.repPrefix)}</span> <span class="gold"${editableAttr('s8.repName')}>${esc(s.repName)}</span></div>
+                        <div class="s8-tel-main"${editableAttr('s8.phone')}>${esc(s.phone)}</div>
+                        <div class="s8-tel-sub"${editableAttr('s8.tel')}>${esc(s.tel)}</div>
                     </div>
                 </div>
                 <div class="s8-channels">
-                    <span>지도로 보는 실매물 <span class="gold">${esc(b.website)}</span></span>
+                    <span><span${editableAttr('s8.ch1Label')}>${esc(s.ch1Label)}</span> <span class="gold"${editableAttr('s8.ch1Val')}>${esc(s.ch1Val)}</span></span>
                     <span class="sep">|</span>
-                    <span>인스타 ${esc(b.insta)}</span>
+                    <span${editableAttr('s8.ch2')}>${esc(s.ch2)}</span>
                     <span class="sep">|</span>
-                    <span>네이버 블로그 <span class="gold">${esc(b.blogName)}</span></span>
+                    <span><span${editableAttr('s8.ch3Label')}>${esc(s.ch3Label)}</span> <span class="gold"${editableAttr('s8.ch3Val')}>${esc(s.ch3Val)}</span></span>
                 </div>
                 <div class="s8-trust">
                     <div class="s8-shield">${ICONS.shield}</div>
-                    <div class="s8-trust-txt">${esc(b.trustLine1)}<br>${esc(b.trustLine2)}</div>
+                    <div class="s8-trust-txt"><span${editableAttr('s8.trustLine1')}>${esc(s.trustLine1)}</span><br><span${editableAttr('s8.trustLine2')}>${esc(s.trustLine2)}</span></div>
                 </div>
             </div>
             <div class="s8-legal">
                 <div class="s8-legal-icon">${ICONS.bldg}</div>
                 <div class="s8-legal-lines">
-                    <div class="strong">${esc(b.office)}  |  대표 ${esc(b.rep)}</div>
-                    <div>${esc(b.address)}</div>
-                    <div>등록번호 ${esc(b.regNoFull)}  |  매수신청대리인 ${esc(b.auctionReg)}</div>
+                    <div class="strong"${editableAttr('s8.legal1')}>${esc(s.legal1)}</div>
+                    <div${editableAttr('s8.legal2')}>${esc(s.legal2)}</div>
+                    <div${editableAttr('s8.legal3')}>${esc(s.legal3)}</div>
                 </div>
             </div>
         </section>`;
     }
 
     function buildCaptionText(d) {
-        const b = BROKER;
         const no = d.listingNo;
-        const specLines = d.specs.map(sp => `✅ ${sp.key}: ${sp.value.replace(/\n/g, ' ')}`);
+        const specLines = d.specs.map(sp => `✅ ${sp.key}: ${String(sp.value || '').replace(/\n/g, ' ')}`);
         return [
-            `[매물번호 ${no}] ${d.slide1.line1} ${d.slide1.line2Accent} ${d.slide1.line2Main} 🏢`,
+            `[매물번호 ${no}] ${d.s1.line1} ${d.s1.line2Accent} ${d.s1.line2Main} 🏢`,
             '',
-            `“${d.slide6.quote}”`,
+            `“${d.s6.quote}”`,
             '',
             ...specLines,
             '',
-            `💡 추천 업종: ${d.slide5.recBiz}`,
+            `💡 ${d.s5.recLabel || '추천 업종'}: ${d.s5.recBiz}`,
             '',
             '📞 현장 투어 및 맞춤 상담',
-            `${b.office} 대표소장 ${b.rep}`,
-            `${b.phone} / ${b.tel}`,
-            `🗺️ 실매물 지도 검색 👉 ${b.website} (매물번호 ${no} 검색)`,
-            `📝 네이버 블로그: ${b.blogName}`,
+            `${BROKER.office} 대표소장 ${d.s8.repName}`,
+            `${d.s8.phone} / ${BROKER.tel}`,
+            `🗺️ 실매물 지도 검색 👉 ${d.s8.ch1Val} (매물번호 ${no} 검색)`,
+            `📝 네이버 블로그: ${d.s8.ch3Val}`,
             '',
             '[개업공인중개사 정보]',
-            `${b.office} | 대표 ${b.rep} | ${b.address}`,
-            `등록번호 ${b.regNoFull} | 매수신청대리인 ${b.auctionReg}`,
+            `${d.s8.legal1} | ${d.s8.legal2}`,
+            `${d.s8.legal3}`,
             '',
-            `#대구상가임대 #대구사무실임대 #대구사옥임대 #최가네부동산 #${b.blogName} #choi114 #매물번호${no}`
+            `#대구상가임대 #대구사무실임대 #대구사옥임대 #최가네부동산 #${d.s8.ch3Val} #choi114 #매물번호${no}`
         ].join('\n');
     }
 
@@ -820,6 +1105,450 @@
         return `[매물번호 ${d.listingNo}] ${d.title}`;
     }
 
+    // ================= FULL 8-SLIDE TEXT EDITOR RENDERER =================
+    function fieldHtml(label, path, value, isTextarea = false, rows = 2) {
+        if (isTextarea) {
+            return `
+            <div class="field-group">
+                <label class="field-label">${esc(label)}</label>
+                <textarea class="field-textarea cn-bind" data-path="${esc(path)}" rows="${rows}">${esc(value)}</textarea>
+            </div>`;
+        }
+        return `
+        <div class="field-group">
+            <label class="field-label">${esc(label)}</label>
+            <input type="text" class="field-input cn-bind" data-path="${esc(path)}" value="${esc(value)}" />
+        </div>`;
+    }
+
+    function renderSlideEditorForm() {
+        const tabsEl = document.getElementById('cn-edit-slide-tabs');
+        const formEl = document.getElementById('cn-slide-editor-body');
+        if (!tabsEl || !formEl || !state.data) return;
+
+        tabsEl.innerHTML = SLIDE_META.map((m, idx) => `
+            <button type="button" class="ed-tab${idx === state.activeEditSlide ? ' is-active' : ''}" data-ed-idx="${idx}">${esc(m.short)}</button>`).join('');
+        tabsEl.querySelectorAll('.ed-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeEditSlide = Number(btn.dataset.edIdx);
+                renderSlideEditorForm();
+            });
+        });
+
+        const d = state.data;
+        const idx = state.activeEditSlide;
+        let htmlOut = `<div class="ed-slide-head"><span>${esc(SLIDE_META[idx].label)} 전체 글자 수정</span><button type="button" id="cn-reset-slide-btn" class="ed-reset-btn">이 페이지 원본 복원</button></div>`;
+
+        if (idx === 0) {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('상단 리본 좌측', 's1.ribbonLeft', d.s1.ribbonLeft)}
+                    ${fieldHtml('상단 리본 우측', 's1.ribbonRight', d.s1.ribbonRight)}
+                </div>
+                ${fieldHtml('메인 제목 1행 (지역)', 's1.line1', d.s1.line1)}
+                <div class="field-2col">
+                    ${fieldHtml('2행 강조 (골드)', 's1.line2Accent', d.s1.line2Accent)}
+                    ${fieldHtml('2행 본문', 's1.line2Main', d.s1.line2Main)}
+                </div>
+                ${fieldHtml('키워드 태그 줄', 's1.subTags', d.s1.subTags)}
+                ${fieldHtml('가격 강조 박스', 's1.priceText', d.s1.priceText)}
+                <div class="field-2col">
+                    ${fieldHtml('하단 스와이프 안내', 's1.swipeText', d.s1.swipeText)}
+                    ${fieldHtml('하단 웹사이트', 's1.siteText', d.s1.siteText)}
+                </div>`;
+        } else if (idx === 1) {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('배지 번호', 's2.badgeNum', d.s2.badgeNum)}
+                    ${fieldHtml('배지 이름', 's2.badgeLabel', d.s2.badgeLabel)}
+                </div>
+                <div class="field-2col">
+                    ${fieldHtml('상단 매물번호', 's2.subNo', d.s2.subNo)}
+                    ${fieldHtml('제목 강조 부분', 's2.titleAccent', d.s2.titleAccent)}
+                </div>
+                ${fieldHtml('제목 뒷부분', 's2.titleMain', d.s2.titleMain)}
+                ${d.s2.cards.map((c, i) => `
+                    <div class="ed-subbox">
+                        <div class="ed-subbox-title">요약 카드 ${i + 1}</div>
+                        ${fieldHtml('항목명', `s2.cards.${i}.label`, c.label)}
+                        ${fieldHtml('내용 (줄바꿈 가능)', `s2.cards.${i}.value`, c.value, true, 2)}
+                    </div>`).join('')}
+                <div class="field-2col">
+                    ${fieldHtml('하단 바 좌측', 's2.footLeft', d.s2.footLeft)}
+                    ${fieldHtml('하단 바 우측', 's2.footRight', d.s2.footRight)}
+                </div>`;
+        } else if (idx === 2) {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('배지 번호', 's3.badgeNum', d.s3.badgeNum)}
+                    ${fieldHtml('배지 이름', 's3.badgeLabel', d.s3.badgeLabel)}
+                </div>
+                ${fieldHtml('제목 1행', 's3.titleTop', d.s3.titleTop)}
+                <div class="field-2col">
+                    ${fieldHtml('제목 2행 (네이비)', 's3.titleBotNavy', d.s3.titleBotNavy)}
+                    ${fieldHtml('제목 2행 (골드)', 's3.titleBotGold', d.s3.titleBotGold)}
+                </div>
+                ${d.s3.points.map((pt, i) => `
+                    <div class="ed-subbox">
+                        <div class="ed-subbox-title">입지 포인트 ${i + 1}</div>
+                        ${fieldHtml('제목', `s3.points.${i}.title`, pt.title)}
+                        ${fieldHtml('설명', `s3.points.${i}.desc`, pt.desc, true, 2)}
+                    </div>`).join('')}
+                <div class="field-2col">
+                    ${fieldHtml('하단 상호명', 's3.footerOffice', d.s3.footerOffice)}
+                    ${fieldHtml('하단 문구', 's3.footerDesc', d.s3.footerDesc)}
+                </div>`;
+        } else if (idx === 3) {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('배지 번호', 's4.badgeNum', d.s4.badgeNum)}
+                    ${fieldHtml('배지 이름', 's4.badgeLabel', d.s4.badgeLabel)}
+                </div>
+                ${fieldHtml('제목 1행', 's4.titleTop', d.s4.titleTop)}
+                ${fieldHtml('제목 2행', 's4.titleBot', d.s4.titleBot)}
+                ${d.s4.items.map((it, i) => `
+                    <div class="ed-subbox">
+                        <div class="ed-subbox-title">시설 항목 ${i + 1}</div>
+                        <div class="field-2col">
+                            ${fieldHtml('번호', `s4.items.${i}.num`, it.num)}
+                            ${fieldHtml('항목 제목', `s4.items.${i}.title`, it.title)}
+                        </div>
+                        ${fieldHtml('설명', `s4.items.${i}.desc`, it.desc, true, 2)}
+                    </div>`).join('')}
+                <div class="field-2col">
+                    ${fieldHtml('하단 상호명', 's4.footerOffice', d.s4.footerOffice)}
+                    ${fieldHtml('하단 문구', 's4.footerDesc', d.s4.footerDesc)}
+                </div>`;
+        } else if (idx === 4) {
+            htmlOut += `
+                ${fieldHtml('상단 배지', 's5.badge', d.s5.badge)}
+                <div class="field-2col">
+                    ${fieldHtml('제목 1행 좌측', 's5.head1', d.s5.head1)}
+                    ${fieldHtml('제목 1행 강조(골드)', 's5.headAccent', d.s5.headAccent)}
+                </div>
+                ${fieldHtml('제목 2행', 's5.head2', d.s5.head2)}
+                ${d.s5.cols.map((c, i) => `
+                    <div class="ed-subbox">
+                        <div class="ed-subbox-title">공간 컬럼 ${i + 1}</div>
+                        <div class="field-2col">
+                            ${fieldHtml('층 / 구역명', `s5.cols.${i}.floor`, c.floor)}
+                            ${fieldHtml('면적 / 부제', `s5.cols.${i}.sub`, c.sub)}
+                        </div>
+                        ${fieldHtml('활용 설명', `s5.cols.${i}.desc`, c.desc, true, 2)}
+                    </div>`).join('')}
+                <div class="field-2col">
+                    ${fieldHtml('하단 라벨', 's5.recLabel', d.s5.recLabel || '추천 업종')}
+                    ${fieldHtml('추천 업종 내용', 's5.recBiz', d.s5.recBiz)}
+                </div>`;
+        } else if (idx === 5) {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('배지 번호', 's6.badgeNum', d.s6.badgeNum)}
+                    ${fieldHtml('배지 이름', 's6.badgeLabel', d.s6.badgeLabel)}
+                </div>
+                ${fieldHtml('제목 1행', 's6.title1', d.s6.title1)}
+                <div class="field-2col">
+                    ${fieldHtml('제목 2행 (골드)', 's6.title2', d.s6.title2)}
+                    ${fieldHtml('제목 3행', 's6.title3', d.s6.title3)}
+                </div>
+                ${fieldHtml('전문가 인사이트 인용문', 's6.quote', d.s6.quote, true, 3)}
+                ${d.s6.kpis.map((k, i) => `
+                    <div class="ed-subbox">
+                        <div class="ed-subbox-title">핵심 KPI ${i + 1}</div>
+                        ${fieldHtml('강조 숫자/키워드', `s6.kpis.${i}.big`, k.big)}
+                        ${fieldHtml('설명 문구', `s6.kpis.${i}.desc`, k.desc)}
+                    </div>`).join('')}`;
+        } else if (idx === 6) {
+            htmlOut += `
+                ${fieldHtml('상단 배지', 's7.tag', d.s7.tag)}
+                ${fieldHtml('상단 제목', 's7.title', d.s7.title)}
+                <div class="ed-spec-list">
+                    ${d.specs.map((sp, i) => `
+                        <div class="ed-spec-row">
+                            <div class="ed-spec-head">
+                                <span>항목 ${String(i + 1).padStart(2, '0')}</span>
+                                <button type="button" class="ed-del-spec" data-del-spec="${i}" title="항목 삭제">삭제</button>
+                            </div>
+                            <input type="text" class="field-input cn-bind" data-path="specs.${i}.key" value="${esc(sp.key)}" placeholder="항목명" />
+                            <textarea class="field-textarea cn-bind" style="margin-top:5px;" data-path="specs.${i}.value" rows="${String(sp.value || '').includes('\n') ? 2 : 1}" placeholder="값">${esc(sp.value)}</textarea>
+                        </div>`).join('')}
+                </div>
+                <button type="button" id="cn-add-spec-btn" class="sub-btn" style="width:100%;margin-top:8px;">+ 법정 항목 추가</button>
+                ${fieldHtml('하단 법정 푸터 1행', 's7.footerLine1', d.s7.footerLine1)}
+                ${fieldHtml('하단 법정 푸터 2행', 's7.footerLine2', d.s7.footerLine2)}`;
+        } else {
+            htmlOut += `
+                <div class="field-2col">
+                    ${fieldHtml('상단 배지', 's8.pill', d.s8.pill)}
+                    ${fieldHtml('매물번호', 's8.subNo', d.s8.subNo)}
+                </div>
+                ${fieldHtml('대제목 (줄바꿈 가능)', 's8.headline', d.s8.headline, true, 2)}
+                <div class="field-2col">
+                    ${fieldHtml('대표 직함', 's8.repPrefix', d.s8.repPrefix)}
+                    ${fieldHtml('대표 성함', 's8.repName', d.s8.repName)}
+                </div>
+                <div class="field-2col">
+                    ${fieldHtml('휴대폰 번호', 's8.phone', d.s8.phone)}
+                    ${fieldHtml('유선 번호', 's8.tel', d.s8.tel)}
+                </div>
+                <div class="field-2col">
+                    ${fieldHtml('웹사이트 라벨', 's8.ch1Label', d.s8.ch1Label)}
+                    ${fieldHtml('웹사이트 주소', 's8.ch1Val', d.s8.ch1Val)}
+                </div>
+                ${fieldHtml('인스타그램', 's8.ch2', d.s8.ch2)}
+                <div class="field-2col">
+                    ${fieldHtml('블로그 라벨', 's8.ch3Label', d.s8.ch3Label)}
+                    ${fieldHtml('네이버 블로그명', 's8.ch3Val', d.s8.ch3Val)}
+                </div>
+                ${fieldHtml('중개실적 1행', 's8.trustLine1', d.s8.trustLine1)}
+                ${fieldHtml('중개실적 2행', 's8.trustLine2', d.s8.trustLine2)}
+                ${fieldHtml('하단 법정표기 1행', 's8.legal1', d.s8.legal1)}
+                ${fieldHtml('하단 법정표기 2행 (소재지)', 's8.legal2', d.s8.legal2)}
+                ${fieldHtml('하단 법정표기 3행 (등록번호)', 's8.legal3', d.s8.legal3)}`;
+        }
+
+        formEl.innerHTML = htmlOut;
+
+        formEl.querySelectorAll('.cn-bind').forEach(inp => {
+            inp.addEventListener('input', () => {
+                if (!state.data) return;
+                setByPath(state.data, inp.dataset.path, inp.value);
+                state.dirty = true;
+                renderComplianceBanner();
+                renderPreviewGrid();
+                syncCaptionBoxes();
+            });
+        });
+
+        const resetBtn = document.getElementById('cn-reset-slide-btn');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                if (!state.currentPost) return;
+                const fresh = parseListingData(state.posts, state.currentPost, state.includeBuildingPhotos);
+                const keyMap = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+                const sk = keyMap[state.activeEditSlide];
+                state.data[sk] = fresh[sk];
+                if (state.activeEditSlide === 6) state.data.specs = fresh.specs;
+                refreshAllViews();
+                showToast(`${SLIDE_META[state.activeEditSlide].label} 내용을 원본으로 복원했습니다.`);
+            });
+        }
+
+        const addSpecBtn = document.getElementById('cn-add-spec-btn');
+        if (addSpecBtn) {
+            addSpecBtn.addEventListener('click', () => {
+                state.data.specs.push({ key: '추가 항목', value: '내용 입력', rawKey: '추가 항목' });
+                state.dirty = true;
+                refreshAllViews();
+            });
+        }
+        formEl.querySelectorAll('[data-del-spec]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const i = Number(btn.dataset.delSpec);
+                state.data.specs.splice(i, 1);
+                state.dirty = true;
+                refreshAllViews();
+            });
+        });
+    }
+
+    // ================= LIBRARY UI =================
+    function renderLibraryList() {
+        const listEl = document.getElementById('cn-library-list');
+        const cntEl = document.getElementById('cn-library-count');
+        if (cntEl) cntEl.textContent = String(state.library.length);
+        if (!listEl) return;
+
+        if (!state.library.length) {
+            listEl.innerHTML = '<div class="lib-empty">아직 저장된 카드뉴스가 없습니다.<br>아래 매물을 편집한 뒤 <b>[목록에 저장]</b>을 눌러 목록에 추가해 보세요.</div>';
+            return;
+        }
+
+        listEl.innerHTML = state.library.map(item => {
+            const activeCls = item.projectId === state.activeProjectId ? ' is-active' : '';
+            const thumb = item.coverThumb
+                ? `<img class="lib-thumb" src="${esc(item.coverThumb)}" alt="" loading="lazy" />`
+                : '<div class="lib-thumb lib-thumb-empty">#</div>';
+            return `
+            <div class="lib-item${activeCls}" data-pid="${esc(item.projectId)}">
+                ${thumb}
+                <div class="lib-info">
+                    <div class="lib-name">${esc(item.projectName)}</div>
+                    <div class="lib-meta">#${esc(item.listingNo || '-')} · ${esc(formatTimeLabel(item.updatedAt))}</div>
+                </div>
+                <div class="lib-actions">
+                    <button type="button" class="lib-btn open" data-lib-open="${esc(item.projectId)}">열기</button>
+                    <button type="button" class="lib-btn del" data-lib-del="${esc(item.projectId)}" title="삭제">삭제</button>
+                </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('[data-lib-open]').forEach(btn => {
+            btn.addEventListener('click', () => openProjectFromLibrary(btn.dataset.libOpen));
+        });
+        listEl.querySelectorAll('[data-lib-del]').forEach(btn => {
+            btn.addEventListener('click', () => deleteProjectFromLibrary(btn.dataset.libDel));
+        });
+    }
+
+    function renderComplianceBanner() {
+        const box = document.getElementById('cn-compliance-box');
+        if (!box || !state.data) return;
+        const d = state.data;
+        const warnings = verifyLegalSpecsFromList(d.specs, d.isSale);
+        const relNote = (d.relatedUsed && d.relatedUsed.length)
+            ? `<span class="cn-chip cn-chip-info">동일 건물 보조사진: ${esc(d.relatedUsed.join(', '))}</span>`
+            : `<span class="cn-chip cn-chip-neutral">해당 매물 본문 사진만 사용</span>`;
+
+        if (warnings.length === 0) {
+            box.className = 'cn-compliance is-ok';
+            box.innerHTML = `
+                <div class="cn-comp-left">
+                    <span class="cn-comp-badge">🛡️ 과태료 안전 검증 통과</span>
+                    <span class="cn-comp-text">법정 기재사항 <b>${d.specs.length}개 항목</b> · 방향 기준점 · 개업공인중개사 정보 · <b>${esc(d.s8.ch3Val)}</b> 정상 반영</span>
+                </div>
+                <div class="cn-comp-right">${relNote}</div>`;
+        } else {
+            box.className = 'cn-compliance is-warn';
+            box.innerHTML = `
+                <div class="cn-comp-left">
+                    <span class="cn-comp-badge">⚠️ 법정 표기 점검 필요 (${warnings.length}건)</span>
+                    <span class="cn-comp-text">${warnings.map(esc).join(' / ')}</span>
+                </div>
+                <div class="cn-comp-right">${relNote}</div>`;
+        }
+    }
+
+    function renderPhotoGallery() {
+        const slotSel = document.getElementById('cn-photo-slot-select');
+        if (slotSel && !slotSel.options.length) {
+            PHOTO_SLOTS.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = s.label;
+                slotSel.appendChild(opt);
+            });
+        }
+        if (slotSel) slotSel.value = state.activePhotoSlot;
+
+        const gal = document.getElementById('cn-photo-gallery');
+        if (!gal || !state.data) return;
+        const curUrl = state.data.images[state.activePhotoSlot];
+        gal.innerHTML = (state.data.gallery || []).map(im => `
+            <button type="button" class="cn-thumb-btn${im.url === curUrl ? ' is-active' : ''}" data-url="${esc(im.url)}" title="${esc(im.tag)}">
+                <img src="${esc(im.url)}" alt="${esc(im.tag)}" loading="lazy" />
+                <span>${esc(im.tag)}</span>
+            </button>`).join('');
+        gal.querySelectorAll('.cn-thumb-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.data.images[state.activePhotoSlot] = btn.dataset.url;
+                state.dirty = true;
+                renderPhotoGallery();
+                renderPreviewGrid();
+                showToast('사진이 교체되었습니다.');
+            });
+        });
+    }
+
+    function syncCaptionBoxes() {
+        if (!state.data) return;
+        const cap = document.getElementById('cn-caption-text');
+        const bt = document.getElementById('cn-blog-title');
+        if (cap) cap.value = buildCaptionText(state.data);
+        if (bt) bt.value = buildBlogTitle(state.data);
+    }
+
+    function renderPreviewGrid() {
+        const grid = document.getElementById('cn-preview-grid');
+        if (!grid || !state.data) return;
+        const ratio = state.ratio;
+        const w = 1080;
+        const h = ratio === '4x5' ? 1350 : 1080;
+
+        grid.innerHTML = SLIDE_META.map((meta, idx) => `
+            <div class="cn-card-shell" data-ratio="${ratio}">
+                <div class="cn-card-bar">
+                    <span class="cn-card-name">${esc(meta.label)} <small>${w}×${h}</small></span>
+                    <div class="cn-card-btns">
+                        <button type="button" class="cn-mini-edit" data-jump-ed="${idx}">글자 수정</button>
+                        <button type="button" class="cn-mini-dl" data-idx="${idx}">PNG 저장</button>
+                    </div>
+                </div>
+                <div class="cn-viewport" data-w="${w}" data-h="${h}">
+                    <div class="cn-scale-wrap">
+                        ${buildSlideElementHtml(state.data, ratio, idx)}
+                    </div>
+                </div>
+            </div>`).join('');
+
+        grid.querySelectorAll('.cn-mini-dl').forEach(btn => {
+            btn.addEventListener('click', () => exportSinglePng(Number(btn.dataset.idx)));
+        });
+        grid.querySelectorAll('[data-jump-ed]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeEditSlide = Number(btn.dataset.jumpEd);
+                renderSlideEditorForm();
+                const panel = document.getElementById('cn-editor-panel');
+                if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        // 카드 위 직접 수정(contenteditable) -> state.data 실시간 양방향 동기화!
+        if (state.editable) {
+            grid.querySelectorAll('[data-edit-path]').forEach(el => {
+                el.addEventListener('paste', e => {
+                    e.preventDefault();
+                    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+                    document.execCommand('insertText', false, text);
+                });
+                el.addEventListener('blur', () => {
+                    if (!state.data) return;
+                    const path = el.dataset.editPath;
+                    const textVal = el.innerText.replace(/\r\n/g, '\n').trim();
+                    setByPath(state.data, path, textVal);
+                    if (path === 's1.priceText') {
+                        el.innerHTML = formatPriceBoxHtml(textVal);
+                    } else if (el.classList.contains('s7-val')) {
+                        const isMulti = textVal.includes('\n') || textVal.length > 24;
+                        el.classList.toggle('is-multiline', isMulti);
+                    }
+                    state.dirty = true;
+                    renderSlideEditorForm();
+                    renderComplianceBanner();
+                    syncCaptionBoxes();
+                });
+            });
+        }
+
+        fitSlideScales();
+    }
+
+    function fitSlideScales() {
+        document.querySelectorAll('#cn-preview-grid .cn-viewport').forEach(vp => {
+            const w = Number(vp.dataset.w) || 1080;
+            const h = Number(vp.dataset.h) || 1350;
+            const availW = vp.clientWidth;
+            if (!availW) return;
+            const scale = availW / w;
+            vp.style.height = `${Math.round(h * scale)}px`;
+            const wrap = vp.querySelector('.cn-scale-wrap');
+            if (wrap) wrap.style.transform = `scale(${scale})`;
+        });
+    }
+
+    function refreshAllViews() {
+        if (!state.data) return;
+        const titleEl = document.getElementById('cn-active-title');
+        if (titleEl) titleEl.textContent = `[매물번호 ${state.data.listingNo}] ${state.data.title}`;
+        renderLibraryList();
+        renderComplianceBanner();
+        renderSlideEditorForm();
+        renderPhotoGallery();
+        syncCaptionBoxes();
+        renderPreviewGrid();
+    }
+
+    // ================= PNG / ZIP EXPORT ENGINE =================
     async function urlToDataUri(url) {
         if (!url || url.startsWith('data:')) return url;
         if (state.dataUriCache.has(url)) return state.dataUriCache.get(url);
@@ -849,10 +1578,7 @@
             const dataUri = await urlToDataUri(src);
             img.setAttribute('src', dataUri);
             if (!img.complete) {
-                await new Promise(res => {
-                    img.onload = res;
-                    img.onerror = res;
-                });
+                await new Promise(res => { img.onload = res; img.onerror = res; });
             }
         }));
     }
@@ -860,9 +1586,7 @@
     async function getCachedFontEmbedCss(sampleEl) {
         if (state.fontEmbedCss !== undefined) return state.fontEmbedCss;
         try {
-            const css = await window.htmlToImage.getFontEmbedCSS(sampleEl, {
-                preferredFontFormat: 'woff2'
-            });
+            const css = await window.htmlToImage.getFontEmbedCSS(sampleEl, { preferredFontFormat: 'woff2' });
             state.fontEmbedCss = css || '';
         } catch (err) {
             console.warn('[cardnews] fontEmbedCSS fallback:', err);
@@ -872,29 +1596,26 @@
     }
 
     async function renderSlideToBlob(d, ratio, slideIndex) {
+        // 진행 중인 인라인 편집 포커스 해제해 최신 글자 반영
+        if (document.activeElement && document.activeElement.hasAttribute('data-edit-path')) {
+            document.activeElement.blur();
+        }
         const stage = document.getElementById('cn-export-stage');
         const w = 1080;
         const h = ratio === '4x5' ? 1350 : 1080;
 
-        // 현재 화면에서 직접 수정(contenteditable)한 내용이 같은 비율이면 DOM 복사, 다른 비율이면 데이터 기반 렌더
-        const liveCard = document.querySelector(`#cn-preview-grid .cn-slide[data-slide="${SLIDE_META[slideIndex].key}"]`);
-        if (liveCard && ratio === state.ratio) {
-            stage.innerHTML = '';
-            const clone = liveCard.cloneNode(true);
-            clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
-            stage.appendChild(clone);
-        } else {
-            stage.innerHTML = buildSlideElementHtml(d, ratio, slideIndex);
-        }
+        // 항상 최신 state.data 기준으로 클린 DOM 생성 (contenteditable 테두리 없이 완벽 출력!)
+        const prevEditable = state.editable;
+        state.editable = false;
+        stage.innerHTML = buildSlideElementHtml(d, ratio, slideIndex);
+        state.editable = prevEditable;
 
         const slideEl = stage.querySelector('.cn-slide');
         slideEl.style.transform = 'none';
         slideEl.style.boxShadow = 'none';
 
         await inlineImagesInNode(slideEl);
-        if (document.fonts && document.fonts.ready) {
-            await document.fonts.ready;
-        }
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
         const fontEmbedCSS = await getCachedFontEmbedCss(slideEl);
 
         const dataUrl = await window.htmlToImage.toPng(slideEl, {
@@ -918,10 +1639,7 @@
         a.download = filename;
         document.body.appendChild(a);
         a.click();
-        setTimeout(() => {
-            URL.revokeObjectURL(url);
-            a.remove();
-        }, 1200);
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
     }
 
     function setProgress(show, text, pct) {
@@ -948,7 +1666,7 @@
         state.isExporting = true;
         try {
             const meta = SLIDE_META[slideIndex];
-            setProgress(true, `${meta.label} (${state.ratio}) PNG 렌더링 중...`, 50);
+            setProgress(true, `${meta.label} (${state.ratio}) PNG 생성 중...`, 50);
             const blob = await renderSlideToBlob(state.data, state.ratio, slideIndex);
             const fname = `매물${state.data.listingNo}_${state.ratio}_${meta.key}.png`;
             triggerDownload(blob, fname);
@@ -1001,147 +1719,7 @@
         }
     }
 
-    function renderComplianceBanner() {
-        const box = document.getElementById('cn-compliance-box');
-        if (!box || !state.data) return;
-        const d = state.data;
-        const warnCount = d.warnings.length;
-        const relNote = d.relatedUsed.length
-            ? `<span class="cn-chip cn-chip-info">동일 건물 보조사진: ${esc(d.relatedUsed.join(', '))}</span>`
-            : `<span class="cn-chip cn-chip-neutral">해당 매물 본문 사진만 사용</span>`;
-
-        if (warnCount === 0) {
-            box.className = 'cn-compliance is-ok';
-            box.innerHTML = `
-                <div class="cn-comp-left">
-                    <span class="cn-comp-badge">🛡️ 과태료 안전 검증 통과</span>
-                    <span class="cn-comp-text">매물정보 법정 기재사항 <b>${d.specs.length}개 항목</b> · 방향 기준점 · 개업공인중개사 정보 · <b>${esc(BROKER.blogName)}</b> 100% 반영</span>
-                </div>
-                <div class="cn-comp-right">${relNote}</div>`;
-        } else {
-            box.className = 'cn-compliance is-warn';
-            box.innerHTML = `
-                <div class="cn-comp-left">
-                    <span class="cn-comp-badge">⚠️ 법정 표기 점검 필요 (${warnCount}건)</span>
-                    <span class="cn-comp-text">${d.warnings.map(esc).join(' / ')}</span>
-                </div>
-                <div class="cn-comp-right">${relNote}</div>`;
-        }
-    }
-
-    function renderEditPanel() {
-        const d = state.data;
-        if (!d) return;
-        const setVal = (id, val) => {
-            const el = document.getElementById(id);
-            if (el) el.value = val || '';
-        };
-        setVal('ed-line1', d.slide1.line1);
-        setVal('ed-line2-accent', d.slide1.line2Accent);
-        setVal('ed-line2-main', d.slide1.line2Main);
-        setVal('ed-sub-tags', d.slide1.subTags);
-        setVal('ed-price-text', d.slide1.priceText);
-        setVal('ed-s3-top', d.slide3.titleTop);
-        setVal('ed-s3-gold', d.slide3.titleBotGold);
-        setVal('ed-rec-biz', d.slide5.recBiz);
-        setVal('ed-quote', d.slide6.quote);
-        setVal('cn-caption-text', buildCaptionText(d));
-        setVal('cn-blog-title', buildBlogTitle(d));
-
-        // 사진 슬롯 선택기 + 갤러리
-        const slotSel = document.getElementById('cn-photo-slot-select');
-        if (slotSel && !slotSel.options.length) {
-            PHOTO_SLOTS.forEach(s => {
-                const opt = document.createElement('option');
-                opt.value = s.id;
-                opt.textContent = s.label;
-                slotSel.appendChild(opt);
-            });
-        }
-        if (slotSel) slotSel.value = state.activePhotoSlot;
-        renderPhotoGallery();
-    }
-
-    function renderPhotoGallery() {
-        const gal = document.getElementById('cn-photo-gallery');
-        if (!gal || !state.data) return;
-        const curUrl = state.data.images[state.activePhotoSlot];
-        gal.innerHTML = state.data.gallery.map((im, idx) => `
-            <button type="button" class="cn-thumb-btn${im.url === curUrl ? ' is-active' : ''}" data-url="${esc(im.url)}" title="${esc(im.tag)}">
-                <img src="${esc(im.url)}" alt="${esc(im.tag)}" loading="lazy" />
-                <span>${esc(im.tag)}</span>
-            </button>`).join('');
-        gal.querySelectorAll('.cn-thumb-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                state.data.images[state.activePhotoSlot] = btn.dataset.url;
-                renderPhotoGallery();
-                renderPreviewGrid();
-                showToast('사진이 교체되었습니다.');
-            });
-        });
-    }
-
-    function renderPreviewGrid() {
-        const grid = document.getElementById('cn-preview-grid');
-        if (!grid || !state.data) return;
-        const ratio = state.ratio;
-        const w = 1080;
-        const h = ratio === '4x5' ? 1350 : 1080;
-
-        grid.innerHTML = SLIDE_META.map((meta, idx) => `
-            <div class="cn-card-shell" data-ratio="${ratio}">
-                <div class="cn-card-bar">
-                    <span class="cn-card-name">${esc(meta.label)} <small>${w}×${h}</small></span>
-                    <button type="button" class="cn-mini-dl" data-idx="${idx}">PNG 저장</button>
-                </div>
-                <div class="cn-viewport" data-w="${w}" data-h="${h}">
-                    <div class="cn-scale-wrap">
-                        ${buildSlideElementHtml(state.data, ratio, idx)}
-                    </div>
-                </div>
-            </div>`).join('');
-
-        grid.querySelectorAll('.cn-mini-dl').forEach(btn => {
-            btn.addEventListener('click', () => exportSinglePng(Number(btn.dataset.idx)));
-        });
-
-        fitSlideScales();
-    }
-
-    function fitSlideScales() {
-        document.querySelectorAll('#cn-preview-grid .cn-viewport').forEach(vp => {
-            const w = Number(vp.dataset.w) || 1080;
-            const h = Number(vp.dataset.h) || 1350;
-            const availW = vp.clientWidth;
-            if (!availW) return;
-            const scale = availW / w;
-            vp.style.height = `${Math.round(h * scale)}px`;
-            const wrap = vp.querySelector('.cn-scale-wrap');
-            if (wrap) {
-                wrap.style.transform = `scale(${scale})`;
-            }
-        });
-    }
-
-    function selectPost(post) {
-        if (!post) return;
-        state.currentPost = post;
-        state.data = parseListingData(state.posts, post, state.includeBuildingPhotos);
-        const searchInput = document.getElementById('cn-listing-search');
-        if (searchInput) searchInput.value = state.data.listingNo;
-        const selectEl = document.getElementById('cn-listing-select');
-        if (selectEl) selectEl.value = String(post.id);
-
-        renderComplianceBanner();
-        renderEditPanel();
-        renderPreviewGrid();
-
-        const titleEl = document.getElementById('cn-active-title');
-        if (titleEl) {
-            titleEl.textContent = `[매물번호 ${state.data.listingNo}] ${state.data.title}`;
-        }
-    }
-
+    // ================= DATA LOAD & EVENT BINDING =================
     function populateListingSelect(query) {
         const selectEl = document.getElementById('cn-listing-select');
         if (!selectEl) return;
@@ -1149,18 +1727,14 @@
         const filtered = state.listings.filter(p => {
             if (!q) return true;
             const no = extractListingNo(p).toLowerCase();
-            const title = (p.title || '').toLowerCase();
-            const addr = (p.address || '').toLowerCase();
-            return no.includes(q) || title.includes(q) || addr.includes(q);
+            return no.includes(q) || (p.title || '').toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q);
         });
         selectEl.innerHTML = filtered.slice(0, 120).map(p => {
             const no = extractListingNo(p);
             const priv = p.isPrivate ? '[비공개] ' : '';
             return `<option value="${esc(p.id)}">#${esc(no)} | ${priv}${esc((p.title || '').slice(0, 56))}</option>`;
         }).join('');
-        if (state.currentPost) {
-            selectEl.value = String(state.currentPost.id);
-        }
+        if (state.currentPost) selectEl.value = String(state.currentPost.id);
     }
 
     async function loadPostsData() {
@@ -1205,17 +1779,10 @@
             const q = (searchInput.value || '').trim();
             if (!q) return;
             const exact = state.listings.find(p => extractListingNo(p) === q || String(p.id) === q);
-            if (exact) {
-                selectPost(exact);
-                showToast(`매물번호 ${extractListingNo(exact)}번을 불러왔습니다.`);
-                return;
-            }
-            const fuzzy = state.listings.find(p =>
-                (p.title || '').includes(q) || (p.address || '').includes(q)
-            );
-            if (fuzzy) {
-                selectPost(fuzzy);
-                showToast(`매물번호 ${extractListingNo(fuzzy)}번을 불러왔습니다.`);
+            const found = exact || state.listings.find(p => (p.title || '').includes(q) || (p.address || '').includes(q));
+            if (found) {
+                startNewProjectFromPost(found);
+                showToast(`매물번호 ${extractListingNo(found)}번 새 카드뉴스를 준비했습니다.`);
             } else {
                 showToast(`매물번호 "${q}"을(를) 찾을 수 없습니다.`);
             }
@@ -1223,20 +1790,35 @@
 
         if (loadBtn) loadBtn.addEventListener('click', doSearchLoad);
         if (searchInput) {
-            searchInput.addEventListener('keydown', e => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    doSearchLoad();
-                }
-            });
+            searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearchLoad(); } });
             searchInput.addEventListener('input', () => populateListingSelect(searchInput.value));
         }
         if (selectEl) {
             selectEl.addEventListener('change', () => {
                 const p = state.listings.find(x => String(x.id) === selectEl.value);
-                if (p) selectPost(p);
+                if (p) startNewProjectFromPost(p);
             });
         }
+
+        // 보관함 버튼: 새 카드뉴스 추가 / 현재 저장 / 사본으로 추가
+        const newBtn = document.getElementById('cn-new-project-btn');
+        if (newBtn) {
+            newBtn.addEventListener('click', () => {
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.focus();
+                    searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                populateListingSelect('');
+                showToast('새로 만들 매물번호를 입력하거나 목록에서 선택하세요.');
+            });
+        }
+        const saveBtn = document.getElementById('cn-save-project-btn');
+        if (saveBtn) saveBtn.addEventListener('click', () => saveCurrentProject(false));
+        const quickSaveBtn = document.getElementById('cn-quick-save-btn');
+        if (quickSaveBtn) quickSaveBtn.addEventListener('click', () => saveCurrentProject(false));
+        const saveCopyBtn = document.getElementById('cn-save-copy-btn');
+        if (saveCopyBtn) saveCopyBtn.addEventListener('click', () => saveCurrentProject(true));
 
         // 비율 전환
         document.querySelectorAll('[data-ratio-btn]').forEach(btn => {
@@ -1252,43 +1834,26 @@
         if (bldgToggle) {
             bldgToggle.addEventListener('change', () => {
                 state.includeBuildingPhotos = bldgToggle.checked;
-                if (state.currentPost) selectPost(state.currentPost);
+                if (state.currentPost) {
+                    const fresh = parseListingData(state.posts, state.currentPost, state.includeBuildingPhotos);
+                    state.data.images = fresh.images;
+                    state.data.gallery = fresh.gallery;
+                    state.data.relatedUsed = fresh.relatedUsed;
+                    refreshAllViews();
+                }
             });
         }
 
-        // 카드 직접 클릭 편집 토글
+        // 카드 직접 클릭 수정 토글
         const editToggle = document.getElementById('cn-toggle-inline-edit');
         if (editToggle) {
+            editToggle.checked = state.editable;
             editToggle.addEventListener('change', () => {
                 state.editable = editToggle.checked;
                 renderPreviewGrid();
-                showToast(state.editable ? '카드 위 텍스트를 직접 클릭해 수정할 수 있습니다.' : '직접 편집 모드를 종료했습니다.');
+                showToast(state.editable ? '카드 위 글자를 직접 클릭해 수정할 수 있습니다.' : '직접 클릭 편집 표시를 껐습니다.');
             });
         }
-
-        // 좌측 문구 입력 실시간 반영
-        const fieldBindings = [
-            ['ed-line1', v => { state.data.slide1.line1 = v; }],
-            ['ed-line2-accent', v => { state.data.slide1.line2Accent = v; }],
-            ['ed-line2-main', v => { state.data.slide1.line2Main = v; }],
-            ['ed-sub-tags', v => { state.data.slide1.subTags = v; }],
-            ['ed-price-text', v => { state.data.slide1.priceText = v; }],
-            ['ed-s3-top', v => { state.data.slide3.titleTop = v; }],
-            ['ed-s3-gold', v => { state.data.slide3.titleBotGold = v; }],
-            ['ed-rec-biz', v => { state.data.slide5.recBiz = v; }],
-            ['ed-quote', v => { state.data.slide6.quote = v; }]
-        ];
-        fieldBindings.forEach(([id, updater]) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('input', () => {
-                if (!state.data) return;
-                updater(el.value);
-                renderPreviewGrid();
-                const cap = document.getElementById('cn-caption-text');
-                if (cap) cap.value = buildCaptionText(state.data);
-            });
-        });
 
         // 사진 슬롯 전환
         const slotSel = document.getElementById('cn-photo-slot-select');
@@ -1311,41 +1876,67 @@
         const copyCapBtn = document.getElementById('cn-copy-caption');
         if (copyCapBtn) {
             copyCapBtn.addEventListener('click', async () => {
-                const txt = document.getElementById('cn-caption-text').value;
-                await navigator.clipboard.writeText(txt);
+                await navigator.clipboard.writeText(document.getElementById('cn-caption-text').value);
                 showToast('✅ 인스타그램 캡션을 복사했습니다.');
             });
         }
         const copyBlogBtn = document.getElementById('cn-copy-blog-title');
         if (copyBlogBtn) {
             copyBlogBtn.addEventListener('click', async () => {
-                const txt = document.getElementById('cn-blog-title').value;
-                await navigator.clipboard.writeText(txt);
+                await navigator.clipboard.writeText(document.getElementById('cn-blog-title').value);
                 showToast('✅ 네이버 블로그 추천 제목을 복사했습니다.');
             });
         }
     }
 
     async function mountCardNewsStudio() {
-        await loadPostsData();
+        // 혹시 캐시된 이전 db.js가 하단 위젯을 삽입했다면 즉시 제거
+        ['floating-quick-bar', 'quickbar-modal', 'mobile-bottom-bar'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        });
+
+        await Promise.all([loadPostsData(), loadLibrary()]);
         populateListingSelect('');
         bindEvents();
 
         const params = new URLSearchParams(window.location.search);
         const paramNo = (params.get('no') || '').trim();
         const paramId = (params.get('id') || '').trim();
-        let initial = null;
-        if (paramId) initial = state.listings.find(p => String(p.id) === paramId);
-        if (!initial && paramNo) initial = state.listings.find(p => extractListingNo(p) === paramNo);
-        if (!initial) initial = state.listings.find(p => extractListingNo(p) === '1820') || state.listings[0];
 
-        if (initial) selectPost(initial);
+        // URL로 지정된 매물이 보관함에 이미 저장돼 있으면 저장본을, 없으면 매물 원본을 자동 로드
+        if (paramId || paramNo) {
+            const savedMatch = state.library.find(item =>
+                (paramId && String(item.postId) === paramId) || (paramNo && String(item.listingNo) === paramNo)
+            );
+            if (savedMatch) {
+                openProjectFromLibrary(savedMatch.projectId);
+                return;
+            }
+            const postMatch = state.listings.find(p =>
+                (paramId && String(p.id) === paramId) || (paramNo && extractListingNo(p) === paramNo)
+            );
+            if (postMatch) {
+                startNewProjectFromPost(postMatch);
+                return;
+            }
+        }
+
+        if (state.library.length > 0) {
+            openProjectFromLibrary(state.library[0].projectId);
+            return;
+        }
+
+        const initial = state.listings.find(p => extractListingNo(p) === '1820') || state.listings[0];
+        if (initial) startNewProjectFromPost(initial);
     }
 
     window.mountCardNewsStudio = mountCardNewsStudio;
     window.__cardNewsStudio = {
         getState: () => state,
         renderSlideToBlob,
-        exportZip
+        exportZip,
+        saveCurrentProject,
+        openProjectFromLibrary
     };
 })();

@@ -44,6 +44,8 @@
         }
 
         .is-hidden { display: none !important; }
+        /* 관리자 전용 도구에서는 일반 고객용 하단 퀵바/모달을 절대 표시하지 않음 */
+        #floating-quick-bar, #quickbar-modal, #mobile-bottom-bar { display: none !important; }
 
         /* ================= ADMIN LOGIN GATE ================= */
         .login-wrap {
@@ -208,6 +210,7 @@
             color: #334155;
             cursor: pointer;
             transition: all .15s;
+            white-space: nowrap;
         }
         .nav-btn:hover { background: var(--ice); color: var(--navy); }
         .nav-btn.primary {
@@ -223,19 +226,19 @@
             margin: 0 auto;
             padding: 18px 20px 44px;
             display: grid;
-            grid-template-columns: 360px 1fr;
+            grid-template-columns: 380px 1fr;
             gap: 20px;
             align-items: start;
         }
         @media (max-width: 1080px) {
-            .studio-body { grid-template-columns: 1fr; }
+            .studio-body { grid-template-columns: 1fr; padding: 14px 12px 36px; gap: 14px; }
         }
 
         .panel {
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 18px;
-            padding: 18px;
+            padding: 16px;
             box-shadow: 0 6px 20px rgba(0, 27, 71, 0.04);
         }
         .sidebar {
@@ -248,7 +251,14 @@
             overflow-y: auto;
         }
         @media (max-width: 1080px) {
-            .sidebar { position: static; max-height: none; }
+            .sidebar { position: static; max-height: none; overflow-y: visible; }
+        }
+        .panel-head-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
         }
         .panel-title {
             font-size: 14px;
@@ -259,15 +269,161 @@
             gap: 6px;
             margin-bottom: 12px;
         }
+        .panel-head-row .panel-title { margin-bottom: 0; }
         .panel-title .material-symbols-outlined { font-size: 18px; color: var(--blue); }
 
+        /* ================= SAVED CARD NEWS LIBRARY ================= */
+        .lib-count-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 22px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: #DBEAFE;
+            color: var(--blue);
+            font-size: 11.5px;
+            font-weight: 900;
+        }
+        .lib-add-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 11px;
+            border-radius: 9px;
+            border: none;
+            background: var(--navy);
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background .15s;
+            white-space: nowrap;
+        }
+        .lib-add-btn:hover { background: var(--blue); }
+        .project-save-bar {
+            background: var(--ice);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .save-btn-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .save-btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 8px 10px;
+            border-radius: 9px;
+            border: 1.5px solid var(--border);
+            background: #FFFFFF;
+            color: var(--navy);
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .save-btn:hover { background: #E2EAF6; border-color: var(--blue); }
+        .save-btn.primary {
+            background: var(--blue);
+            border-color: var(--blue);
+            color: #FFFFFF;
+        }
+        .save-btn.primary:hover { background: var(--navy); border-color: var(--navy); }
+        .lib-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            max-height: 230px;
+            overflow-y: auto;
+        }
+        .lib-empty {
+            text-align: center;
+            padding: 16px 12px;
+            border: 1.5px dashed #CBD5E1;
+            border-radius: 12px;
+            background: #F8FAFC;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+        .lib-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 8px;
+            border: 1.5px solid var(--border);
+            border-radius: 11px;
+            background: #FFFFFF;
+            transition: border-color .15s, background .15s;
+        }
+        .lib-item.is-active {
+            border-color: var(--blue);
+            background: #EFF6FF;
+        }
+        .lib-thumb {
+            width: 40px;
+            height: 48px;
+            border-radius: 7px;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: #E2E8F0;
+            border: 1px solid var(--border);
+        }
+        .lib-thumb-empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            color: var(--navy);
+            font-size: 14px;
+        }
+        .lib-info { flex: 1; min-width: 0; }
+        .lib-name {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .lib-meta {
+            margin-top: 2px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748B;
+        }
+        .lib-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .lib-btn {
+            padding: 5px 8px;
+            border-radius: 7px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: #FFFFFF;
+            transition: all .15s;
+        }
+        .lib-btn.open { color: var(--blue); border-color: #BFDBFE; background: #EFF6FF; }
+        .lib-btn.open:hover { background: var(--blue); color: #FFFFFF; }
+        .lib-btn.del { color: #BE123C; border-color: #FECDD3; background: #FFF1F2; }
+        .lib-btn.del:hover { background: #BE123C; color: #FFFFFF; }
+
+        /* ================= FORM CONTROLS & 8-SLIDE TEXT EDITOR ================= */
         .search-row {
             display: flex;
             gap: 8px;
         }
         .field-input, .field-select, .field-textarea {
             width: 100%;
-            padding: 9px 12px;
+            padding: 9px 11px;
             border: 1.5px solid #CBD5E1;
             border-radius: 10px;
             background: #F8FAFC;
@@ -283,7 +439,7 @@
         }
         .field-textarea { resize: vertical; line-height: 1.45; }
         .load-btn {
-            padding: 0 16px;
+            padding: 0 15px;
             border: none;
             border-radius: 10px;
             background: var(--blue);
@@ -295,7 +451,7 @@
             transition: background .15s;
         }
         .load-btn:hover { background: var(--navy); }
-        .field-group { margin-top: 10px; }
+        .field-group { margin-top: 9px; }
         .field-label {
             display: block;
             font-size: 11.5px;
@@ -309,7 +465,7 @@
             gap: 8px;
         }
         .toggle-row {
-            margin-top: 12px;
+            margin-top: 11px;
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -326,6 +482,114 @@
             cursor: pointer;
         }
         .toggle-item input { width: 16px; height: 16px; accent-color: var(--blue); cursor: pointer; }
+
+        .ed-hint {
+            font-size: 11.5px;
+            color: var(--muted);
+            line-height: 1.45;
+            margin-bottom: 10px;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 9px;
+            padding: 7px 10px;
+        }
+        .ed-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .ed-tab {
+            padding: 7px 4px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border);
+            background: #F8FAFC;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .ed-tab:hover { border-color: var(--blue); color: var(--navy); }
+        .ed-tab.is-active {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #FFFFFF;
+        }
+        .ed-slide-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #E2E8F0;
+            font-size: 12.5px;
+            font-weight: 900;
+            color: var(--navy);
+        }
+        .ed-reset-btn {
+            padding: 4px 9px;
+            border-radius: 7px;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .ed-reset-btn:hover { background: #F1F5F9; color: var(--navy); }
+        .ed-editor-body {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        @media (max-width: 1080px) {
+            .ed-editor-body { max-height: 460px; }
+        }
+        .ed-subbox {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 11px;
+            background: var(--ice);
+            border: 1px solid var(--border);
+        }
+        .ed-subbox-title {
+            font-size: 11.5px;
+            font-weight: 900;
+            color: var(--blue);
+        }
+        .ed-subbox .field-group:first-of-type { margin-top: 6px; }
+        .ed-spec-list {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ed-spec-row {
+            padding: 9px;
+            border-radius: 10px;
+            background: var(--ice);
+            border: 1px solid var(--border);
+        }
+        .ed-spec-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 11.5px;
+            font-weight: 900;
+            color: var(--blue);
+        }
+        .ed-del-spec {
+            padding: 2px 7px;
+            border-radius: 6px;
+            border: 1px solid #FECDD3;
+            background: #FFF1F2;
+            color: #BE123C;
+            font-size: 10.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
 
         /* Photo gallery picker */
         .photo-grid {
@@ -406,7 +670,7 @@
         }
         .active-meta {
             min-width: 0;
-            flex: 1 1 280px;
+            flex: 1 1 260px;
         }
         .active-title {
             font-size: 15.5px;
@@ -425,7 +689,7 @@
             gap: 4px;
         }
         .ratio-tab {
-            padding: 8px 14px;
+            padding: 8px 13px;
             border: none;
             border-radius: 9px;
             background: transparent;
@@ -449,7 +713,7 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 10px 15px;
+            padding: 9px 14px;
             border-radius: 11px;
             border: 1.5px solid var(--border);
             background: #FFFFFF;
@@ -461,6 +725,12 @@
             white-space: nowrap;
         }
         .exp-btn:hover { background: var(--ice); border-color: var(--blue); }
+        .exp-btn.save {
+            background: #FFFBEB;
+            border-color: #F59E0B;
+            color: #92400E;
+        }
+        .exp-btn.save:hover { background: #FEF3C7; }
         .exp-btn.cta {
             background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
             border-color: var(--navy);
@@ -556,6 +826,24 @@
             color: #64748B;
             margin-left: 4px;
         }
+        .cn-card-btns {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .cn-mini-edit {
+            padding: 5px 9px;
+            border-radius: 8px;
+            border: 1px solid #FDE68A;
+            background: #FFFBEB;
+            color: #92400E;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .cn-mini-edit:hover { background: #F59E0B; color: #FFFFFF; border-color: #F59E0B; }
         .cn-mini-dl {
             padding: 5px 10px;
             border-radius: 8px;
@@ -580,6 +868,20 @@
             position: absolute;
             top: 0;
             left: 0;
+        }
+
+        /* Mobile polish */
+        @media (max-width: 768px) {
+            .studio-header-inner { padding: 0 12px; height: 56px; gap: 8px; }
+            .brand-sep, .page-heading { display: none; }
+            .brand-link { font-size: 15.5px; }
+            .nav-btn { padding: 7px 10px; font-size: 12px; }
+            .action-bar { padding: 14px; }
+            .ratio-tabs { width: 100%; }
+            .ratio-tab { flex: 1; text-align: center; font-size: 12px; padding: 8px 6px; }
+            .export-btns { width: 100%; }
+            .exp-btn { flex: 1 1 46%; justify-content: center; padding: 9px 10px; font-size: 12px; }
+            .exp-btn.cta { flex: 1 1 100%; }
         }
 
         /* Hidden 1:1 pixel export stage */
@@ -628,10 +930,18 @@
         }
         .cn-slide.ratio-1x1 { height: 1080px; }
         .cn-slide [contenteditable="true"] {
-            outline: 2px dashed rgba(245, 158, 11, 0.7);
-            outline-offset: 2px;
-            border-radius: 4px;
             cursor: text;
+            border-radius: 4px;
+            transition: outline-color .15s, background-color .15s;
+        }
+        .cn-slide [contenteditable="true"]:hover {
+            outline: 2px dashed rgba(245, 158, 11, 0.72);
+            outline-offset: 3px;
+        }
+        .cn-slide [contenteditable="true"]:focus {
+            outline: 3px solid #F59E0B;
+            outline-offset: 3px;
+            background: rgba(251, 191, 36, 0.16);
         }
 
         /* SLIDE 1 */
@@ -1035,10 +1345,41 @@
         <main class="studio-body">
             <!-- Left Control Sidebar -->
             <aside class="sidebar">
+                <!-- 1. 제작한 카드뉴스 보관함 -->
+                <section class="panel">
+                    <div class="panel-head-row">
+                        <h2 class="panel-title">
+                            <span class="material-symbols-outlined">inventory_2</span>
+                            <span>제작한 카드뉴스 목록</span>
+                            <span id="cn-library-count" class="lib-count-badge">0</span>
+                        </h2>
+                        <button type="button" id="cn-new-project-btn" class="lib-add-btn">
+                            <span class="material-symbols-outlined" style="font-size:15px;">add</span>
+                            <span>새로 만들기</span>
+                        </button>
+                    </div>
+                    <div class="project-save-bar">
+                        <label class="field-label" for="cn-project-name">현재 카드뉴스 저장 이름</label>
+                        <input type="text" id="cn-project-name" class="field-input" placeholder="예: [#1820] 수성구 시지동 1~3층 단독 통건물" />
+                        <div class="save-btn-row">
+                            <button type="button" id="cn-save-project-btn" class="save-btn primary">
+                                <span class="material-symbols-outlined" style="font-size:15px;">save</span>
+                                <span>목록에 저장</span>
+                            </button>
+                            <button type="button" id="cn-save-copy-btn" class="save-btn">
+                                <span class="material-symbols-outlined" style="font-size:15px;">content_copy</span>
+                                <span>사본 추가</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="cn-library-list" class="lib-list"></div>
+                </section>
+
+                <!-- 2. 매물 불러오기 -->
                 <section class="panel">
                     <h2 class="panel-title">
                         <span class="material-symbols-outlined">search</span>
-                        매물 불러오기
+                        매물 불러오기 (새 카드뉴스 생성)
                     </h2>
                     <div class="search-row">
                         <input type="text" id="cn-listing-search" class="field-input" placeholder="매물번호 (예: 1820) 또는 지역" />
@@ -1054,59 +1395,26 @@
                             <span>동일 건물 공개 매물(외관·주차·화장실) 사진 포함</span>
                         </label>
                         <label class="toggle-item">
-                            <input type="checkbox" id="cn-toggle-inline-edit" />
-                            <span>카드 위 텍스트 직접 클릭 수정 모드</span>
+                            <input type="checkbox" id="cn-toggle-inline-edit" checked />
+                            <span>카드 위 글자 직접 클릭 수정 (실시간 반영)</span>
                         </label>
                     </div>
                 </section>
 
-                <section class="panel">
+                <!-- 3. 슬라이드별 전체 글자 수정 (1p~8p) -->
+                <section class="panel" id="cn-editor-panel">
                     <h2 class="panel-title">
                         <span class="material-symbols-outlined">edit_note</span>
-                        주요 카피 미세 조정
+                        슬라이드별 전체 글자 수정 (1p~8p)
                     </h2>
-                    <div class="field-group">
-                        <label class="field-label" for="ed-line1">표지 1행 (지역)</label>
-                        <input type="text" id="ed-line1" class="field-input" />
+                    <div class="ed-hint">
+                        1p~8p 모든 문구·숫자·법정 표기를 자유롭게 수정할 수 있습니다. 오른쪽 카드 위의 글자를 직접 클릭해 고쳐도 자동 연동됩니다.
                     </div>
-                    <div class="field-group field-2col">
-                        <div>
-                            <label class="field-label" for="ed-line2-accent">표지 2행 강조(골드)</label>
-                            <input type="text" id="ed-line2-accent" class="field-input" />
-                        </div>
-                        <div>
-                            <label class="field-label" for="ed-line2-main">표지 2행 본문</label>
-                            <input type="text" id="ed-line2-main" class="field-input" />
-                        </div>
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label" for="ed-sub-tags">표지 키워드 태그</label>
-                        <input type="text" id="ed-sub-tags" class="field-input" />
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label" for="ed-price-text">표지 가격 박스</label>
-                        <input type="text" id="ed-price-text" class="field-input" />
-                    </div>
-                    <div class="field-group field-2col">
-                        <div>
-                            <label class="field-label" for="ed-s3-top">3p 입지 제목 상단</label>
-                            <input type="text" id="ed-s3-top" class="field-input" />
-                        </div>
-                        <div>
-                            <label class="field-label" for="ed-s3-gold">3p 입지 강조(골드)</label>
-                            <input type="text" id="ed-s3-gold" class="field-input" />
-                        </div>
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label" for="ed-rec-biz">5p 추천 업종</label>
-                        <input type="text" id="ed-rec-biz" class="field-input" />
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label" for="ed-quote">6p 전문가 인사이트 한 줄</label>
-                        <textarea id="ed-quote" class="field-textarea" rows="3"></textarea>
-                    </div>
+                    <div id="cn-edit-slide-tabs" class="ed-tabs" role="tablist" aria-label="편집할 슬라이드 선택"></div>
+                    <div id="cn-slide-editor-body" class="ed-editor-body"></div>
                 </section>
 
+                <!-- 4. 슬라이드 사진 교체 -->
                 <section class="panel">
                     <h2 class="panel-title">
                         <span class="material-symbols-outlined">photo_library</span>
@@ -1117,6 +1425,7 @@
                     <div id="cn-photo-gallery" class="photo-grid"></div>
                 </section>
 
+                <!-- 5. 인스타 캡션 · 블로그 제목 복사 -->
                 <section class="panel">
                     <h2 class="panel-title">
                         <span class="material-symbols-outlined">content_paste</span>
@@ -1146,6 +1455,10 @@
                         <button type="button" class="ratio-tab" data-ratio-btn="1x1">블로그 1:1 (1080×1080)</button>
                     </div>
                     <div class="export-btns">
+                        <button type="button" id="cn-quick-save-btn" class="exp-btn save">
+                            <span class="material-symbols-outlined">save</span>
+                            <span>목록에 저장</span>
+                        </button>
                         <button type="button" id="cn-export-4x5" class="exp-btn">
                             <span class="material-symbols-outlined">download</span>
                             <span>4:5 8장 ZIP</span>
@@ -1178,11 +1491,18 @@
     <div id="cn-export-stage" aria-hidden="true"></div>
     <div id="cn-toast" class="cn-toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=20261204_v278"></script>
+    <script src="db.js?v=20261206_v279"></script>
     <script>
         (function () {
             'use strict';
             let _mounted = false;
+
+            function cleanupConsumerWidgets() {
+                ['floating-quick-bar', 'quickbar-modal', 'mobile-bottom-bar'].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    if (el) el.remove();
+                });
+            }
 
             function loadScript(src) {
                 return new Promise(function (resolve, reject) {
@@ -1197,6 +1517,7 @@
             async function showApp() {
                 if (_mounted) return;
                 _mounted = true;
+                cleanupConsumerWidgets();
                 document.getElementById('cn-login-view').classList.add('is-hidden');
                 document.getElementById('cn-protected-app').classList.remove('is-hidden');
                 document.title = '카드뉴스 · PNG 자동 생성기 - 최가네부동산';
@@ -1204,7 +1525,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261206_v2')
+                        loadScript('cardnews-generator.js?v=20261206_v3')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();
@@ -1215,6 +1536,9 @@
             }
 
             document.addEventListener('DOMContentLoaded', function () {
+                cleanupConsumerWidgets();
+                setTimeout(cleanupConsumerWidgets, 300);
+
                 const logoutBtn = document.getElementById('cn-logout-btn');
                 if (logoutBtn) {
                     logoutBtn.addEventListener('click', function () {
