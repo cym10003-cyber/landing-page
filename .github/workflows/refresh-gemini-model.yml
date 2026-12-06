@@ -25,19 +25,17 @@ jobs:
         run: node scripts/refresh-gemini-models.mjs
 
       - name: Verify syntax
-        run: |
-          node --check config/gemini-models.mjs
-          node --check api/config.js
+        run: node --check api/config.js
 
       - name: Commit and push if upgraded
         run: |
-          if git diff --quiet config/gemini-models.mjs; then
+          if git diff --quiet api/config.js config/gemini-models.json; then
             echo "No Free-Tier Gemini model upgrade needed."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          PRIMARY=$(node -e "import('./config/gemini-models.mjs').then(m => console.log(m.GEMINI_MODEL_CONFIG.primary.id))")
-          git add config/gemini-models.mjs
+          PRIMARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).primary.id)")
+          git add api/config.js config/gemini-models.json
           git commit -m "Auto-upgrade Free-Tier Gemini model to ${PRIMARY}"
           git push origin main

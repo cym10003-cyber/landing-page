@@ -2,14 +2,19 @@
 // =========================================================================
 // Google AI Studio 무료(Free Tier) 최상위 Gemini 모델 자동 감지 및 갱신 스크립트
 // 출처: https://aistudio.google.com/docs/pricing.md (공식 Google AI Studio 문서)
+// api/config.js 내 AUTO_GEMINI_MODELS 블록과 config/gemini-models.json 동시 갱신
 // =========================================================================
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUT_FILE = path.resolve(__dirname, '../config/gemini-models.mjs');
+const API_CONFIG_FILE = path.resolve(__dirname, '../api/config.js');
+const SNAPSHOT_FILE = path.resolve(__dirname, '../config/gemini-models.json');
 const PRICING_URL = 'https://aistudio.google.com/docs/pricing.md';
+
+const START_MARKER = '// <AUTO_GEMINI_MODELS_START>';
+const END_MARKER = '// <AUTO_GEMINI_MODELS_END>';
 
 const NON_TEXT_RE = /(live|tts|image|transcribe|audio|embedding|robotics|decision|nano|omni|lyria|genie|veo|imagen|gemma)/i;
 const DEPRECATED_RE = /\b(is deprecated|no longer available to select|Shut down|has been replaced)\b/i;
@@ -29,7 +34,6 @@ function tierScore(code, paidPrice) {
   const { major, minor } = parseVersion(code);
   const isPreview = /preview|exp/i.test(code) ? 0 : 1;
   const isLite = /lite/i.test(code) ? 0 : 1;
-  // Prefer newer generation, GA over preview, non-lite over lite, higher paid-tier price (proxy for intelligence tier)
   return major * 1_000_000 + minor * 10_000 + isPreview * 5_000 + isLite * 1_000 + Math.round(paidPrice * 100);
 }
 
@@ -58,8 +62,7 @@ async function fetchFreeTierModels() {
     const inputRow = standardTab.match(/\* Input price\s*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i);
     const freeVal = inputRow ? inputRow[1].trim() : '';
     const paidVal = inputRow ? inputRow[2].trim() : '';
-    const isFree = /free of charge/i.test(freeVal);
-    if (!isFree) continue;
+    if (!/free of charge/i.test(freeVal)) continue;
 
     const paidInputPrice = parsePaidPrice(paidVal);
     discovered.push({
@@ -75,13 +78,18 @@ async function fetchFreeTierModels() {
   return discovered.sort((a, b) => b.score - a.score);
 }
 
-async function readExistingIds() {
+function readExistingIds(apiSource) {
   try {
-    const mod = await import(`file://${OUT_FILE}?t=${Date.now()}`);
-    const cfg = mod.GEMINI_MODEL_CONFIG || {};
+    const sIdx = apiSource.indexOf(START_MARKER);
+    const eIdx = apiSource.indexOf(END_MARKER);
+    if (sIdx < 0 || eIdx < 0) return { primaryId: '', fallbackId: '' };
+    const block = apiSource.slice(sIdx + START_MARKER.length, eIdx);
+    const jsonMatch = block.match(/=\s*(\{[\s\S]*\})\s*;/);
+    if (!jsonMatch) return { primaryId: '', fallbackId: '' };
+    const cfg = JSON.parse(jsonMatch[1]);
     return {
-      primaryId: cfg.primary && cfg.primary.id,
-      fallbackId: cfg.fallback && cfg.fallback.id
+      primaryId: (cfg.primary && cfg.primary.id) || '',
+      fallbackId: (cfg.fallback && cfg.fallback.id) || ''
     };
   } catch (_) {
     return { primaryId: '', fallbackId: '' };
@@ -92,20 +100,24 @@ async function main() {
   const forceWrite = process.argv.includes('--init') || process.argv.includes('--force');
   const models = await fetchFreeTierModels();
   if (models.length === 0) {
-    console.error('[refresh-gemini-models] No Free-Tier Gemini text models parsed; aborting without modifying config.');
+    console.error('[refresh-gemini-models] No Free-Tier Gemini text models parsed; aborting safely.');
     process.exit(1);
   }
 
-  // Primary: highest-ranked GA Free-Tier model (fallback to preview only if no GA exists)
   const gaModels = models.filter(m => !m.isPreview);
   const pool = gaModels.length > 0 ? gaModels : models;
   const primary = pool[0];
-
-  // Fallback: fastest/newest GA Free-Tier flash-lite model (different from primary)
   const litePool = pool.filter(m => m.isLite && m.id !== primary.id);
   const fallback = litePool[0] || pool.find(m => m.id !== primary.id) || primary;
 
-  const existing = await readExistingIds();
+  const apiSource = fs.readFileSync(API_CONFIG_FILE, 'utf8');
+  const sIdx = apiSource.indexOf(START_MARKER);
+  const eIdx = apiSource.indexOf(END_MARKER);
+  if (sIdx < 0 || eIdx < 0) {
+    throw new Error(`Missing ${START_MARKER} / ${END_MARKER} markers in api/config.js`);
+  }
+
+  const existing = readExistingIds(apiSource);
   const changed = existing.primaryId !== primary.id || existing.fallbackId !== fallback.id;
 
   console.log('[refresh-gemini-models] Discovered Free-Tier models (top 6):');
@@ -120,9 +132,7 @@ async function main() {
   }
 
   const labels = {};
-  for (const m of models) {
-    labels[m.id] = m.label;
-  }
+  for (const m of models) labels[m.id] = m.label;
 
   const today = new Date().toISOString().slice(0, 10);
   const configObj = {
@@ -143,14 +153,13 @@ async function main() {
     labels
   };
 
-  const fileBody = `// Auto-generated by scripts/refresh-gemini-models.mjs (Google AI Studio Free Tier tracker)
-// Updated: ${today}
-export const GEMINI_MODEL_CONFIG = ${JSON.stringify(configObj, null, 2)};
-`;
+  const replacementBlock = `${START_MARKER}\nconst GEMINI_MODEL_CONFIG = ${JSON.stringify(configObj, null, 2)};\n${END_MARKER}`;
+  const updatedApi = apiSource.slice(0, sIdx) + replacementBlock + apiSource.slice(eIdx + END_MARKER.length);
+  fs.writeFileSync(API_CONFIG_FILE, updatedApi, 'utf8');
 
-  fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-  fs.writeFileSync(OUT_FILE, fileBody, 'utf8');
-  console.log(`[refresh-gemini-models] Wrote updated ${OUT_FILE}`);
+  fs.mkdirSync(path.dirname(SNAPSHOT_FILE), { recursive: true });
+  fs.writeFileSync(SNAPSHOT_FILE, JSON.stringify(configObj, null, 2) + '\n', 'utf8');
+  console.log(`[refresh-gemini-models] Updated api/config.js and config/gemini-models.json (primary=${primary.id})`);
 }
 
 main().catch(err => {

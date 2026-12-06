@@ -1,5 +1,31 @@
 import crypto from 'crypto';
-import { GEMINI_MODEL_CONFIG } from '../config/gemini-models.mjs';
+
+// <AUTO_GEMINI_MODELS_START>
+const GEMINI_MODEL_CONFIG = {
+  "updatedAt": "2026-12-06",
+  "source": "https://aistudio.google.com/docs/pricing.md",
+  "primary": {
+    "id": "gemini-4-hydrogen",
+    "label": "Gemini 4 Hydrogen",
+    "thinking": "LOW",
+    "timeout": 25000
+  },
+  "fallback": {
+    "id": "gemini-3.5-flash-lite",
+    "label": "Gemini 3.5 Flash-Lite",
+    "thinking": null,
+    "timeout": 12000
+  },
+  "labels": {
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-3.6-flash": "Gemini 3.6 Flash",
+    "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+    "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
+    "gemini-3-flash-preview": "Gemini 3 Flash Preview"
+  }
+};
+// <AUTO_GEMINI_MODELS_END>
 
 const LAW_MCP_URL = 'https://www.law.go.kr/lawmcp';
 
