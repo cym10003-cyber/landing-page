@@ -313,9 +313,11 @@
     }
     window.initBrokerSuiteTab = initBrokerSuiteTab;
 
+    let _bsFinderMounted = false;
+
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
-        const keys = ['matcher', 'doc', 'monitor', 'contract', 'checklist'];
+        const keys = ['matcher', 'finder', 'doc', 'monitor', 'contract', 'checklist'];
         keys.forEach(k => {
             const btn = document.getElementById(`bs-subtab-btn-${k}`);
             const pane = document.getElementById(`bs-subview-${k}`);
@@ -327,6 +329,10 @@
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
 
+        if (sub === 'finder' && !_bsFinderMounted && typeof window.mountBuildingFinder === 'function') {
+            window.mountBuildingFinder('bs-finder-mount', { embedded: true, prefix: 'bs_bf' });
+            _bsFinderMounted = true;
+        }
         if (sub === 'monitor' && _bsAuditItems.length === 0) {
             runAdComplianceAudit();
         }
