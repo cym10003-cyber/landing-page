@@ -1,0 +1,4 @@
+# Local generated card news images (do not deploy to Vercel)
+output/
+__pycache__/
+*.pyc

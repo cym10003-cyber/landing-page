@@ -155,6 +155,9 @@
                 <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
                     <span class="material-symbols-outlined text-[18px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
+                <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-[#003891] hover:bg-[#002661] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px]" title="Pretendard 인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성기">
+                    <span class="material-symbols-outlined text-[18px] text-amber-300">auto_awesome_mosaic</span> 카드뉴스·PNG
+                </a>
                 <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
                     <span class="material-symbols-outlined text-[18px]">newspaper</span> 오늘의 정책뉴스·카톡발송
                 </button>
@@ -3029,6 +3032,9 @@ function renderDashboardPostsFromCache() {
                         <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
                             <span class="material-symbols-outlined text-[14px]">article</span> 블로그
                         </button>
+                        <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[14px]">auto_awesome_mosaic</span> 카드뉴스
+                        </a>
                         <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] border border-blue-200 hover:bg-blue-100 px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
                             <span class="material-symbols-outlined text-[14px]">assignment_add</span> 브리핑
                         </button>
@@ -3097,7 +3103,7 @@ function renderDashboardPostsFromCache() {
                         </div>
                     </td>
                     <td class="px-2 py-3 text-muted font-medium text-xs whitespace-nowrap w-24 text-center">${escAdminHtml(post.date || '')}</td>
-                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[445px]">
+                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[510px]">
                         <div class="flex items-center justify-center gap-1 flex-nowrap">
                             <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
                                 <span class="material-symbols-outlined text-[14px]">link</span>
@@ -3106,6 +3112,9 @@ function renderDashboardPostsFromCache() {
                             <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="네이버 블로그 원고 생성">
                                 <span class="material-symbols-outlined text-[13px]">article</span> 블로그
                             </button>
+                            <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0" title="인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성">
+                                <span class="material-symbols-outlined text-[13px]">auto_awesome_mosaic</span> 카드뉴스
+                            </a>
                             <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="손님 브리핑 보드에 담기">
                                 <span class="material-symbols-outlined text-[13px]">assignment_add</span> 브리핑
                             </button>

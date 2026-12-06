@@ -34,5 +34,17 @@
     "notion_synced": true,
     "notebooklm_synced": true,
     "updated_at": "2026-11-27T13:37:00"
+  },
+  {
+    "id": "cardnews-generator",
+    "name": "최가네부동산 카드뉴스 & PNG 자동 생성기",
+    "description": "매물번호 입력만으로 Pretendard 폰트·공인중개사법 18종 필수표기가 완벽 반영된 인스타 4:5(1080×1350) 및 네이버 블로그 1:1(1080×1080) 카드뉴스 PNG 16장을 AI 한도 소모 없이 자동 생성합니다. 웹 스튜디오(cardnews.html)와 로컬 CLI(scripts/generate-cardnews.py)를 모두 지원합니다.",
+    "category": "Marketing & Automation",
+    "tags": ["카드뉴스", "PNG자동생성", "인스타그램", "최가네부동산로그", "Pretendard", "과태료방지", "18종표기"],
+    "trigger_keywords": ["카드뉴스", "인스타", "블로그", "홍보이미지", "PNG", "매물번호", "cardnews"],
+    "path": "_agent/skills/cardnews-generator/SKILL.md",
+    "notion_synced": false,
+    "notebooklm_synced": false,
+    "updated_at": "2026-12-06T14:15:00"
   }
 ]

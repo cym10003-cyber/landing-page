@@ -9,7 +9,7 @@
   },
   "headers": [
     {
-      "source": "/(admin|admin\\.html|news-write|news-write\\.html|skills-admin|skills-admin\\.html|building-finder|building-finder\\.html)",
+      "source": "/(admin|admin\\.html|news-write|news-write\\.html|skills-admin|skills-admin\\.html|building-finder|building-finder\\.html|cardnews|cardnews\\.html)",
       "headers": [
         {
           "key": "Cache-Control",
