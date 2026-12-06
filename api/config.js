@@ -1008,7 +1008,7 @@ async function handleTranscribeAudio(req, res, body) {
         ? gemJson.candidates[0].content.parts
         : [];
       const transcript = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      if (!transcript || transcript.includes('[NO_SPEECH]') || /음성\s*파일.*첨부되지\s*않았습니다/.test(transcript)) {
+      if (!transcript || transcript.includes('[NO_SPEECH]') || !/[가-힣a-zA-Z]/.test(transcript) || /음성\s*파일.*첨부되지\s*않았습니다/.test(transcript)) {
         return res.status(200).json({
           ok: false,
           noSpeech: true,
