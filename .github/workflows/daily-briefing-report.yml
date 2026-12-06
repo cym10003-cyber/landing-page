@@ -1,0 +1,92 @@
+name: Daily Morning Briefing & Inquiry Report (08:30 KST)
+
+on:
+  schedule:
+    # 매일 23:30 UTC = 한국시간(KST) 매일 아침 08:30
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+    inputs:
+      skip_email:
+        description: '이메일 발송 건너뛰기 (테스트용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  daily-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate daily briefing & inquiry report + send email
+        id: report
+        env:
+          REPORT_PATH: /tmp/daily-briefing-report.md
+          SKIP_EMAIL: ${{ inputs.skip_email || 'false' }}
+          ADMIN_NOTIFY_EMAIL: ${{ secrets.ADMIN_NOTIFY_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: node scripts/daily-briefing-report.mjs
+
+      - name: Publish daily report as GitHub Issue (masked PII)
+        uses: actions/github-script@v7
+        env:
+          ISSUE_TITLE: ${{ steps.report.outputs.title }}
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '/tmp/daily-briefing-report.md';
+            const body = fs.existsSync(reportPath)
+              ? fs.readFileSync(reportPath, 'utf8')
+              : '⚠️ 일일 브리핑·문의 리포트 파일 생성에 실패했습니다.';
+            const title = process.env.ISSUE_TITLE || '[최가네 일일 리포트] 브리핑 열람·문의 요약';
+            const { owner, repo } = context.repo;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'daily-report',
+                color: '0E7490',
+                description: '매일 아침 08:30(KST) 자동 브리핑 열람·미열람·문의 리포트'
+              });
+            } catch (_) {}
+
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['daily-report']
+            });
+            core.info(`Created daily report issue #${created.data.number}: ${created.data.html_url}`);
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'daily-report',
+              per_page: 20
+            });
+            for (const iss of openIssues.data) {
+              if (iss.number === created.data.number) continue;
+              if (!iss.title.startsWith('[최가네 일일 리포트]')) continue;
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: iss.number,
+                state: 'closed'
+              });
+            }

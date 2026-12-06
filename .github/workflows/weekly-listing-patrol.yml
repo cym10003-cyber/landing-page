@@ -1,0 +1,99 @@
+name: Weekly 30-Day Stale Listing & Broken Photo Patrol (Mon 09:00 KST)
+
+on:
+  schedule:
+    # 매주 월요일 00:00 UTC = 한국시간(KST) 매주 월요일 오전 09:00
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      skip_email:
+        description: '이메일 발송 건너뛰기 (테스트용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  weekly-patrol:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run 30-day stale listing & broken photo patrol + send email
+        id: patrol
+        env:
+          REPORT_PATH: /tmp/weekly-listing-patrol.md
+          SKIP_EMAIL: ${{ inputs.skip_email || 'false' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ADMIN_NOTIFY_EMAIL: ${{ secrets.ADMIN_NOTIFY_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: node scripts/weekly-listing-patrol.mjs
+
+      - name: Publish weekly patrol report as GitHub Issue
+        uses: actions/github-script@v7
+        env:
+          ISSUE_TITLE: ${{ steps.patrol.outputs.title }}
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '/tmp/weekly-listing-patrol.md';
+            const body = fs.existsSync(reportPath)
+              ? fs.readFileSync(reportPath, 'utf8')
+              : '⚠️ 주간 매물 순찰 리포트 파일 생성에 실패했습니다.';
+            const title = process.env.ISSUE_TITLE || '[최가네 주간 매물순찰] 실행 결과';
+            const { owner, repo } = context.repo;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'weekly-patrol',
+                color: 'D97706',
+                description: '매주 월요일 오전 09:00(KST) 30일 경과 매물 & 깨진 사진 자동 순찰'
+              });
+            } catch (_) {}
+
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['weekly-patrol']
+            });
+            core.info(`Created weekly patrol issue #${created.data.number}: ${created.data.html_url}`);
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'weekly-patrol',
+              per_page: 20
+            });
+            for (const iss of openIssues.data) {
+              if (iss.number === created.data.number) continue;
+              if (!iss.title.startsWith('[최가네 주간 매물순찰]')) continue;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: iss.number,
+                body: `최신 주간 매물 순찰 리포트(#${created.data.number})가 발행되어 이전 주 리포트를 자동 정리합니다.`
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: iss.number,
+                state: 'closed'
+              });
+            }
