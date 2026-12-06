@@ -725,6 +725,7 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
   }
 
   let primaryFailedLabel = '';
+  let primaryFailedDetail = '';
   for (let i = 0; i < candidates.length; i++) {
     const cand = candidates[i];
     let res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
@@ -743,6 +744,7 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
         model: modelId,
         modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
         fallbackFrom: primaryFailedLabel || undefined,
+        fallbackDetail: primaryFailedDetail || undefined,
         title: parsed.title || `"${query}" AI 심층 실무 정리`,
         headline: parsed.headline,
         points: parsed.points.slice(0, 8),
@@ -753,6 +755,7 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
     }
     if (i === 0) {
       primaryFailedLabel = GEMINI_MODEL_LABELS[cand.id] || cand.id;
+      primaryFailedDetail = `HTTP ${res.status || 0} (${res.ms || 0}ms): ${res.reason || 'unknown'}`;
     }
   }
   return null;
