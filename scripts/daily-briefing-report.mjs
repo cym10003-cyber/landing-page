@@ -97,12 +97,12 @@ async function fetchJsonSafe(url, fallback) {
   }
 }
 
-async function sendEmailReport({ subject, emailFields, htmlBody }) {
+async function sendEmailReport({ subject, htmlBody }) {
   if (SKIP_EMAIL) {
     return { ok: true, channel: 'skipped (--no-email)' };
   }
 
-  // 1. Resend API (if secret RESEND_API_KEY is configured)
+  // 1. Official Resend API (when GitHub Repository Secret RESEND_API_KEY is configured)
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {
     try {
@@ -120,38 +120,15 @@ async function sendEmailReport({ subject, emailFields, htmlBody }) {
         })
       });
       if (res.ok) return { ok: true, channel: 'Resend' };
-      console.warn('Resend failed:', res.status, await res.text().catch(() => ''));
+      const errTxt = (await res.text().catch(() => '')).replace(/<[^>]+>/g, '').slice(0, 80);
+      return { ok: false, channel: 'Resend', detail: `HTTP ${res.status} ${errTxt}` };
     } catch (e) {
-      console.warn('Resend error:', e.message);
+      return { ok: false, channel: 'Resend', detail: e.message };
     }
   }
 
-  // 2. FormSubmit (already active on choi114.com -> cym10003@naver.com, 0원/무설정)
-  try {
-    const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(TARGET_EMAIL)}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Referer': 'https://www.choi114.com/',
-        'Origin': 'https://www.choi114.com',
-        'User-Agent': 'choi114-daily-report/1.0'
-      },
-      body: JSON.stringify({
-        _subject: subject,
-        _template: 'table',
-        _captcha: 'false',
-        ...emailFields
-      })
-    });
-    const txt = await res.text().catch(() => '');
-    if (res.ok) {
-      return { ok: true, channel: 'FormSubmit', detail: txt.slice(0, 120) };
-    }
-    return { ok: false, channel: 'FormSubmit', detail: `HTTP ${res.status} ${txt.slice(0, 120)}` };
-  } catch (err) {
-    return { ok: false, channel: 'FormSubmit', detail: err.message };
-  }
+  // 2. Zero-config default: GitHub Issue creation automatically notifies repo owner by email
+  return { ok: true, channel: 'github-issue' };
 }
 
 function escapeHtml(s) {
@@ -342,10 +319,12 @@ async function main() {
     </div>
   `;
 
-  const emailRes = await sendEmailReport({ subject, emailFields, htmlBody });
-  const emailBadge = emailRes.ok
-    ? `✅ 이메일 발송 완료 (${TARGET_EMAIL}, ${emailRes.channel})`
-    : `⚠️ 이메일 발송 실패 (${emailRes.channel}: ${emailRes.detail || 'unknown'}) — 아래 GitHub Issue에서 확인하세요`;
+  const emailRes = await sendEmailReport({ subject, htmlBody });
+  const emailBadge = emailRes.channel === 'github-issue'
+    ? `📬 GitHub 자동 알림 메일 발송 (네이버 메일 직접 발송은 GitHub Secret \`RESEND_API_KEY\` 추가 시 활성화)`
+    : (emailRes.ok
+        ? `✅ 이메일 발송 완료 (${TARGET_EMAIL}, ${emailRes.channel})`
+        : `⚠️ 이메일 발송 실패 (${emailRes.channel}: ${emailRes.detail || 'unknown'})`);
 
   // Build GitHub Issue Markdown (PII phone numbers strictly masked for public repo safety!)
   const mdLines = [
