@@ -462,25 +462,22 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
   const reqModel = requestedModel && GEMINI_MODEL_LABELS[requestedModel] ? requestedModel : '';
   const candidates = [];
   if (reqModel) {
-    candidates.push({ id: reqModel, thinking: reqModel === 'gemini-3.5-flash-lite' ? null : 'LOW', timeout: 42000 });
+    candidates.push({ id: reqModel, thinking: reqModel === 'gemini-3.5-flash-lite' ? null : 'LOW', timeout: 28000 });
   }
   const customModel = (process.env.GEMINI_MODEL || '').trim();
   if (customModel && !candidates.some(c => c.id === customModel)) {
-    candidates.push({ id: customModel, thinking: 'LOW', timeout: 35000 });
+    candidates.push({ id: customModel, thinking: 'LOW', timeout: 25000 });
   }
   const defaults = [
-    { id: 'gemini-3.6-flash', thinking: 'LOW', timeout: 22000 },
-    { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 26000 },
+    { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 25000 },
     { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 12000 }
   ];
   for (const d of defaults) {
     if (!candidates.some(c => c.id === d.id)) candidates.push(d);
   }
 
-  const attempts = [];
   for (const cand of candidates) {
     const res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
-    attempts.push({ model: res.modelId, ok: res.ok, status: res.status, ms: res.ms, reason: res.reason || undefined });
     if (res.ok) {
       const { parsed, modelId } = res;
       const cleanList = Array.isArray(parsed.checklist)
@@ -490,7 +487,6 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
         engine: 'gemini-ai',
         model: modelId,
         modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
-        attempts,
         title: parsed.title || `"${query}" AI 심층 실무 정리`,
         headline: parsed.headline,
         points: parsed.points.slice(0, 8),
