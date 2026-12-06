@@ -86,6 +86,10 @@
     {
       "source": "/llms-full.txt",
       "destination": "/api/llms-full"
+    },
+    {
+      "source": "/api/law-search",
+      "destination": "/api/config?action=law-search"
     }
   ]
 }

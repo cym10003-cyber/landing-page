@@ -148,12 +148,12 @@
         const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
         const endpoint = (typeof window.LAW_SEARCH_API_URL === 'string' && window.LAW_SEARCH_API_URL.trim())
             ? window.LAW_SEARCH_API_URL.trim()
-            : '/api/law-search';
+            : '/api/config?action=law-search';
 
         const res = await fetch(endpoint, {
             method: 'POST',
             headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
-            body: JSON.stringify({ tool, args: args || {} }),
+            body: JSON.stringify({ action: 'law-search', tool, args: args || {} }),
             cache: 'no-store'
         });
 
