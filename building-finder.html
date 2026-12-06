@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>사용승인일 건물 주소 찾기 (대구광역시 · 경산시) - 최가네부동산</title>
-    <meta name="description" content="국토교통부 건축HUB 건축물대장 공식 데이터 기반으로 대구광역시와 경산시 건물의 사용승인일을 입력해 지번주소와 도로명주소를 즉시 조회합니다.">
+    <title>관리자 전용 - 최가네부동산공인중개사사무소</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
@@ -26,89 +25,182 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
-    <!-- Top Navigation -->
-    <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-40">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <a href="/" class="flex items-center gap-2 text-[#003891] hover:opacity-85 transition shrink-0">
-                    <span class="material-symbols-outlined text-[24px]">apartment</span>
-                    <span class="font-black text-base sm:text-lg tracking-tight text-[#0B2545]">최가네부동산</span>
-                </a>
-                <span class="text-slate-300 hidden sm:inline">|</span>
-                <h1 class="text-xs sm:text-sm font-extrabold text-slate-600 truncate">사용승인일 건물 주소 찾기 · 대구 · 경산</h1>
+    <!-- Unauthenticated State: Generic Admin Password Gate (Zero feature hints exposed) -->
+    <div id="bf-login-view" class="hidden flex-1 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white p-7 sm:p-8 rounded-2xl shadow-lg border border-slate-200 space-y-5">
+            <div class="text-center space-y-1.5">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-[#0B2545] text-white flex items-center justify-center shadow-sm">
+                    <span class="material-symbols-outlined text-[24px]">lock</span>
+                </div>
+                <h1 class="text-xl font-black text-[#0B2545]">관리자 전용 인증</h1>
+                <p class="text-xs text-slate-500">인가된 관리자만 접근할 수 있는 내부 전용 페이지입니다.</p>
             </div>
-            <nav class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <a href="/admin" class="px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-xs font-extrabold flex items-center gap-1 transition">
-                    <span class="material-symbols-outlined text-[15px]">dashboard</span>
-                    <span>관리자 센터</span>
-                </a>
-                <a href="/map" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold items-center gap-1 transition">
-                    <span class="material-symbols-outlined text-[15px]">map</span>
-                    <span>매물지도</span>
-                </a>
-            </nav>
+            <form id="bf-login-form" class="space-y-4">
+                <div>
+                    <label for="bf-admin-password" class="block text-xs font-extrabold text-slate-700 mb-1.5">관리자 비밀번호</label>
+                    <input type="password" id="bf-admin-password" required autocomplete="current-password"
+                        placeholder="관리자 비밀번호를 입력해 주세요."
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white py-3 px-3.5 text-sm font-bold focus:ring-2 focus:ring-[#003891] focus:border-[#003891]" />
+                </div>
+                <div id="bf-login-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+                <button type="submit" id="bf-login-submit"
+                    class="w-full py-3 rounded-xl bg-[#003891] hover:bg-[#0B2545] text-white font-black text-sm shadow-sm cursor-pointer transition min-h-[46px]">
+                    인증 후 입장하기
+                </button>
+            </form>
+            <div class="text-center pt-1">
+                <a href="/" class="text-xs font-semibold text-slate-400 hover:text-slate-600 transition">홈으로 돌아가기</a>
+            </div>
         </div>
-    </header>
+    </div>
 
-    <!-- Main App Container -->
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        <section class="surface-panel rounded-2xl border border-slate-200 p-4 sm:p-6">
-            <div id="bf-standalone-root"></div>
-        </section>
-
-        <!-- Practical Usage Guide -->
-        <section class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <div class="font-black text-[#0B2545] flex items-center gap-1.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-50 text-[#003891] flex items-center justify-center text-[11px] font-black">1</span>
-                    <span>사용승인일 자유 형식 입력</span>
+    <!-- Authenticated App Shell (Mounted dynamically ONLY after server-verified admin auth) -->
+    <div id="bf-protected-app" class="hidden min-h-screen flex flex-col">
+        <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-40">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <a href="/admin" class="flex items-center gap-2 text-[#003891] hover:opacity-85 transition shrink-0">
+                        <span class="material-symbols-outlined text-[24px]">apartment</span>
+                        <span class="font-black text-base sm:text-lg tracking-tight text-[#0B2545]">최가네부동산</span>
+                    </a>
+                    <span class="text-slate-300 hidden sm:inline">|</span>
+                    <span id="bf-page-heading" class="text-xs sm:text-sm font-extrabold text-slate-600 truncate">내부 전용 도구</span>
                 </div>
-                <p class="text-slate-500 leading-relaxed">
-                    <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">2018-05-23</code>,
-                    <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">2018.05.23</code>,
-                    <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">20180523</code>,
-                    <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">180523</code> 등 편한 형식으로 바로 입력하거나 달력에서 선택하세요.
-                </p>
+                <nav class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <a href="/admin" class="px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-xs font-extrabold flex items-center gap-1 transition">
+                        <span class="material-symbols-outlined text-[15px]">dashboard</span>
+                        <span>관리자 센터</span>
+                    </a>
+                    <button type="button" id="bf-logout-btn" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[15px]">logout</span>
+                        <span>로그아웃</span>
+                    </button>
+                </nav>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <div class="font-black text-[#0B2545] flex items-center gap-1.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-50 text-[#003891] flex items-center justify-center text-[11px] font-black">2</span>
-                    <span>같은 날 준공 건물은 동·층수·면적으로 압축</span>
-                </div>
-                <p class="text-slate-500 leading-relaxed">
-                    조회 결과가 여러 건이면 법정동(예: 범어동), 주용도(근린/단독/공동), 지상층수(예: 4층), 연면적(평/㎡) 필터로 1초 만에 목표 건물을 특정할 수 있습니다.
-                </p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <div class="font-black text-[#0B2545] flex items-center gap-1.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-50 text-[#003891] flex items-center justify-center text-[11px] font-black">3</span>
-                    <span>날짜가 1~2일 다르다면 ±3일 버튼 활용</span>
-                </div>
-                <p class="text-slate-500 leading-relaxed">
-                    광고 표기일과 실제 건축물대장 사용승인일이 1~3일 차이 나는 경우가 있습니다. 결과가 안 나오면 <b>[±3일]</b> 또는 <b>[해당 월 전체]</b>로 바로 넓혀보세요.
-                </p>
-            </div>
-        </section>
-    </main>
+        </header>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-200 bg-white mt-auto">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
-            <div>데이터 출처: 국토교통부 건축서비스산업 정보체계 건축HUB (<a href="https://www.hub.go.kr/" target="_blank" rel="noopener noreferrer" class="underline hover:text-[#003891]">hub.go.kr</a>) 건축물대장 표제부 · 총괄표제부</div>
-            <div>최가네부동산공인중개사사무소 · 대구광역시 9개 구·군 및 경산시 지원</div>
-        </div>
-    </footer>
+        <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+            <section class="surface-panel rounded-2xl border border-slate-200 p-4 sm:p-6">
+                <div id="bf-standalone-root"></div>
+            </section>
+            <section id="bf-tips-root" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs"></section>
+        </main>
 
-    <script src="building-finder.js?v=20261206_v1"></script>
+        <footer class="border-t border-slate-200 bg-white mt-auto">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+                <div>내부 실무 전용 · 국토교통부 건축HUB 공식 데이터 기반 (2개월 주기 자동 갱신)</div>
+                <div>최가네부동산공인중개사사무소</div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="db.js?v=20261204_v278"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            if (typeof window.mountBuildingFinder === 'function') {
-                window.mountBuildingFinder('bf-standalone-root', {
-                    embedded: false,
-                    prefix: 'standalone_bf'
-                });
+        (function () {
+            'use strict';
+
+            let _loaded = false;
+
+            function loadFinderScriptAndMount() {
+                if (_loaded) return;
+                _loaded = true;
+                document.getElementById('bf-login-view').classList.add('hidden');
+                document.getElementById('bf-protected-app').classList.remove('hidden');
+                document.title = '사용승인일 건물 주소 찾기 (대구·경산) - 최가네부동산';
+                const heading = document.getElementById('bf-page-heading');
+                if (heading) heading.textContent = '사용승인일 건물 주소 찾기 · 대구 · 경산 (내부 전용)';
+
+                const tipsEl = document.getElementById('bf-tips-root');
+                if (tipsEl) {
+                    tipsEl.innerHTML = [
+                        {
+                            n: '1',
+                            t: '사용승인일 자유 형식 입력',
+                            d: '<code>2018-05-23</code>, <code>2018.05.23</code>, <code>20180523</code>, <code>180523</code> 등 편한 형식으로 바로 입력하거나 달력에서 선택하세요.'
+                        },
+                        {
+                            n: '2',
+                            t: '사용승인일 + 동으로 1초 압축',
+                            d: '같은 날 준공된 건물이 여러 건이어도 법정동(예: 범어동)만 입력하면 바로 압축되며, 층수·연면적(평/㎡) 필터도 즉시 적용됩니다.'
+                        },
+                        {
+                            n: '3',
+                            t: '날짜 오차 시 ±3일 활용',
+                            d: '광고 표기일과 실제 건축물대장 사용승인일이 1~3일 차이 나는 경우가 있습니다. 결과가 안 나오면 <b>[±3일]</b> 또는 <b>[해당 월 전체]</b>로 넓혀보세요.'
+                        }
+                    ].map(c => `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
+                            <div class="font-black text-[#0B2545] flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-full bg-blue-50 text-[#003891] flex items-center justify-center text-[11px] font-black">${c.n}</span>
+                                <span>${c.t}</span>
+                            </div>
+                            <p class="text-slate-500 leading-relaxed">${c.d}</p>
+                        </div>`).join('');
+                }
+
+                const script = document.createElement('script');
+                script.src = 'building-finder.js?v=20261206_v2';
+                script.onload = function () {
+                    if (typeof window.mountBuildingFinder === 'function') {
+                        window.mountBuildingFinder('bf-standalone-root', {
+                            embedded: false,
+                            prefix: 'standalone_bf'
+                        });
+                    }
+                };
+                document.body.appendChild(script);
             }
-        });
+
+            document.addEventListener('DOMContentLoaded', function () {
+                const logoutBtn = document.getElementById('bf-logout-btn');
+                if (logoutBtn) {
+                    logoutBtn.addEventListener('click', function () {
+                        if (typeof window.logoutAdmin === 'function') window.logoutAdmin();
+                        else {
+                            try { sessionStorage.clear(); localStorage.removeItem('isAdmin'); } catch (_) {}
+                        }
+                        window.location.reload();
+                    });
+                }
+
+                if (typeof window.hasVerifiedAdminSession === 'function' && window.hasVerifiedAdminSession()) {
+                    loadFinderScriptAndMount();
+                    return;
+                }
+
+                document.getElementById('bf-login-view').classList.remove('hidden');
+                const form = document.getElementById('bf-login-form');
+                const pwInput = document.getElementById('bf-admin-password');
+                const errBox = document.getElementById('bf-login-error');
+                const submitBtn = document.getElementById('bf-login-submit');
+
+                if (pwInput) setTimeout(() => pwInput.focus(), 60);
+
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    const pw = (pwInput.value || '').trim();
+                    errBox.classList.add('hidden');
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = '인증 확인 중...';
+                    try {
+                        const res = await window.authenticateAdmin(pw);
+                        if (res && res.ok) {
+                            loadFinderScriptAndMount();
+                        } else {
+                            errBox.textContent = (res && res.error) || '비밀번호가 올바르지 않습니다.';
+                            errBox.classList.remove('hidden');
+                            pwInput.select();
+                        }
+                    } catch (err) {
+                        errBox.textContent = '인증 서버와 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+                        errBox.classList.remove('hidden');
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '인증 후 입장하기';
+                    }
+                });
+            });
+        })();
     </script>
 </body>
 </html>

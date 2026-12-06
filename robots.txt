@@ -8,8 +8,6 @@ Disallow: /news-write
 Disallow: /news-write.html
 Disallow: /skills-admin
 Disallow: /skills-admin.html
-Disallow: /building-finder
-Disallow: /building-finder.html
 Disallow: /briefing
 Disallow: /briefing.html
 Disallow: /api/
@@ -35,8 +33,6 @@ Disallow: /news-write
 Disallow: /news-write.html
 Disallow: /skills-admin
 Disallow: /skills-admin.html
-Disallow: /building-finder
-Disallow: /building-finder.html
 Disallow: /briefing
 Disallow: /briefing.html
 Disallow: /api/

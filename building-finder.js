@@ -64,13 +64,17 @@
         return list;
     }
 
-    async function fetchJsonWithMirrors(relPath) {
+    async function fetchJsonWithMirrors(relPath, preferFresh) {
         const mirrors = getMirrors();
+        // When preferFresh is true (for tiny meta.json), try raw.githubusercontent.com first so bi-monthly updates reflect immediately
+        const ordered = preferFresh
+            ? [...mirrors.filter(u => u.includes('raw.githubusercontent.com')), ...mirrors.filter(u => !u.includes('raw.githubusercontent.com'))]
+            : mirrors;
         let lastErr = null;
-        for (const base of mirrors) {
+        for (const base of ordered) {
             const url = `${base}/${relPath}`;
             try {
-                const res = await fetch(url, { cache: 'default' });
+                const res = await fetch(url, { cache: preferFresh ? 'no-cache' : 'default' });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return await res.json();
             } catch (e) {
@@ -83,7 +87,8 @@
     async function loadMeta() {
         if (_meta) return _meta;
         if (!_metaPromise) {
-            _metaPromise = fetchJsonWithMirrors('meta.json')
+            const hourKey = Math.floor(Date.now() / 3600000);
+            _metaPromise = fetchJsonWithMirrors(`meta.json?t=${hourKey}`, true)
                 .then(data => { _meta = data; return data; })
                 .catch(err => { _metaPromise = null; throw err; });
         }
@@ -96,7 +101,8 @@
         const meta = await loadMeta();
         const info = meta && meta.shards && meta.shards[shardKey];
         if (!info) return null;
-        const p = fetchJsonWithMirrors(info.file)
+        const verTag = meta.dataMonth ? `?m=${encodeURIComponent(meta.dataMonth)}` : '';
+        const p = fetchJsonWithMirrors(`${info.file}${verTag}`, false)
             .then(data => {
                 _shardCache.set(shardKey, data);
                 _shardInFlight.delete(shardKey);
