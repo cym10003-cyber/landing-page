@@ -364,19 +364,29 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
 
   const contextBlocks = items.slice(0, 6).map((it, i) => {
     const head = `[${i + 1}] ${it['법령명'] || ''} ${it['조문'] || ''} (${it['조문제목'] || ''}, 시행 ${it['시행일자'] || '-'})`;
-    const body = String(it['발췌'] || '').slice(0, 480);
+    const body = String(it['발췌'] || '').slice(0, 700);
     return `${head}\n${body}`;
   }).join('\n\n');
 
+  const curatedNotes = topicMeta
+    ? [
+        `[검증된 부동산 중개 실무 핵심 기준]`,
+        topicMeta.headline,
+        ...(topicMeta.points || []).map(p => `- ${p.label}: ${p.text}`),
+        topicMeta.caution || ''
+      ].filter(Boolean).join('\n')
+    : '';
+
   const prompt = [
     '당신은 대한민국 공인중개사 실무를 돕는 법률 브리핑 어시스턴트입니다.',
-    '아래 [국가법령정보센터 공식 조회 결과]와 확실한 법령 기준에 근거해, 대표님이 현장에서 손님께 바로 설명할 수 있도록 쉬운 한국어로 핵심만 정리하세요.',
-    '추측하거나 근거 없는 숫자/조문을 지어내지 말고, 모호한 부분은 관할 구청·보건소 사전 확인이 필요함을 명시하세요.',
+    '아래 [국가법령정보센터 공식 조회 결과]와 [검증된 부동산 중개 실무 핵심 기준]에 근거해, 대표님이 현장에서 손님께 바로 설명할 수 있도록 쉬운 한국어로 구체적 기준(용도, 면적, 시행일·기존건물 경과조치, 예외·완화 규정 등)을 놓치지 말고 정리하세요.',
+    '질문에 특정 조건(예: 준공연도, 면적, 층수 등)이 있다면 그 조건에 맞춰 직접 답해 주세요.',
+    '추측하거나 근거 없는 숫자/조문을 지어내지 말고, 지자체 해석이 갈리는 부분은 관할 구청·보건소 사전 확인이 필요함을 명시하세요.',
     '반드시 아래 JSON 형식으로만 답하세요 (마크다운 코드펜스 없이 순수 JSON):',
-    '{"title":"짧은 제목","headline":"한눈에 보는 1~2문장 핵심 결론","points":[{"label":"항목 제목(근거 법령 포함)","text":"2~3문장 실무 핵심 설명"}],"caution":"실무 주의사항 및 예외 1~2문장"}',
+    '{"title":"짧은 제목","headline":"한눈에 보는 1~2문장 핵심 결론","points":[{"label":"항목 제목(근거 법령 포함)","text":"2~4문장 실무 핵심 설명"}],"caution":"실무 주의사항 및 계약 특약 팁 1~2문장"}',
     '',
     `[질문] ${query}`,
-    topicMeta ? `[참고 핵심 맥락] ${topicMeta.headline}` : '',
+    curatedNotes,
     '',
     '[국가법령정보센터 공식 조회 결과]',
     contextBlocks
