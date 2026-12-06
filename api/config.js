@@ -418,7 +418,7 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
   }
 }
 
-async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
+async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, requestedModel) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || items.length === 0) return null;
 
@@ -459,15 +459,18 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
     contextBlocks
   ].filter(Boolean).join('\n');
 
-  // Highest Free-Tier models first (LOW thinking keeps high Gemini 4 quality with fast 6-12s latency)
+  const reqModel = requestedModel && GEMINI_MODEL_LABELS[requestedModel] ? requestedModel : '';
   const candidates = [];
+  if (reqModel) {
+    candidates.push({ id: reqModel, thinking: reqModel === 'gemini-3.5-flash-lite' ? null : 'LOW', timeout: 42000 });
+  }
   const customModel = (process.env.GEMINI_MODEL || '').trim();
-  if (customModel) {
-    candidates.push({ id: customModel, thinking: 'LOW', timeout: 22000 });
+  if (customModel && !candidates.some(c => c.id === customModel)) {
+    candidates.push({ id: customModel, thinking: 'LOW', timeout: 35000 });
   }
   const defaults = [
-    { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 22000 },
-    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 18000 },
+    { id: 'gemini-3.6-flash', thinking: 'LOW', timeout: 22000 },
+    { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 26000 },
     { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 12000 }
   ];
   for (const d of defaults) {
@@ -598,7 +601,8 @@ async function handleLawBrief(req, res, body) {
     }
 
     // 2. Build AI summary (Live Gemini if GEMINI_API_KEY is set, else grounded curated/auto summary)
-    let summary = await synthesizeWithGeminiIfConfigured(query, mergedItems, matchedTopic);
+    const reqModel = body && typeof body.model === 'string' ? body.model.trim() : '';
+    let summary = await synthesizeWithGeminiIfConfigured(query, mergedItems, matchedTopic, reqModel);
     if (!summary) {
       if (matchedTopic) {
         summary = {
