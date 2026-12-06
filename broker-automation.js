@@ -70,14 +70,157 @@
     }
 
     // =========================================================================
-    // 1. UNIVERSAL KOREAN VOICE DICTATION ENGINE (Web Speech API)
+    // 1. UNIVERSAL KOREAN VOICE DICTATION ENGINE (Web Speech API + AI Recorder)
     // =========================================================================
     let _activeRecognition = null;
     let _activeVoiceBtn = null;
     let _activeVoiceOrigHtml = '';
     let _activeVoiceOrigClass = '';
 
-    function stopActiveVoiceInput() {
+    let _activeMediaRecorder = null;
+    let _activeMediaStream = null;
+    let _activeRecorderTimer = null;
+    let _activeRecorderBtn = null;
+    let _activeRecorderOrigHtml = '';
+    let _activeRecorderOrigClass = '';
+    let _abortActiveRecorder = false;
+
+    function normSpeechKey(s) {
+        return String(s || '').replace(/\s+/g, '').toLowerCase();
+    }
+
+    function commonPrefixLen(a, b) {
+        const lim = Math.min(a.length, b.length);
+        let k = 0;
+        while (k < lim && a[k] === b[k]) k++;
+        return k;
+    }
+
+    // Collapses Android Chrome / Samsung Browser progressive speech stutters such as:
+    // "내일 내일 내일 월요일에 내일 월요일에 10시 내일 월요일에 10시 미팅" -> "내일 월요일에 10시 미팅"
+    function collapseSpeechStutter(text) {
+        let tokens = String(text || '').trim().split(/\s+/).filter(Boolean);
+        if (tokens.length <= 1) return tokens.join(' ');
+
+        let changed = true;
+        let guard = 0;
+        while (changed && guard < 12) {
+            changed = false;
+            guard++;
+
+            // Pass 1: remove immediately repeated identical n-grams (n = 1..6)
+            for (let n = 6; n >= 1; n--) {
+                const out = [];
+                let i = 0;
+                while (i < tokens.length) {
+                    if (i + 2 * n <= tokens.length) {
+                        let same = true;
+                        for (let k = 0; k < n; k++) {
+                            if (tokens[i + k] !== tokens[i + n + k]) { same = false; break; }
+                        }
+                        if (same) {
+                            changed = true;
+                            i += n; // skip redundant copy, keep the following one
+                            continue;
+                        }
+                    }
+                    out.push(tokens[i]);
+                    i++;
+                }
+                tokens = out;
+            }
+
+            // Pass 2: remove progressive cumulative restarts (e.g. "내일 월요 내일 월요일에 10시")
+            const out2 = [];
+            let i = 0;
+            while (i < tokens.length) {
+                let dropped = false;
+                const maxSpan = Math.min(6, tokens.length - i - 1);
+                for (let span = 1; span <= maxSpan; span++) {
+                    const j = i + span;
+                    if (j + span > tokens.length) continue;
+                    let prefixMatch = true;
+                    for (let k = 0; k < span; k++) {
+                        const a = tokens[i + k];
+                        const b = tokens[j + k];
+                        if (k < span - 1) {
+                            if (a !== b) { prefixMatch = false; break; }
+                        } else {
+                            if (a !== b && !b.startsWith(a)) { prefixMatch = false; break; }
+                        }
+                    }
+                    if (prefixMatch) {
+                        // Drop earlier shorter restart tokens[i .. j-1]
+                        i = j;
+                        changed = true;
+                        dropped = true;
+                        break;
+                    }
+                }
+                if (!dropped) {
+                    out2.push(tokens[i]);
+                    i++;
+                }
+            }
+            tokens = out2;
+        }
+        return tokens.join(' ');
+    }
+    window.__baCollapseSpeechStutter = collapseSpeechStutter;
+
+    // Deduplicates Android Chromium cumulative isFinal result arrays cleanly
+    function dedupeSpeechTranscriptParts(rawSegments) {
+        const acc = [];
+        for (const raw of (rawSegments || [])) {
+            const seg = collapseSpeechStutter(String(raw || '').replace(/\s+/g, ' ').trim());
+            if (!seg) continue;
+            if (acc.length === 0) {
+                acc.push(seg);
+                continue;
+            }
+            const prev = acc[acc.length - 1];
+            const nPrev = normSpeechKey(prev);
+            const nSeg = normSpeechKey(seg);
+            if (!nSeg) continue;
+            if (nSeg === nPrev) continue;
+            if (nSeg.startsWith(nPrev)) {
+                acc[acc.length - 1] = seg;
+                continue;
+            }
+            if (nPrev.startsWith(nSeg) || (nPrev.endsWith(nSeg) && nSeg.length >= 2)) {
+                continue;
+            }
+            const cp = commonPrefixLen(nPrev, nSeg);
+            if (cp >= 3 && cp >= Math.min(nPrev.length, nSeg.length) * 0.6) {
+                acc[acc.length - 1] = nSeg.length >= nPrev.length ? seg : prev;
+                continue;
+            }
+            acc.push(seg);
+        }
+        return collapseSpeechStutter(acc.join(' '));
+    }
+    window.__baDedupeSpeechSegments = dedupeSpeechTranscriptParts;
+
+    function resetAiRecorderUi() {
+        if (_activeRecorderTimer) {
+            clearInterval(_activeRecorderTimer);
+            _activeRecorderTimer = null;
+        }
+        if (_activeMediaStream) {
+            try { _activeMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+            _activeMediaStream = null;
+        }
+        if (_activeRecorderBtn) {
+            _activeRecorderBtn.innerHTML = _activeRecorderOrigHtml;
+            _activeRecorderBtn.className = _activeRecorderOrigClass;
+            _activeRecorderBtn.dataset.recording = '0';
+            _activeRecorderBtn.disabled = false;
+            _activeRecorderBtn = null;
+        }
+        _activeMediaRecorder = null;
+    }
+
+    function stopActiveVoiceInput(options = {}) {
         if (_activeRecognition) {
             try { _activeRecognition.stop(); } catch (e) {}
             _activeRecognition = null;
@@ -88,12 +231,261 @@
             _activeVoiceBtn.dataset.recording = '0';
             _activeVoiceBtn = null;
         }
+        if (options.abortRecorder && _activeMediaRecorder) {
+            _abortActiveRecorder = true;
+            try {
+                if (_activeMediaRecorder.state !== 'inactive') _activeMediaRecorder.stop();
+            } catch (e) {}
+            resetAiRecorderUi();
+        }
     }
+
+    function pickSupportedAudioMime() {
+        if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+        const candidates = [
+            'audio/webm;codecs=opus',
+            'audio/webm',
+            'audio/mp4',
+            'audio/ogg;codecs=opus',
+            'audio/ogg'
+        ];
+        for (const c of candidates) {
+            try {
+                if (MediaRecorder.isTypeSupported(c)) return c;
+            } catch (e) {}
+        }
+        return '';
+    }
+
+    async function toggleAiVoiceRecorder(targetInputId, btnEl, opts = {}) {
+        const targetEl = document.getElementById(targetInputId);
+        if (!targetEl) return;
+        const statusEl = opts.statusId ? document.getElementById(opts.statusId) : null;
+
+        // If already recording on this button -> finish and transcribe!
+        if (_activeMediaRecorder && _activeRecorderBtn === btnEl && btnEl && btnEl.dataset.recording === '1') {
+            _abortActiveRecorder = false;
+            try {
+                if (_activeMediaRecorder.state !== 'inactive') {
+                    _activeMediaRecorder.stop();
+                }
+            } catch (e) {
+                resetAiRecorderUi();
+            }
+            return;
+        }
+
+        stopActiveVoiceInput({ abortRecorder: true });
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+            baToast('이 브라우저는 직접 녹음을 지원하지 않아 빠른 받아쓰기로 전환합니다.');
+            toggleKoreanVoiceInput(targetInputId, btnEl, opts);
+            return;
+        }
+
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                }
+            });
+        } catch (err) {
+            const name = err && err.name ? err.name : '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                baToast('마이크 권한이 거부되었습니다. 주소창 왼쪽 아이콘에서 마이크 권한을 허용해 주세요.');
+            } else if (name === 'NotFoundError') {
+                baToast('연결된 마이크를 찾을 수 없습니다.');
+            } else {
+                baToast('마이크를 열 수 없습니다. 브라우저 마이크 권한을 확인해 주세요.');
+            }
+            if (statusEl) {
+                statusEl.textContent = '⚠️ 마이크 권한을 허용한 뒤 다시 눌러주세요.';
+                statusEl.className = 'text-xs font-bold text-rose-600';
+            }
+            return;
+        }
+
+        const chosenMime = pickSupportedAudioMime();
+        let mr;
+        try {
+            mr = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+        } catch (e) {
+            try {
+                mr = new MediaRecorder(stream);
+            } catch (e2) {
+                try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+                baToast('이 기기에서 녹음기를 시작할 수 없어 빠른 받아쓰기로 전환합니다.');
+                toggleKoreanVoiceInput(targetInputId, btnEl, opts);
+                return;
+            }
+        }
+
+        const chunks = [];
+        const startedAt = Date.now();
+        _abortActiveRecorder = false;
+        _activeMediaStream = stream;
+        _activeMediaRecorder = mr;
+
+        const origHtml = btnEl ? btnEl.innerHTML : '';
+        const origClass = btnEl ? btnEl.className : '';
+        if (btnEl) {
+            _activeRecorderBtn = btnEl;
+            _activeRecorderOrigHtml = origHtml;
+            _activeRecorderOrigClass = origClass;
+            btnEl.dataset.recording = '1';
+            btnEl.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer animate-pulse shrink-0 whitespace-nowrap';
+            btnEl.innerHTML = '<span>🔴 녹음 중 00:00 (누르면 완료)</span>';
+        }
+        if (statusEl) {
+            statusEl.textContent = '🎙️ 편하게 말씀하세요 (중간에 쉬어도 끊기지 않습니다). 끝나면 빨간 버튼을 눌러주세요.';
+            statusEl.className = 'text-xs font-extrabold text-rose-600';
+        }
+
+        _activeRecorderTimer = setInterval(() => {
+            const sec = Math.floor((Date.now() - startedAt) / 1000);
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            if (_activeRecorderBtn) {
+                _activeRecorderBtn.innerHTML = `<span>🔴 녹음 중 ${mm}:${ss} (누르면 완료)</span>`;
+            }
+            if (sec >= 180 && _activeMediaRecorder && _activeMediaRecorder.state !== 'inactive') {
+                baToast('최대 녹음 시간(3분)에 도달해 자동으로 AI 전사를 시작합니다.');
+                try { _activeMediaRecorder.stop(); } catch (e) {}
+            }
+        }, 500);
+
+        mr.ondataavailable = (ev) => {
+            if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        mr.onstop = async () => {
+            const wasAborted = _abortActiveRecorder;
+            const elapsedMs = Date.now() - startedAt;
+            const finalMime = mr.mimeType || chosenMime || 'audio/webm';
+
+            // Release mic & timer immediately so Android green mic dot clears
+            if (_activeRecorderTimer) {
+                clearInterval(_activeRecorderTimer);
+                _activeRecorderTimer = null;
+            }
+            if (_activeMediaStream) {
+                try { _activeMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+                _activeMediaStream = null;
+            }
+            _activeMediaRecorder = null;
+
+            if (wasAborted) {
+                resetAiRecorderUi();
+                return;
+            }
+
+            const blob = new Blob(chunks, { type: finalMime });
+            if (elapsedMs < 600 || blob.size < 1000) {
+                resetAiRecorderUi();
+                if (statusEl) {
+                    statusEl.textContent = '⚠️ 녹음이 너무 짧습니다. 버튼을 누르고 1초 이상 말씀한 뒤 다시 눌러주세요.';
+                    statusEl.className = 'text-xs font-bold text-amber-700';
+                }
+                baToast('녹음이 너무 짧습니다. 1초 이상 말씀해 주세요.');
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.dataset.recording = '0';
+                btnEl.disabled = true;
+                btnEl.className = 'px-3.5 py-2 rounded-xl bg-amber-600 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap';
+                btnEl.innerHTML = '<span>⏳ AI 글로 옮기는 중...</span>';
+            }
+            if (statusEl) {
+                statusEl.textContent = '🎧 AI가 녹음 내용을 정확하게 받아쓰는 중... (약 2~5초)';
+                statusEl.className = 'text-xs font-extrabold text-[#003891]';
+            }
+
+            try {
+                const base64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const r = String(reader.result || '');
+                        const idx = r.indexOf(',');
+                        resolve(idx >= 0 ? r.slice(idx + 1) : r);
+                    };
+                    reader.onerror = () => reject(new Error('녹음 데이터 읽기 실패'));
+                    reader.readAsDataURL(blob);
+                });
+
+                const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
+                const res = await fetch('/api/config?action=transcribe-audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders },
+                    body: JSON.stringify({
+                        action: 'transcribe-audio',
+                        audioBase64: base64,
+                        mimeType: finalMime
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok || !data.transcript) {
+                    const msg = data.error || 'AI 음성 인식에 실패했습니다. 다시 시도해 주세요.';
+                    if (statusEl) {
+                        statusEl.textContent = `⚠️ ${msg}`;
+                        statusEl.className = 'text-xs font-bold text-amber-700';
+                    }
+                    baToast(msg);
+                    return;
+                }
+
+                const cleanTxt = String(data.transcript || '').trim();
+                const baseVal = opts.replace ? '' : (targetEl.value || '').trim();
+                const sep = baseVal ? (opts.newline ? '\n' : ' ') : '';
+                targetEl.value = [baseVal, cleanTxt].filter(Boolean).join(sep);
+                targetEl.dispatchEvent(new Event('input', { bubbles: true }));
+
+                if (statusEl) {
+                    statusEl.textContent = '✅ AI 음성 인식 완료! 아래 버튼으로 바로 분석하거나 내용을 다듬어 보세요.';
+                    statusEl.className = 'text-xs font-extrabold text-emerald-700';
+                }
+                baToast('✅ AI 음성 인식이 완료되었습니다.');
+                if (typeof opts.onDone === 'function') {
+                    try { opts.onDone(targetEl.value, cleanTxt); } catch (e) {}
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = '⚠️ 네트워크 오류로 음성 인식에 실패했습니다. 다시 시도해 주세요.';
+                    statusEl.className = 'text-xs font-bold text-rose-600';
+                }
+                baToast('음성 인식 요청 중 오류가 발생했습니다.');
+            } finally {
+                if (btnEl) {
+                    btnEl.innerHTML = origHtml;
+                    btnEl.className = origClass;
+                    btnEl.dataset.recording = '0';
+                    btnEl.disabled = false;
+                }
+                _activeRecorderBtn = null;
+            }
+        };
+
+        try {
+            mr.start(500);
+        } catch (e) {
+            resetAiRecorderUi();
+            baToast('녹음 시작에 실패했습니다. 잠시 후 다시 눌러주세요.');
+        }
+    }
+    window.toggleAiVoiceRecorder = toggleAiVoiceRecorder;
 
     function toggleKoreanVoiceInput(targetInputId, btnEl, opts = {}) {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-            baToast('이 브라우저는 음성인식을 지원하지 않습니다. 크롬(PC/안드로이드) 또는 최신 사파리에서 이용해 주세요.');
+            // Browser lacks Web Speech API -> seamlessly use AI Voice Recorder
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+                toggleAiVoiceRecorder(targetInputId, btnEl, opts);
+                return;
+            }
+            baToast('이 브라우저는 음성인식을 지원하지 않습니다. 크롬·삼성인터넷 또는 사파리에서 이용해 주세요.');
             return;
         }
 
@@ -106,16 +498,23 @@
             return;
         }
 
-        stopActiveVoiceInput();
+        stopActiveVoiceInput({ abortRecorder: true });
+
+        const ua = navigator.userAgent || '';
+        const isAndroid = /Android/i.test(ua);
 
         const rec = new SpeechRec();
         rec.lang = 'ko-KR';
         rec.interimResults = true;
-        rec.continuous = Boolean(opts.continuous);
+        // Android Chrome / Samsung Browser has a known Chromium bug where continuous=true
+        // fires cumulative duplicate isFinal results ("내일 내일 내일 월요일에...").
+        // Force single-utterance mode on Android + full-array deduplication on all platforms.
+        rec.continuous = isAndroid ? false : Boolean(opts.continuous);
         rec.maxAlternatives = 1;
 
         const baseValue = opts.replace ? '' : (targetEl.value || '').trim();
-        let committedText = '';
+        let lastRecognized = '';
+        let latestFinal = '';
         const statusEl = opts.statusId ? document.getElementById(opts.statusId) : null;
 
         if (btnEl) {
@@ -127,28 +526,37 @@
             btnEl.innerHTML = '<span>🔴 듣는 중... (누르면 중지)</span>';
         }
         if (statusEl) {
-            statusEl.textContent = '🎤 말씀하세요! 한국어로 자동 받아쓰기 중입니다...';
+            statusEl.textContent = isAndroid
+                ? '🎤 한 문장씩 또렷하게 말씀해 주세요. (긴 메모는 [🎙️ AI 음성 녹음] 추천)'
+                : '🎤 말씀하세요! 한국어로 자동 받아쓰기 중입니다...';
             statusEl.className = 'text-xs font-extrabold text-rose-600';
         }
 
         rec.onresult = (event) => {
-            let interim = '';
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                const tr = event.results[i][0].transcript;
-                if (event.results[i].isFinal) {
-                    committedText += (committedText ? ' ' : '') + tr.trim();
+            const finalParts = [];
+            const interimParts = [];
+            for (let i = 0; i < event.results.length; i++) {
+                const res = event.results[i];
+                const tr = res && res[0] ? String(res[0].transcript || '').trim() : '';
+                if (!tr) continue;
+                if (res.isFinal) {
+                    finalParts.push(tr);
                 } else {
-                    interim += tr;
+                    interimParts.push(tr);
                 }
             }
+            latestFinal = dedupeSpeechTranscriptParts(finalParts);
+            const combinedParts = latestFinal ? [latestFinal, ...interimParts] : interimParts;
+            lastRecognized = dedupeSpeechTranscriptParts(combinedParts);
+
             const sep = baseValue ? (opts.newline ? '\n' : ' ') : '';
-            const merged = [baseValue, (committedText + (interim ? ' ' + interim.trim() : '')).trim()]
-                .filter(Boolean)
-                .join(sep);
+            const merged = [baseValue, lastRecognized].filter(Boolean).join(sep);
             targetEl.value = merged;
             targetEl.dispatchEvent(new Event('input', { bubbles: true }));
-            if (statusEl && interim) {
-                statusEl.textContent = `🎤 인식 중: "${interim.trim()}"`;
+
+            const livePreview = interimParts.length ? interimParts[interimParts.length - 1] : lastRecognized;
+            if (statusEl && livePreview) {
+                statusEl.textContent = `🎤 인식 중: "${livePreview}"`;
             }
         };
 
@@ -156,27 +564,39 @@
             const errCode = event && event.error ? event.error : 'unknown';
             if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
                 baToast('마이크 권한이 거부되었습니다. 브라우저 주소창 왼쪽 아이콘에서 마이크 권한을 허용해 주세요.');
-            } else if (errCode !== 'no-speech' && errCode !== 'aborted') {
-                baToast(`음성인식 오류(${errCode}): 다시 시도해 주세요.`);
+            } else if (errCode === 'no-speech') {
+                baToast('목소리가 들리지 않았습니다. 마이크 가까이서 다시 말씀해 주세요.');
+            } else if (errCode !== 'aborted') {
+                baToast(`음성인식 오류(${errCode}): [🎙️ AI 음성 녹음] 버튼으로 시도해 보세요.`);
             }
             stopActiveVoiceInput();
             if (statusEl) {
-                statusEl.textContent = '음성 입력이 종료되었습니다.';
+                statusEl.textContent = errCode === 'no-speech'
+                    ? '목소리가 감지되지 않았습니다. 다시 눌러 말씀해 주세요.'
+                    : '음성 입력이 종료되었습니다.';
                 statusEl.className = 'text-xs font-bold text-slate-500';
             }
         };
 
         rec.onend = () => {
+            const finalSpoken = (latestFinal || lastRecognized || '').trim();
+            if (finalSpoken) {
+                const sep = baseValue ? (opts.newline ? '\n' : ' ') : '';
+                targetEl.value = [baseValue, finalSpoken].filter(Boolean).join(sep);
+                targetEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             const finalVal = (targetEl.value || '').trim();
             stopActiveVoiceInput();
             if (statusEl) {
-                statusEl.textContent = committedText
+                statusEl.textContent = finalSpoken
                     ? '✅ 음성 입력 완료! 아래 버튼으로 바로 분석하거나 내용을 다듬어 보세요.'
-                    : '음성 입력이 종료되었습니다.';
-                statusEl.className = 'text-xs font-bold text-emerald-700';
+                    : '목소리가 인식되지 않았습니다. 다시 눌러 말씀해 주세요.';
+                statusEl.className = finalSpoken
+                    ? 'text-xs font-bold text-emerald-700'
+                    : 'text-xs font-bold text-slate-500';
             }
-            if (committedText && typeof opts.onDone === 'function') {
-                try { opts.onDone(finalVal, committedText); } catch (e) {}
+            if (finalSpoken && typeof opts.onDone === 'function') {
+                try { opts.onDone(finalVal, finalSpoken); } catch (e) {}
             }
         };
 
@@ -392,8 +812,11 @@
                         <p class="text-xs text-slate-500 mt-0.5">차 안에서 말로 바로 입력하거나, 갤럭시AI 통화요약·클로바노트 녹취록·녹음파일을 넣으면 고객 조건·할 일·후보 매물을 한 번에 뽑아드립니다.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button type="button" id="ba-voice-mic-btn" onclick="baToggleVoiceDictation()" class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap">
-                            <span>🎤 실시간 음성 입력</span>
+                        <button type="button" id="ba-voice-ai-mic-btn" onclick="baToggleAiVoiceRecording()" class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap" title="갤럭시·아이폰·PC 모두 끊김과 단어 중복 없이 AI가 정확하게 받아씁니다">
+                            <span>🎙️ AI 음성 녹음 (정확)</span>
+                        </button>
+                        <button type="button" id="ba-voice-mic-btn" onclick="baToggleVoiceDictation()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer transition whitespace-nowrap" title="짧은 한 문장 바로 받아쓰기">
+                            <span>🎤 빠른 받아쓰기</span>
                         </button>
                         <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-extrabold text-xs flex items-center gap-1 cursor-pointer transition whitespace-nowrap" title="클로바노트·다글로·갤럭시AI 텍스트(.txt/.srt/.vtt) 또는 녹음파일(.m4a/.mp3/.wav)">
                             <span>📎 녹취/음성 파일</span>
@@ -410,10 +833,10 @@
                             <button type="button" onclick="baLoadVoiceSample('office')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-bold cursor-pointer">🏢 30평대 무권리 사무실</button>
                             <button type="button" onclick="baLoadVoiceSample('building')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-bold cursor-pointer">🏛️ 20억대 사옥·건물 매매</button>
                         </div>
-                        <span id="ba-voice-status" class="text-xs font-bold text-slate-500">마이크 입력·텍스트 붙여넣기 100% 무료 즉시 작동</span>
+                        <span id="ba-voice-status" class="text-xs font-bold text-slate-500">갤럭시·아이폰에서는 [🎙️ AI 음성 녹음]이 끊김·중복 없이 가장 정확합니다.</span>
                     </div>
 
-                    <textarea id="ba-voice-transcript" rows="6" placeholder="여기에 통화 녹취록·갤럭시AI 통화요약·카톡 상담 내용을 붙여넣거나, 위 [🎤 실시간 음성 입력] 버튼을 눌러 말로 바로 입력해 보세요.&#10;예: 수성구 범어동 김대표님(010-1234-5678), 전용 30평대 무권리 사무실 월세 200 이하 주차 편한 곳 찾으심. 렌트프리 가능 기간 확인 후 목요일 오후 투어 희망." class="w-full rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-sm leading-relaxed font-medium text-slate-900 p-3.5 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y"></textarea>
+                    <textarea id="ba-voice-transcript" rows="6" placeholder="위 [🎙️ AI 음성 녹음] 버튼을 누르고 편하게 말씀하신 뒤 다시 누르면 정확하게 글로 옮겨집니다.&#10;예: 내일 월요일 오전 10시 미팅, 수성구 범어동 30평대 무권리 사무실 월세 200 이하 주차 편한 곳 찾으심." class="w-full rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-sm leading-relaxed font-medium text-slate-900 p-3.5 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y"></textarea>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
@@ -435,6 +858,14 @@
         `;
     }
     window.mountVoiceConsultationTool = mountVoiceConsultationTool;
+
+    window.baToggleAiVoiceRecording = function () {
+        const btn = document.getElementById('ba-voice-ai-mic-btn');
+        toggleAiVoiceRecorder('ba-voice-transcript', btn, {
+            newline: true,
+            statusId: 'ba-voice-status'
+        });
+    };
 
     window.baToggleVoiceDictation = function () {
         const btn = document.getElementById('ba-voice-mic-btn');

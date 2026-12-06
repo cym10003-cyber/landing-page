@@ -940,7 +940,8 @@ async function handleTranscribeAudio(req, res, body) {
   }
 
   const audioBase64 = String((body && body.audioBase64) || '').trim();
-  const mimeType = String((body && body.mimeType) || 'audio/mp4').trim();
+  const rawMime = String((body && body.mimeType) || 'audio/mp4').trim().toLowerCase();
+  const baseMime = rawMime.split(';')[0].trim().replace(/^video\/webm$/, 'audio/webm');
   if (!audioBase64) {
     return res.status(400).json({ ok: false, error: '전사할 음성 파일 데이터가 비어 있습니다.' });
   }
@@ -951,11 +952,18 @@ async function handleTranscribeAudio(req, res, body) {
     });
   }
 
+  const mimeAliasMap = {
+    'audio/x-m4a': 'audio/mp4',
+    'audio/m4a': 'audio/mp4',
+    'audio/x-wav': 'audio/wav',
+    'audio/mpeg': 'audio/mp3'
+  };
+  const normalizedMime = mimeAliasMap[baseMime] || baseMime;
   const allowedMimes = new Set([
-    'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/mpeg', 'audio/mp3',
-    'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/ogg', 'audio/aac', 'audio/flac'
+    'audio/mp4', 'audio/mp3', 'audio/wav', 'audio/webm',
+    'audio/ogg', 'audio/aac', 'audio/flac', 'audio/3gpp'
   ]);
-  const safeMime = allowedMimes.has(mimeType.toLowerCase()) ? mimeType.toLowerCase() : 'audio/mp4';
+  const safeMime = allowedMimes.has(normalizedMime) ? normalizedMime : 'audio/webm';
 
   const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
   const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
@@ -975,13 +983,13 @@ async function handleTranscribeAudio(req, res, body) {
             role: 'user',
             parts: [
               {
-                text: '다음 한국어 부동산 중개 상담 녹음을 사실 그대로 정확하게 전사해 주세요. 추측하거나 없는 내용을 덧붙이지 말고, 들리는 대화 내용(지역명, 평수, 보증금, 월세, 매매가, 권리금, 업종, 층수, 일정, 요청사항 등 숫자·고유명사)을 화자 구분과 함께 깔끔한 한국어 텍스트로만 출력해 주세요.'
-              },
-              {
                 inline_data: {
                   mime_type: safeMime,
                   data: audioBase64
                 }
+              },
+              {
+                text: '이 한국어 음성(부동산 중개 메모 또는 통화 녹음)을 들리는 그대로 정확하게 받아써 주세요.\n규칙:\n1. 지역명(대구·수성구·범어동 등), 평수, 보증금, 월세, 매매가, 무권리, 렌트프리, 요일·시간·일정 등 숫자와 고유명사를 정확히 표기하세요.\n2. 여러 사람이 대화하는 녹음이면 화자를 구분하고, 혼자 말한 메모면 자연스러운 문장으로만 적으세요.\n3. 인사말, 설명, 사과, 추가 의견은 절대 쓰지 말고 전사된 텍스트만 출력하세요.\n4. 사람의 말소리가 전혀 들리지 않으면 정확히 [NO_SPEECH] 만 출력하세요.'
               }
             ]
           }]
@@ -1000,9 +1008,12 @@ async function handleTranscribeAudio(req, res, body) {
         ? gemJson.candidates[0].content.parts
         : [];
       const transcript = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      if (!transcript) {
-        lastErr = '음성에서 인식된 한국어 대화가 없습니다.';
-        continue;
+      if (!transcript || transcript.includes('[NO_SPEECH]') || /음성\s*파일.*첨부되지\s*않았습니다/.test(transcript)) {
+        return res.status(200).json({
+          ok: false,
+          noSpeech: true,
+          error: '목소리가 인식되지 않았습니다. 마이크 가까이에서 1초 이상 말씀한 뒤 완료 버튼을 눌러주세요.'
+        });
       }
       return res.status(200).json({ ok: true, transcript, model: modelId });
     } catch (err) {
