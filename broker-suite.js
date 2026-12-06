@@ -314,17 +314,18 @@
     window.initBrokerSuiteTab = initBrokerSuiteTab;
 
     let _bsFinderMounted = false;
+    let _bsLawMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
-        const keys = ['matcher', 'finder', 'doc', 'monitor', 'contract', 'checklist'];
+        const keys = ['matcher', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'];
         keys.forEach(k => {
             const btn = document.getElementById(`bs-subtab-btn-${k}`);
             const pane = document.getElementById(`bs-subview-${k}`);
             if (btn) {
                 btn.className = (k === sub)
-                    ? 'px-3 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap'
-                    : 'px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap';
+                    ? 'px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-xs cursor-pointer transition whitespace-nowrap'
+                    : 'px-2.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap';
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
@@ -332,6 +333,10 @@
         if (sub === 'finder' && !_bsFinderMounted && typeof window.mountBuildingFinder === 'function') {
             window.mountBuildingFinder('bs-finder-mount', { embedded: true, prefix: 'bs_bf' });
             _bsFinderMounted = true;
+        }
+        if (sub === 'law' && !_bsLawMounted && typeof window.mountLawFinder === 'function') {
+            window.mountLawFinder('bs-law-mount', { prefix: 'bs_lf' });
+            _bsLawMounted = true;
         }
         if (sub === 'monitor' && _bsAuditItems.length === 0) {
             runAdComplianceAudit();
