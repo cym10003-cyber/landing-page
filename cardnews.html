@@ -1439,6 +1439,7 @@
                     </div>
                     <div class="copy-row">
                         <button type="button" id="cn-copy-blog-title" class="sub-btn">블로그 제목 복사</button>
+                        <button type="button" id="cn-humanize-caption" class="sub-btn" title="AI 상투어·과장 표현을 담백한 현장 말투로 자동 정리">🧹 AI 말투 빼기</button>
                         <button type="button" id="cn-copy-caption" class="sub-btn">인스타 캡션 복사</button>
                     </div>
                 </section>
@@ -1491,7 +1492,7 @@
     <div id="cn-export-stage" aria-hidden="true"></div>
     <div id="cn-toast" class="cn-toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=20261206_v279"></script>
+    <script src="db.js?v=20261206_v280"></script>
     <script>
         (function () {
             'use strict';
@@ -1525,7 +1526,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261206_v3')
+                        loadScript('cardnews-generator.js?v=20261206_v4')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

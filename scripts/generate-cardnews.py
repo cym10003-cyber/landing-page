@@ -364,63 +364,63 @@ def parse_listing(
     s3_points = []
     if "고산역" in content and "수성IC" in content:
         s3_points.append((
-            "초역세권 교통 허브",
-            "대구 2호선 고산역 초역세권 & 수성IC 인접, 대구·경산·영남권 광역 이동 최적",
+            "고산역 · 수성IC 바로 인접",
+            "대구 2호선 고산역 도보권·수성IC 인접, 대구·경산 차량 이동 편리",
         ))
     elif station_m or road_m:
         s3_points.append((
-            "핵심 대로변 · 역세권 입지",
-            f"{location_full} 핵심 상권, 대중교통 및 차량 접근성 우수",
+            "대로변 · 역세권 위치",
+            f"{location_full} 중심 구간, 대중교통·차량 접근 모두 수월",
         ))
     else:
-        s3_points.append(("우수한 접근성 · 핵심 입지", f"{location_full} 중심 입지로 고객·임직원 방문 편리"))
+        s3_points.append(("접근성 좋은 위치", f"{location_full} 인근으로 고객·직원 방문이 편한 자리"))
 
     if "고속도로" in content:
         s3_points.append((
-            "건물 전체 단독 브랜딩",
-            "타 업종 간섭 없이 외벽·옥상 간판 단독 활용, 고속도로에서도 건물 선명 노출",
+            "외벽 · 옥상 간판 단독 사용",
+            "타 업종 간섭 없이 건물 전체 간판 활용, 고속도로에서도 건물 노출",
         ))
     else:
         s3_points.append((
-            "뛰어난 가시성 · 브랜드 노출",
-            "대로변 유동인구와 차량 통행량에 자연스럽게 노출되는 우수한 홍보 입지",
+            "대로변 전면 노출",
+            "차량·보행 통행량이 많아 간판 노출이 좋은 자리",
         ))
 
     if parking_display:
         s3_points.append((
-            "여유로운 주차 환경",
-            f"대장상 {parking_reg}" + (f" / 현황 주차 약 {re.search(r'(\d+대)', actual_parking_note).group(1)} 가능" if actual_parking_note and re.search(r'(\d+대)', actual_parking_note) else "") + ", 임직원 및 VIP 고객 방문 편리",
+            "주차 여건 우수",
+            f"대장상 {parking_reg}" + (f" / 현황 약 {re.search(r'(\d+대)', actual_parking_note).group(1)} 주차 가능" if actual_parking_note and re.search(r'(\d+대)', actual_parking_note) else "") + ", 직원·방문객 주차 부담 적음",
         ))
 
-    s3_title_top = "달구벌대로 + 고속도로" if "고속도로" in content else f"{location_short} 핵심 입지"
+    s3_title_top = "달구벌대로 + 고속도로" if "고속도로" in content else f"{location_short} 입지 요약"
     s3_title_bot_navy = "이중 노출" if "고속도로" in content else "유동인구 ·"
-    s3_title_bot_gold = "압도적 광고효과" if "고속도로" in content else "압도적 가시성"
+    s3_title_bot_gold = "전면 간판 노출" if "고속도로" in content else "대로변 가시성"
 
     # Slide 4: 시설 4포인트
     s4_items = []
     if "인테리어" in content:
-        s4_items.append(("01", "최상급 인테리어 완비", "모던 쇼룸·오피스 마감 즉시 활용"))
+        s4_items.append(("01", "내부 인테리어 완료", "별도 철거 없이 바로 입주 가능"))
     else:
-        s4_items.append(("01", "쾌적한 내부 컨디션", "즉시 입점 가능한 깔끔한 공간 구성"))
+        s4_items.append(("01", "깔끔한 내부 상태", "바로 입주해 쓰기 좋은 구조"))
 
     ac_m = re.search(r"천장형\s*냉난방기\s*(\d+대(?:\([^)]+\))?)", content)
     if ac_m:
         ac_label = re.sub(r"\([^)]+\)", "", ac_m.group(1)).strip()
-        ac_sub = "1·2·3층 각 층 3대씩 완벽 설치" if "각층 3대" in content else "전 구역 냉난방 시스템 완비"
+        ac_sub = "1~3층 각 층 3대씩 설치 완료" if "각층 3대" in content else "전 구역 냉난방기 설치 완료"
         s4_items.append(("02", f"천장형 냉난방기 {ac_label}", ac_sub))
     else:
-        s4_items.append(("02", "효율적 설비 인프라", "업무·영업에 최적화된 기본 설비 구비"))
+        s4_items.append(("02", "기본 설비 완료", "전기·수도·냉난방 기본 설비 갖춤"))
 
     if elevator and elevator != "없음":
-        s4_items.append(("03", f"엘리베이터 {elevator} 운행", "전 층 쾌적한 수직 이동 동선"))
+        s4_items.append(("03", f"엘리베이터 {elevator} 운행", "전 층 이동 편리"))
     else:
-        s4_items.append(("03", "편리한 출입 동선", "고객 및 임직원 접근이 편리한 구조"))
+        s4_items.append(("03", "편리한 출입 동선", "방문객·직원 출입이 편한 구조"))
 
     if "호텔식" in content and bath_cnt:
         bath_num = re.search(r"\d+개", bath_cnt)
-        s4_items.append(("04", f"호텔식 화장실 {bath_num.group(0) if bath_num else bath_cnt}", "2층 고급 분리형 화장실 구비"))
+        s4_items.append(("04", f"분리형 화장실 {bath_num.group(0) if bath_num else bath_cnt}", "2층 남녀 분리 화장실 설치"))
     elif bath_cnt:
-        s4_items.append(("04", f"화장실 {bath_cnt.split('(')[0].strip()}", f"쾌적하게 관리된 {bath_cnt}"))
+        s4_items.append(("04", f"화장실 {bath_cnt.split('(')[0].strip()}", f"관리 상태 양호 ({bath_cnt})"))
     else:
         s4_items.append(("04", "즉시 입주 가능", f"{move_in or '일정 협의 가능'}"))
 
@@ -431,20 +431,20 @@ def parse_listing(
         per_floor_sqm = re.search(r"\([\d.]+㎡\)", per_floor_m.group(1)).group(0)
         s5_head_1 = "층별 약"
         s5_head_accent = per_floor_py
-        s5_head_2 = f"{per_floor_sqm} 입체 복합 운영"
+        s5_head_2 = f"{per_floor_sqm} 층별 활용 예시"
         s5_cols = [
-            ("1F", f"(약 {per_floor_py})", "브랜드 쇼룸 · 플래그십 스토어 · 전시장 · VIP 라운지"),
-            ("2F", f"(약 {per_floor_py})", "고객 상담존 · 확장 전시 공간 또는 오피스 (호텔식 화장실 2개)"),
-            ("3F", f"(약 {per_floor_py})", "본사 임직원 업무공간 · 임원실 · 회의실 · 백오피스"),
+            ("1F", f"(약 {per_floor_py})", "전시장 · 매장 · 접수 데스크 · 고객 대기 공간"),
+            ("2F", f"(약 {per_floor_py})", "상담실 · 전시 공간 또는 사무실 (화장실 2개)"),
+            ("3F", f"(약 {per_floor_py})", "본사 사무실 · 대표실 · 회의실 · 지원 공간"),
         ]
     else:
         s5_head_1 = "전용"
         s5_head_accent = pyeong_short.replace("약 ", "")
-        s5_head_2 = "효율적인 공간 활용 제안"
+        s5_head_2 = "공간 배치 예시"
         s5_cols = [
-            ("ZONE 1", "고객 응대존", "브랜드 쇼룸 · 접수 데스크 · 고객 대기 라운지"),
-            ("ZONE 2", "메인 업무존", "개방감 있는 핵심 업무 · 영업 · 진료 공간"),
-            ("ZONE 3", "지원 공간", "임원실 · 미팅룸 · 창고 및 스태프 휴게실"),
+            ("ZONE 1", "응대 공간", "접수 데스크 · 고객 대기실 · 전시장"),
+            ("ZONE 2", "메인 공간", "업무 · 영업 · 진료 메인 홀"),
+            ("ZONE 3", "지원 공간", "대표실 · 회의실 · 창고 및 휴게실"),
         ]
 
     # 추천 업종 정리
@@ -453,19 +453,19 @@ def parse_listing(
     else:
         rec_biz_display = rec_biz
 
-    # Slide 6: 전문가 인사이트
+    # Slide 6: 현장 핵심 정리
     quote_m = re.search(r"'([^']{15,90})'", insight_para)
     if quote_m:
         insight_quote = quote_m.group(1)
     elif insight_para:
         insight_quote = insight_para.split(".")[0][:85]
     else:
-        insight_quote = f"{location_short} 핵심 입지에서 브랜드 가치와 운영 효율을 동시에 확보하는 추천 매물"
+        insight_quote = f"{location_short}에서 위치·주차·내부 상태를 함께 갖춘 실매물입니다."
 
     kpi_list = [
-        ("0원" if ("무권리" in premium or common_fee == "없음") else (common_fee or "실속"), "바닥 권리금 · 공용관리비 부담 제로" if ("무권리" in premium and common_fee == "없음") else f"권리금 {premium or '협의'} · 공용관리비 {common_fee or '확인'}"),
-        (pyeong_short.replace("약 ", ""), f"{floor_short or target_floors} 단독 사용으로 브랜드 독립성 극대화" if is_whole_building else f"{target_floors} 반듯하고 효율적인 대형 평면"),
-        ("즉시 입주" if "즉시" in move_in else (move_in or "협의 입주"), "인테리어 · 냉난방기 9대 완비로 빠른 오픈" if ac_m else "깔끔한 컨디션으로 빠른 입점 · 오픈 가능"),
+        ("0원" if ("무권리" in premium or common_fee == "없음") else (common_fee or "실속"), "바닥 권리금 · 공용관리비 없음" if ("무권리" in premium and common_fee == "없음") else f"권리금 {premium or '협의'} · 공용관리비 {common_fee or '확인'}"),
+        (pyeong_short.replace("약 ", ""), f"{floor_short or target_floors} 전 층 단독 사용 가능" if is_whole_building else f"{target_floors} 반듯한 사각 구조"),
+        ("즉시 입주" if "즉시" in move_in else (move_in or "협의 입주"), "인테리어 · 냉난방기 완비, 빠른 입주 가능" if ac_m else "내부 상태 깔끔해 바로 입주 가능"),
     ]
 
     # 6) 법정 필수항목 검증
@@ -1843,7 +1843,7 @@ def build_slides_html(d: dict[str, Any], ratio: str) -> str:
     <img class="s6-bg" src="{d['images']['showroom']}" alt="" />
     <div class="s6-wrap">
       <div>
-        <div class="s6-badge"><span class="box">05</span> 전문가 인사이트</div>
+        <div class="s6-badge"><span class="box">05</span> 현장 핵심 정리</div>
         <div class="s6-title">
           {esc(d['slide6']['title_1'])}<br>
           <span class="gold">{esc(d['slide6']['title_2'])}</span><br>
@@ -1879,7 +1879,7 @@ def build_slides_html(d: dict[str, Any], ratio: str) -> str:
       <div class="s8-top-center">
         <div class="s8-pill">상가 · 사무실 · 사옥 중개 전문</div>
         <div class="s8-no">매물번호 {no}</div>
-        <div class="s8-h1">현장 투어 ·<br>맞춤 상담</div>
+        <div class="s8-h1">현장 투어 ·<br>조건 상담</div>
       </div>
       <div class="s8-profile-row">
         <div class="s8-avatar">
@@ -1925,9 +1925,9 @@ def build_caption(d: dict[str, Any]) -> str:
     lines = [
         f"[인스타그램 캡션 — 매물번호 {no}]",
         "─" * 44,
-        f"[매물번호 {no}] {d['location_short']} {d['slide1']['line2_accent']} {d['slide1']['line2_main']} 🏢",
+        f"[매물번호 {no}] {d['location_short']} {d['slide1']['line2_accent']} {d['slide1']['line2_main']}",
         "",
-        f"“{d['slide6']['quote']}”",
+        f"{d['slide6']['quote']}",
         "",
     ]
     for sp in d["specs"]:
@@ -1935,13 +1935,13 @@ def build_caption(d: dict[str, Any]) -> str:
         lines.append(f"✅ {sp['key']}: {val_inline}")
     lines.extend([
         "",
-        f"💡 추천 업종: {d['slide5']['rec_biz']}",
+        f"추천 업종: {d['slide5']['rec_biz']}",
         "",
-        "📞 현장 투어 및 맞춤 상담",
+        "현장 방문 · 조건 문의",
         f"{b['office']} 대표소장 {b['rep']}",
         f"{b['phone']} / {b['tel']}",
-        f"🗺️ 실매물 지도 검색 👉 {b['website']} (매물번호 {no} 검색)",
-        f"📝 네이버 블로그: {b['blog_name']}",
+        f"실매물 지도 검색: {b['website']} (매물번호 {no} 검색)",
+        f"네이버 블로그: {b['blog_name']}",
         "",
         "[개업공인중개사 정보]",
         f"{b['office']} | 대표 {b['rep']} | {b['address']}",

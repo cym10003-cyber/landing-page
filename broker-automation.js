@@ -751,9 +751,9 @@
         const titleEl = document.getElementById('bf-title');
         const noteEl = document.getElementById('bf-general-note');
         if (custNameEl && a.customerName) custNameEl.value = a.customerName;
-        if (titleEl && a.searchQuery) titleEl.value = `맞춤 추천 매물 브리핑 (${a.searchQuery.slice(0, 28)})`;
+        if (titleEl && a.searchQuery) titleEl.value = `매물 브리핑 (${a.searchQuery.slice(0, 28)})`;
         if (noteEl && a.searchQuery) {
-            noteEl.value = `${a.customerName ? a.customerName + ' ' : ''}상담 요청하신 [${a.searchQuery}] 조건에 맞춰 최가네부동산이 엄선한 실매물 후보 리스트입니다.`;
+            noteEl.value = `${a.customerName ? a.customerName + ' ' : ''}상담에서 말씀하신 [${a.searchQuery}] 조건에 맞는 매물 후보를 정리했습니다. 보시고 관심 있는 곳 알려주시면 조건 확인해 드리겠습니다.`;
             if (typeof window.autoResizeBriefingTextarea === 'function') window.autoResizeBriefingTextarea(noteEl);
         }
 
@@ -830,38 +830,38 @@
         }
         const isFormal = st.tone !== 'warm';
         const greeting = isFormal
-            ? `안녕하세요, ${honorific}.\n대구 상업용 부동산 전문 최가네부동산입니다.`
-            : `안녕하세요 ${honorific}! 최가네부동산입니다 :)`;
+            ? `안녕하세요, ${honorific}.\n최가네부동산 최이명입니다.`
+            : `${honorific}, 안녕하세요. 최가네부동산입니다.`;
         const closing = isFormal
-            ? `궁금하신 사항이나 추가 확인이 필요하신 부분은 언제든 편하게 회신 또는 전화(010-3548-4000) 주시면 신속히 확인해 드리겠습니다.\n감사합니다.`
-            : `보시다가 궁금하신 점이나 보시고 싶은 매물 있으시면 카톡이나 전화(010-3548-4000)로 언제든 편하게 말씀해 주세요!`;
+            ? `궁금한 점이나 추가 확인이 필요한 부분은 편하실 때 답장이나 전화(010-3548-4000) 주시면 바로 확인해 드리겠습니다.\n감사합니다.`
+            : `보시고 궁금한 점이나 보고 싶은 곳 있으시면 카톡이나 전화(010-3548-4000)로 편하게 말씀해 주세요.`;
 
-        const propBlock = st.propertySummary ? `\n\n[안내 매물 요약]\n${st.propertySummary}` : '';
-        const condBlock = st.conditionSummary ? `요청하신 [${st.conditionSummary}] 조건` : '문의하신 조건';
-        const urlBlock = st.briefingUrl ? `\n\n▶ 맞춤 매물 브리핑 바로 보기\n${st.briefingUrl}` : '';
-        const extraBlock = st.extraNote ? `\n\n[추가 안내·요청 사항]\n${st.extraNote}` : '';
+        const propBlock = st.propertySummary ? `\n\n[매물 요약]\n${st.propertySummary}` : '';
+        const condBlock = st.conditionSummary ? `말씀하신 [${st.conditionSummary}] 조건` : '문의하신 조건';
+        const urlBlock = st.briefingUrl ? `\n\n▶ 브리핑 자료 보기\n${st.briefingUrl}` : '';
+        const extraBlock = st.extraNote ? `\n\n[참고 사항]\n${st.extraNote}` : '';
 
         switch (st.scenario) {
             case 'briefing_send':
                 return [
                     greeting,
                     '',
-                    `${st.briefingTitle ? `[${st.briefingTitle}] 관련하여 ` : ''}${condBlock}에 맞춰 엄선한 실매물 브리핑 자료를 정리해 보내드립니다.${propBlock}${urlBlock}`,
+                    `${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}${condBlock}에 맞는 매물을 추려서 브리핑 자료로 정리했습니다.${propBlock}${urlBlock}`,
                     '',
-                    '• 각 매물의 실제 현장사진, 위치 지도(네이버지도·카카오맵), 조건 비교표, A4 PDF 저장 기능까지 한 화면에서 확인하실 수 있습니다.',
-                    extraBlock ? extraBlock.trim() : '',
+                    '현장 사진, 네이버지도·카카오맵 위치, 조건 비교표, PDF 저장까지 한 링크에서 확인하실 수 있습니다.',
+                    extraBlock ? `\n${extraBlock.trim()}` : '',
                     '',
                     closing
-                ].filter((line, i, arr) => !(line === '' && arr[i - 1] === '')).join('\n').trim();
+                ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
             case 'first_reply':
                 return [
                     greeting,
                     '',
-                    `방금 문의 주신 ${condBlock} 잘 접수했습니다.`,
-                    `현재 보유 중인 실매물(비공개 매물 포함) 중에서 조건에 가장 잘 맞는 후보를 우선 추려 현장 사진·도면·건축물대장 기준으로 꼼꼼히 정리해 드리겠습니다.${propBlock}${extraBlock}`,
+                    `문의 주신 ${condBlock} 확인했습니다.`,
+                    `비공개 매물 포함해서 조건에 맞는 곳만 먼저 추린 뒤 사진·건축물대장 기준으로 정리해서 보내드리겠습니다.${propBlock}${extraBlock}`,
                     '',
-                    '혹시 희망하시는 입주 시기나 꼭 필요한 조건(주차 대수, 1층 여부, 인테리어 등)이 추가로 있으시면 한 줄만 남겨주시면 더욱 정확히 추려드리겠습니다.',
+                    '희망 입주 시기나 꼭 필요한 조건(주차 대수, 1층 여부, 인테리어 등)이 더 있으시면 한 줄만 남겨주세요.',
                     '',
                     closing
                 ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -870,30 +870,30 @@
                 return [
                     greeting,
                     '',
-                    `말씀 나누신 현장 투어(임장) 일정 확정 안내드립니다.${propBlock}`,
+                    `말씀 나눈 현장 투어 일정 안내드립니다.${propBlock}`,
                     '',
-                    `• 방문 일시·집결지: ${st.extraNote || '협의된 일정 (시간/장소 입력해 주세요)'}`,
-                    `• 안내 내용: 건물 주차 동선, 해당 호실 실면적·채광·시설 상태, 임대인 협의 가능 조건 현장 브리핑`,
-                    st.briefingUrl ? `• 투어 전 매물 요약 확인: ${st.briefingUrl}` : '',
+                    `• 일시·장소: ${st.extraNote || '협의된 일정 (시간/장소 입력해 주세요)'}`,
+                    `• 확인 사항: 주차 동선, 실면적·채광·시설 상태, 임대인 협의 가능 조건`,
+                    st.briefingUrl ? `• 브리핑 미리 보기: ${st.briefingUrl}` : '',
                     '',
                     isFormal
-                        ? '도착 10분 전 편하게 연락 주시면 건물 앞에서 미리 대기해 안내해 드리겠습니다. 조심히 오십시오.'
-                        : '도착하시기 10분 전에 연락 주시면 바로 앞에서 기다리고 있겠습니다! 조심히 오세요 :)',
+                        ? '도착 10분 전 연락 주시면 건물 앞에서 기다리고 있겠습니다. 조심히 오십시오.'
+                        : '도착 10분 전에 연락 주시면 건물 앞에서 뵙겠습니다. 조심히 오세요.',
                     '',
-                    '최가네부동산 드림 (010-3548-4000)'
+                    '최가네부동산 최이명 (010-3548-4000)'
                 ].filter(Boolean).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
             case 'nego_request':
                 return [
                     greeting,
                     '',
-                    `진행 중인 매물 조건 조율 관련하여 말씀드립니다.${propBlock}`,
+                    `진행 중인 매물 조건 조율 건으로 연락드립니다.${propBlock}`,
                     '',
-                    `[협의 요청 조건]\n${st.extraNote || '• 보증금 / 월세 / 렌트프리(무상임대) 기간 / 매매가 등 희망 조건을 입력해 주세요.'}`,
+                    `[협의 요청 조건]\n${st.extraNote || '• 보증금 / 월세 / 렌트프리 기간 / 매매가 등 희망 조건을 입력해 주세요.'}`,
                     '',
                     isFormal
-                        ? '실제 계약 의사가 분명한 우량 고객(법인/대표님) 기준으로 정중히 협의 진행 중이며, 상대방 최종 회신 확인되는 대로 즉시 다시 보고드리겠습니다.'
-                        : '계약 의사가 확실하신 조건으로 최대한 유리하게 조율해 보고, 답변 오는 대로 바로 연락드리겠습니다!',
+                        ? '계약 의사가 분명한 조건으로 상대방과 협의 중입니다. 답변 확인되는 대로 바로 연락드리겠습니다.'
+                        : '말씀하신 조건으로 최대한 맞춰보고, 답변 오는 대로 바로 공유드리겠습니다.',
                     '',
                     closing
                 ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -902,41 +902,41 @@
                 let docList = '';
                 if (st.docParty === 'corp') {
                     docList = [
-                        '1. 법인등기부등본 (최근 3개월 이내 발급)',
+                        '1. 법인등기부등본 (최근 3개월 이내)',
                         '2. 법인인감증명서 (최근 3개월 이내) 및 법인인감도장',
                         '3. 사업자등록증 사본',
                         '4. 대표이사 신분증 (대리인 계약 시: 위임장 + 대리인 신분증 + 법인인감 날인)',
-                        '5. 계약금 이체 준비 (이체 한도 사전 확인)'
+                        '5. 계약금 이체 한도 사전 확인'
                     ].join('\n');
                 } else if (st.docParty === 'landlord') {
                     docList = [
                         '1. 신분증 (법인 소유 시 법인인감증명서·법인등기부등본·법인인감)',
                         '2. 도장 (막도장 가능 / 대리 계약 시 인감증명서·위임장)',
                         '3. 임대료·계약금 수령 계좌 사본 및 사업자등록증 사본(부가세 발행 시)',
-                        '4. 시설·관리비·주차 등 임차인 인수인계 참고사항'
+                        '4. 시설·관리비·주차 등 인수인계 참고 사항'
                     ].join('\n');
                 } else {
                     docList = [
                         '1. 대표자 신분증 (주민등록증 또는 운전면허증)',
                         '2. 도장 (서명 가능, 법인/공동명의 시 추가 확인)',
                         '3. 사업자등록증 사본 (보유 시 / 신규 개업 시 계약 후 발급 가능)',
-                        '4. 계약금 이체 준비 (은행 1일·1회 이체 한도 사전 확인)'
+                        '4. 계약금 이체 한도 사전 확인'
                     ].join('\n');
                 }
                 const partyLabel = st.docParty === 'corp' ? '법인·기관' : (st.docParty === 'landlord' ? '임대인·매도인' : '개인사업자(임차·매수)');
                 return [
                     greeting,
                     '',
-                    `계약 진행에 필요한 [${partyLabel}] 준비서류를 미리 정리해 안내드립니다.${propBlock}`,
+                    `계약 당일 필요한 [${partyLabel}] 준비서류 정리해 드립니다.${propBlock}`,
                     '',
-                    `[계약 당일 준비서류]`,
+                    `[준비서류]`,
                     docList,
-                    extraBlock ? extraBlock.trim() : '',
+                    extraBlock ? `\n${extraBlock.trim()}` : '',
                     '',
-                    '• 계약 전 최신 등기부등본·건축물대장·세금 완납 여부 및 특약 사항은 당사에서 꼼꼼히 재확인해 준비해 두겠습니다.',
+                    '계약 전 최신 등기부등본·건축물대장·세금 완납 여부와 특약은 저희 쪽에서 미리 확인해 준비해 두겠습니다.',
                     '',
                     closing
-                ].filter(Boolean).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+                ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
             }
 
             case 'followup':
@@ -945,12 +945,12 @@
                     greeting,
                     '',
                     st.briefingViewed
-                        ? `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}브리핑 자료 살펴보신 뒤 혹시 마음에 드시는 매물이나 비교해 보고 싶으신 부분이 있으실지 안부 여쭙습니다.${urlBlock}`
-                        : `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}맞춤 매물 브리핑 링크가 업무 중 묻히셨을까 봐 편하게 다시 한번 전달드립니다.${urlBlock}`,
+                        ? `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}브리핑 보시고 마음에 드는 곳이나 더 확인해 볼 부분이 있으신지 연락드립니다.${urlBlock}`
+                        : `앞서 보내드린 ${st.briefingTitle ? `[${st.briefingTitle}] ` : ''}브리핑 링크가 묻혔을까 봐 다시 한 번 보내드립니다.${urlBlock}`,
                     propBlock ? `\n${propBlock.trim()}` : '',
                     extraBlock ? `\n${extraBlock.trim()}` : '',
                     '',
-                    '보신 매물 외에 원하시는 가격대·평수·위치가 조금 달라지셨다면 말씀만 해 주세요. 최신 신규·비공개 매물로 다시 깔끔하게 추려드리겠습니다.',
+                    '보신 매물 외에 가격대나 평수, 위치 기준이 바뀌셨으면 말씀해 주세요. 최근 새로 나온 매물로 다시 추려드리겠습니다.',
                     '',
                     closing
                 ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -1043,6 +1043,7 @@
                             <span class="text-xs font-black text-[#0B2545]">3. 완성된 카톡 · 문자 문구 (직접 수정 가능)</span>
                             <div class="flex items-center gap-2">
                                 <span id="ba-reply-char-count" class="text-[11px] font-bold text-slate-400">0자</span>
+                                <button type="button" onclick="baHumanizeReplyText()" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-extrabold cursor-pointer transition" title="AI 상투어·과장 수식어를 담백한 실무 말투로 자동 정리">🧹 AI 말투 빼기</button>
                                 <button type="button" onclick="baRebuildReplyText()" class="text-[11px] font-extrabold text-[#003891] hover:underline cursor-pointer">🔄 문구 새로 생성</button>
                             </div>
                         </div>
@@ -1184,6 +1185,17 @@
         if (out && cnt) cnt.textContent = `${(out.value || '').length}자`;
     }
     window.baUpdateReplyCharCount = baUpdateReplyCharCount;
+
+    window.baHumanizeReplyText = function () {
+        const out = document.getElementById('ba-reply-output');
+        if (!out || !out.value.trim()) return;
+        const cleaned = typeof window.humanizeBrokerText === 'function'
+            ? window.humanizeBrokerText(out.value)
+            : out.value;
+        out.value = cleaned;
+        baUpdateReplyCharCount();
+        baToast('🧹 AI 상투어와 과장 표현을 담백한 실무 말투로 정리했습니다.');
+    };
 
     window.baCopyReplyText = function () {
         const out = document.getElementById('ba-reply-output');
@@ -1365,7 +1377,7 @@
         _replyState.propertySummary = propSummary;
         _replyState.conditionSummary = b.title || '';
         _replyState.extraNote = latestPick
-            ? `관심 표시해 주신 [매물 ${latestPick.propNo || ''}] (${latestPick.pickType || ''}${latestPick.customerMemo ? ' / ' + latestPick.customerMemo : ''}) 기준으로 임대인 협의 및 투어 일정 우선 조율해 드리겠습니다.`
+            ? `선택하신 [매물 ${latestPick.propNo || ''}] (${latestPick.pickType || ''}${latestPick.customerMemo ? ' / ' + latestPick.customerMemo : ''}) 기준으로 임대인 협의와 방문 일정 먼저 맞춰보겠습니다.`
             : '';
         _replyState.scenario = vCnt > 0 ? 'followup' : 'briefing_send';
 

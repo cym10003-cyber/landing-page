@@ -794,6 +794,9 @@
                                     <button type="button" onclick="toggleKoreanVoiceInput('bf-general-note', this, { continuous: true, newline: true, onDone: () => { const el = document.getElementById('bf-general-note'); if (el && typeof autoResizeBriefingTextarea === 'function') autoResizeBriefingTextarea(el); } })" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition">
                                         <span>🎤 말로 입력</span>
                                     </button>
+                                    <button type="button" onclick="humanizeBriefingGeneralNote()" class="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer transition">
+                                        <span>🧹 AI 말투 빼기</span>
+                                    </button>
                                     <button type="button" onclick="fillDefaultBriefingGreeting()" class="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer">
                                         <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> 기본 감사 인사말 채우기
                                     </button>
@@ -1267,9 +1270,12 @@
 
                             <!-- 4. Editable Message Preview Textarea -->
                             <div class="space-y-1">
-                                <div class="flex items-center justify-between">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <label class="text-xs font-extrabold text-slate-800 dark:text-slate-200">4. 발송 문구 미리보기 및 자유 수정</label>
-                                    <button type="button" onclick="rebuildDailyNewsMessage()" class="text-[11px] font-bold text-[#003891] hover:underline cursor-pointer">🔄 문구 기본값 다시 생성</button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="humanizeDailyNewsMessage()" class="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold cursor-pointer transition">🧹 AI 말투 빼기</button>
+                                        <button type="button" onclick="rebuildDailyNewsMessage()" class="text-[11px] font-bold text-[#003891] hover:underline cursor-pointer">🔄 문구 기본값 다시 생성</button>
+                                    </div>
                                 </div>
                                 <textarea id="daily-news-msg-preview" oninput="updateDailyNewsCharCount()" rows="14" class="w-full rounded-xl border-slate-300 bg-white dark:bg-slate-950 text-xs sm:text-[13px] leading-relaxed font-medium text-slate-800 dark:text-slate-100 p-3.5 focus:ring-[#003891] focus:border-[#003891]"></textarea>
                             </div>
@@ -1881,11 +1887,11 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v278"></script>
+<script src="db.js?v=20261206_v280"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
 <script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261206_v6"></script>
-<script src="broker-automation.js?v=20261206_v4"></script>
+<script src="broker-suite.js?v=20261206_v7"></script>
+<script src="broker-automation.js?v=20261206_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -3572,19 +3578,19 @@ window.handleDelete = handleDelete;
             const link = lead.postId ? `\n매물 상세: https://www.choi114.com/news-detail?id=${encodeURIComponent(String(lead.postId))}` : '';
             const isCallback = lead.type === 'callback' || (lead.category && lead.category.includes('콜백'));
             const isBriefing = !isCallback && (lead.type === 'briefing' || (lead.category && lead.category.includes('브리핑')) || (lead.name && lead.name.includes('브리핑')));
-            const outro = '\n편하신 시간에 답장 주시거나 010-3548-4000으로 연락 주세요. 감사합니다.';
+            const outro = '\n편하신 시간에 답장 주시거나 010-3548-4000으로 연락 주세요.';
 
             if (isCallback) {
-                return `${intro}\n홈페이지에서 문의주신 ${propRef ? propRef + ' ' : ''}매물 관련 안내드립니다.\n현재 상담 가능하며, 원하시면 현장 확인 일정도 바로 잡아드리겠습니다.${link}${outro}`;
+                return `${intro}\n홈페이지에서 문의 주신 ${propRef ? propRef + ' ' : ''}매물 관련해 연락드립니다.\n통화 가능하실 때 말씀해 주시면 세부 조건과 현장 확인 일정 안내해 드리겠습니다.${link}${outro}`;
             }
             if (isBriefing) {
-                return `${intro}\n브리핑에서 선택하신 ${propRef ? propRef + ' ' : ''}매물 관련 연락드립니다.\n상세 조건과 방문 가능 일정 안내드리겠습니다.${link}${outro}`;
+                return `${intro}\n브리핑에서 선택하신 ${propRef ? propRef + ' ' : ''}매물 관련해 연락드립니다.\n세부 조건과 방문 가능 일정 안내해 드리겠습니다.${link}${outro}`;
             }
             if (lead.type === 'seller') {
-                return `${intro}\n매물 접수 의뢰 감사합니다${locTxt ? ` (${locTxt})` : ''}.\n정확한 시세 안내와 빠른 계약을 위해 몇 가지 조건만 확인 부탁드립니다.${outro}`;
+                return `${intro}\n매물 접수 문의 감사합니다${locTxt ? ` (${locTxt})` : ''}.\n시세 확인과 진행을 위해 몇 가지 조건만 확인 부탁드립니다.${outro}`;
             }
             const cond = [lead.category && lead.category !== '-' ? lead.category : '', locTxt].filter(Boolean).join(' / ');
-            return `${intro}\n의뢰주신 ${cond ? cond + ' ' : ''}조건에 맞는 매물 안내드리려고 연락드립니다.\n원하시는 예산·입주 시기 알려주시면 맞춤 매물 바로 보내드리겠습니다.${outro}`;
+            return `${intro}\n문의 주신 ${cond ? cond + ' ' : ''}조건에 맞는 매물 안내드리려고 연락드립니다.\n예산과 입주 시기 알려주시면 조건 맞는 매물 정리해 보내드리겠습니다.${outro}`;
         }
 
         window.openLeadSms = function(id) {
@@ -4311,7 +4317,7 @@ function startNewBriefingEditor(scroll = true) {
     document.getElementById('bf-customer-name').value = '';
     document.getElementById('bf-title').value = '';
     const generalNoteEl = document.getElementById('bf-general-note');
-    generalNoteEl.value = '오늘 최가네부동산과 함께 현장에서 둘러보신 추천 매물 비교 리포트입니다. 초기 필요자금과 임대·매매 조건을 한눈에 비교해 보시고, 가장 마음에 드시는 1순위 매물을 선택해 주시면 렌트프리 및 세부 조건을 최우선으로 조율해 드리겠습니다.';
+    generalNoteEl.value = '오늘 최가네부동산과 함께 보신 매물 비교 리포트입니다. 초기 자금과 임대·매매 조건을 비교해 보시고, 우선 검토하실 매물을 알려주시면 렌트프리 등 세부 조건 조율해 드리겠습니다.';
     autoResizeBriefingTextarea(generalNoteEl);
     document.getElementById('bf-blind-address').checked = true;
     const st = document.getElementById('bf-show-table');
@@ -4468,29 +4474,29 @@ function generateSmartBriefingGeneralNote() {
         const maxP = salePrices.length ? fmtAdminManwon(Math.max(...salePrices)) : '';
         const priceRange = salePrices.length ? (minP === maxP ? `${minP}원` : `${minP}원~${maxP}원`) : '';
         const hasSelfUse = saleItems.every(it => (Number(it.rent) || 0) === 0);
-        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
-            `검토 중인 ${dongText} ${areaRangeText ? areaRangeText + ' ' : ''}추천 매매 물건 총 ${items.length}곳${priceRange ? ` (매매가 ${priceRange})` : ''}의 핵심 조건, 평당 단가, 입지·상권 4축 분석 및 자금·대출 시뮬레이션을 한눈에 비교하실 수 있도록 정리했습니다.\n` +
+        text = `안녕하세요 ${cName}, 최가네부동산입니다.\n` +
+            `검토 중인 ${dongText} ${areaRangeText ? areaRangeText + ' ' : ''}매매 후보 ${items.length}곳${priceRange ? ` (매매가 ${priceRange})` : ''}의 주요 조건, 평당가, 상권 분석과 자금·대출 계산기를 정리했습니다.\n` +
             (hasSelfUse
-                ? `실입주·사옥 활용 기준 초기 자금과 예상 취득세·담보대출(LTV) 조건을 바로 대입해 보실 수 있으며, 가장 적합한 1순위 물건을 선택해 주시면 매매가 조율 및 잔금·명도 조건까지 책임 협상해 드리겠습니다.`
-                : `실투자금·임대수익률 및 대출 레버리지(ROE)까지 직접 시뮬레이션해 보실 수 있으며, 1순위 후보를 말씀해 주시면 매매가 조정 및 승계 조건을 최우선으로 조율해 드리겠습니다.`);
+                ? `실입주·사옥 기준으로 초기 자금과 예상 취득세·담보대출(LTV)을 바로 비교해 보실 수 있으며, 우선 검토하실 물건 알려주시면 매매가와 잔금·명도 조건 조율해 드리겠습니다.`
+                : `실투자금·임대수익률과 대출 레버리지(ROE)까지 직접 확인해 보실 수 있으며, 1순위 후보 말씀해 주시면 매매가와 승계 조건 맞춰보겠습니다.`);
     } else if (isAllRent) {
         const initCaps = rentItems.map(it => (Number(it.deposit) || 0) + (Number(it.premium) || 0)).filter(v => v > 0);
         const minInit = initCaps.length ? fmtAdminManwon(Math.min(...initCaps)) : '';
         const maxInit = initCaps.length ? fmtAdminManwon(Math.max(...initCaps)) : '';
         const initText = initCaps.length ? (minInit === maxInit ? `${minInit}원` : `${minInit}원~${maxInit}원`) : '';
         const noPremCnt = rentItems.filter(it => (Number(it.premium) || 0) === 0 && !String(it.premiumText || '').includes('협의')).length;
-        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
-            `${dongText} 중심으로 ${areaRangeText ? areaRangeText + ' ' : ''}엄선한 추천 임대 매물 ${items.length}곳${badgeHighlight ? ' ' + badgeHighlight : ''}을 한눈에 비교하실 수 있게 정리했습니다.${initText ? ` 초기 필요자금 ${initText} 구간으로` : ''}${noPremCnt > 0 ? ` 무권리 물건 ${noPremCnt}건이 포함되어 초기 부담을 낮춘 구성입니다.` : ' 실입주 효율을 우선해 선별했습니다.'}\n` +
-            `각 매물 하단의 [렌트프리·실질임대료 계산기]와 [동네 4축 상권분석]을 함께 검토해 보신 뒤 1순위 매물을 찜·전달해 주시면 렌트프리 확보 및 임대료 조정을 최우선으로 협상해 드리겠습니다.`;
+        text = `안녕하세요 ${cName}, 최가네부동산입니다.\n` +
+            `${dongText} 위주로 ${areaRangeText ? areaRangeText + ' ' : ''}추려본 임대 매물 ${items.length}곳${badgeHighlight ? ' ' + badgeHighlight : ''}을 비교하기 쉽게 정리했습니다.${initText ? ` 초기 자금 ${initText} 구간으로` : ''}${noPremCnt > 0 ? ` 무권리 매물 ${noPremCnt}건이 포함되어 초기 부담을 줄였습니다.` : ' 실입주 조건 기준으로 추렸습니다.'}\n` +
+            `각 매물 아래 [렌트프리·실질임대료 계산기]와 [동네 상권분석]을 보신 뒤 우선 관심 매물 알려주시면 렌트프리·임대료 조건 임대인과 조율해 드리겠습니다.`;
     } else {
-        text = `안녕하세요 ${cName}! 최가네부동산입니다.\n` +
-            `${dongText} 추천 매물 총 ${items.length}곳(매매 ${saleItems.length}건 · 임대 ${rentItems.length}건${areaRangeText ? `, ${areaRangeText}` : ''})의 초기 자금, 평당 단가, 입지·상권 분석 및 맞춤형 재무 시뮬레이터를 한눈에 비교하실 수 있도록 준비했습니다.\n` +
-            `상단 비교표와 [1:1 정밀 나란히 비교]로 후보를 좁혀보신 뒤 마음에 드시는 매물을 선택해 주시면 가장 유리한 조건으로 책임 조율해 드리겠습니다.`;
+        text = `안녕하세요 ${cName}, 최가네부동산입니다.\n` +
+            `${dongText} 후보 매물 ${items.length}곳(매매 ${saleItems.length}건 · 임대 ${rentItems.length}건${areaRangeText ? `, ${areaRangeText}` : ''})의 초기 자금, 평당가, 상권 분석과 자금 계산기를 정리했습니다.\n` +
+            `상단 비교표와 [1:1 나란히 비교]로 추려보신 뒤 관심 매물 알려주시면 세부 조건 맞춰보겠습니다.`;
     }
 
     generalNoteEl.value = text;
     autoResizeBriefingTextarea(generalNoteEl);
-    if (typeof showToast === 'function') showToast('✨ 담긴 매물 스펙을 분석한 AI 맞춤 브리핑 총평이 자동 생성되었습니다!');
+    if (typeof showToast === 'function') showToast('✅ 담긴 매물 기준으로 브리핑 총평을 정리했습니다.');
 }
 window.generateSmartBriefingGeneralNote = generateSmartBriefingGeneralNote;
 
@@ -4545,11 +4551,11 @@ function openKakaoShareTemplatesModal(id) {
         return `${i + 1}번 [매물 ${it.propNo || '-'}] ${addr} (${it.area || '-'}, ${cFloor}) · ${tradeLabel}`;
     }).join('\n');
 
-    const tplAfter = `[${cName} 전용 맞춤 매물 브리핑 리포트]\n\n안녕하세요 ${cName}, 최가네부동산입니다!\n오늘 바쁘신 일정 중에도 함께 현장 둘러보시느라 고생 많으셨습니다.\n함께 보신 ${items.length}곳의 현장 사진, 초기 자금·조건 비교표, 동네 상권분석 및 실시간 계산기를 아래 전용 리포트에 정리해 드렸습니다.\n\n${itemLines ? `[오늘 검토 매물 요약]\n${itemLines}\n\n` : ''}▶ 스마트폰·PC 바로 비교하기:\n${brandedUrl}\n\n편하게 비교해 보시고 가장 마음에 드시는 1순위 매물을 찜·회신해 주시면 가장 유리한 조건으로 책임 협상하겠습니다!\n- 최가네부동산 드림 (010-3548-4000)`;
+    const tplAfter = `[${cName} 매물 비교 브리핑]\n\n안녕하세요 ${cName}, 최가네부동산입니다.\n오늘 시간 내어 현장 함께 봐주셔서 감사합니다.\n보신 ${items.length}곳의 사진, 초기 자금·조건 비교표, 상권 정보와 계산기를 아래 링크에 정리해 두었습니다.\n\n${itemLines ? `[검토 매물 요약]\n${itemLines}\n\n` : ''}▶ 비교 리포트 보기:\n${brandedUrl}\n\n천천히 보시고 우선 검토하실 매물 알려주시면 임대료·렌트프리 등 세부 조건 맞춰보겠습니다.\n- 최가네부동산 최이명 소장 (010-3548-4000)`;
 
-    const tplBefore = `[${cName} 사전 추천 후보지 ${items.length}곳 비교 안내]\n\n안녕하세요 ${cName}, 최가네부동산입니다!\n요청하신 조건에 맞춰 현장 검증을 마친 추천 후보지 ${items.length}곳을 먼저 추려 브리핑 보드로 보내드립니다.\n\n${itemLines ? `[추천 후보 매물 요약]\n${itemLines}\n\n` : ''}▶ 현장 사진·조건·위치 미리 보기:\n${brandedUrl}\n\n미리 훑어보시고 현장 투어를 원하시는 번호(또는 ⭐ 관심 찜)를 알려주시면, 이동 동선에 맞춰 깔끔하게 투어 일정을 잡아드리겠습니다!\n- 최가네부동산 드림 (010-3548-4000)`;
+    const tplBefore = `[${cName} 사전 검토 후보지 ${items.length}곳]\n\n안녕하세요 ${cName}, 최가네부동산입니다.\n말씀하신 조건에 맞춰 현장 확인된 후보지 ${items.length}곳을 먼저 정리해 보냅니다.\n\n${itemLines ? `[후보 매물 요약]\n${itemLines}\n\n` : ''}▶ 사진·조건·위치 미리 보기:\n${brandedUrl}\n\n먼저 훑어보시고 현장 확인 원하시는 번호(또는 ⭐ 관심 표시) 알려주시면 이동 동선에 맞춰 일정 잡아드리겠습니다.\n- 최가네부동산 최이명 소장 (010-3548-4000)`;
 
-    const tplExec = `[${cName} 부동산 후보지 검토 리포트 (내부 보고용)]\n\n안녕하십니까.\n검토 대상 후보지 총 ${items.length}건에 대한 매물별 조건 비교표, 평당 단가, 입지·상권 분석, 위치 지도 및 첨부 공적장부를 정리한 내부 보고용 리포트 링크를 공유드립니다.\n\n${itemLines ? `[후보지 요약]\n${itemLines}\n\n` : ''}▶ 내부 보고용 리포트 열람 및 A4 PDF 저장:\n${internalUrl}\n\n(※ 위 링크는 중개사 상호가 제외된 깔끔한 내부 보고 전용 화면이며, 상단 [PDF 저장 / A4 인쇄] 버튼으로 바로 출력하실 수 있습니다.)`;
+    const tplExec = `[${cName} 후보지 검토 리포트 (내부 보고용)]\n\n안녕하십니까.\n검토 대상 후보지 ${items.length}건의 조건 비교표, 평당 단가, 상권 분석, 위치 지도 및 첨부 자료를 정리한 내부 보고용 링크 공유드립니다.\n\n${itemLines ? `[후보지 요약]\n${itemLines}\n\n` : ''}▶ 내부 보고용 리포트 보기 및 PDF 저장:\n${internalUrl}\n\n(※ 중개사 상호가 빠진 내부 보고 전용 화면이며, 상단 [PDF 저장 / A4 인쇄] 버튼으로 바로 출력하실 수 있습니다.)`;
 
     const sub = document.getElementById('bf-kakao-modal-subtitle');
     if (sub) sub.textContent = `[${cName}] ${b.title || '맞춤 매물 브리핑'} (매물 ${items.length}건)`;
@@ -4581,9 +4587,9 @@ function copyKakaoTemplateVariant(variant) {
         navigator.clipboard.writeText(text);
     }
     if (typeof showToast === 'function') {
-        showToast(`✅ [${labelMap[variant] || '안내문'}] 복사가 완료되었습니다! 카톡·문자창에 붙여넣기 하세요.`);
+        showToast(`✅ [${labelMap[variant] || '안내문'}] 복사했습니다. 카톡·문자창에 붙여넣기 하세요.`);
     } else {
-        alert('복사되었습니다!\n\n' + text);
+        alert('복사되었습니다.\n\n' + text);
     }
 }
 window.copyKakaoTemplateVariant = copyKakaoTemplateVariant;
@@ -4591,10 +4597,30 @@ window.copyKakaoTemplateVariant = copyKakaoTemplateVariant;
 function fillDefaultBriefingGreeting() {
     const cName = (document.getElementById('bf-customer-name').value || '대표님').trim();
     const generalNoteEl = document.getElementById('bf-general-note');
-    generalNoteEl.value = `안녕하세요 ${cName}! 오늘 바쁘신 일정 중에도 최가네부동산과 함께 현장 투어를 진행해 주셔서 감사드립니다. 오늘 보신 매물들의 사진, 초기 필요자금 및 임대·매매 조건 비교표, 그리고 최가네부동산 현장 브리핑 코멘트를 깔끔하게 정리해 두었습니다. 천천히 검토해 보시고 1순위 매물을 말씀해 주시면 가장 유리한 조건으로 책임 협상해 드리겠습니다!`;
+    generalNoteEl.value = `안녕하세요 ${cName}, 최가네부동산입니다. 오늘 함께 보신 매물들의 사진, 초기 자금과 임대·매매 조건 비교표, 현장 메모를 정리해 두었습니다. 천천히 비교해 보시고 1순위 매물 알려주시면 세부 조건 조율해 드리겠습니다.`;
     autoResizeBriefingTextarea(generalNoteEl);
 }
 window.fillDefaultBriefingGreeting = fillDefaultBriefingGreeting;
+
+function humanizeBriefingGeneralNote() {
+    const generalNoteEl = document.getElementById('bf-general-note');
+    if (!generalNoteEl || !generalNoteEl.value.trim()) {
+        if (typeof showToast === 'function') showToast('다듬을 브리핑 총평 문구가 없습니다.');
+        return;
+    }
+    const before = generalNoteEl.value;
+    const after = typeof window.humanizeBrokerText === 'function'
+        ? window.humanizeBrokerText(before)
+        : before;
+    generalNoteEl.value = after;
+    autoResizeBriefingTextarea(generalNoteEl);
+    if (typeof showToast === 'function') {
+        showToast(before !== after
+            ? '🧹 브리핑 총평을 담백한 실무 말투로 정리했습니다.'
+            : '✅ 이미 담백한 실무 말투로 정리되어 있습니다.');
+    }
+}
+window.humanizeBriefingGeneralNote = humanizeBriefingGeneralNote;
 
 function autoResizeBriefingTextarea(el) {
     if (!el) return;
@@ -4794,7 +4820,7 @@ function addStealthBriefingItem() {
         premiumText: '무권리',
         salePrice: 0,
         badges: ['주차 편함', '내부화장실', '냉난방기 있음', '무권리', '즉시입주 가능'],
-        agentComment: '홈페이지 미공개 상태로 확보한 알짜 현장 매물입니다. 임대료 및 렌트프리 조건 적극 협의해 드리겠습니다.',
+        agentComment: '홈페이지 미공개로 확보한 현장 매물입니다. 임대료와 렌트프리 조건은 임대인과 협의해 드리겠습니다.',
         photos: [],
         coordinates: [35.8581, 128.6205]
     });
@@ -4878,7 +4904,7 @@ function addStealthBuildingBriefingItem() {
             { floor: '지상 5층', use: '업무시설', area: '', deposit: 0, rent: 0, maint: 0, note: '' }
         ],
         badges: ['주차 편함', '엘리베이터 유', '대로변/코너', '역세권'],
-        agentComment: '통건물(빌딩) 매매 검토 물건입니다. 대지·건축·연면적 및 각 층별 임대차 현황표를 정리해 두었으며, 매매가·명도 및 대출 조건을 최우선으로 조율해 드리겠습니다.',
+        agentComment: '통건물(빌딩) 매매 검토 매물입니다. 대지·건축·연면적과 층별 임대차 현황을 정리해 두었으며, 매매가·명도·대출 조건은 현장 확인 후 조율해 드리겠습니다.',
         photos: [],
         coordinates: [35.8593, 128.6253]
     });
@@ -5403,9 +5429,9 @@ function generateSmartItemComment(idx) {
         lines.push(`• 층수·면적 기준 적합 용도: ${factRep.axis4}`);
     }
     if (isSale) {
-        lines.push(`• 협의 진행 포인트: 매매가 세부 조율, 잔금 일정 및 담보대출(LTV) 조건 확인을 최가네부동산이 원스톱으로 진행해 드립니다.`);
+        lines.push(`• 협의 포인트: 매매가 조정, 잔금 일정, 담보대출(LTV) 조건은 현장 확인 후 매도인 측과 맞춰보겠습니다.`);
     } else {
-        lines.push(`• 협의 진행 포인트: 입주 시기·계약 기간에 맞춘 렌트프리(무상임대기간) 및 보증금·임대료 세부 조율을 최우선으로 협의해 드리겠습니다.`);
+        lines.push(`• 협의 포인트: 입주 시기와 계약 기간에 맞춰 렌트프리, 보증금·임대료 조건을 임대인과 조율해 드리겠습니다.`);
     }
 
     const commentText = lines.join('\n');
@@ -5416,7 +5442,7 @@ function generateSmartItemComment(idx) {
         autoResizeBriefingTextarea(ta);
     }
     if (typeof showToast === 'function') {
-        showToast(`✨ ${idx + 1}번 매물 팩트 기반 현장 코멘트가 정리되었습니다! 내용을 확인 후 자유롭게 수정하세요.`);
+        showToast(`✅ ${idx + 1}번 매물 현장 코멘트를 정리했습니다. 필요에 맞게 수정해 주세요.`);
     }
 }
 window.generateSmartItemComment = generateSmartItemComment;
@@ -5902,8 +5928,8 @@ async function handleCreateBriefingItemFromLedgerPdf(inputEl) {
             floorRows: [],
             badges: [],
             agentComment: isWhole
-                ? '공적장부(건축물대장) 기준 제원 및 각 층별 현황을 정리한 통건물·빌딩 검토 물건입니다. 매매가·명도 및 임대 승계 조건을 최우선으로 조율해 드리겠습니다.'
-                : '건축물대장 기준 면적·층수 팩트를 반영한 추천 매물입니다. 현장 확인 및 조건 협의를 신속히 도와드리겠습니다.',
+                ? '건축물대장 기준 제원과 층별 현황을 정리한 통건물·빌딩 검토 매물입니다. 매매가, 명도, 임대 승계 조건은 현장 확인 후 조율해 드리겠습니다.'
+                : '건축물대장 기준 면적·층수 내용을 반영한 매물입니다. 현장 확인과 세부 조건 협의를 도와드리겠습니다.',
             photos: [],
             officialDocs: [],
             coordinates: null
@@ -7777,29 +7803,29 @@ function buildCohesiveBrokerComment(preset, selectedList) {
 
     if (preset === 'landlord') {
         if (hasLease && hasFinance) {
-            return '최근 대구 상가·오피스 시장은 초기 비용 부담을 낮춘 실속형 계약과 금리 흐름이 핵심 변수입니다. 보유 건물의 빠른 공실 해소(렌트프리·업종 다변화)나 임대 조건 점검이 필요하시면 현장 시세 기준으로 꼼꼼히 안내해 드리겠습니다.';
+            return '요즘 대구 상가·사무실 시장은 초기 비용 부담을 줄인 계약과 금리 흐름이 가장 큰 변수입니다. 공실 정리(렌트프리·업종 조정)나 임대 조건 점검이 필요하시면 현장 시세 기준으로 안내해 드리겠습니다.';
         }
         if (hasFinance) {
-            return '금리·세무 환경 변화에 따라 건물 순수익률과 보증금·월세 비율을 함께 점검해 두시면 유리합니다. 보유 건물 시세 진단이나 우량 임차인 유치가 필요하실 때 언제든 편하게 연락 주십시오.';
+            return '금리와 세무 여건이 바뀔 때는 건물 순수익률과 보증금·월세 비중을 같이 점검해 두시는 편이 좋습니다. 시세 확인이나 임차인 문의가 필요하시면 편하게 연락 주세요.';
         }
-        return '공실이 길어지기 전에 업종 다변화·렌트프리·조건 유연화 전략으로 우량 임차인을 선점하는 것이 중요합니다. 보유 건물 임대 및 매각 관련 실무 상담은 언제든 최가네부동산이 든든히 챙겨드리겠습니다.';
+        return '공실이 길어지기 전에 업종을 넓히거나 렌트프리·조건을 유연하게 조정해 임차인을 맞추는 편이 유리합니다. 보유 건물 임대나 매각 관련 상담은 언제든 연락 주세요.';
     }
     if (preset === 'clinic') {
-        return '병의원 개원·확장 이전은 건축물대장 용도·주차 대수·엘리베이터·인근 배후 세대 등 사전 체크가 성패를 좌우합니다. 대구 수성구·달구벌대로 핵심 입지의 병의원 적합 호실을 수시로 확보 중이오니 편하게 말씀해 주십시오.';
+        return '병의원 개원이나 이전은 건축물대장 용도, 주차 대수, 승강기, 배후 세대를 먼저 확인하는 게 중요합니다. 대구 수성구·달구벌대로 쪽 병의원 가능 호실도 수시로 정리해 두고 있으니 필요하실 때 말씀해 주세요.';
     }
     if (preset === 'tenant') {
         if (hasDaegu) {
-            return '대구 주요 대로변·역세권 중심으로 무권리·인테리어 완비 실속 매물 움직임이 활발합니다. 사업장 확장·이전이나 재계약 조건 협의가 필요하실 때 현장 기준으로 가장 유리한 조건을 찾아드리겠습니다.';
+            return '대구 주요 대로변과 역세권 쪽으로 무권리·인테리어 인수 매물 문의가 꾸준합니다. 확장·이전이나 재계약 조건 확인이 필요하시면 현장 기준으로 맞는 곳을 찾아드리겠습니다.';
         }
-        return '초기 시설 투자비와 월 고정비를 줄일 수 있는 무권리·인테리어 완비·렌트프리 협의 매물이 실속 있는 대안이 되고 있습니다. 이전·확장·양도양수 등 궁금하신 점은 언제든 편하게 문의해 주세요.';
+        return '초기 시설비와 월 고정비를 줄일 수 있는 무권리·인테리어 인수·렌트프리 협의 매물이 실무적으로 유리합니다. 이전·확장·양도양수 관련해 궁금하신 점이 있으면 편하게 연락 주세요.';
     }
     if (preset === 'investor') {
-        return '금리 방향성과 임차 수요가 맞물리는 시기일수록, 단순 표면 수익률보다 입지·공실 방어력·임차인 구성을 꼼꼼히 따져야 합니다. 대구 핵심 입지의 검증된 수익형 상가·꼬마빌딩 비공개 물건도 상시 안내해 드립니다.';
+        return '금리와 임차 수요가 같이 움직이는 시기에는 표면 수익률만 보지 말고 입지, 공실 방어력, 임차인 구성을 같이 보셔야 합니다. 대구 주요 상권 상가·꼬마빌딩 비공개 물건도 안내해 드리고 있습니다.';
     }
     if (preset === 'vipcare') {
-        return '계약 이후에도 운영하시면서 궁금한 임대차·세무·관리 이슈나 추가 확장 계획이 생기시면 언제든 편하게 연락 주세요. 늘 든든한 현장 파트너로 함께하겠습니다.';
+        return '운영하시면서 임대차·세무·관리 관련해 궁금하신 점이나 추가 확장 계획이 생기시면 편하게 연락 주세요. 확인해서 안내해 드리겠습니다.';
     }
-    return '대구 전 지역 상가·사무실·병의원·빌딩 임대 및 매매와 관련해 궁금하신 점이 있으시면 언제든 편하게 연락 주시면 현장 기준으로 성실히 안내해 드리겠습니다.';
+    return '대구 상가·사무실·병의원·빌딩 임대·매매 관련해 궁금하신 점이 있으면 편하게 연락 주세요. 현장 기준으로 안내해 드리겠습니다.';
 }
 
 function rebuildDailyNewsMessage() {
@@ -7823,12 +7849,12 @@ function rebuildDailyNewsMessage() {
     const dow = weekdays[dowIdx];
     const todayKor = `${month}월 ${day}일(${dow})`;
 
-    // Natural time-of-day & weekday closing nuance
-    let dayBlessing = '오늘도 건강하고 기분 좋은 하루 보내시길 바랍니다.';
-    if (dowIdx === 1) dayBlessing = '활기차고 순조로운 한 주 시작하시길 응원합니다.';
-    else if (dowIdx === 5) dayBlessing = '한 주 마무리 잘하시고 편안한 주말 보내시길 바랍니다.';
-    else if (hour < 11) dayBlessing = '오늘 하루도 활기차고 좋은 일 가득하시길 바랍니다.';
-    else if (hour >= 17) dayBlessing = '오늘 하루도 고생 많으셨습니다. 편안한 저녁 시간 되세요.';
+    // Natural time-of-day & weekday closing nuance (Tone A)
+    let dayBlessing = '오늘도 좋은 하루 보내세요.';
+    if (dowIdx === 1) dayBlessing = '이번 주도 무리 없이 잘 시작하시길 바랍니다.';
+    else if (dowIdx === 5) dayBlessing = '한 주 마무리 잘하시고 편안한 주말 보내세요.';
+    else if (hour < 11) dayBlessing = '오늘도 좋은 하루 되세요.';
+    else if (hour >= 17) dayBlessing = '오늘 하루 고생 많으셨습니다. 편한 저녁 보내세요.';
 
     const vIdx = _dailyNewsGreetingVariant % 4;
     const selectedList = _dailyNewsItems.filter(it => _dailyNewsSelectedIds.has(it.id));
@@ -7837,69 +7863,69 @@ function rebuildDailyNewsMessage() {
     let closing = '';
 
     if (_dailyNewsTargetPreset === 'landlord') {
-        const who = recipientRaw || '소유주·임대인 대표님';
+        const who = recipientRaw || '대표님';
         const gPool = [
-            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n건물 관리와 임대 수익 점검에 참고하시면 좋을 ${todayKor} 핵심 부동산 소식을 간추려 전해드립니다.`,
-            `안녕하세요, ${who}! 대구 상가·사무실·빌딩 전문 최가네부동산입니다.\n바쁘신 중에 1분 만에 살펴보실 수 있도록 ${todayKor} 주요 상권·정책 브리핑을 정리해 보냈습니다.`,
-            `${who}, 평안하신지요? 최가네부동산 최이명입니다.\n임대차 시장 흐름과 자산 관리에 꼭 체크해 두실 ${todayKor} 부동산 핵심 이슈를 전해드립니다.`,
-            `안녕하세요, ${who}! 늘 든든한 부동산 파트너 최가네부동산입니다.\n최근 시장 변화가 빨라 참고하실 만한 ${todayKor} 부동산 정책·상권 소식을 골라 보내드립니다.`
+            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n건물 관리와 임대 운영에 참고하실 만한 ${todayKor} 부동산 소식 몇 가지 정리해 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n임대 시장과 정책 흐름 참고하시도록 ${todayKor} 주요 기사만 간추려 공유드립니다.`,
+            `${who}, 안녕하세요. 최가네부동산 최이명입니다.\n임대차와 세무 쪽으로 체크해 두실 만한 ${todayKor} 부동산 소식 전해드립니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n요즘 시장 변화 참고하시도록 ${todayKor} 주요 상권·정책 기사 몇 건 골라 보냅니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `보유 건물 임대·공실 전략이나 시세 점검이 필요하실 때 편하게 연락 주세요. ${dayBlessing}`;
+        closing = `보유 건물 임대나 시세 확인 필요하시면 편하게 연락 주세요. ${dayBlessing}`;
     } else if (_dailyNewsTargetPreset === 'clinic') {
         const who = recipientRaw || '원장님';
         const gPool = [
-            `${who}, 안녕하세요! 최가네부동산 최이명 소장입니다.\n진료로 바쁘신 중에 잠시 참고하실 만한 ${todayKor} 대구 상권·부동산 핵심 소식을 간추려 전해드립니다.`,
-            `안녕하세요, ${who}! 대구 병의원·상가·오피스 전문 최가네부동산입니다.\n개원·확장 및 자산 관리에 도움이 될 ${todayKor} 주요 부동산 브리핑을 정리해 보냈습니다.`,
-            `${who}, 그동안 평안하셨는지요? 최가네부동산 최이명입니다.\n의료 상권과 부동산 정책 흐름을 한눈에 보실 수 있도록 ${todayKor} 주요 이슈를 정리해 드립니다.`,
-            `안녕하세요, ${who}! 늘 건강과 병원의 번창을 응원하는 최가네부동산입니다.\n참고해 두시면 유익한 ${todayKor} 부동산·금융 핵심 뉴스를 전해드립니다.`
+            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n진료 틈틈이 참고하실 만한 ${todayKor} 대구 상권·부동산 소식 정리해 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n개원·확장과 자산 관리에 참고하실 만한 ${todayKor} 주요 기사만 간추려 공유드립니다.`,
+            `${who}, 안녕하세요. 최가네부동산 최이명입니다.\n상권과 부동산 정책 흐름 참고하시도록 ${todayKor} 주요 이슈 정리했습니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n참고해 두시면 도움 될 만한 ${todayKor} 부동산·금융 기사 몇 건 전해드립니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `병의원 확장·이전이나 주변 상권·임대차 관련 궁금하신 점은 언제든 편하게 말씀해 주세요. ${dayBlessing}`;
+        closing = `확장·이전이나 주변 상권·임대차 관련 궁금하신 점 있으면 편하게 연락 주세요. ${dayBlessing}`;
     } else if (_dailyNewsTargetPreset === 'tenant') {
         const who = recipientRaw || '대표님';
         const gPool = [
-            `${who}, 안녕하세요! 최가네부동산 최이명 소장입니다.\n사업장 운영과 향후 계획에 참고하실 만한 ${todayKor} 주요 상권·부동산 소식을 간추려 보내드립니다.`,
-            `안녕하세요, ${who}! 늘 사업 번창을 응원하는 최가네부동산입니다.\n바쁘신 일상 속에 1분 만에 보실 수 있도록 ${todayKor} 핵심 부동산·상권 뉴스를 정리했습니다.`,
-            `${who}, 요즘 사업장 운영은 잘 되시는지요? 최가네부동산 최이명입니다.\n임대차·금융·대구 상권 관련 꼭 알아두실 ${todayKor} 소식을 전해드립니다.`,
-            `안녕하세요, ${who}! 대구 상가·사무실 전문 최가네부동산입니다.\n실무에 도움이 될 만한 ${todayKor} 부동산 정책·시장 핵심 소식을 골라 보냈습니다.`
+            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n사업장 운영과 이전·확장 계획에 참고하실 만한 ${todayKor} 상권·부동산 소식 정리해 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n임대차와 대구 상권 흐름 참고하시도록 ${todayKor} 주요 기사만 간추려 공유드립니다.`,
+            `${who}, 안녕하세요. 최가네부동산 최이명입니다.\n임대차·금융·대구 상권 관련해서 체크해 두실 만한 ${todayKor} 소식 전해드립니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n실무에 참고하실 만한 ${todayKor} 부동산·시장 기사 몇 건 골라 보냅니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `사업장 확장·이전, 재계약 협의 등 필요하실 때 언제든 편하게 연락 주세요. ${dayBlessing}`;
+        closing = `확장·이전이나 재계약 조건 확인 필요하시면 편하게 연락 주세요. ${dayBlessing}`;
     } else if (_dailyNewsTargetPreset === 'investor') {
         const who = recipientRaw || '대표님';
         const gPool = [
-            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n수익형 부동산·금리 흐름 판단에 핵심이 되는 ${todayKor} 시장 주요 소식을 정리해 드립니다.`,
-            `안녕하세요, ${who}! 대구 상업용·수익형 부동산 파트너 최가네부동산입니다.\n매수·매도 타이밍 점검에 참고하실 ${todayKor} 부동산 정책·금융 브리핑을 전해드립니다.`,
-            `${who}, 평안하신지요? 최가네부동산 최이명입니다.\n최근 상업용 시장과 금리·세무 변화를 한눈에 보실 수 있도록 ${todayKor} 핵심 뉴스를 간추렸습니다.`,
-            `안녕하세요, ${who}! 최가네부동산입니다.\n현장 투자 판단에 도움이 될 ${todayKor} 부동산·대구 지역 주요 이슈를 골라 보내드립니다.`
+            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n수익형 부동산과 금리 흐름 참고하실 만한 ${todayKor} 주요 소식 정리해 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n매수·매도 검토에 참고하실 만한 ${todayKor} 부동산 정책·금융 기사 간추려 공유드립니다.`,
+            `${who}, 안녕하세요. 최가네부동산 최이명입니다.\n상업용 시장과 금리·세무 흐름 보실 수 있게 ${todayKor} 주요 기사 정리했습니다.`,
+            `안녕하세요 ${who}, 최가네부동산입니다.\n투자 판단에 참고하실 만한 ${todayKor} 부동산·대구 지역 이슈 골라 보냅니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `대구 핵심 입지 수익형 상가·꼬마빌딩 조건 상담은 언제든 편하게 말씀해 주세요. ${dayBlessing}`;
+        closing = `대구 상가·꼬마빌딩 매매 조건 확인 필요하시면 편하게 연락 주세요. ${dayBlessing}`;
     } else if (_dailyNewsTargetPreset === 'vipcare') {
         const who = recipientRaw || '대표님';
         const gPool = [
-            `${who}, 그동안 평안하셨는지요? 소중한 인연을 이어가고 있는 최가네부동산 최이명 소장입니다.\n안부 인사 여쭈며, 참고하시면 좋을 ${todayKor} 부동산 핵심 소식을 간추려 보냈습니다.`,
-            `안녕하세요, ${who}! 최가네부동산 최이명입니다.\n잘 지내고 계신지 안부 여쭈면서, 요즘 알아두시면 유익한 ${todayKor} 대구·부동산 소식을 전해드립니다.`,
-            `${who}, 안녕하세요! 늘 감사한 마음을 간직하고 있는 최가네부동산입니다.\n잠시 차 한 잔 하시며 가볍게 보실 만한 ${todayKor} 부동산 시장 브리핑을 보내드립니다.`,
-            `안녕하세요, ${who}! 최가네부동산 최이명 소장입니다.\n오랜만에 안부 인사드리며, 업무에 참고하실 만한 ${todayKor} 주요 부동산·경제 소식을 정리했습니다.`
+            `${who}, 안녕하세요. 최가네부동산 최이명 소장입니다.\n안부 인사드리며 참고하실 만한 ${todayKor} 부동산 소식 몇 가지 정리해 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산 최이명입니다.\n잘 지내시는지 안부 여쭈면서 ${todayKor} 대구·부동산 주요 기사 공유드립니다.`,
+            `${who}, 안녕하세요. 최가네부동산입니다.\n가볍게 참고하실 만한 ${todayKor} 부동산 시장 소식 정리해서 보냅니다.`,
+            `안녕하세요 ${who}, 최가네부동산 최이명 소장입니다.\n오랜만에 안부 인사드리며 업무에 참고하실 만한 ${todayKor} 부동산·경제 소식 전해드립니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `운영하시면서 부동산 관련 궁금한 점이 생기시면 언제든 편하게 연락 주세요. ${dayBlessing}`;
+        closing = `운영하시면서 부동산 관련 궁금하신 점 있으면 편하게 연락 주세요. ${dayBlessing}`;
     } else {
         const who = recipientRaw ? `${recipientRaw}, ` : '';
         const gPool = [
-            `${who}안녕하세요! 대구 상가·사무실 전문 최가네부동산 최이명 소장입니다.\n바쁘신 일상 속에 1분 만에 핵심만 보실 수 있도록 ${todayKor} 주요 부동산·상권 소식을 정리해 드립니다.`,
-            `${who}안녕하세요! 최가네부동산입니다.\n안부 인사드리며, 오늘 꼭 체크해 두시면 좋을 ${todayKor} 부동산·대구 지역 핵심 뉴스를 전해드립니다.`,
-            `${who}평안하신지요? 최가네부동산 최이명입니다.\n요즘 부동산 시장 흐름을 가볍게 살펴보실 수 있도록 ${todayKor} 핵심 소식만 콕 집어 보내드립니다.`,
-            `${who}안녕하세요! 최가네부동산입니다.\n하루 업무 시작에 참고하실 만한 ${todayKor} 부동산·상권 주요 이슈를 간추려 전해드립니다.`
+            `${who}안녕하세요. 최가네부동산 최이명 소장입니다.\n참고하실 만한 ${todayKor} 주요 부동산·상권 소식 간추려 보냅니다.`,
+            `${who}안녕하세요. 최가네부동산입니다.\n안부 인사드리며 ${todayKor} 부동산·대구 지역 주요 기사 정리해 공유드립니다.`,
+            `${who}안녕하세요. 최가네부동산 최이명입니다.\n요즘 부동산 시장 흐름 보실 수 있게 ${todayKor} 주요 소식만 정리해 보냅니다.`,
+            `${who}안녕하세요. 최가네부동산입니다.\n업무 중 참고하실 만한 ${todayKor} 부동산·상권 이슈 몇 가지 전해드립니다.`
         ];
         greeting = gPool[vIdx];
-        closing = `상가·사무실·병의원·빌딩 관련 궁금하신 점은 언제든 편하게 문의해 주세요. ${dayBlessing}`;
+        closing = `상가·사무실·병의원·빌딩 관련해 궁금하신 점 있으면 편하게 연락 주세요. ${dayBlessing}`;
     }
 
     const lines = [];
-    lines.push(`[최가네부동산] ${todayKor} 부동산 핵심 브리핑`);
+    lines.push(`[최가네부동산] ${todayKor} 부동산 주요 소식`);
     lines.push('');
     lines.push(greeting);
     lines.push('');
@@ -7954,7 +7980,7 @@ function rebuildDailyNewsMessage() {
         // In standard & compact modes, attach ONE cohesive executive broker insight instead of repeating 3 identical tips!
         if (incTip && style !== 'detailed') {
             lines.push('');
-            lines.push(`💡 최가네부동산 실무 코멘트`);
+            lines.push(`💡 최가네부동산 실무 메모`);
             lines.push(buildCohesiveBrokerComment(_dailyNewsTargetPreset, selectedList));
         }
     }
@@ -7999,6 +8025,26 @@ function updateDailyNewsCharCount() {
     badge.textContent = `${len.toLocaleString()}자 (${typeLabel})`;
 }
 window.updateDailyNewsCharCount = updateDailyNewsCharCount;
+
+function humanizeDailyNewsMessage() {
+    const textarea = document.getElementById('daily-news-msg-preview');
+    if (!textarea || !textarea.value.trim()) {
+        alert('다듬을 문구가 없습니다. 뉴스를 먼저 선택해 주세요.');
+        return;
+    }
+    const before = textarea.value;
+    const after = typeof window.humanizeBrokerText === 'function'
+        ? window.humanizeBrokerText(before)
+        : before;
+    textarea.value = after;
+    updateDailyNewsCharCount();
+    if (typeof showToast === 'function') {
+        showToast(before !== after
+            ? '🧹 AI 말투·과장 표현을 담백한 실무 말투로 정리했습니다.'
+            : '✅ 이미 담백한 실무 말투로 정리되어 있습니다.');
+    }
+}
+window.humanizeDailyNewsMessage = humanizeDailyNewsMessage;
 
 function copyDailyNewsBriefingMsg() {
     const textarea = document.getElementById('daily-news-msg-preview');

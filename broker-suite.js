@@ -908,8 +908,8 @@
 
         const titleInput = document.getElementById('bf-title');
         const noteInput = document.getElementById('bf-general-note');
-        if (titleInput && queryText) titleInput.value = `맞춤 추천 매물 브리핑 (${queryText.slice(0, 28)})`;
-        if (noteInput && queryText) noteInput.value = `요청하신 [${queryText}] 조건에 맞춰 최가네부동산이 엄선한 실매물 후보 리스트입니다.`;
+        if (titleInput && queryText) titleInput.value = `매물 브리핑 (${queryText.slice(0, 28)})`;
+        if (noteInput && queryText) noteInput.value = `말씀하신 [${queryText}] 조건에 맞는 매물 후보를 정리했습니다. 보시고 괜찮은 곳 알려주시면 조건 확인해 드리겠습니다.`;
 
         for (const id of ids) {
             if (typeof window.addPostToCurrentBriefing === 'function') {

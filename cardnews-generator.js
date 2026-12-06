@@ -414,41 +414,41 @@
 
         const s3Points = [];
         if (content.includes('고산역') && content.includes('수성IC')) {
-            s3Points.push({ title: '초역세권 교통 허브', desc: '대구 2호선 고산역 초역세권 & 수성IC 인접, 대구·경산·영남권 광역 이동 최적' });
+            s3Points.push({ title: '고산역 · 수성IC 바로 인접', desc: '대구 2호선 고산역 도보권·수성IC 인접, 대구·경산 차량 이동 편리' });
         } else if (stM || rdM) {
-            s3Points.push({ title: '핵심 대로변 · 역세권 입지', desc: `${locationFull} 핵심 상권, 대중교통 및 차량 접근성 우수` });
+            s3Points.push({ title: '대로변 · 역세권 위치', desc: `${locationFull} 중심 구간, 대중교통·차량 접근 모두 수월` });
         } else {
-            s3Points.push({ title: '우수한 접근성 · 핵심 입지', desc: `${locationFull} 중심 입지로 고객·임직원 방문 편리` });
+            s3Points.push({ title: '접근성 좋은 위치', desc: `${locationFull} 인근으로 고객·직원 방문이 편한 자리` });
         }
         if (content.includes('고속도로')) {
-            s3Points.push({ title: '건물 전체 단독 브랜딩', desc: '타 업종 간섭 없이 외벽·옥상 간판 단독 활용, 고속도로에서도 건물 선명 노출' });
+            s3Points.push({ title: '외벽 · 옥상 간판 단독 사용', desc: '타 업종 간섭 없이 건물 전체 간판 활용, 고속도로에서도 건물 노출' });
         } else {
-            s3Points.push({ title: '뛰어난 가시성 · 브랜드 노출', desc: '대로변 유동인구와 차량 통행량에 자연스럽게 노출되는 우수한 홍보 입지' });
+            s3Points.push({ title: '대로변 전면 노출', desc: '차량·보행 통행량이 많아 간판 노출이 좋은 자리' });
         }
         const parkNumM = actualParkNote.match(/(\d+대)/);
         s3Points.push({
-            title: '여유로운 주차 환경',
-            desc: `대장상 ${parkingReg || '협의'}${parkNumM ? ` / 현황 주차 약 ${parkNumM[1]} 가능` : ''}, 임직원 및 VIP 고객 방문 편리`
+            title: '주차 여건 우수',
+            desc: `대장상 ${parkingReg || '협의'}${parkNumM ? ` / 현황 약 ${parkNumM[1]} 주차 가능` : ''}, 직원·방문객 주차 부담 적음`
         });
 
         const acM = content.match(/천장형\s*냉난방기\s*(\d+대(?:\([^)]+\))?)/);
         const s4Items = [
             content.includes('인테리어')
-                ? { num: '01', title: '최상급 인테리어 완비', desc: '모던 쇼룸·오피스 마감 즉시 활용' }
-                : { num: '01', title: '쾌적한 내부 컨디션', desc: '즉시 입점 가능한 깔끔한 공간 구성' },
+                ? { num: '01', title: '내부 인테리어 완료', desc: '별도 철거 없이 바로 입주 가능' }
+                : { num: '01', title: '깔끔한 내부 상태', desc: '바로 입주해 쓰기 좋은 구조' },
             acM
                 ? {
                     num: '02',
                     title: `천장형 냉난방기 ${acM[1].replace(/\([^)]+\)/, '').trim()}`,
-                    desc: content.includes('각층 3대') ? '1·2·3층 각 층 3대씩 완벽 설치' : '전 구역 냉난방 시스템 완비'
+                    desc: content.includes('각층 3대') ? '1~3층 각 층 3대씩 설치 완료' : '전 구역 냉난방기 설치 완료'
                 }
-                : { num: '02', title: '효율적 설비 인프라', desc: '업무·영업에 최적화된 기본 설비 구비' },
+                : { num: '02', title: '기본 설비 완료', desc: '전기·수도·냉난방 기본 설비 갖춤' },
             elevator && elevator !== '없음'
-                ? { num: '03', title: `엘리베이터 ${elevator} 운행`, desc: '전 층 쾌적한 수직 이동 동선' }
-                : { num: '03', title: '편리한 출입 동선', desc: '고객 및 임직원 접근이 편리한 구조' },
+                ? { num: '03', title: `엘리베이터 ${elevator} 운행`, desc: '전 층 이동 편리' }
+                : { num: '03', title: '편리한 출입 동선', desc: '방문객·직원 출입이 편한 구조' },
             content.includes('호텔식') && bathCnt
-                ? { num: '04', title: `호텔식 화장실 ${(bathCnt.match(/\d+개/) || [bathCnt])[0]}`, desc: '2층 고급 분리형 화장실 구비' }
-                : { num: '04', title: bathCnt ? `화장실 ${bathCnt.split('(')[0].trim()}` : '즉시 입주 가능', desc: bathCnt ? `쾌적하게 관리된 ${bathCnt}` : (moveIn || '일정 협의 가능') }
+                ? { num: '04', title: `분리형 화장실 ${(bathCnt.match(/\d+개/) || [bathCnt])[0]}`, desc: '2층 남녀 분리 화장실 설치' }
+                : { num: '04', title: bathCnt ? `화장실 ${bathCnt.split('(')[0].trim()}` : '즉시 입주 가능', desc: bathCnt ? `관리 상태 양호 (${bathCnt})` : (moveIn || '일정 협의 가능') }
         ];
 
         const perFloorM = content.match(/각\s*층\s*(?:면적\s*)?(약?\s*[\d.]+평\s*\([\d.]+㎡\))/);
@@ -460,11 +460,11 @@
                 badge: '04  |  공간 활용 · 추천 업종',
                 head1: '층별 약',
                 headAccent: pPy,
-                head2: `${pSq} 입체 복합 운영`,
+                head2: `${pSq} 층별 활용 예시`,
                 cols: [
-                    { floor: '1F', sub: `(약 ${pPy})`, desc: '브랜드 쇼룸 · 플래그십 스토어 · 전시장 · VIP 라운지' },
-                    { floor: '2F', sub: `(약 ${pPy})`, desc: '고객 상담존 · 확장 전시 공간 또는 오피스 (호텔식 화장실 2개)' },
-                    { floor: '3F', sub: `(약 ${pPy})`, desc: '본사 임직원 업무공간 · 임원실 · 회의실 · 백오피스' }
+                    { floor: '1F', sub: `(약 ${pPy})`, desc: '전시장 · 매장 · 접수 데스크 · 고객 대기 공간' },
+                    { floor: '2F', sub: `(약 ${pPy})`, desc: '상담실 · 전시 공간 또는 사무실 (화장실 2개)' },
+                    { floor: '3F', sub: `(약 ${pPy})`, desc: '본사 사무실 · 대표실 · 회의실 · 지원 공간' }
                 ],
                 recLabel: '추천 업종',
                 recBiz
@@ -474,11 +474,11 @@
                 badge: '04  |  공간 활용 · 추천 업종',
                 head1: '전용',
                 headAccent: pyShort.replace('약 ', ''),
-                head2: '효율적인 공간 활용 제안',
+                head2: '공간 배치 예시',
                 cols: [
-                    { floor: 'ZONE 1', sub: '고객 응대존', desc: '브랜드 쇼룸 · 접수 데스크 · 고객 대기 라운지' },
-                    { floor: 'ZONE 2', sub: '메인 업무존', desc: '개방감 있는 핵심 업무 · 영업 · 진료 공간' },
-                    { floor: 'ZONE 3', sub: '지원 공간', desc: '임원실 · 미팅룸 · 창고 및 스태프 휴게실' }
+                    { floor: 'ZONE 1', sub: '응대 공간', desc: '접수 데스크 · 고객 대기실 · 전시장' },
+                    { floor: 'ZONE 2', sub: '메인 공간', desc: '업무 · 영업 · 진료 메인 홀' },
+                    { floor: 'ZONE 3', sub: '지원 공간', desc: '대표실 · 회의실 · 창고 및 휴게실' }
                 ],
                 recLabel: '추천 업종',
                 recBiz
@@ -486,21 +486,21 @@
         }
 
         const qM = insightPara.match(/'([^']{15,90})'/);
-        const quote = qM ? qM[1] : (insightPara ? insightPara.split('.')[0].slice(0, 88) : `${locationShort} 핵심 입지에서 브랜드 가치와 운영 효율을 동시에 확보하는 추천 매물`);
+        const quote = qM ? qM[1] : (insightPara ? insightPara.split('.')[0].slice(0, 88) : `${locationShort}에서 위치·주차·내부 상태를 함께 갖춘 실매물입니다.`);
         const dongToken = locationShort.split(/\s+/).pop() || locationShort;
 
         const kpis = [
             {
                 big: (premium.includes('무권리') || commonFee === '없음') ? '0원' : (commonFee || '실속'),
-                desc: (premium.includes('무권리') && commonFee === '없음') ? '바닥 권리금 · 공용관리비 부담 제로' : `권리금 ${premium || '협의'} · 공용관리비 ${commonFee || '확인'}`
+                desc: (premium.includes('무권리') && commonFee === '없음') ? '바닥 권리금 · 공용관리비 없음' : `권리금 ${premium || '협의'} · 공용관리비 ${commonFee || '확인'}`
             },
             {
                 big: pyShort.replace('약 ', ''),
-                desc: isWhole ? `${floorShort || targetFloors} 단독 사용으로 브랜드 독립성 극대화` : `${targetFloors} 반듯하고 효율적인 대형 평면`
+                desc: isWhole ? `${floorShort || targetFloors} 전 층 단독 사용 가능` : `${targetFloors} 반듯한 사각 구조`
             },
             {
                 big: moveIn.includes('즉시') ? '즉시 입주' : (moveIn || '협의 입주'),
-                desc: acM ? '인테리어 · 냉난방기 9대 완비로 빠른 오픈' : '깔끔한 컨디션으로 빠른 입점 · 오픈 가능'
+                desc: acM ? '인테리어 · 냉난방기 완비, 빠른 입주 가능' : '내부 상태 깔끔해 바로 입주 가능'
             }
         ];
 
@@ -538,9 +538,9 @@
             s3: {
                 badgeNum: '02',
                 badgeLabel: '입지 · 노출 강점',
-                titleTop: content.includes('고속도로') ? '달구벌대로 + 고속도로' : `${locationShort} 핵심 입지`,
+                titleTop: content.includes('고속도로') ? '달구벌대로 + 고속도로' : `${locationShort} 입지 요약`,
                 titleBotNavy: content.includes('고속도로') ? '이중 노출' : '유동인구 ·',
-                titleBotGold: content.includes('고속도로') ? '압도적 광고효과' : '압도적 가시성',
+                titleBotGold: content.includes('고속도로') ? '전면 간판 노출' : '대로변 가시성',
                 points: s3Points,
                 footerOffice: BROKER.office,
                 footerDesc: '대구 상업용 부동산 전문'
@@ -548,8 +548,8 @@
             s4: {
                 badgeNum: '03',
                 badgeLabel: '시설 · 옵션',
-                titleTop: '초기 세팅비 확 줄이는',
-                titleBot: approvalDate >= '2020' ? '풀옵션 준신축 컨디션' : '실속 있는 내부 컨디션',
+                titleTop: '초기 공사비 줄이는',
+                titleBot: approvalDate >= '2020' ? '준신축 내부 컨디션' : '깔끔한 내부 컨디션',
                 items: s4Items,
                 footerOffice: BROKER.office,
                 footerDesc: '대구 상업용 부동산 전문'
@@ -557,7 +557,7 @@
             s5,
             s6: {
                 badgeNum: '05',
-                badgeLabel: '전문가 인사이트',
+                badgeLabel: '현장 핵심 정리',
                 title1: `왜 ${dongToken}`,
                 title2: `${listingNo}번`,
                 title3: isWhole ? '단독 통건물인가?' : '추천 매물인가?',
@@ -1079,19 +1079,19 @@
         const no = d.listingNo;
         const specLines = d.specs.map(sp => `✅ ${sp.key}: ${String(sp.value || '').replace(/\n/g, ' ')}`);
         return [
-            `[매물번호 ${no}] ${d.s1.line1} ${d.s1.line2Accent} ${d.s1.line2Main} 🏢`,
+            `[매물번호 ${no}] ${d.s1.line1} ${d.s1.line2Accent} ${d.s1.line2Main}`,
             '',
-            `“${d.s6.quote}”`,
+            `${d.s6.quote}`,
             '',
             ...specLines,
             '',
-            `💡 ${d.s5.recLabel || '추천 업종'}: ${d.s5.recBiz}`,
+            `${d.s5.recLabel || '추천 업종'}: ${d.s5.recBiz}`,
             '',
-            '📞 현장 투어 및 맞춤 상담',
+            '현장 방문 · 조건 문의',
             `${BROKER.office} 대표소장 ${d.s8.repName}`,
             `${d.s8.phone} / ${BROKER.tel}`,
-            `🗺️ 실매물 지도 검색 👉 ${d.s8.ch1Val} (매물번호 ${no} 검색)`,
-            `📝 네이버 블로그: ${d.s8.ch3Val}`,
+            `실매물 지도 검색: ${d.s8.ch1Val} (매물번호 ${no} 검색)`,
+            `네이버 블로그: ${d.s8.ch3Val}`,
             '',
             '[개업공인중개사 정보]',
             `${d.s8.legal1} | ${d.s8.legal2}`,
@@ -1872,7 +1872,26 @@
         if (btn11) btn11.addEventListener('click', () => exportZip(['1x1']));
         if (btnAll) btnAll.addEventListener('click', () => exportZip(['4x5', '1x1']));
 
-        // 캡션 · 블로그 제목 복사
+        // 캡션 · 블로그 제목 복사 + AI 말투 빼기
+        const humanizeCapBtn = document.getElementById('cn-humanize-caption');
+        if (humanizeCapBtn) {
+            humanizeCapBtn.addEventListener('click', () => {
+                const capEl = document.getElementById('cn-caption-text');
+                if (!capEl || !capEl.value.trim()) return;
+                capEl.value = typeof window.humanizeBrokerText === 'function'
+                    ? window.humanizeBrokerText(capEl.value)
+                    : capEl.value
+                        .replace(/압도적\s*(광고효과|가시성)/g, '전면 $1')
+                        .replace(/브랜드\s*독립성\s*극대화/g, '전 층 단독 사용 가능')
+                        .replace(/효율적\s*설비\s*인프라/g, '기본 설비 완료')
+                        .replace(/업무·영업에\s*최적화된\s*기본\s*설비\s*구비/g, '전기·수도·냉난방 기본 설비 갖춤')
+                        .replace(/완벽\s*설치/g, '설치 완료')
+                        .replace(/엄선한\s*/g, '추려본 ')
+                        .replace(/최적화된\s*/g, '잘 맞는 ')
+                        .replace(/살펴보실\s*수\s*있습니다/g, '확인하실 수 있습니다');
+                showToast('🧹 캡션에서 AI 말투와 과장 표현을 정리했습니다.');
+            });
+        }
         const copyCapBtn = document.getElementById('cn-copy-caption');
         if (copyCapBtn) {
             copyCapBtn.addEventListener('click', async () => {
