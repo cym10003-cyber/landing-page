@@ -358,13 +358,65 @@ function buildAutoSummaryFromItems(query, items) {
   };
 }
 
+const GEMINI_MODEL_LABELS = {
+  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
+  'gemini-3.6-flash': 'Gemini 3.6 Flash',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite'
+};
+
+async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, timeoutMs) {
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const generationConfig = {
+      responseMimeType: 'application/json',
+      maxOutputTokens: 8192
+    };
+    if (thinkingLevel) {
+      generationConfig.thinkingConfig = { thinkingLevel };
+    }
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig
+        }),
+        signal: controller.signal
+      }
+    );
+    if (!resp.ok) return null;
+    const j = await resp.json();
+    const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && Array.isArray(j.candidates[0].content.parts))
+      ? j.candidates[0].content.parts
+      : [];
+    // Thinking models may return thought parts before the actual JSON answer
+    const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
+    const raw = answerPart && answerPart.text;
+    if (!raw) return null;
+    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+    if (parsed && parsed.headline && Array.isArray(parsed.points) && parsed.points.length > 0) {
+      return { parsed, modelId };
+    }
+    return null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || items.length === 0) return null;
 
-  const contextBlocks = items.slice(0, 6).map((it, i) => {
+  const contextBlocks = items.slice(0, 10).map((it, i) => {
     const head = `[${i + 1}] ${it['법령명'] || ''} ${it['조문'] || ''} (${it['조문제목'] || ''}, 시행 ${it['시행일자'] || '-'})`;
-    const body = String(it['발췌'] || '').slice(0, 700);
+    const body = String(it['발췌'] || '').slice(0, 1200);
     return `${head}\n${body}`;
   }).join('\n\n');
 
@@ -378,12 +430,19 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
     : '';
 
   const prompt = [
-    '당신은 대한민국 공인중개사 실무를 돕는 법률 브리핑 어시스턴트입니다.',
-    '아래 [국가법령정보센터 공식 조회 결과]와 [검증된 부동산 중개 실무 핵심 기준]에 근거해, 대표님이 현장에서 손님께 바로 설명할 수 있도록 쉬운 한국어로 구체적 기준(용도, 면적, 시행일·기존건물 경과조치, 예외·완화 규정 등)을 놓치지 말고 정리하세요.',
-    '질문에 특정 조건(예: 준공연도, 면적, 층수 등)이 있다면 그 조건에 맞춰 직접 답해 주세요.',
-    '추측하거나 근거 없는 숫자/조문을 지어내지 말고, 지자체 해석이 갈리는 부분은 관할 구청·보건소 사전 확인이 필요함을 명시하세요.',
-    '반드시 아래 JSON 형식으로만 답하세요 (마크다운 코드펜스 없이 순수 JSON):',
-    '{"title":"짧은 제목","headline":"한눈에 보는 1~2문장 핵심 결론","points":[{"label":"항목 제목(근거 법령 포함)","text":"2~4문장 실무 핵심 설명"}],"caution":"실무 주의사항 및 계약 특약 팁 1~2문장"}',
+    '당신은 대한민국에서 20년 경력의 베테랑 공인중개사·부동산 행정 전문 자문가입니다.',
+    '대표님이 손님(임차인·임대인·매수인)과 상담하거나 계약서를 작성할 때 바로 실전에 써먹을 수 있도록, 겉핥기 요약이 아니라 **실무에서 정말 필요한 구체적이고 상세한 브리핑**을 작성해 주세요.',
+    '',
+    '[작성 원칙 — 반드시 지키세요]',
+    '1. 질문에 특정 조건(준공연도, 전용/연면적 ㎡·평, 층수, 업종, 기존 용도 등)이 있으면 맨 위 headline과 각 항목에서 **그 조건에 딱 맞춰 직접 판정·적용**해 설명하세요.',
+    '2. points는 **반드시 5개~7개 항목**으로 충분히 상세하게 나눠 작성하세요. (단순 2~3개 요약 금지!)',
+    '   - 업종 개설·인허가·용도변경 질문이라면: ① 건축물대장 용도 기준 및 용도변경 절차(기재내용변경/신고/허가 구분), ② 장애인편의시설 기준(면적·층수 기준 및 2022.5.1 / 1998.4.11 등 기존건물 경과조치·예외 여부), ③ 구조상 곤란 시 적용 완화·대체 방법, ④ 소방·다중이용업소·주차장·정화조·승강기 등 부대시설 실무 체크, ⑤ 보건소·구청 인허가(개설신고) 필수 시설기준 및 절차, ⑥ 위반 시 행정처분·과태료·이행강제금 리스크 등 해당 주제에 맞는 실무 쟁점을 빠짐없이 다루세요.',
+    '   - 임대차·매매·분쟁·중개보수 질문이라면: ① 핵심 법리 및 요건, ② 기간·금액·비율 등 구체적 수치 기준, ③ 예외·적용 제외 사유, ④ 판례/실무 쟁점 및 입증 방법(내용증명·문자 등), ⑤ 절차 및 대응 순서, ⑥ 위반 시 손해배상·과태료 기준 등을 5~7개 항목으로 상세히 다루세요.',
+    '3. 각 point의 text는 **최소 3~5문장 이상**으로 구체적 숫자(㎡와 평 환산 병기), 기준일, 예외 조건, 실무 팁을 꼼꼼하게 적으세요. 단, 확실하지 않은 법령 조문번호나 숫자를 지어내지 말고, 지자체(구청 건축과·복지과·보건소·소방서)마다 해석이 달라질 수 있는 부분은 명확히 구분해 안내하세요.',
+    '4. checklist에는 대표님이 계약 전 건축물대장·현장·관공서에서 바로 확인할 **구체적 점검 항목 4~6개**를 적으세요.',
+    '5. specialClause에는 실제 임대차/매매계약서에 바로 복사해 넣을 수 있는 **실전 계약서 특약 문구 1~2문장**을 작성하세요.',
+    '6. 반드시 아래 순수 JSON 형식으로만 답하세요 (마크다운 코드펜스 금지):',
+    '{"title":"구체적인 브리핑 제목","headline":"질문 조건에 대한 2~3문장 핵심 결론","points":[{"label":"1. 항목 제목 (관련 법령·조문/별표)","text":"3~5문장 이상의 상세한 실무 설명"}],"checklist":["현장/관공서 확인 항목 1","항목 2","항목 3","항목 4"],"specialClause":"실제 계약서에 넣을 추천 특약 문구","caution":"실무 사고 예방 주의사항 및 예외 2~3문장"}',
     '',
     `[질문] ${query}`,
     curatedNotes,
@@ -392,45 +451,42 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta) {
     contextBlocks
   ].filter(Boolean).join('\n');
 
-  const controller = new AbortController();
-  const tid = setTimeout(() => controller.abort(), 11000);
-  try {
-    const modelId = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json'
-          }
-        }),
-        signal: controller.signal
-      }
-    );
-    if (!resp.ok) return null;
-    const j = await resp.json();
-    const raw = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
-    if (!raw) return null;
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    if (parsed && parsed.headline && Array.isArray(parsed.points)) {
+  // Highest Free-Tier models first, with automatic fallback cascade
+  const candidates = [];
+  const customModel = (process.env.GEMINI_MODEL || '').trim();
+  if (customModel) {
+    candidates.push({ id: customModel, thinking: 'MEDIUM', timeout: 26000 });
+  }
+  const defaults = [
+    { id: 'gemini-4-hydrogen', thinking: 'MEDIUM', timeout: 28000 },
+    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 16000 },
+    { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 10000 }
+  ];
+  for (const d of defaults) {
+    if (!candidates.some(c => c.id === d.id)) candidates.push(d);
+  }
+
+  for (const cand of candidates) {
+    const hit = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+    if (hit) {
+      const { parsed, modelId } = hit;
+      const cleanList = Array.isArray(parsed.checklist)
+        ? parsed.checklist.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8)
+        : [];
       return {
         engine: 'gemini-ai',
-        title: parsed.title || `"${query}" AI 실무 핵심 정리`,
+        model: modelId,
+        modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
+        title: parsed.title || `"${query}" AI 심층 실무 정리`,
         headline: parsed.headline,
-        points: parsed.points.slice(0, 5),
-        caution: parsed.caution || ''
+        points: parsed.points.slice(0, 8),
+        checklist: cleanList,
+        specialClause: String(parsed.specialClause || '').trim(),
+        caution: String(parsed.caution || '').trim()
       };
     }
-    return null;
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(tid);
   }
+  return null;
 }
 
 async function handleLawBrief(req, res, body) {
@@ -553,6 +609,7 @@ async function handleLawBrief(req, res, body) {
       query,
       topicId: matchedTopic ? matchedTopic.id : null,
       aiPowered: Boolean(summary && summary.engine === 'gemini-ai'),
+      aiModel: (summary && summary.model) || null,
       summary,
       count: mergedItems.length,
       items: mergedItems

@@ -280,12 +280,22 @@
 
     function summaryToPlainText(summary) {
         if (!summary) return '';
-        const lines = [`[${summary.title || 'AI 실무 핵심 정리'}]`, summary.headline || '', '━━━━━━━━━━━━━━━━━━'];
+        const lines = [`[${summary.title || 'AI 심층 실무 정리'}]`, summary.headline || '', '━━━━━━━━━━━━━━━━━━'];
         (summary.points || []).forEach(p => {
             lines.push(`■ ${p.label || ''}`);
             lines.push(p.text || '');
             lines.push('');
         });
+        if (Array.isArray(summary.checklist) && summary.checklist.length > 0) {
+            lines.push('[계약 전 현장 · 관공서 체크리스트]');
+            summary.checklist.forEach(c => lines.push(`☑ ${c}`));
+            lines.push('');
+        }
+        if (summary.specialClause) {
+            lines.push('[추천 계약서 특약 문구]');
+            lines.push(summary.specialClause);
+            lines.push('');
+        }
         if (summary.caution) lines.push(summary.caution);
         lines.push('출처: 국가법령정보센터(law.go.kr) 실시간 법령 기준 · 최가네부동산');
         return lines.join('\n').trim();
@@ -293,8 +303,9 @@
 
     function renderSummaryCardHtml(summary, prefix) {
         if (!summary) return '';
+        const modelTag = summary.modelLabel || (summary.model ? summary.model : 'Gemini AI');
         const badgeLabel = summary.engine === 'gemini-ai'
-            ? '🤖 Gemini AI 실시간 원문 분석'
+            ? `🤖 ${esc(modelTag)} 실시간 심층 실무 분석`
             : (summary.engine === 'broker-curated' ? '🤖 AI 부동산 실무 핵심 정리 · 법령 직연동' : '🤖 AI 조회 결과 핵심 요약');
 
         return `
@@ -302,29 +313,51 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-blue-200/70">
                 <div class="space-y-1">
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#003891] text-white text-[11px] font-black">${badgeLabel}</span>
-                    <h4 class="text-base font-black text-[#0B2545] dark:text-white">${esc(summary.title || '실무 핵심 정리')}</h4>
+                    <h4 class="text-base font-black text-[#0B2545] dark:text-white">${esc(summary.title || '실무 심층 정리')}</h4>
                 </div>
                 <button type="button" onclick="window.__lfCopySummary('${prefix}')"
                     class="px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0 transition self-start sm:self-auto">
-                    📋 핵심 정리 복사
+                    📋 전체 정리 복사
                 </button>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800 border-l-4 border-[#003891] text-sm font-extrabold text-[#0B2545] dark:text-slate-100 leading-relaxed shadow-2xs">
+            <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800 border-l-4 border-[#003891] text-sm font-extrabold text-[#0B2545] dark:text-slate-100 leading-relaxed shadow-2xs whitespace-pre-line">
                 ${esc(summary.headline || '')}
             </div>
 
             ${Array.isArray(summary.points) && summary.points.length > 0 ? `
             <div class="grid grid-cols-1 gap-2.5">
                 ${summary.points.map(pt => `
-                    <div class="p-3.5 rounded-xl bg-white/95 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
+                    <div class="p-4 rounded-xl bg-white/95 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1.5">
                         <div class="text-sm font-black text-[#003891] dark:text-blue-300">${esc(pt.label || '')}</div>
-                        <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${esc(pt.text || '')}</div>
+                        <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">${esc(pt.text || '')}</div>
                     </div>`).join('')}
             </div>` : ''}
 
+            ${Array.isArray(summary.checklist) && summary.checklist.length > 0 ? `
+            <div class="p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2">
+                <div class="text-sm font-black text-emerald-900 dark:text-emerald-300">✅ 계약 전 현장 · 관공서 필수 체크리스트</div>
+                <ul class="space-y-1.5 text-xs sm:text-sm text-emerald-950 dark:text-emerald-100 leading-relaxed">
+                    ${summary.checklist.map(c => `<li class="flex items-start gap-2"><span class="text-emerald-700 font-black shrink-0">✓</span><span>${esc(c)}</span></li>`).join('')}
+                </ul>
+            </div>` : ''}
+
+            ${summary.specialClause ? `
+            <div class="p-4 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-black text-indigo-950 dark:text-indigo-200">📝 추천 계약서 특약 문구</div>
+                    <button type="button" onclick="window.__lfCopyClause('${prefix}')"
+                        class="px-3 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs cursor-pointer transition">
+                        📋 특약만 복사
+                    </button>
+                </div>
+                <div class="p-3 rounded-lg bg-white/90 dark:bg-slate-900 border border-indigo-200/80 text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-semibold leading-relaxed whitespace-pre-line">
+                    ${esc(summary.specialClause)}
+                </div>
+            </div>` : ''}
+
             ${summary.caution ? `
-            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-semibold leading-relaxed">
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950 font-semibold leading-relaxed whitespace-pre-line">
                 ${esc(summary.caution)}
             </div>` : ''}
         </section>`;
@@ -975,12 +1008,13 @@
                 return;
             }
 
-            showListLoading(`"${q}" 핵심 정리 및 관련 법령 조회 중...`);
+            showListLoading(`"${q}" Gemini AI 심층 실무 분석 및 공식 법령 조회 중... (5~10초 소요)`);
             try {
                 const payload = await callLawBrief(q);
                 const summary = payload.summary || null;
                 const list = Array.isArray(payload.items) ? payload.items : [];
                 state.lastSummaryText = summary ? summaryToPlainText(summary) : '';
+                state.lastClauseText = (summary && summary.specialClause) ? summary.specialClause : '';
                 state.hasList = list.length > 0 || Boolean(summary);
 
                 if (!summary && list.length === 0) {
@@ -1321,7 +1355,8 @@
     window.__lfOpenOrdinance = (p, mst) => { const s = _instances.get(p); if (s) s.openOrdinance(mst); };
     window.__lfSelectLaw = (p, law) => { const s = _instances.get(p); if (s) s.selectLaw(law); };
     window.__lfCopyDetail = (p) => { const s = _instances.get(p); if (s && s.lastCopyText) copyText(s.lastCopyText, '법령 원문/요약이 복사되었습니다!'); };
-    window.__lfCopySummary = (p) => { const s = _instances.get(p); if (s && s.lastSummaryText) copyText(s.lastSummaryText, 'AI 실무 핵심 정리가 복사되었습니다!'); };
+    window.__lfCopySummary = (p) => { const s = _instances.get(p); if (s && s.lastSummaryText) copyText(s.lastSummaryText, 'AI 심층 실무 정리가 복사되었습니다!'); };
+    window.__lfCopyClause = (p) => { const s = _instances.get(p); if (s && s.lastClauseText) copyText(s.lastClauseText, '추천 계약서 특약 문구가 복사되었습니다!'); };
 
     window.mountLawFinder = mountLawFinder;
     window.parseDirectLawCitation = parseDirectCitation;
