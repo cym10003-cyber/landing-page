@@ -679,6 +679,9 @@
                         <button type="button" onclick="baSendVoiceToReplyGenerator()" class="flex-1 px-3 py-2 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] text-slate-900 border border-amber-300 font-black text-xs cursor-pointer transition whitespace-nowrap">
                             💬 이 상담 기준 카톡 답장
                         </button>
+                        <button type="button" onclick="baOpenVoiceGoogleCalendar()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer transition whitespace-nowrap" title="상담 내용의 고객·조건·방문일정을 구글 캘린더에 원클릭 등록">
+                            📅 구글 캘린더 등록
+                        </button>
                     </div>
                 </div>
             </div>
@@ -1045,11 +1048,14 @@
                         </div>
                         <textarea id="ba-reply-output" rows="13" oninput="baUpdateReplyCharCount()" class="w-full flex-1 rounded-xl border-2 border-[#003891]/30 bg-white text-sm leading-relaxed font-medium text-slate-900 p-4 focus:border-[#003891] focus:ring-2 focus:ring-blue-200 resize-y"></textarea>
                         <div class="flex flex-wrap items-center gap-2 pt-1">
-                            <button type="button" onclick="baCopyReplyText()" class="flex-1 px-4 py-3 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition">
+                            <button type="button" onclick="baCopyReplyText()" class="flex-1 min-w-[140px] px-4 py-3 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition">
                                 <span>💬 카톡용 문구 복사</span>
                             </button>
-                            <button type="button" onclick="baOpenReplySms()" class="flex-1 px-4 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition">
-                                <span>📱 문자 앱으로 바로 보내기</span>
+                            <button type="button" onclick="baOpenReplySms()" class="flex-1 min-w-[140px] px-4 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition">
+                                <span>📱 문자 앱으로 보내기</span>
+                            </button>
+                            <button type="button" onclick="baOpenReplyGoogleCalendar()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition whitespace-nowrap" title="고객명·연락처·매물·일정 메모를 구글 캘린더에 바로 등록">
+                                <span>📅 캘린더 일정</span>
                             </button>
                         </div>
                     </div>
@@ -1195,6 +1201,121 @@
         const ua = navigator.userAgent || '';
         const sep = /iPhone|iPad|iPod/i.test(ua) ? '&' : '?';
         window.location.href = `sms:${phone}${sep}body=${encodeURIComponent(msg)}`;
+    };
+
+    function parseKoreanCalendarDates(rawText) {
+        const text = String(rawText || '');
+        const now = new Date();
+        let target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 14, 0, 0);
+
+        const md = text.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+        if (md) {
+            const mo = Number(md[1]) - 1;
+            const d = Number(md[2]);
+            let y = now.getFullYear();
+            if (mo < now.getMonth() - 1) y += 1;
+            target = new Date(y, mo, d, 14, 0, 0);
+        } else if (/오늘/.test(text)) {
+            target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.min(20, now.getHours() + 2), 0, 0);
+        } else if (/모레/.test(text)) {
+            target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 14, 0, 0);
+        } else if (/내일/.test(text)) {
+            target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 14, 0, 0);
+        } else {
+            const dowMap = { '일': 0, '월': 1, '화': 2, '수': 3, '목': 4, '금': 5, '토': 6 };
+            const dm = text.match(/(다음\s*주\s*)?([일월화수목금토])요일/);
+            if (dm) {
+                const want = dowMap[dm[2]];
+                let diff = (want - now.getDay() + 7) % 7;
+                if (diff === 0) diff = 7;
+                if (dm[1]) diff += 7;
+                target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff, 14, 0, 0);
+            }
+        }
+
+        const tm = text.match(/(오전|오후)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|(\s*반))?/);
+        if (tm) {
+            let h = Number(tm[2]);
+            const m = tm[3] ? Number(tm[3]) : (tm[4] ? 30 : 0);
+            if (tm[1] === '오후' && h < 12) h += 12;
+            else if (tm[1] === '오전' && h === 12) h = 0;
+            else if (!tm[1] && h >= 1 && h <= 7) h += 12;
+            target.setHours(h, m, 0, 0);
+        }
+
+        const end = new Date(target.getTime() + 60 * 60 * 1000);
+        const fmt = (dt) => (
+            String(dt.getFullYear())
+            + String(dt.getMonth() + 1).padStart(2, '0')
+            + String(dt.getDate()).padStart(2, '0')
+            + 'T'
+            + String(dt.getHours()).padStart(2, '0')
+            + String(dt.getMinutes()).padStart(2, '0')
+            + '00'
+        );
+        return `${fmt(target)}/${fmt(end)}`;
+    }
+
+    function openGoogleCalendarQuickEvent({ title, location, details, rawText }) {
+        const params = new URLSearchParams({
+            action: 'TEMPLATE',
+            text: title || '[최가네부동산] 고객 현장 투어',
+            dates: parseKoreanCalendarDates(rawText || details || ''),
+            ctz: 'Asia/Seoul',
+            details: details || '',
+            location: location || '대구광역시'
+        });
+        window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, '_blank', 'noopener,noreferrer');
+    }
+    window.openGoogleCalendarQuickEvent = openGoogleCalendarQuickEvent;
+
+    window.baOpenVoiceGoogleCalendar = function () {
+        if (!_voiceLastAnalysis) return;
+        const a = _voiceLastAnalysis;
+        const raw = document.getElementById('ba-voice-transcript')?.value || '';
+        const selectedMetas = _voiceMatchedResults
+            .filter(r => _voiceSelectedIds.has(r.meta.id))
+            .map(r => r.meta);
+        const propLines = selectedMetas.map((m, i) => {
+            const pStr = m.isSale ? `매매 ${baFormatManwon(m.salePrice)}` : `보증금 ${baFormatManwon(m.deposit)} / 월세 ${baFormatManwon(m.rent)}`;
+            return `${i + 1}) NO.${m.propNo} ${m.address || m.title} (${m.primaryPyeong ? m.primaryPyeong + '평 · ' : ''}${pStr})`;
+        }).join('\n');
+
+        const details = [
+            `[최가네부동산 상담/투어 일정]`,
+            a.customerName ? `• 고객명: ${a.customerName}` : '',
+            a.customerPhone ? `• 연락처: ${a.customerPhone}` : '',
+            a.searchQuery ? `• 희망조건: ${a.searchQuery}` : '',
+            propLines ? `\n[후보 매물]\n${propLines}` : '',
+            a.todos && a.todos.length ? `\n[확인 체크리스트]\n${a.todos.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : ''
+        ].filter(Boolean).join('\n');
+
+        const loc = (selectedMetas[0] && selectedMetas[0].address) || (a.parsed && a.parsed.locations && a.parsed.locations[0]) || '대구광역시';
+        openGoogleCalendarQuickEvent({
+            title: `[최가네 투어] ${a.customerName || '고객'} (${a.searchQuery ? a.searchQuery.slice(0, 18) : '현장 미팅'})`,
+            location: loc,
+            details,
+            rawText: raw
+        });
+    };
+
+    window.baOpenReplyGoogleCalendar = function () {
+        const cust = _replyState.customerName || '고객';
+        const details = [
+            `[최가네부동산 고객 일정]`,
+            `• 고객명: ${cust}`,
+            _replyState.customerPhone ? `• 연락처: ${_replyState.customerPhone}` : '',
+            _replyState.briefingUrl ? `• 브리핑 링크: ${_replyState.briefingUrl}` : '',
+            _replyState.propertySummary ? `\n[매물 요약]\n${_replyState.propertySummary}` : '',
+            _replyState.extraNote ? `\n[일정/메모]\n${_replyState.extraNote}` : ''
+        ].filter(Boolean).join('\n');
+
+        openGoogleCalendarQuickEvent({
+            title: `[최가네 투어/미팅] ${cust}`,
+            location: '대구광역시',
+            details,
+            rawText: `${_replyState.extraNote || ''} ${_replyState.propertySummary || ''}`
+        });
     };
 
     window.baLoadBriefingIntoReply = function (briefingId) {
