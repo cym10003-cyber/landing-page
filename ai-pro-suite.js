@@ -913,14 +913,26 @@
             });
 
             if (!data || !data.ok) {
-                resEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed">⚠️ ${esc((data && data.error) || '실거래가 조회 중 오류가 발생했습니다.')}</div>`;
+                resEl.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
+                        <div>⚠️ ${esc((data && data.error) || '실거래가 조회 중 오류가 발생했습니다.')}</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="window._rtRunQuery()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
+                        </div>
+                    </div>
+                `;
                 return;
             }
             _rtState.lastResponse = data;
             _rtState.visibleCount = 60;
             renderRealTradeResult(data);
         } catch (err) {
-            resEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold">⚠️ 네트워크 오류: ${esc(err && err.message)}</div>`;
+            resEl.innerHTML = `
+                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
+                    <div>⚠️ 네트워크 오류: ${esc(err && err.message)}</div>
+                    <button type="button" onclick="window._rtRunQuery()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
+                </div>
+            `;
         } finally {
             if (btn) { btn.disabled = false; btn.textContent = '📊 실거래 조회'; }
         }
@@ -1017,7 +1029,7 @@
                 <tr class="border-b border-slate-100 hover:bg-slate-50 text-sm">
                     <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap font-medium">${esc(it.dealDate)}</td>
                     <td class="px-3 py-2.5 font-bold text-slate-800 whitespace-nowrap">${esc(it.dong)}</td>
-                    <td class="px-3 py-2.5 font-bold text-slate-900">
+                    <td class="px-3 py-2.5 font-bold text-slate-900 min-w-[200px]">
                         <div>${esc(it.name)}</div>
                         ${it.subType ? `<div class="text-xs text-slate-500 font-medium">${esc(it.subType)}</div>` : ''}
                         ${it.extraDetail ? `<div class="text-xs text-[#003891] font-semibold mt-0.5">${esc(it.extraDetail)}</div>` : ''}
@@ -1026,14 +1038,54 @@
                     <td class="px-3 py-2.5 text-right whitespace-nowrap font-semibold">${it.areaSqm ? `${it.areaSqm}㎡` : '-'} <span class="text-slate-500">(${it.areaPyeong || '-'}평)</span></td>
                     <td class="px-3 py-2.5 text-right whitespace-nowrap">${priceCell}</td>
                     <td class="px-3 py-2.5 text-right whitespace-nowrap font-bold text-slate-700">${it.pricePerPyeong ? `${it.pricePerPyeong.toLocaleString()}만` : '-'}</td>
-                    <td class="px-3 py-2.5 text-center text-slate-600">${esc(it.buildYear)}</td>
+                    <td class="px-3 py-2.5 text-center whitespace-nowrap text-slate-600">${esc(it.buildYear)}</td>
                 </tr>
+            `;
+        }).join('');
+
+        const cardsHtml = sliced.map(it => {
+            const priceBadge = isSale
+                ? `<span class="text-base font-black text-[#003891] whitespace-nowrap">${fmtManwon(it.dealAmount)}</span>`
+                : (it.monthlyRent > 0
+                    ? `<span class="text-sm font-black text-amber-800 whitespace-nowrap">${fmtManwonShort(it.deposit)} / 월 ${it.monthlyRent}만</span>`
+                    : `<span class="text-base font-black text-emerald-700 whitespace-nowrap">전세 ${fmtManwon(it.deposit)}</span>`);
+            const areaTxt = it.areaSqm ? `${it.areaSqm}㎡ (${it.areaPyeong || '-'}평)` : '-';
+            const floorTxt = it.floor && it.floor !== '-' ? it.floor : '';
+            const ppTxt = it.pricePerPyeong ? `평당 ${it.pricePerPyeong.toLocaleString()}만` : '';
+            const yrTxt = it.buildYear && it.buildYear !== '-' ? `${it.buildYear}년식` : '';
+            return `
+                <div class="p-4 space-y-2 bg-white">
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-extrabold whitespace-nowrap">${esc(it.dong)}</span>
+                                <span class="text-[15px] font-black text-slate-900 break-keep leading-snug">${esc(it.name)}</span>
+                            </div>
+                            ${it.subType ? `<div class="text-xs font-medium text-slate-500 leading-snug">${esc(it.subType)}</div>` : ''}
+                            ${it.extraDetail ? `<div class="text-xs font-bold text-[#003891] leading-snug">${esc(it.extraDetail)}</div>` : ''}
+                        </div>
+                        <div class="shrink-0 text-right pt-0.5">
+                            ${priceBadge}
+                            ${ppTxt ? `<div class="text-xs font-bold text-slate-600 mt-0.5 whitespace-nowrap">${ppTxt}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5 border-t border-slate-100 text-xs font-semibold text-slate-600">
+                        <span class="whitespace-nowrap">📅 ${esc(it.dealDate)}</span>
+                        <span class="whitespace-nowrap">📐 ${esc(areaTxt)}</span>
+                        ${floorTxt ? `<span class="whitespace-nowrap">🏢 ${esc(floorTxt)}</span>` : ''}
+                        ${yrTxt ? `<span class="whitespace-nowrap">🏗️ ${esc(yrTxt)}</span>` : ''}
+                    </div>
+                </div>
             `;
         }).join('');
 
         const tbody = document.getElementById('rt-table-body');
         if (tbody) {
             tbody.innerHTML = rowsHtml || '<tr><td colspan="8" class="p-6 text-center text-slate-500 text-sm">조건에 맞는 거래 내역이 없습니다. 동/평형 필터를 완화해 보세요.</td></tr>';
+        }
+        const mobileWrap = document.getElementById('rt-mobile-cards');
+        if (mobileWrap) {
+            mobileWrap.innerHTML = cardsHtml || '<div class="p-6 text-center text-slate-500 text-sm font-semibold">조건에 맞는 거래 내역이 없습니다. 동/평형 필터를 완화해 보세요.</div>';
         }
         const statusEl = document.getElementById('rt-table-count-label');
         if (statusEl) {
@@ -1136,19 +1188,22 @@
         const buckets = st.buckets || [];
         const maxCnt = Math.max(1, ...buckets.map(b => b.count || 0));
         const chartHtml = buckets.length ? `
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                 <div class="text-sm sm:text-base font-black text-[#0B2545]">📈 가격대별 거래 분포</div>
-                <div class="space-y-2.5">
+                <div class="space-y-3">
                     ${buckets.map(b => {
                         const lbl = b.label || `${fmtManwonShort(b.min)} ~ ${fmtManwonShort(b.max)}`;
                         const pct = Math.max(4, Math.round((b.count / maxCnt) * 100));
                         return `
-                            <div class="grid grid-cols-12 items-center gap-2 text-sm">
-                                <div class="col-span-4 sm:col-span-3 font-bold text-slate-700 truncate">${esc(lbl)}</div>
-                                <div class="col-span-6 sm:col-span-7 bg-slate-100 rounded-full h-3.5 overflow-hidden">
+                            <div class="flex flex-col sm:grid sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-2 text-sm">
+                                <div class="flex items-center justify-between sm:contents">
+                                    <div class="sm:col-span-4 font-bold text-slate-700">${esc(lbl)}</div>
+                                    <div class="sm:hidden font-black text-[#0B2545] whitespace-nowrap">${b.count}건</div>
+                                </div>
+                                <div class="sm:col-span-6 bg-slate-100 rounded-full h-3.5 overflow-hidden">
                                     <div class="bg-[#003891] h-full rounded-full" style="width:${pct}%"></div>
                                 </div>
-                                <div class="col-span-2 text-right font-black text-[#0B2545]">${b.count}건</div>
+                                <div class="hidden sm:block sm:col-span-2 text-right font-black text-[#0B2545] whitespace-nowrap">${b.count}건</div>
                             </div>
                         `;
                     }).join('')}
@@ -1164,23 +1219,26 @@
                 <button type="button" onclick="window._rtPushToBriefing()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer shadow-xs">📌 손님 브리핑에 실거래 섹션 넣기 (ON/OFF 가능)</button>
             </div>
             ${chartHtml}
-            <div class="rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
                 <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm font-black text-slate-800">
                     <span id="rt-table-count-label">📋 실거래 상세 내역</span>
                     <span class="text-xs sm:text-sm font-semibold text-slate-500">면적: 전용/건물/토지면적 기준</span>
                 </div>
-                <div class="overflow-x-auto max-h-[540px]">
-                    <table class="w-full text-left border-collapse">
+                <!-- Mobile Card List (avoids narrow vertical table columns on phones) -->
+                <div id="rt-mobile-cards" class="md:hidden divide-y divide-slate-200 bg-white"></div>
+                <!-- Desktop / Tablet Wide Table -->
+                <div class="hidden md:block overflow-x-auto max-h-[540px]">
+                    <table class="w-full min-w-[840px] text-left border-collapse">
                         <thead class="bg-white sticky top-0 border-b border-slate-200 text-xs sm:text-sm text-slate-600">
                             <tr>
-                                <th class="px-3 py-2.5">거래일</th>
-                                <th class="px-3 py-2.5">법정동</th>
-                                <th class="px-3 py-2.5">단지·건물·지목 / 상세정보</th>
-                                <th class="px-3 py-2.5 text-center">층</th>
-                                <th class="px-3 py-2.5 text-right">면적 (평)</th>
-                                <th class="px-3 py-2.5 text-right">${isSale ? '실거래가' : '보증금/월세'}</th>
-                                <th class="px-3 py-2.5 text-right">평당가</th>
-                                <th class="px-3 py-2.5 text-center">건축년</th>
+                                <th class="px-3 py-2.5 whitespace-nowrap">거래일</th>
+                                <th class="px-3 py-2.5 whitespace-nowrap">법정동</th>
+                                <th class="px-3 py-2.5 whitespace-nowrap min-w-[200px]">단지·건물·지목 / 상세정보</th>
+                                <th class="px-3 py-2.5 text-center whitespace-nowrap">층</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">면적 (평)</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">${isSale ? '실거래가' : '보증금/월세'}</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">평당가</th>
+                                <th class="px-3 py-2.5 text-center whitespace-nowrap">건축년</th>
                             </tr>
                         </thead>
                         <tbody id="rt-table-body"></tbody>
@@ -1310,6 +1368,12 @@
         window._caRunAnalysis();
     };
 
+    window._caRetryWithRadius = function (r) {
+        const radEl = document.getElementById('ca-radius');
+        if (radEl) radEl.value = String(r);
+        window._caRunAnalysis();
+    };
+
     window._caRunAnalysis = async function () {
         const resEl = document.getElementById('ca-results');
         const btn = document.getElementById('ca-run-btn');
@@ -1321,7 +1385,17 @@
         const lng = Number((document.getElementById('ca-lng') || {}).value) || 128.6285;
 
         if (btn) { btn.disabled = true; btn.textContent = '분석 중...'; }
-        resEl.innerHTML = `<div class="p-8 text-center text-sm sm:text-base font-bold text-slate-600 bg-slate-50 rounded-2xl border border-slate-200">⏳ 반경 ${radius}m 안의 영업 업소를 집계하는 중입니다...</div>`;
+        resEl.innerHTML = `<div class="p-8 text-center text-sm sm:text-base font-bold text-slate-600 bg-slate-50 rounded-2xl border border-slate-200 leading-relaxed">⏳ 반경 ${radius}m 안의 영업 업소를 집계하는 중입니다...<div class="text-xs font-medium text-slate-500 mt-1.5">점포가 많은 도심 상권은 공공서버 응답에 5~15초 정도 걸릴 수 있습니다.</div></div>`;
+
+        const renderErrBox = (msg) => `
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
+                <div>⚠️ ${esc(msg)}</div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="window._caRunAnalysis()" class="px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회하기</button>
+                    ${radius > 300 ? `<button type="button" onclick="window._caRetryWithRadius(300)" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-sm cursor-pointer">⚡ 반경 300m로 빠르게 조회</button>` : ''}
+                </div>
+            </div>
+        `;
 
         try {
             const data = await postAdminApi('commercial-area', {
@@ -1329,13 +1403,13 @@
                 serviceKey: getSavedDataGoKrKey()
             });
             if (!data || !data.ok) {
-                resEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed">⚠️ ${esc((data && data.error) || '상권 분석 오류')}</div>`;
+                resEl.innerHTML = renderErrBox((data && data.error) || '상권 분석 오류');
                 return;
             }
             _caLastResponse = data;
             renderCommercialResult(data);
         } catch (err) {
-            resEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold">⚠️ 네트워크 오류: ${esc(err && err.message)}</div>`;
+            resEl.innerHTML = renderErrBox(`네트워크 오류: ${err && err.message ? err.message : '서버 연결 지연'}`);
         } finally {
             if (btn) { btn.disabled = false; btn.textContent = '🔍 상권·공백업종 분석'; }
         }
@@ -1375,8 +1449,12 @@
         const topOpp = (data.opportunities || [])[0] || { key: '-', saturationIdx: 0 };
         const medCat = (data.categories || []).find(c => c.key === '병의원·약국') || { count: 0 };
 
+        const countSummary = data.partialFallback
+            ? `총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳 중 표본 ${(data.totalStores || 0).toLocaleString()}곳 집계`
+            : `총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳`;
+
         const bannerHtml = data.mode === 'live'
-            ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold">✅ 소상공인시장진흥공단 실시간 상권정보 집계 완료 · ${esc(data.address)} (반경 ${data.radius}m, 총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳)</div>`
+            ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold leading-relaxed">✅ 소상공인시장진흥공단 실시간 상권정보 집계 완료 · ${esc(data.address)} (반경 ${data.radius}m, ${countSummary})</div>`
             : `<div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-bold leading-relaxed">🧪 <b>체험 분석 표시 중</b> — ${esc(data.notice || '')}</div>`;
 
         const maxCatCnt = Math.max(1, ...(data.categories || []).map(c => c.count || 0));
@@ -1386,8 +1464,8 @@
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div class="text-xs sm:text-sm font-bold text-slate-600">반경 ${data.radius}m 총 업소</div>
-                    <div class="text-2xl font-black text-[#0B2545] mt-1">${(data.totalStores || 0).toLocaleString()}곳</div>
-                    <div class="text-xs text-slate-500 mt-1">영업 중 점포 기준</div>
+                    <div class="text-2xl font-black text-[#0B2545] mt-1">${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳</div>
+                    <div class="text-xs text-slate-500 mt-1">${data.partialFallback ? `표본 ${(data.totalStores || 0).toLocaleString()}곳 기준 분석` : '영업 중 점포 기준'}</div>
                 </div>
                 <div class="p-4 rounded-xl bg-emerald-50/90 border border-emerald-200">
                     <div class="text-xs sm:text-sm font-bold text-emerald-800">1순위 공백(추천) 업종</div>
@@ -1443,25 +1521,29 @@
                 </div>
             </div>
 
-            <!-- Category Horizontal Bar Chart -->
+            <!-- Category Horizontal Bar Chart (mobile stacked, desktop 12-col) -->
             <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                 <div class="text-sm sm:text-base font-black text-[#0B2545]">📊 반경 ${data.radius}m 업종별 점포 분포</div>
-                <div class="space-y-2.5">
+                <div class="space-y-3">
                     ${(data.categories || []).map(c => {
                         const pct = Math.max(4, Math.round((c.count / maxCatCnt) * 100));
                         const badgeCls = c.status === '공백(추천)' ? 'bg-emerald-100 text-emerald-900' : (c.status === '과포화' ? 'bg-rose-100 text-rose-900' : 'bg-slate-100 text-slate-700');
                         const barCls = c.status === '공백(추천)' ? 'bg-emerald-600' : (c.status === '과포화' ? 'bg-rose-500' : 'bg-[#003891]');
+                        const statsHtml = `
+                            <span class="font-black text-slate-900">${c.count}곳</span>
+                            <span class="text-xs text-slate-500">(${c.sharePct}%)</span>
+                            <span class="ml-1 px-2 py-0.5 rounded text-xs font-black ${badgeCls}">${esc(c.status)}</span>
+                        `;
                         return `
-                            <div class="grid grid-cols-12 items-center gap-2 text-sm">
-                                <div class="col-span-4 sm:col-span-3 font-bold text-slate-800 truncate">${esc(c.icon)} ${esc(c.key)}</div>
-                                <div class="col-span-4 sm:col-span-5 bg-slate-100 rounded-full h-3.5 overflow-hidden">
+                            <div class="flex flex-col sm:grid sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-2 text-sm">
+                                <div class="flex items-center justify-between gap-2 sm:contents">
+                                    <div class="sm:col-span-3 font-bold text-slate-800 truncate">${esc(c.icon)} ${esc(c.key)}</div>
+                                    <div class="sm:hidden text-right whitespace-nowrap shrink-0">${statsHtml}</div>
+                                </div>
+                                <div class="sm:col-span-5 bg-slate-100 rounded-full h-3.5 overflow-hidden">
                                     <div class="${barCls} h-full rounded-full" style="width:${pct}%"></div>
                                 </div>
-                                <div class="col-span-4 text-right whitespace-nowrap">
-                                    <span class="font-black text-slate-900">${c.count}곳</span>
-                                    <span class="text-xs text-slate-500">(${c.sharePct}%)</span>
-                                    <span class="ml-1 px-2 py-0.5 rounded text-xs font-black ${badgeCls}">${esc(c.status)}</span>
-                                </div>
+                                <div class="hidden sm:block sm:col-span-4 text-right whitespace-nowrap">${statsHtml}</div>
                             </div>
                         `;
                     }).join('')}

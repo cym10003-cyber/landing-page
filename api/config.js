@@ -1584,54 +1584,78 @@ async function handleRealTrade(req, res, body) {
   }
 
   const encodedKey = encodeDataGoKrKey(rawKey);
+  const fetchMonthOnce = async (baseUrl, ym, timeoutMs) => {
+    const url = `${baseUrl}?serviceKey=${encodedKey}&LAWD_CD=${encodeURIComponent(lawdCd)}&DEAL_YMD=${encodeURIComponent(ym)}&pageNo=1&numOfRows=500`;
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/xml,text/xml,*/*' } });
+      const text = await resp.text();
+      if (!resp.ok) {
+        return { items: [], error: `HTTP ${resp.status}`, isTransient: resp.status >= 500, tryNextUrl: resp.status === 404 || resp.status >= 500 };
+      }
+      const parsed = parseMolitXmlItems(text, category);
+      if (parsed.apiError) {
+        const tryNextUrl = /NO_OPENAPI_SERVICE|12/.test(parsed.apiError);
+        return { items: [], error: parsed.apiError, isTransient: false, tryNextUrl };
+      }
+      return { items: parsed.items, error: '', isTransient: false, tryNextUrl: false };
+    } catch (err) {
+      const isTimeout = err && err.name === 'AbortError';
+      return {
+        items: [],
+        error: isTimeout ? '응답 시간 초과' : String(err && err.message || '네트워크 오류'),
+        isTransient: true,
+        tryNextUrl: false
+      };
+    } finally {
+      clearTimeout(tid);
+    }
+  };
+
   const fetchMonth = async (ym) => {
     let lastError = '';
+    let lastTransient = false;
     for (const baseUrl of meta.urls) {
-      const url = `${baseUrl}?serviceKey=${encodedKey}&LAWD_CD=${encodeURIComponent(lawdCd)}&DEAL_YMD=${encodeURIComponent(ym)}&pageNo=1&numOfRows=500`;
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 12000);
-      try {
-        const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/xml,text/xml,*/*' } });
-        const text = await resp.text();
-        if (!resp.ok) {
-          lastError = `HTTP ${resp.status}`;
-          continue;
-        }
-        const parsed = parseMolitXmlItems(text, category);
-        if (parsed.apiError) {
-          lastError = parsed.apiError;
-          if (/NO_OPENAPI_SERVICE|12/.test(parsed.apiError)) continue;
-          return { items: [], error: parsed.apiError };
-        }
-        return { items: parsed.items, error: '' };
-      } catch (err) {
-        lastError = err && err.name === 'AbortError' ? '응답 시간 초과' : String(err && err.message || '네트워크 오류');
-      } finally {
-        clearTimeout(tid);
+      let r = await fetchMonthOnce(baseUrl, ym, 16000);
+      if (r.error && r.isTransient) {
+        r = await fetchMonthOnce(baseUrl, ym, 14000);
       }
+      if (!r.error) return { items: r.items, error: '', isTransient: false };
+      lastError = r.error;
+      lastTransient = r.isTransient;
+      if (!r.tryNextUrl) return { items: [], error: lastError, isTransient: lastTransient };
     }
-    return { items: [], error: lastError };
+    return { items: [], error: lastError, isTransient: lastTransient };
   };
 
   const results = await Promise.all(ymList.map(fetchMonth));
   const allItems = [];
   const errors = [];
+  let anyTransient = false;
   for (const r of results) {
     if (r.items && r.items.length) allItems.push(...r.items);
-    if (r.error) errors.push(r.error);
+    if (r.error) {
+      errors.push(r.error);
+      if (r.isTransient) anyTransient = true;
+    }
   }
 
   if (allItems.length === 0 && errors.length > 0) {
+    const errMsg = anyTransient
+      ? `국토교통부 공공서버 응답이 일시적으로 지연되었습니다(${errors[0]}). 인증키는 정상 연결되어 있으니 아래 [다시 조회] 버튼을 눌러보세요.`
+      : `국토교통부 API 조회 오류: ${errors[0]}. 공공데이터포털(data.go.kr)에서 "${meta.datasetName}" 활용신청 승인 여부와 인증키를 확인해 주세요.`;
     return res.status(200).json({
       ok: false,
       mode: 'live-error',
+      isTransient: anyTransient,
       category,
       categoryLabel: meta.label,
       datasetName: meta.datasetName,
       lawdCd,
       regionName: resolvedRegionName,
       months: ymList,
-      error: `국토교통부 API 조회 오류: ${errors[0]}. 공공데이터포털(data.go.kr)에서 "${meta.datasetName}" 활용신청 승인 여부와 인증키를 확인해 주세요.`
+      error: errMsg
     });
   }
 
@@ -1807,6 +1831,9 @@ function generateDemoCommercialArea(lat, lng, radius, address) {
   return out;
 }
 
+const _semasCache = new Map();
+const SEMAS_CACHE_TTL_MS = 10 * 60 * 1000;
+
 async function handleCommercialArea(req, res, body) {
   const lat = Number(body && body.lat) || 35.8581;
   const lng = Number(body && body.lng) || 128.6285;
@@ -1818,46 +1845,72 @@ async function handleCommercialArea(req, res, body) {
     return res.status(200).json(generateDemoCommercialArea(lat, lng, radius, address));
   }
 
+  // Fast 10-minute cache for repeat taps on the same location/radius
+  const cacheKey = `${lat.toFixed(3)}_${lng.toFixed(3)}_${radius}`;
+  const cached = _semasCache.get(cacheKey);
+  if (cached && (Date.now() - cached.ts) < SEMAS_CACHE_TTL_MS) {
+    return res.status(200).json(Object.assign({}, cached.data, { address, fromCache: true }));
+  }
+
   const encodedKey = encodeDataGoKrKey(rawKey);
-  const fetchPage = async (pageNo) => {
-    const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=1000&radius=${radius}&cx=${lng}&cy=${lat}&type=json`;
+  const fetchPage = async (pageNo, numRows = 1000, timeoutMs = 20000) => {
+    const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=${numRows}&radius=${radius}&cx=${lng}&cy=${lat}&type=json`;
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 12000);
+    const tid = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json,*/*' } });
       const text = await resp.text();
-      if (!resp.ok) return { items: [], totalCount: 0, error: `HTTP ${resp.status}` };
+      if (!resp.ok) return { items: [], totalCount: 0, error: `HTTP ${resp.status}`, isTransient: resp.status >= 500 };
       let data = null;
       try { data = JSON.parse(text); } catch (_) {
         const errMsg = parseXmlTag(text, ['returnAuthMsg', 'resultMsg', 'errMsg']);
-        return { items: [], totalCount: 0, error: errMsg || '소상공인 API 응답 형식 오류(인증키 확인 필요)' };
+        return { items: [], totalCount: 0, error: errMsg || '소상공인 API 응답 형식 오류', isTransient: false };
       }
       const header = (data && data.header) || {};
       if (header.resultCode && !['00', '03'].includes(String(header.resultCode))) {
-        return { items: [], totalCount: 0, error: `${header.resultMsg || 'API 오류'} (코드 ${header.resultCode})` };
+        return { items: [], totalCount: 0, error: `${header.resultMsg || 'API 오류'} (코드 ${header.resultCode})`, isTransient: false };
       }
       const b = (data && data.body) || {};
       const items = Array.isArray(b.items) ? b.items : [];
-      return { items, totalCount: Number(b.totalCount) || items.length, error: '' };
+      return { items, totalCount: Number(b.totalCount) || items.length, error: '', isTransient: false };
     } catch (err) {
-      return { items: [], totalCount: 0, error: err && err.name === 'AbortError' ? '응답 시간 초과' : String(err && err.message || '네트워크 오류') };
+      const isTimeout = err && err.name === 'AbortError';
+      return {
+        items: [],
+        totalCount: 0,
+        error: isTimeout ? '응답 시간 초과' : String(err && err.message || '네트워크 오류'),
+        isTransient: true
+      };
     } finally {
       clearTimeout(tid);
     }
   };
 
-  const p1 = await fetchPage(1);
+  // Attempt 1: 1,000 rows (18s); if SEMAS gateway stalls/times out, fast fallback with 500 rows (15s) then 250 rows (12s)
+  let p1 = await fetchPage(1, 1000, 18000);
+  if (p1.error && p1.items.length === 0 && p1.isTransient) {
+    p1 = await fetchPage(1, 500, 15000);
+  }
+  if (p1.error && p1.items.length === 0 && p1.isTransient) {
+    p1 = await fetchPage(1, 250, 12000);
+  }
+
   if (p1.error && p1.items.length === 0) {
+    const msg = p1.isTransient
+      ? `소상공인시장진흥공단 공공서버 응답이 일시적으로 지연되었습니다(${p1.error}). 인증키는 정상 연결되어 있으니 아래 [다시 조회] 버튼을 눌러주시거나 반경을 300m로 줄여 조회해 보세요.`
+      : `소상공인 상권정보 API 오류: ${p1.error}. 공공데이터포털(data.go.kr)에서 "소상공인시장진흥공단_상가(상권)정보_API" 활용신청 상태를 확인해 주세요.`;
     return res.status(200).json({
       ok: false,
       mode: 'live-error',
-      error: `소상공인 상권정보 API 오류: ${p1.error}. 공공데이터포털(data.go.kr)에서 "소상공인시장진흥공단_상가(상권)정보_API" 활용신청 상태를 확인해 주세요.`
+      isTransient: Boolean(p1.isTransient),
+      error: msg
     });
   }
 
   let allStores = [...p1.items];
+  // Fetch page 2 only when page 1 returned full 1,000 rows and more exist (short 12s timeout; ignore page 2 failure gracefully)
   if (p1.totalCount > 1000 && allStores.length >= 1000) {
-    const p2 = await fetchPage(2);
+    const p2 = await fetchPage(2, 1000, 12000);
     if (p2.items && p2.items.length) allStores.push(...p2.items);
   }
 
@@ -1880,12 +1933,18 @@ async function handleCommercialArea(req, res, body) {
   const totalEffective = Math.max(allStores.length, p1.totalCount || 0);
   const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, allStores.length, radius, lat, lng, address, 'live');
   out.reportedTotalCount = totalEffective;
+  out.partialFallback = totalEffective > allStores.length && allStores.length < 1000;
   out.sampleStores = allStores.slice(0, 18).map(st => ({
     name: st.bizesNm || '',
     category: st.indsSclsNm || st.indsMclsNm || st.indsLclsNm || '',
     address: st.rdnmAdr || st.lnoAdr || '',
     floor: st.flrNo ? `${st.flrNo}층` : ''
   }));
+  _semasCache.set(cacheKey, { ts: Date.now(), data: out });
+  if (_semasCache.size > 60) {
+    const oldestKey = _semasCache.keys().next().value;
+    if (oldestKey) _semasCache.delete(oldestKey);
+  }
   return res.status(200).json(out);
 }
 
