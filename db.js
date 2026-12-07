@@ -3921,11 +3921,18 @@ function parsePostToBriefingItem(post) {
         const officialPriceLine = getLineVal('개별공시지가|공시지가');
         const dirLine = getLineVal('방향(?:\\(주출입구\\))?');
 
+        const isSingleFloorCur = Boolean(
+            curFloor &&
+            !(/통건물|통임대|전층|단독건물|건물\s*전체|1\s*[~-]\s*[2-9]\s*층/.test(curFloor)) &&
+            /(?:지상|지하|B)?\s*\d+\s*층|\d+\s*호/i.test(curFloor)
+        );
         const isWholeBuildingDetected = Boolean(
-            (daejiLine && yeonLine) ||
+            (!isSingleFloorCur && daejiLine && yeonLine && !jeonyongLine) ||
             /통건물|통임대|상가건물|단독건물|빌딩매매|꼬마빌딩|사옥\s*매매|전층\s*매매/.test(`${title} ${content}`)
         );
         const buildingSpec = {
+            exclusiveArea: jeonyongLine || '',
+            supplyArea: gonggeupLine || '',
             landArea: daejiLine || '',
             buildingArea: archAreaLine || '',
             grossFloorArea: yeonLine || '',
@@ -5717,15 +5724,30 @@ function computeBuildingSummaryMetrics(item) {
     const bs = (item && item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
     const rows = Array.isArray(item && item.floorRows) ? item.floorRows : [];
     const saleP = Number(item && item.salePrice) || 0;
+    const rentVal = Number(item && item.rent) || 0;
+    const maintVal = Number(item && item.managementFee) || 0;
+    const isSaleItem = Boolean(item && (item.tradeType === 'sale' || (saleP > 0 && rentVal === 0)));
 
+    const exclusive = parseAreaSqmAndPyeong(bs.exclusiveArea);
+    const supply = parseAreaSqmAndPyeong(bs.supplyArea);
     const land = parseAreaSqmAndPyeong(bs.landArea);
     const bldg = parseAreaSqmAndPyeong(bs.buildingArea);
     const gross = parseAreaSqmAndPyeong(bs.grossFloorArea);
 
+    const exclusiveRatio = (exclusive.sqm > 0 && supply.sqm > 0 && supply.sqm >= exclusive.sqm)
+        ? Math.round((exclusive.sqm / supply.sqm) * 1000) / 10
+        : 0;
     const calcBcr = (land.sqm > 0 && bldg.sqm > 0) ? Math.round((bldg.sqm / land.sqm) * 1000) / 10 : 0;
     const calcGrossRatio = (land.sqm > 0 && gross.sqm > 0) ? Math.round((gross.sqm / land.sqm) * 1000) / 10 : 0;
     const salePerLandPyeong = (saleP > 0 && land.pyeong > 0) ? Math.round(saleP / land.pyeong) : 0;
     const salePerGrossPyeong = (saleP > 0 && gross.pyeong > 0) ? Math.round(saleP / gross.pyeong) : 0;
+    const salePerExclusivePyeong = (isSaleItem && saleP > 0 && exclusive.pyeong > 0) ? Math.round(saleP / exclusive.pyeong) : 0;
+    const rentPerExclusivePyeong = (!isSaleItem && rentVal > 0 && exclusive.pyeong > 0)
+        ? Math.round((rentVal / exclusive.pyeong) * 10) / 10
+        : 0;
+    const maintPerExclusivePyeong = (maintVal > 0 && exclusive.pyeong > 0)
+        ? Math.round((maintVal / exclusive.pyeong) * 10) / 10
+        : 0;
 
     let totalSqm = 0, totalPyeong = 0, totalDeposit = 0, totalRent = 0, totalMaint = 0;
     let validRows = 0;
@@ -5743,18 +5765,49 @@ function computeBuildingSummaryMetrics(item) {
     }
 
     const hasSpecData = Object.values(bs).some(v => String(v || '').trim().length > 0);
-    const isWholeBuilding = Boolean(item && (item.isBuilding || hasSpecData || validRows > 0));
+    const hasBuildingSpec = Boolean(item && (item.isBuilding || hasSpecData || validRows > 0));
+
+    // Distinguish true whole-building sales/leases from single-floor/unit listings that attach architectural ledger specs
+    const curFloorRaw = String((item && item.currentFloor) || '').trim();
+    const floorRaw = String((item && item.floor) || '').trim();
+    const primaryFloor = (curFloorRaw && curFloorRaw !== '-') ? curFloorRaw : (floorRaw.split('/')[0] || '').trim();
+    const titleRaw = String((item && item.title) || '').trim();
+    const areaRaw = String((item && item.area) || '').trim();
+    const hasExclusiveUnitArea = Boolean(
+        exclusive.sqm > 0 ||
+        supply.sqm > 0 ||
+        (/전용|공급|계약/.test(areaRaw) && !/대지|연면적/.test(areaRaw))
+    );
+    const isRangeFromFirst = /(?:지하\s*\d+\s*층?\s*[~～-]\s*지상\s*\d+\s*층|(?:지상\s*)?1\s*[~～-]\s*(?:지상\s*)?[2-9]\d*\s*층)/.test(primaryFloor);
+    const hasExplicitWhole = /통건물|통임대|전층|단독건물|건물\s*전체|사옥\s*통|꼬마빌딩|빌딩\s*매매|건물\s*매매/.test(`${primaryFloor} ${titleRaw}`)
+        || (isRangeFromFirst && !hasExclusiveUnitArea);
+    const hasSingleFloorLabel = !hasExplicitWhole && /(?:지상|지하|B)?\s*\d+\s*층|\d+\s*호(?:실)?/i.test(primaryFloor);
+    const hasWholeBuildingSpecs = Boolean(land.sqm > 0 || bldg.sqm > 0 || gross.sqm > 0 || validRows > 0);
+
+    const isWholeBuilding = Boolean(
+        hasBuildingSpec && (
+            hasExplicitWhole ||
+            (!hasSingleFloorLabel && !hasExclusiveUnitArea && (Boolean(item && item.isBuilding) || hasWholeBuildingSpecs))
+        )
+    );
 
     return {
         isWholeBuilding,
+        hasBuildingSpec,
         hasSpecData,
+        exclusive,
+        supply,
         land,
         bldg,
         gross,
+        exclusiveRatio,
         calcBcr,
         calcGrossRatio,
         salePerLandPyeong,
         salePerGrossPyeong,
+        salePerExclusivePyeong,
+        rentPerExclusivePyeong,
+        maintPerExclusivePyeong,
         floorTotals: {
             count: validRows,
             totalSqm: Math.round(totalSqm * 100) / 100,
@@ -5831,8 +5884,16 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const bMetrics = computeBuildingSummaryMetrics(item);
     const bs = (item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
     const floorInfo = parseBriefingFloorFact(item);
-    const areaPy = parseAreaPyeongNumber(item.area);
-    const areaStr = String(item.area || '').trim() || (areaPy > 0 ? `전용 약 ${areaPy}평` : '면적 확인 필요');
+    const areaPy = (!bMetrics.isWholeBuilding && bMetrics.exclusive.pyeong > 0)
+        ? bMetrics.exclusive.pyeong
+        : (parseAreaPyeongNumber(item.area) || bMetrics.exclusive.pyeong || 0);
+    const fallbackUnitArea = [
+        bMetrics.exclusive.pyeong > 0 ? `전용 약 ${bMetrics.exclusive.pyeong}평` : '',
+        bMetrics.supply.pyeong > 0 ? `공급 약 ${bMetrics.supply.pyeong}평` : ''
+    ].filter(Boolean).join(' / ');
+    const rawItemAreaStr = String(item.area || '').trim();
+    const isItemAreaPlaceholder = !rawItemAreaStr || rawItemAreaStr === '-' || rawItemAreaStr.includes('아래 기재');
+    const areaStr = (!isItemAreaPlaceholder ? rawItemAreaStr : '') || fallbackUnitArea || (areaPy > 0 ? `전용 약 ${areaPy}평` : '면적 확인 필요');
     const isSale = item.tradeType === 'sale';
     const saleP = Number(item.salePrice) || 0;
     const dep = Number(item.deposit) || 0;
@@ -5854,7 +5915,7 @@ function buildFactBasedBriefingReport(item, opts = {}) {
             bMetrics.gross.pyeong > 0 ? `연면적 ${bMetrics.gross.pyeong}평` : '',
             tFloor ? tFloor : '통건물'
           ].filter(Boolean).join(' · ')
-        : [cFloor && cFloor !== '-' ? cFloor : '', areaPy > 0 ? `${areaPy}평` : ''].filter(Boolean).join(' · ');
+        : [cFloor && cFloor !== '-' ? cFloor : '', areaPy > 0 ? `전용 ${areaPy}평` : ''].filter(Boolean).join(' · ');
     const zoneParts = [
         [effGu, dongExact].filter(Boolean).join(' ') || '핵심 권역',
         primaryStationLabel,
@@ -5933,7 +5994,18 @@ function buildFactBasedBriefingReport(item, opts = {}) {
             axis3Parts.push(`층별 구성: 총 ${bMetrics.floorTotals.count}개 층 기재${bMetrics.floorTotals.totalPyeong > 0 ? ` (층별 합계 약 ${bMetrics.floorTotals.totalPyeong}평)` : ''}.`);
         }
     } else {
-        axis3Parts.push(`규모·층수: ${areaStr} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
+        const unitAreaBits = [
+            bs.exclusiveArea ? `전용 ${bs.exclusiveArea}` : '',
+            bs.supplyArea ? `공급 ${bs.supplyArea}` : '',
+            bMetrics.exclusiveRatio > 0 ? `전용률 ${bMetrics.exclusiveRatio}%` : ''
+        ].filter(Boolean);
+        const displayUnitSize = unitAreaBits.length > 0 ? unitAreaBits.join(' · ') : areaStr;
+        axis3Parts.push(`규모·층수: ${displayUnitSize} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
+        const unitBldgBits = [
+            bs.mainUseStructure ? `용도/구조 ${bs.mainUseStructure}` : '',
+            bs.approvalDate ? `사용승인 ${bs.approvalDate}` : ''
+        ].filter(Boolean);
+        if (unitBldgBits.length > 0) axis3Parts.push(`건축물 현황: ${unitBldgBits.join(' · ')}.`);
     }
     if (maint > 0) {
         axis3Parts.push(`공용관리비: 월 ${fmtBriefingManwonFact(maint)}${(opts.includeMaintVat || item.maintVat) ? '(부가세 별도)' : ''}.`);
@@ -6199,6 +6271,8 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         jeonyuSqm: 0,
         jeonyuUse: '',
         buildingSpec: {
+            exclusiveArea: '',
+            supplyArea: '',
             landArea: '',
             buildingArea: '',
             grossFloorArea: '',
@@ -6366,7 +6440,9 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         if (jyAreaNum > 0) {
             result.jeonyuSqm = jyAreaNum;
             const py = Math.round((jyAreaNum / 3.3058) * 100) / 100;
-            result.areaSummary = `전용 약 ${py.toLocaleString()}평 (${(Math.round(jyAreaNum * 100) / 100).toLocaleString()}㎡)`;
+            const roundedSqm = Math.round(jyAreaNum * 100) / 100;
+            result.areaSummary = `전용 약 ${py.toLocaleString()}평 (${roundedSqm.toLocaleString()}㎡)`;
+            result.buildingSpec.exclusiveArea = `${roundedSqm.toLocaleString()}㎡ (약 ${py.toLocaleString()}평)`;
         }
         if (jyStruct || jyUse) {
             result.buildingSpec.mainUseStructure = [jyUse, jyStruct].filter(Boolean).join(' / ');

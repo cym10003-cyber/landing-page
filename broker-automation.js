@@ -1789,10 +1789,16 @@
                 return Number.isFinite(num) && num > 0 ? `${num.toLocaleString()}㎡` : s;
             };
             const spec = it.buildingSpec || {};
-            const specAreaParts = [
-                spec.landArea ? `대지 ${fmtSqm(spec.landArea)}` : '',
-                spec.grossFloorArea ? `연면적 ${fmtSqm(spec.grossFloorArea)}` : ''
-            ].filter(Boolean);
+            const specAreaParts = (!isSale && (spec.exclusiveArea || spec.supplyArea))
+                ? [
+                    spec.exclusiveArea ? `전용 ${fmtSqm(spec.exclusiveArea)}` : '',
+                    spec.supplyArea ? `공급 ${fmtSqm(spec.supplyArea)}` : ''
+                ].filter(Boolean)
+                : [
+                    spec.exclusiveArea ? `전용 ${fmtSqm(spec.exclusiveArea)}` : '',
+                    spec.landArea ? `대지 ${fmtSqm(spec.landArea)}` : '',
+                    spec.grossFloorArea ? `연면적 ${fmtSqm(spec.grossFloorArea)}` : ''
+                ].filter(Boolean);
             const areaTxt = isPlaceholderArea ? specAreaParts.join(' · ') : rawArea;
             return `${idx + 1}) ${it.title || it.address || '추천 매물'} (${areaTxt ? areaTxt + ' · ' : ''}${priceTxt})`;
         }).join('\n');
