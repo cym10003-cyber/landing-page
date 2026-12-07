@@ -1028,6 +1028,876 @@ async function handleTranscribeAudio(req, res, body) {
   return res.status(502).json({ ok: false, error: lastErr });
 }
 
+// =============================================================================
+// AI PRO SUITE BACKEND PROXY (Real-Trade, Commercial Area, Field Voice 4-in-1)
+// Integrated into api/config.js to stay within Vercel Hobby 12-function limit.
+// =============================================================================
+
+const REAL_TRADE_ENDPOINTS = {
+  commercial_sale: {
+    label: '상업·업무용 매매',
+    group: 'commercial',
+    dealKind: 'sale',
+    datasetName: '국토교통부_상업업무용 부동산 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade']
+  },
+  apt_sale: {
+    label: '아파트 매매',
+    group: 'residential',
+    dealKind: 'sale',
+    datasetName: '국토교통부_아파트 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade']
+  },
+  apt_rent: {
+    label: '아파트 전월세',
+    group: 'residential',
+    dealKind: 'rent',
+    datasetName: '국토교통부_아파트 전월세 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent']
+  },
+  offi_sale: {
+    label: '오피스텔 매매',
+    group: 'residential',
+    dealKind: 'sale',
+    datasetName: '국토교통부_오피스텔 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade']
+  },
+  offi_rent: {
+    label: '오피스텔 전월세',
+    group: 'residential',
+    dealKind: 'rent',
+    datasetName: '국토교통부_오피스텔 전월세 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent']
+  },
+  rh_sale: {
+    label: '연립·다세대 매매',
+    group: 'residential',
+    dealKind: 'sale',
+    datasetName: '국토교통부_연립다세대 매매 실거래가 자료',
+    urls: [
+      'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade',
+      'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2'
+    ]
+  },
+  rh_rent: {
+    label: '연립·다세대 전월세',
+    group: 'residential',
+    dealKind: 'rent',
+    datasetName: '국토교통부_연립다세대 전월세 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcRHRent/getRTMSDataSvcRHRent']
+  },
+  sh_sale: {
+    label: '단독·다가구 매매',
+    group: 'residential',
+    dealKind: 'sale',
+    datasetName: '국토교통부_단독/다가구 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade']
+  },
+  sh_rent: {
+    label: '단독·다가구 전월세',
+    group: 'residential',
+    dealKind: 'rent',
+    datasetName: '국토교통부_단독/다가구 전월세 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcSHRent/getRTMSDataSvcSHRent']
+  }
+};
+
+const DAEGU_REGIONS_META = {
+  '27110': { name: '대구 중구', dongs: ['동성로', '삼덕동', '대봉동', '남산동', '계산동', '공평동'], priceMult: 1.05 },
+  '27140': { name: '대구 동구', dongs: ['신천동', '신암동', '효목동', '율하동', '각산동', '봉무동'], priceMult: 0.88 },
+  '27170': { name: '대구 서구', dongs: ['내당동', '평리동', '비산동', '중리동', '이현동'], priceMult: 0.72 },
+  '27200': { name: '대구 남구', dongs: ['대명동', '봉덕동', '이천동'], priceMult: 0.78 },
+  '27230': { name: '대구 북구', dongs: ['침산동', '칠성동', '복현동', '동천동', '구암동', '태전동'], priceMult: 0.82 },
+  '27260': { name: '대구 수성구', dongs: ['범어동', '만촌동', '황금동', '수성동', '두산동', '지산동', '범물동', '신매동', '시지동'], priceMult: 1.32 },
+  '27290': { name: '대구 달서구', dongs: ['상인동', '월성동', '죽전동', '감삼동', '용산동', '이곡동', '진천동'], priceMult: 0.90 },
+  '27710': { name: '대구 달성군', dongs: ['다사읍', '화원읍', '유가읍', '현풍읍', '옥포읍'], priceMult: 0.74 },
+  '27720': { name: '대구 군위군', dongs: ['군위읍', '소보면', '효령면'], priceMult: 0.52 },
+  '47290': { name: '경북 경산시', dongs: ['중방동', '정평동', '옥산동', '사동', '임당동', '조영동', '하양읍'], priceMult: 0.76 }
+};
+
+function encodeDataGoKrKey(rawKey) {
+  const k = String(rawKey || '').trim();
+  if (!k) return '';
+  // If user pasted an already URL-encoded key (contains %2B, %2F, %3D etc.), keep as-is
+  if (/%[0-9A-Fa-f]{2}/.test(k)) return k;
+  return encodeURIComponent(k);
+}
+
+function getRecentMonthsYmd(count) {
+  const n = Math.max(1, Math.min(6, Number(count) || 3));
+  // Use KST current date; clamp to sensible real-world year/month
+  const now = new Date(Date.now() + 9 * 3600 * 1000);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    out.push(`${y}${m}`);
+  }
+  return out;
+}
+
+function parseXmlTag(xmlBlock, tagNames) {
+  for (const tag of tagNames) {
+    const re = new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i');
+    const m = xmlBlock.match(re);
+    if (m && m[1] != null) {
+      return m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
+    }
+  }
+  return '';
+}
+
+function parseNumKorean(str) {
+  const cleaned = String(str || '').replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+  if (!cleaned) return 0;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function medianOf(nums) {
+  const arr = (nums || []).filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!arr.length) return 0;
+  const mid = Math.floor(arr.length / 2);
+  return arr.length % 2 === 1 ? arr[mid] : Math.round((arr[mid - 1] + arr[mid]) / 2);
+}
+
+function avgOf(nums) {
+  const arr = (nums || []).filter(n => Number.isFinite(n) && n > 0);
+  if (!arr.length) return 0;
+  return Math.round(arr.reduce((s, v) => s + v, 0) / arr.length);
+}
+
+function parseMolitXmlItems(xmlText, category) {
+  const meta = REAL_TRADE_ENDPOINTS[category] || REAL_TRADE_ENDPOINTS.commercial_sale;
+  const resultCode = parseXmlTag(xmlText, ['resultCode', 'returnReasonCode']);
+  const resultMsg = parseXmlTag(xmlText, ['resultMsg', 'returnAuthMsg', 'errMsg']);
+  if (resultCode && !['00', '000', '0'].includes(resultCode)) {
+    return { items: [], apiError: `${resultMsg || 'API 오류'} (코드 ${resultCode})` };
+  }
+
+  const matches = xmlText.match(/<item>[\s\S]*?<\/item>/gi) || [];
+  const items = [];
+  for (const block of matches) {
+    const cancelType = parseXmlTag(block, ['cdealType', '해제여부']);
+    if (cancelType && cancelType.toUpperCase() === 'O') continue;
+
+    const dong = parseXmlTag(block, ['umdNm', '법정동', 'umdCd']);
+    const jibun = parseXmlTag(block, ['jibun', '지번']);
+    const year = parseXmlTag(block, ['dealYear', '년']);
+    const month = String(parseXmlTag(block, ['dealMonth', '월']) || '').padStart(2, '0');
+    const day = String(parseXmlTag(block, ['dealDay', '일']) || '').padStart(2, '0');
+    const dealDate = year ? `${year}-${month || '01'}-${day || '01'}` : '';
+    const floor = parseXmlTag(block, ['floor', '층']);
+    const buildYear = parseXmlTag(block, ['buildYear', '건축년도']);
+    const dealType = parseXmlTag(block, ['dealingGbn', '거래유형', 'contractType', '계약구분']);
+
+    let name = '';
+    let subType = '';
+    let areaSqm = 0;
+    let landAreaSqm = 0;
+    let dealAmount = 0;
+    let deposit = 0;
+    let monthlyRent = 0;
+
+    if (category === 'commercial_sale') {
+      const bUse = parseXmlTag(block, ['buildingUse', '건물주용도']);
+      const bType = parseXmlTag(block, ['buildingType', '유형']);
+      const landUse = parseXmlTag(block, ['landUse', '용도지역']);
+      name = bUse || bType || '상업·업무용';
+      subType = [bType, landUse].filter(Boolean).join(' · ');
+      areaSqm = parseNumKorean(parseXmlTag(block, ['buildingAr', '건물면적']));
+      landAreaSqm = parseNumKorean(parseXmlTag(block, ['plottageAr', '대지면적']));
+      dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
+    } else if (meta.dealKind === 'sale') {
+      name = parseXmlTag(block, ['aptNm', '아파트', 'offiNm', '단지', 'mhouseNm', '연립다세대', 'houseType', '주택유형']) || meta.label;
+      subType = parseXmlTag(block, ['houseType', '주택유형', 'buildingUse', '건물주용도']) || meta.label;
+      areaSqm = parseNumKorean(parseXmlTag(block, ['excluUseAr', '전용면적', 'totalFloorAr', '연면적']));
+      landAreaSqm = parseNumKorean(parseXmlTag(block, ['plottageAr', '대지면적']));
+      dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
+    } else {
+      name = parseXmlTag(block, ['aptNm', '아파트', 'offiNm', '단지', 'mhouseNm', '연립다세대', 'houseType', '주택유형']) || meta.label;
+      subType = parseXmlTag(block, ['contractTerm', '계약기간', 'useRRRight', '갱신요구권사용']) || '';
+      areaSqm = parseNumKorean(parseXmlTag(block, ['excluUseAr', '전용면적', 'totalFloorAr', '계약면적']));
+      deposit = parseNumKorean(parseXmlTag(block, ['deposit', '보증금액', '보증금']));
+      monthlyRent = parseNumKorean(parseXmlTag(block, ['monthlyRent', '월세금액', '월세']));
+    }
+
+    const areaPyeong = areaSqm > 0 ? Math.round((areaSqm / 3.305785) * 10) / 10 : 0;
+    const baseMetric = meta.dealKind === 'sale' ? dealAmount : deposit;
+    const pricePerPyeong = (meta.dealKind === 'sale' && areaPyeong > 0 && dealAmount > 0)
+      ? Math.round(dealAmount / areaPyeong)
+      : (meta.dealKind === 'rent' && areaPyeong > 0 && deposit > 0 && monthlyRent === 0)
+        ? Math.round(deposit / areaPyeong)
+        : 0;
+
+    if (baseMetric <= 0 && monthlyRent <= 0) continue;
+
+    items.push({
+      dong: dong || '-',
+      jibun: jibun || '',
+      name: name || meta.label,
+      subType,
+      dealDate,
+      floor: floor ? `${floor}층` : '-',
+      buildYear: buildYear || '-',
+      dealType: dealType || '',
+      areaSqm: Math.round(areaSqm * 10) / 10,
+      areaPyeong,
+      landAreaSqm: Math.round(landAreaSqm * 10) / 10,
+      dealAmount,
+      deposit,
+      monthlyRent,
+      pricePerPyeong
+    });
+  }
+
+  return { items, apiError: '' };
+}
+
+function buildRealTradeStats(items, category) {
+  const meta = REAL_TRADE_ENDPOINTS[category] || REAL_TRADE_ENDPOINTS.commercial_sale;
+  const sorted = [...items].sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || '')));
+
+  if (meta.dealKind === 'sale') {
+    const amounts = sorted.map(x => x.dealAmount).filter(n => n > 0);
+    const ppList = sorted.map(x => x.pricePerPyeong).filter(n => n > 0);
+    const minVal = amounts.length ? Math.min(...amounts) : 0;
+    const maxVal = amounts.length ? Math.max(...amounts) : 0;
+
+    // 5 histogram buckets by dealAmount
+    const buckets = [];
+    if (amounts.length > 0 && maxVal > minVal) {
+      const step = Math.max(1, Math.ceil((maxVal - minVal) / 5));
+      for (let i = 0; i < 5; i++) {
+        const lo = minVal + step * i;
+        const hi = i === 4 ? maxVal + 1 : minVal + step * (i + 1);
+        const cnt = amounts.filter(v => v >= lo && v < hi).length;
+        buckets.push({ min: lo, max: Math.min(hi, maxVal), count: cnt });
+      }
+    } else if (amounts.length > 0) {
+      buckets.push({ min: minVal, max: maxVal, count: amounts.length });
+    }
+
+    return {
+      dealKind: 'sale',
+      count: sorted.length,
+      medianAmount: medianOf(amounts),
+      avgAmount: avgOf(amounts),
+      minAmount: minVal,
+      maxAmount: maxVal,
+      medianPerPyeong: medianOf(ppList),
+      avgPerPyeong: avgOf(ppList),
+      buckets
+    };
+  }
+
+  // Rent statistics (전세 vs 월세)
+  const jeonse = sorted.filter(x => (x.monthlyRent || 0) === 0);
+  const wolse = sorted.filter(x => (x.monthlyRent || 0) > 0);
+  const allDeposits = sorted.map(x => x.deposit).filter(n => n > 0);
+  const jeonseDeposits = jeonse.map(x => x.deposit).filter(n => n > 0);
+  const wolseDeposits = wolse.map(x => x.deposit).filter(n => n > 0);
+  const wolseRents = wolse.map(x => x.monthlyRent).filter(n => n > 0);
+  const jeonsePP = jeonse.map(x => x.pricePerPyeong).filter(n => n > 0);
+
+  const buckets = [
+    { label: '전세 (월세 0원)', count: jeonse.length },
+    { label: '월세 50만 미만', count: wolse.filter(x => x.monthlyRent < 50).length },
+    { label: '월세 50~100만', count: wolse.filter(x => x.monthlyRent >= 50 && x.monthlyRent < 100).length },
+    { label: '월세 100~150만', count: wolse.filter(x => x.monthlyRent >= 100 && x.monthlyRent < 150).length },
+    { label: '월세 150만 이상', count: wolse.filter(x => x.monthlyRent >= 150).length }
+  ].filter(b => b.count > 0);
+
+  return {
+    dealKind: 'rent',
+    count: sorted.length,
+    jeonseCount: jeonse.length,
+    wolseCount: wolse.length,
+    medianAmount: medianOf(jeonseDeposits.length ? jeonseDeposits : allDeposits),
+    avgAmount: avgOf(jeonseDeposits.length ? jeonseDeposits : allDeposits),
+    minAmount: allDeposits.length ? Math.min(...allDeposits) : 0,
+    maxAmount: allDeposits.length ? Math.max(...allDeposits) : 0,
+    medianDeposit: medianOf(wolseDeposits),
+    avgDeposit: avgOf(wolseDeposits),
+    medianMonthlyRent: medianOf(wolseRents),
+    avgMonthlyRent: avgOf(wolseRents),
+    medianPerPyeong: medianOf(jeonsePP),
+    avgPerPyeong: avgOf(jeonsePP),
+    buckets
+  };
+}
+
+function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
+  const reg = DAEGU_REGIONS_META[lawdCd] || { name: `지역(${lawdCd})`, dongs: ['중심동', '역세권동', '신규동'], priceMult: 0.9 };
+  const ymList = getRecentMonthsYmd(monthsCount);
+  const m = reg.priceMult;
+  const dongs = reg.dongs;
+
+  // Deterministic pseudo-random helper so results stay consistent for the same filters
+  let seed = (Number(lawdCd) || 27260) + category.split('').reduce((s, c) => s + c.charCodeAt(0) * 17, 0);
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+
+  const templates = {
+    commercial_sale: {
+      names: ['제1종근린생활시설', '제2종근린생활시설', '업무시설(사무소)', '판매시설(상가)', '근린상가·복합빌딩'],
+      subTypes: ['집합 · 일반상업지역', '일반 · 제2종일반주거', '집합 · 준주거지역', '일반 · 중심상업지역'],
+      areas: [42, 68, 95, 132, 198, 310, 480],
+      basePerPyeong: 1650
+    },
+    apt_sale: {
+      names: ['래미안·힐스테이트급', '수성범어W급 대단지', '역세권 신축 아파트', '학군지 중대형 단지', '브랜드 1군 아파트'],
+      subTypes: ['아파트 매매'],
+      areas: [59.9, 74.8, 84.9, 84.95, 102.4, 114.8, 134.2],
+      basePerPyeong: 2150
+    },
+    apt_rent: {
+      names: ['역세권 신축 단지', '학군지 브랜드 아파트', '중소형 실거주 단지', '대단지 아파트'],
+      subTypes: ['신규계약', '갱신계약'],
+      areas: [59.9, 74.9, 84.9, 84.95, 101.8],
+      baseDepositPerPyeong: 1180
+    },
+    offi_sale: {
+      names: ['역세권 주거형 오피스텔', '아파텔 3룸 오피스텔', '초역세권 수익형 오피스텔', '도심 업무형 오피스텔'],
+      subTypes: ['오피스텔 매매'],
+      areas: [24.5, 33.2, 54.8, 72.4, 84.2],
+      basePerPyeong: 1320
+    },
+    offi_rent: {
+      names: ['역세권 풀옵션 오피스텔', '주거형 투룸 아파텔', '신축 오피스텔', '직주근접 원룸형'],
+      subTypes: ['신규계약', '갱신계약'],
+      areas: [22.4, 29.8, 48.5, 68.2, 84.0],
+      baseDepositPerPyeong: 860
+    },
+    rh_sale: {
+      names: ['신축 다세대 빌라', '테라스 연립주택', '역세권 쓰리룸 다세대', '학군지 연립주택'],
+      subTypes: ['다세대', '연립'],
+      areas: [46.2, 58.4, 69.5, 81.2],
+      basePerPyeong: 1120
+    },
+    rh_rent: {
+      names: ['역세권 투룸 다세대', '신축 쓰리룸 빌라', '리모델링 연립'],
+      subTypes: ['신규계약', '갱신계약'],
+      areas: [38.5, 52.0, 66.4, 78.0],
+      baseDepositPerPyeong: 690
+    },
+    sh_sale: {
+      names: ['다가구 주택(통매매)', '상가주택(1층 근생)', '단독주택(리모델링)', '코너 다가구 원룸건물'],
+      subTypes: ['다가구', '단독', '상가주택'],
+      areas: [135, 195, 265, 340, 420],
+      basePerPyeong: 1280
+    },
+    sh_rent: {
+      names: ['단독·다가구 1.5룸', '다가구 투룸(주인세대 외)', '상가주택 2층 주거', '신축 다가구 풀옵션'],
+      subTypes: ['신규계약', '갱신계약'],
+      areas: [28.0, 42.5, 56.0, 74.0],
+      baseDepositPerPyeong: 580
+    }
+  };
+
+  const tpl = templates[category] || templates.commercial_sale;
+  const meta = REAL_TRADE_ENDPOINTS[category] || REAL_TRADE_ENDPOINTS.commercial_sale;
+  const items = [];
+  const totalCount = Math.min(30, Math.max(12, ymList.length * 7));
+
+  for (let i = 0; i < totalCount; i++) {
+    const ym = ymList[i % ymList.length];
+    const day = String(Math.max(1, Math.min(28, Math.floor(rand() * 27) + 1))).padStart(2, '0');
+    const dong = dongs[i % dongs.length];
+    const areaSqm = tpl.areas[Math.floor(rand() * tpl.areas.length)];
+    const areaPyeong = Math.round((areaSqm / 3.305785) * 10) / 10;
+    const jitter = 0.84 + rand() * 0.34;
+    const buildYear = String(2004 + Math.floor(rand() * 21));
+    const floorNum = category === 'sh_sale' ? '' : String(1 + Math.floor(rand() * (category.startsWith('apt') ? 22 : 8)));
+    const name = `${dong} ${tpl.names[i % tpl.names.length]}`;
+    const subType = tpl.subTypes[i % tpl.subTypes.length];
+
+    if (meta.dealKind === 'sale') {
+      const pp = Math.round(tpl.basePerPyeong * m * jitter);
+      const dealAmount = Math.round((pp * areaPyeong) / 500) * 500;
+      items.push({
+        dong,
+        jibun: `${100 + Math.floor(rand() * 800)}-${Math.floor(rand() * 15) + 1}`,
+        name,
+        subType,
+        dealDate: `${ym.slice(0, 4)}-${ym.slice(4, 6)}-${day}`,
+        floor: floorNum ? `${floorNum}층` : '통건물',
+        buildYear,
+        dealType: rand() > 0.25 ? '중개거래' : '직거래',
+        areaSqm,
+        areaPyeong,
+        landAreaSqm: category === 'commercial_sale' || category === 'sh_sale' ? Math.round(areaSqm * 0.65) : 0,
+        dealAmount: Math.max(5000, dealAmount),
+        deposit: 0,
+        monthlyRent: 0,
+        pricePerPyeong: areaPyeong > 0 ? Math.round(Math.max(5000, dealAmount) / areaPyeong) : 0
+      });
+    } else {
+      const isJeonse = rand() > 0.48;
+      const fullDep = Math.round((tpl.baseDepositPerPyeong * m * jitter * areaPyeong) / 500) * 500;
+      const deposit = isJeonse ? Math.max(5000, fullDep) : Math.max(500, Math.round((fullDep * (0.12 + rand() * 0.28)) / 500) * 500);
+      const monthlyRent = isJeonse ? 0 : Math.max(35, Math.round(((fullDep - deposit) * 0.0048) / 5) * 5);
+      items.push({
+        dong,
+        jibun: `${100 + Math.floor(rand() * 800)}`,
+        name,
+        subType,
+        dealDate: `${ym.slice(0, 4)}-${ym.slice(4, 6)}-${day}`,
+        floor: floorNum ? `${floorNum}층` : '2층',
+        buildYear,
+        dealType: isJeonse ? '전세' : '월세',
+        areaSqm,
+        areaPyeong,
+        landAreaSqm: 0,
+        dealAmount: 0,
+        deposit,
+        monthlyRent,
+        pricePerPyeong: (isJeonse && areaPyeong > 0) ? Math.round(deposit / areaPyeong) : 0
+      });
+    }
+  }
+  return items;
+}
+
+async function handleRealTrade(req, res, body) {
+  const category = REAL_TRADE_ENDPOINTS[body && body.category] ? body.category : 'commercial_sale';
+  const meta = REAL_TRADE_ENDPOINTS[category];
+  const lawdCd = String((body && body.lawdCd) || '27260').replace(/[^0-9]/g, '').slice(0, 5) || '27260';
+  const months = Math.max(1, Math.min(6, Number(body && body.months) || 3));
+  const dongFilter = String((body && body.dong) || '').trim();
+  const keywordFilter = String((body && body.keyword) || '').trim().toLowerCase();
+  const minPyeong = Number(body && body.minPyeong) || 0;
+  const maxPyeong = Number(body && body.maxPyeong) || 0;
+
+  const rawKey = String((body && body.serviceKey) || process.env.DATA_GO_KR_API_KEY || '').trim();
+  const ymList = getRecentMonthsYmd(months);
+  const regInfo = DAEGU_REGIONS_META[lawdCd] || { name: `법정동코드 ${lawdCd}` };
+
+  const applyFilters = (list) => list.filter(it => {
+    if (dongFilter && !String(it.dong || '').includes(dongFilter)) return false;
+    if (keywordFilter) {
+      const hay = `${it.dong} ${it.name} ${it.subType} ${it.jibun}`.toLowerCase();
+      if (!hay.includes(keywordFilter)) return false;
+    }
+    if (minPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong < minPyeong) return false;
+    if (maxPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong > maxPyeong) return false;
+    return true;
+  });
+
+  if (!rawKey) {
+    const rawItems = generateDemoRealTradeItems(category, lawdCd, months);
+    const filtered = applyFilters(rawItems);
+    const stats = buildRealTradeStats(filtered, category);
+    return res.status(200).json({
+      ok: true,
+      mode: 'demo',
+      needsApiKey: true,
+      category,
+      categoryLabel: meta.label,
+      group: meta.group,
+      dealKind: meta.dealKind,
+      datasetName: meta.datasetName,
+      lawdCd,
+      regionName: regInfo.name,
+      months: ymList,
+      notice: `현재 공공데이터포털 무료 인증키가 설정되지 않아 대구 기준 [체험 데이터]로 표시됩니다. 상단 [공공데이터 API 키 설정]에 data.go.kr 무료 인증키를 붙여넣으시면 국토교통부 실시간 실거래가가 즉시 조회됩니다.`,
+      stats,
+      items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 120)
+    });
+  }
+
+  const encodedKey = encodeDataGoKrKey(rawKey);
+  const fetchMonth = async (ym) => {
+    let lastError = '';
+    for (const baseUrl of meta.urls) {
+      const url = `${baseUrl}?serviceKey=${encodedKey}&LAWD_CD=${encodeURIComponent(lawdCd)}&DEAL_YMD=${encodeURIComponent(ym)}&pageNo=1&numOfRows=500`;
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 11000);
+      try {
+        const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/xml,text/xml,*/*' } });
+        const text = await resp.text();
+        if (!resp.ok) {
+          lastError = `HTTP ${resp.status}`;
+          continue;
+        }
+        const parsed = parseMolitXmlItems(text, category);
+        if (parsed.apiError) {
+          lastError = parsed.apiError;
+          if (/NO_OPENAPI_SERVICE|12/.test(parsed.apiError)) continue;
+          return { items: [], error: parsed.apiError };
+        }
+        return { items: parsed.items, error: '' };
+      } catch (err) {
+        lastError = err && err.name === 'AbortError' ? '응답 시간 초과' : String(err && err.message || '네트워크 오류');
+      } finally {
+        clearTimeout(tid);
+      }
+    }
+    return { items: [], error: lastError };
+  };
+
+  const results = await Promise.all(ymList.map(fetchMonth));
+  const allItems = [];
+  const errors = [];
+  for (const r of results) {
+    if (r.items && r.items.length) allItems.push(...r.items);
+    if (r.error) errors.push(r.error);
+  }
+
+  if (allItems.length === 0 && errors.length > 0) {
+    return res.status(200).json({
+      ok: false,
+      mode: 'live-error',
+      category,
+      categoryLabel: meta.label,
+      datasetName: meta.datasetName,
+      lawdCd,
+      regionName: regInfo.name,
+      months: ymList,
+      error: `국토교통부 API 조회 오류: ${errors[0]}. 공공데이터포털(data.go.kr)에서 "${meta.datasetName}" 활용신청이 승인되었는지와 인증키를 확인해 주세요.`
+    });
+  }
+
+  const filtered = applyFilters(allItems);
+  const stats = buildRealTradeStats(filtered, category);
+
+  return res.status(200).json({
+    ok: true,
+    mode: 'live',
+    needsApiKey: false,
+    category,
+    categoryLabel: meta.label,
+    group: meta.group,
+    dealKind: meta.dealKind,
+    datasetName: meta.datasetName,
+    lawdCd,
+    regionName: regInfo.name,
+    months: ymList,
+    totalBeforeFilter: allItems.length,
+    stats,
+    items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 150)
+  });
+}
+
+// -----------------------------------------------------------------------------
+// FEATURE 2: SEMAS Commercial Area & Underserved Business Analyzer
+// -----------------------------------------------------------------------------
+const COMMERCIAL_BENCHMARKS = [
+  { key: '음식점·식당', targetShare: 0.27, icon: '🍽️', pitch: '직장인·배후세대 유동 대비 외식 선택지가 부족해 점심·저녁 특화 외식 입점 수요가 탄탄합니다.' },
+  { key: '카페·디저트', targetShare: 0.11, icon: '☕', pitch: '배후 오피스·학군 대비 카페 밀도가 낮아 테이크아웃·베이커리 카페 공백 구간입니다.' },
+  { key: '병의원·약국', targetShare: 0.09, icon: '🏥', pitch: '반경 내 의료 인프라 밀도가 낮아 1차 진료과(내과·정형·치과·한의원) 개원 시 선점 효과가 큽니다.' },
+  { key: '학원·교육', targetShare: 0.11, icon: '📚', pitch: '주거·학교 배후 대비 학원 밀집도가 여유로워 입시·예체능·어학원 수요 흡수에 유리합니다.' },
+  { key: '뷰티·생활서비스', targetShare: 0.13, icon: '✂️', pitch: '미용·네일·피부관리·세탁 등 생활밀착 업종 포화도가 낮아 안정적인 단골 확보가 가능합니다.' },
+  { key: '소매·편의점', targetShare: 0.12, icon: '🏪', pitch: '생활소매·편의·식자재 업종 밀도가 낮아 1층 근린상가 회전율 확보에 적합합니다.' },
+  { key: '사무·전문직', targetShare: 0.08, icon: '🏢', pitch: '세무·법무·IT·공유오피스 등 업무지원 시설 비율이 낮아 중대형 사무실 임차 수요가 유효합니다.' },
+  { key: '스포츠·여가', targetShare: 0.05, icon: '🏋️', pitch: '필라테스·PT·스크린골프 등 여가·헬스 시설이 적어 2~5층 중대형 공실 채우기에 매우 유리합니다.' },
+  { key: '부동산·금융', targetShare: 0.04, icon: '🏦', pitch: '금융·보험·컨설팅 등 대면 상담 업종 밀도가 낮아 대로변 접근성을 살리기 좋습니다.' }
+];
+
+const MEDICAL_DEPTS = [
+  { key: '내과·가정의학과', re: /내과|가정의학/ },
+  { key: '정형외과·통증·재활', re: /정형외과|마취통증|통증의학|재활의학|신경외과/ },
+  { key: '치과', re: /치과/ },
+  { key: '한의원·한방', re: /한의원|한방/ },
+  { key: '피부·성형외과', re: /피부과|성형외과/ },
+  { key: '이비인후과', re: /이비인후과/ },
+  { key: '소아청소년과', re: /소아|아동병원/ },
+  { key: '안과', re: /안과/ },
+  { key: '정신건강의학과', re: /정신건강|신경정신/ },
+  { key: '약국', re: /약국/ }
+];
+
+function classifySemasStore(store) {
+  const l = String(store.indsLclsNm || '');
+  const m = String(store.indsMclsNm || '');
+  const s = String(store.indsSclsNm || '');
+  const nm = String(store.bizesNm || '');
+  const all = `${l} ${m} ${s} ${nm}`;
+
+  if (/의원|병원|한의원|치과|약국|보건의료/.test(all)) return '병의원·약국';
+  if (/커피|카페|제과|베이커리|디저트|떡|도넛|아이스크림/.test(all)) return '카페·디저트';
+  if (/음식|식당|한식|중식|일식|양식|치킨|분식|호프|주점|고기/.test(all)) return '음식점·식당';
+  if (/학원|교습|교육|독서실|스터디카페|유치원|어린이집/.test(all)) return '학원·교육';
+  if (/미용|헤어|네일|피부관리|세탁|수선|이용|마사지|사진|반려/.test(all)) return '뷰티·생활서비스';
+  if (/헬스|필라테스|요가|골프|당구|볼링|스포츠|태권도|체육/.test(all)) return '스포츠·여가';
+  if (/부동산|공인중개|금융|보험|은행|세무|법무|회계/.test(all)) return '부동산·금융';
+  if (/사무|컨설팅|디자인|광고|인쇄|IT|소프트웨어|건축사/.test(all)) return '사무·전문직';
+  return '소매·편의점';
+}
+
+function summarizeCommercialAnalysis(categoryCounts, medicalCounts, totalStores, radius, lat, lng, address, mode) {
+  const total = Math.max(1, totalStores);
+  const categories = COMMERCIAL_BENCHMARKS.map(b => {
+    const count = Number(categoryCounts[b.key] || 0);
+    const sharePct = Math.round((count / total) * 1000) / 10;
+    const expectedCount = Math.max(1, Math.round(total * b.targetShare));
+    const saturationIdx = Math.round((count / expectedCount) * 100);
+    const status = saturationIdx >= 125 ? '과포화' : (saturationIdx <= 78 ? '공백(추천)' : '적정');
+    return {
+      key: b.key,
+      icon: b.icon,
+      count,
+      sharePct,
+      expectedCount,
+      saturationIdx,
+      status,
+      pitch: b.pitch
+    };
+  }).sort((a, b) => b.count - a.count);
+
+  const opportunities = [...categories]
+    .sort((a, b) => a.saturationIdx - b.saturationIdx)
+    .slice(0, 3);
+
+  const saturated = [...categories]
+    .filter(c => c.saturationIdx >= 115)
+    .sort((a, b) => b.saturationIdx - a.saturationIdx)
+    .slice(0, 2);
+
+  const medicalBreakdown = MEDICAL_DEPTS.map(d => ({
+    dept: d.key,
+    count: Number(medicalCounts[d.key] || 0)
+  }));
+  const missingMedical = medicalBreakdown.filter(m => m.count === 0).map(m => m.dept);
+
+  return {
+    ok: true,
+    mode,
+    needsApiKey: mode === 'demo',
+    address: address || `위도 ${lat}, 경도 ${lng}`,
+    lat,
+    lng,
+    radius,
+    totalStores,
+    categories,
+    opportunities,
+    saturated,
+    medicalBreakdown,
+    missingMedical
+  };
+}
+
+function generateDemoCommercialArea(lat, lng, radius, address) {
+  const addr = String(address || '');
+  const scale = radius <= 300 ? 0.42 : (radius >= 1000 ? 2.15 : 1.0);
+  // Seeded by lat/lng/address so different locations give distinct, realistic Daegu commercial profiles
+  let seed = Math.round((Math.abs(lat) * 10000 + Math.abs(lng) * 10000)) + addr.length * 131;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+
+  let baseTotal = 260;
+  let profile = {};
+  if (/범어|황금|만촌|수성/.test(addr)) {
+    baseTotal = 340;
+    profile = { '학원·교육': 1.45, '병의원·약국': 1.25, '카페·디저트': 1.15, '스포츠·여가': 0.55, '사무·전문직': 0.72, '음식점·식당': 0.92 };
+  } else if (/동성로|반월당|삼덕|중구/.test(addr)) {
+    baseTotal = 460;
+    profile = { '음식점·식당': 1.35, '카페·디저트': 1.45, '뷰티·생활서비스': 1.25, '학원·교육': 0.48, '스포츠·여가': 0.60, '소매·편의점': 1.15 };
+  } else if (/동대구|신천|신암|동구/.test(addr)) {
+    baseTotal = 310;
+    profile = { '음식점·식당': 1.22, '사무·전문직': 1.30, '병의원·약국': 0.65, '스포츠·여가': 0.58, '학원·교육': 0.68 };
+  } else if (/상인|월성|죽전|감삼|달서/.test(addr)) {
+    baseTotal = 330;
+    profile = { '음식점·식당': 1.18, '학원·교육': 1.28, '병의원·약국': 1.05, '사무·전문직': 0.52, '스포츠·여가': 0.65 };
+  } else {
+    baseTotal = 240;
+    profile = { '음식점·식당': 1.15, '소매·편의점': 1.12, '병의원·약국': 0.62, '카페·디저트': 0.74, '스포츠·여가': 0.55 };
+  }
+
+  const targetTotal = Math.max(45, Math.round(baseTotal * scale * (0.9 + rand() * 0.2)));
+  const categoryCounts = {};
+  let sum = 0;
+  for (const b of COMMERCIAL_BENCHMARKS) {
+    const mult = (profile[b.key] || 1.0) * (0.78 + rand() * 0.44);
+    const c = Math.max(2, Math.round(targetTotal * b.targetShare * mult));
+    categoryCounts[b.key] = c;
+    sum += c;
+  }
+
+  const medTotal = categoryCounts['병의원·약국'] || 10;
+  const medicalCounts = {};
+  MEDICAL_DEPTS.forEach((d, idx) => {
+    const w = idx < 4 ? 0.16 : (idx === 9 ? 0.22 : 0.055);
+    const val = Math.round(medTotal * w * (0.4 + rand() * 1.1));
+    medicalCounts[d.key] = idx >= 5 && rand() < 0.42 ? 0 : val;
+  });
+
+  const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, sum, radius, lat, lng, address, 'demo');
+  out.notice = '현재 공공데이터포털 무료 인증키가 설정되지 않아 대구 상권 기준 [체험 분석 모델]로 표시됩니다. [소상공인시장진흥공단_상가(상권)정보_API] 활용신청 후 무료 인증키를 입력하면 반경 내 실제 영업 업소 수와 공백 업종을 실시간으로 집계합니다.';
+  return out;
+}
+
+async function handleCommercialArea(req, res, body) {
+  const lat = Number(body && body.lat) || 35.8581;
+  const lng = Number(body && body.lng) || 128.6285;
+  const radius = Math.max(200, Math.min(2000, Number(body && body.radius) || 500));
+  const address = String((body && body.address) || '대구 수성구 범어네거리').trim();
+  const rawKey = String((body && body.serviceKey) || process.env.DATA_GO_KR_API_KEY || '').trim();
+
+  if (!rawKey) {
+    return res.status(200).json(generateDemoCommercialArea(lat, lng, radius, address));
+  }
+
+  const encodedKey = encodeDataGoKrKey(rawKey);
+  const fetchPage = async (pageNo) => {
+    const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=1000&radius=${radius}&cx=${lng}&cy=${lat}&type=json`;
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 12000);
+    try {
+      const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json,*/*' } });
+      const text = await resp.text();
+      if (!resp.ok) return { items: [], totalCount: 0, error: `HTTP ${resp.status}` };
+      let data = null;
+      try { data = JSON.parse(text); } catch (_) {
+        const errMsg = parseXmlTag(text, ['returnAuthMsg', 'resultMsg', 'errMsg']);
+        return { items: [], totalCount: 0, error: errMsg || '소상공인 API 응답 형식 오류(인증키 확인 필요)' };
+      }
+      const header = (data && data.header) || {};
+      if (header.resultCode && !['00', '03'].includes(String(header.resultCode))) {
+        return { items: [], totalCount: 0, error: `${header.resultMsg || 'API 오류'} (코드 ${header.resultCode})` };
+      }
+      const b = (data && data.body) || {};
+      const items = Array.isArray(b.items) ? b.items : [];
+      return { items, totalCount: Number(b.totalCount) || items.length, error: '' };
+    } catch (err) {
+      return { items: [], totalCount: 0, error: err && err.name === 'AbortError' ? '응답 시간 초과' : String(err && err.message || '네트워크 오류') };
+    } finally {
+      clearTimeout(tid);
+    }
+  };
+
+  const p1 = await fetchPage(1);
+  if (p1.error && p1.items.length === 0) {
+    return res.status(200).json({
+      ok: false,
+      mode: 'live-error',
+      error: `소상공인 상권정보 API 오류: ${p1.error}. 공공데이터포털(data.go.kr)에서 "소상공인시장진흥공단_상가(상권)정보_API" 활용신청 상태를 확인해 주세요.`
+    });
+  }
+
+  let allStores = [...p1.items];
+  if (p1.totalCount > 1000 && allStores.length >= 1000) {
+    const p2 = await fetchPage(2);
+    if (p2.items && p2.items.length) allStores.push(...p2.items);
+  }
+
+  const categoryCounts = {};
+  const medicalCounts = {};
+  for (const st of allStores) {
+    const cat = classifySemasStore(st);
+    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+    if (cat === '병의원·약국') {
+      const text = `${st.bizesNm || ''} ${st.indsSclsNm || ''} ${st.indsMclsNm || ''}`;
+      for (const d of MEDICAL_DEPTS) {
+        if (d.re.test(text)) {
+          medicalCounts[d.key] = (medicalCounts[d.key] || 0) + 1;
+          break;
+        }
+      }
+    }
+  }
+
+  const totalEffective = Math.max(allStores.length, p1.totalCount || 0);
+  const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, allStores.length, radius, lat, lng, address, 'live');
+  out.reportedTotalCount = totalEffective;
+  out.sampleStores = allStores.slice(0, 18).map(st => ({
+    name: st.bizesNm || '',
+    category: st.indsSclsNm || st.indsMclsNm || st.indsLclsNm || '',
+    address: st.rdnmAdr || st.lnoAdr || '',
+    floor: st.flrNo ? `${st.flrNo}층` : ''
+  }));
+  return res.status(200).json(out);
+}
+
+// -----------------------------------------------------------------------------
+// FEATURE 5: Field Voice 4-in-1 Structurer (Gemini optional + fast local fallback)
+// -----------------------------------------------------------------------------
+async function handleAiFieldNote(req, res, body) {
+  const transcript = String((body && body.transcript) || '').trim();
+  if (!transcript || transcript.length < 4) {
+    return res.status(400).json({ ok: false, error: '정리할 현장 음성 메모가 너무 짧습니다.' });
+  }
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) {
+    return res.status(200).json({ ok: true, mode: 'local-fallback' });
+  }
+
+  const prompt = `당신은 대구 최가네부동산 공인중개사사무소의 수석 실무 비서입니다.
+대표님이 현장에서 차 안에서 말한 아래 음성 메모를 읽고, **반드시 순수 JSON 객체 하나만** 출력하세요(코드블록/설명 금지).
+메모에 없는 숫자나 사실은 절대 지어내지 말고, 모르면 빈 문자열 "" 또는 0으로 두세요.
+
+[현장 음성 메모]
+${transcript.slice(0, 4000)}
+
+[출력 JSON 스키마]
+{
+  "propertyDraft": {
+    "title": "짧고 명확한 매물 제목 (예: 수성구 범어동 32평 무권리 사무실)",
+    "address": "추출된 소재지 (예: 대구 수성구 범어동)",
+    "tradeType": "rent 또는 sale",
+    "floor": "예: 지상 3층",
+    "areaPyeong": 0,
+    "deposit": 0,
+    "rent": 0,
+    "salePrice": 0,
+    "managementFee": 0,
+    "premiumText": "예: 무권리 또는 권리금 3000만원",
+    "parking": "예: 자주식 주차 가능",
+    "highlights": ["핵심 장점 1", "핵심 장점 2", "핵심 장점 3"]
+  },
+  "clientNeeds": {
+    "clientName": "고객명/직함 (없으면 미확인)",
+    "region": "희망 지역",
+    "businessType": "업종/용도 (예: 내과, 사무실, 아파트 실거주)",
+    "areaWanted": "희망 면적",
+    "budget": "예산 조건",
+    "moveIn": "희망 입주/계약 시기",
+    "mustHaves": ["필수 조건 1", "필수 조건 2"],
+    "nextAction": "다음 할 일 및 일정"
+  },
+  "briefingComment": "손님 브리핑 카드에 바로 넣을 담백하고 신뢰감 있는 최가네부동산 현장 코멘트 (3~4문장, 허위/과장 금지)",
+  "kakaoFollowup": "미팅/통화 직후 손님께 보내는 정중하고 깔끔한 카카오톡 후속 안내 메시지 (인사+핵심정리+다음안내+최가네부동산 서명)"
+}`;
+
+  const models = [GEMINI_MODEL_CONFIG.primary, GEMINI_MODEL_CONFIG.fallback].filter(Boolean);
+  for (const m of models) {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), Math.min(18000, m.timeout || 15000));
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+      };
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      if (!resp.ok) continue;
+      const json = await resp.json();
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (parsed && typeof parsed === 'object' && parsed.propertyDraft) {
+        return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, data: parsed });
+      }
+    } catch (_) {
+      // fall through to next model or local fallback
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+  return res.status(200).json({ ok: true, mode: 'local-fallback' });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1063,11 +1933,16 @@ export default async function handler(req, res) {
       });
     }
 
+    const reqUrl = String(req.url || '');
     const action =
       (req.query && req.query.action) ||
       (body && body.action) ||
-      (String(req.url || '').includes('action=law-brief') ? 'law-brief' :
-        String(req.url || '').includes('action=law-search') ? 'law-search' : '');
+      (reqUrl.includes('action=law-brief') ? 'law-brief' :
+        reqUrl.includes('action=law-search') ? 'law-search' :
+        reqUrl.includes('action=real-trade') ? 'real-trade' :
+        reqUrl.includes('action=commercial-area') ? 'commercial-area' :
+        reqUrl.includes('action=ai-field-note') ? 'ai-field-note' :
+        reqUrl.includes('action=transcribe-audio') ? 'transcribe-audio' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -1075,20 +1950,24 @@ export default async function handler(req, res) {
     if (action === 'law-search') {
       return await handleLawSearch(req, res, body);
     }
-
-    const isTranscribeAudio =
-      (req.query && req.query.action === 'transcribe-audio') ||
-      (body && body.action === 'transcribe-audio') ||
-      String(req.url || '').includes('action=transcribe-audio');
-
-    if (isTranscribeAudio) {
+    if (action === 'real-trade') {
+      return await handleRealTrade(req, res, body);
+    }
+    if (action === 'commercial-area') {
+      return await handleCommercialArea(req, res, body);
+    }
+    if (action === 'ai-field-note') {
+      return await handleAiFieldNote(req, res, body);
+    }
+    if (action === 'transcribe-audio') {
       return await handleTranscribeAudio(req, res, body);
     }
 
     return res.status(200).json({
       authenticated: true,
       github_token: githubToken,
-      gemini_configured: Boolean((process.env.GEMINI_API_KEY || '').trim())
+      gemini_configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      data_go_kr_configured: Boolean((process.env.DATA_GO_KR_API_KEY || '').trim())
     });
   }
 

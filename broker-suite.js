@@ -317,21 +317,52 @@
     let _bsLawMounted = false;
     let _bsVoiceMounted = false;
     let _bsReplyMounted = false;
+    let _bsRealTradeMounted = false;
+    let _bsCommercialMounted = false;
+    let _bsFormsMounted = false;
+    let _bsBlog30Mounted = false;
+    let _bsFieldVoiceMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
-        const keys = ['matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'];
+        const keys = [
+            'realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice',
+            'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'
+        ];
         keys.forEach(k => {
             const btn = document.getElementById(`bs-subtab-btn-${k}`);
             const pane = document.getElementById(`bs-subview-${k}`);
             if (btn) {
+                const isNewPro = ['realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice'].includes(k);
                 btn.className = (k === sub)
                     ? 'px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-xs cursor-pointer transition whitespace-nowrap'
-                    : 'px-2.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap';
+                    : (isNewPro
+                        ? 'px-2.5 py-2.5 rounded-xl bg-blue-50/70 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap'
+                        : 'px-2.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap');
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
 
+        if (sub === 'realtrade' && !_bsRealTradeMounted && typeof window.mountRealTradeTool === 'function') {
+            window.mountRealTradeTool('bs-realtrade-mount');
+            _bsRealTradeMounted = true;
+        }
+        if (sub === 'commercial' && !_bsCommercialMounted && typeof window.mountCommercialAreaTool === 'function') {
+            window.mountCommercialAreaTool('bs-commercial-mount');
+            _bsCommercialMounted = true;
+        }
+        if (sub === 'forms' && !_bsFormsMounted && typeof window.mountFormsPackTool === 'function') {
+            window.mountFormsPackTool('bs-forms-mount');
+            _bsFormsMounted = true;
+        }
+        if (sub === 'blog30' && !_bsBlog30Mounted && typeof window.mountBlog30Tool === 'function') {
+            window.mountBlog30Tool('bs-blog30-mount');
+            _bsBlog30Mounted = true;
+        }
+        if (sub === 'fieldvoice' && !_bsFieldVoiceMounted && typeof window.mountFieldVoiceTool === 'function') {
+            window.mountFieldVoiceTool('bs-fieldvoice-mount');
+            _bsFieldVoiceMounted = true;
+        }
         if (sub === 'voice' && !_bsVoiceMounted && typeof window.mountVoiceConsultationTool === 'function') {
             window.mountVoiceConsultationTool('bs-voice-mount');
             _bsVoiceMounted = true;
