@@ -335,10 +335,10 @@
             if (btn) {
                 const isNewPro = ['realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice'].includes(k);
                 btn.className = (k === sub)
-                    ? 'px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-xs cursor-pointer transition whitespace-nowrap'
+                    ? 'px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap'
                     : (isNewPro
-                        ? 'px-2.5 py-2.5 rounded-xl bg-blue-50/70 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap'
-                        : 'px-2.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap');
+                        ? 'px-3 py-3 rounded-xl bg-blue-50/80 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
+                        : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap');
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });

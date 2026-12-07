@@ -1041,12 +1041,33 @@ const REAL_TRADE_ENDPOINTS = {
     datasetName: '국토교통부_상업업무용 부동산 매매 실거래가 자료',
     urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade']
   },
+  land_sale: {
+    label: '토지 매매',
+    group: 'commercial',
+    dealKind: 'sale',
+    datasetName: '국토교통부_토지 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade']
+  },
+  factory_sale: {
+    label: '공장·창고 매매',
+    group: 'commercial',
+    dealKind: 'sale',
+    datasetName: '국토교통부_공장 및 창고 등 부동산 매매 실거래가 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcInduTrade/getRTMSDataSvcInduTrade']
+  },
   apt_sale: {
     label: '아파트 매매',
     group: 'residential',
     dealKind: 'sale',
     datasetName: '국토교통부_아파트 매매 실거래가 자료',
     urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade']
+  },
+  apt_sale_dev: {
+    label: '아파트 매매 (상세자료)',
+    group: 'residential',
+    dealKind: 'sale',
+    datasetName: '국토교통부_아파트 매매 실거래가 상세 자료',
+    urls: ['https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev']
   },
   apt_rent: {
     label: '아파트 전월세',
@@ -1118,14 +1139,12 @@ const DAEGU_REGIONS_META = {
 function encodeDataGoKrKey(rawKey) {
   const k = String(rawKey || '').trim();
   if (!k) return '';
-  // If user pasted an already URL-encoded key (contains %2B, %2F, %3D etc.), keep as-is
   if (/%[0-9A-Fa-f]{2}/.test(k)) return k;
   return encodeURIComponent(k);
 }
 
 function getRecentMonthsYmd(count) {
   const n = Math.max(1, Math.min(6, Number(count) || 3));
-  // Use KST current date; clamp to sensible real-world year/month
   const now = new Date(Date.now() + 9 * 3600 * 1000);
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -1199,15 +1218,43 @@ function parseMolitXmlItems(xmlText, category) {
     let dealAmount = 0;
     let deposit = 0;
     let monthlyRent = 0;
+    let extraDetail = '';
 
-    if (category === 'commercial_sale') {
+    if (category === 'commercial_sale' || category === 'factory_sale') {
       const bUse = parseXmlTag(block, ['buildingUse', '건물주용도']);
       const bType = parseXmlTag(block, ['buildingType', '유형']);
       const landUse = parseXmlTag(block, ['landUse', '용도지역']);
-      name = bUse || bType || '상업·업무용';
+      name = bUse || bType || meta.label;
       subType = [bType, landUse].filter(Boolean).join(' · ');
       areaSqm = parseNumKorean(parseXmlTag(block, ['buildingAr', '건물면적']));
       landAreaSqm = parseNumKorean(parseXmlTag(block, ['plottageAr', '대지면적']));
+      if (areaSqm <= 0 && landAreaSqm > 0) areaSqm = landAreaSqm;
+      dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
+      if (landAreaSqm > 0) extraDetail = `대지 ${Math.round(landAreaSqm * 10) / 10}㎡`;
+    } else if (category === 'land_sale') {
+      const jimok = parseXmlTag(block, ['jimok', '지목']);
+      const landUse = parseXmlTag(block, ['landUse', '용도지역']);
+      const share = parseXmlTag(block, ['shareDealingType', '지분거래구분', 'dealingGbn', '거래유형']);
+      name = [jimok ? `지목: ${jimok}` : '토지', jibun || ''].filter(Boolean).join(' ');
+      subType = [landUse, share].filter(Boolean).join(' · ');
+      areaSqm = parseNumKorean(parseXmlTag(block, ['dealArea', '거래면적', 'plottageAr', '대지면적']));
+      landAreaSqm = areaSqm;
+      dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
+    } else if (category === 'apt_sale_dev') {
+      name = parseXmlTag(block, ['aptNm', '아파트']) || meta.label;
+      const aptDong = parseXmlTag(block, ['aptDong', '동']);
+      const roadNm = parseXmlTag(block, ['roadNm', '도로명']);
+      const rgstDate = parseXmlTag(block, ['rgstDate', '등기일자']);
+      const buyerGbn = parseXmlTag(block, ['buyerGbn', '매수자']);
+      const slerGbn = parseXmlTag(block, ['slerGbn', '매도자']);
+      const agentSgg = parseXmlTag(block, ['estateAgentSggNm', '중개사소재지']);
+      subType = [aptDong ? `${aptDong}` : '', roadNm || '', dealType || ''].filter(Boolean).join(' · ');
+      extraDetail = [
+        rgstDate ? `등기 ${rgstDate}` : '',
+        (slerGbn || buyerGbn) ? `${slerGbn || '-'}→${buyerGbn || '-'}` : '',
+        agentSgg ? `중개:${agentSgg}` : ''
+      ].filter(Boolean).join(' / ');
+      areaSqm = parseNumKorean(parseXmlTag(block, ['excluUseAr', '전용면적']));
       dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
     } else if (meta.dealKind === 'sale') {
       name = parseXmlTag(block, ['aptNm', '아파트', 'offiNm', '단지', 'mhouseNm', '연립다세대', 'houseType', '주택유형']) || meta.label;
@@ -1238,8 +1285,9 @@ function parseMolitXmlItems(xmlText, category) {
       jibun: jibun || '',
       name: name || meta.label,
       subType,
+      extraDetail,
       dealDate,
-      floor: floor ? `${floor}층` : '-',
+      floor: floor ? `${floor}층` : (category === 'land_sale' ? '토지' : '-'),
       buildYear: buildYear || '-',
       dealType: dealType || '',
       areaSqm: Math.round(areaSqm * 10) / 10,
@@ -1265,7 +1313,6 @@ function buildRealTradeStats(items, category) {
     const minVal = amounts.length ? Math.min(...amounts) : 0;
     const maxVal = amounts.length ? Math.max(...amounts) : 0;
 
-    // 5 histogram buckets by dealAmount
     const buckets = [];
     if (amounts.length > 0 && maxVal > minVal) {
       const step = Math.max(1, Math.ceil((maxVal - minVal) / 5));
@@ -1292,7 +1339,6 @@ function buildRealTradeStats(items, category) {
     };
   }
 
-  // Rent statistics (전세 vs 월세)
   const jeonse = sorted.filter(x => (x.monthlyRent || 0) === 0);
   const wolse = sorted.filter(x => (x.monthlyRent || 0) > 0);
   const allDeposits = sorted.map(x => x.deposit).filter(n => n > 0);
@@ -1333,8 +1379,10 @@ function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
   const ymList = getRecentMonthsYmd(monthsCount);
   const m = reg.priceMult;
   const dongs = reg.dongs;
+  const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+  const curYm = `${nowKst.getUTCFullYear()}${String(nowKst.getUTCMonth() + 1).padStart(2, '0')}`;
+  const curDayCap = Math.max(1, Math.min(28, nowKst.getUTCDate()));
 
-  // Deterministic pseudo-random helper so results stay consistent for the same filters
   let seed = (Number(lawdCd) || 27260) + category.split('').reduce((s, c) => s + c.charCodeAt(0) * 17, 0);
   const rand = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -1348,11 +1396,30 @@ function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
       areas: [42, 68, 95, 132, 198, 310, 480],
       basePerPyeong: 1650
     },
+    land_sale: {
+      names: ['지목: 대 (상업·주거용지)', '지목: 대 (근생부지)', '지목: 전 (개발예정지)', '지목: 답', '지목: 잡종지'],
+      subTypes: ['일반상업지역 · 단독거래', '제2종일반주거 · 단독거래', '준주거지역 · 단독거래', '자연녹지지역 · 지분'],
+      areas: [165, 248, 330, 495, 660, 990],
+      basePerPyeong: 1180
+    },
+    factory_sale: {
+      names: ['공장(제조업소)', '창고시설(물류창고)', '지식산업센터·공장', '근생겸용 창고'],
+      subTypes: ['일반 · 일반공업지역', '일반 · 준공업지역', '집합 · 공업지역', '일반 · 자연녹지'],
+      areas: [220, 380, 560, 820, 1250],
+      basePerPyeong: 780
+    },
     apt_sale: {
       names: ['래미안·힐스테이트급', '수성범어W급 대단지', '역세권 신축 아파트', '학군지 중대형 단지', '브랜드 1군 아파트'],
       subTypes: ['아파트 매매'],
       areas: [59.9, 74.8, 84.9, 84.95, 102.4, 114.8, 134.2],
       basePerPyeong: 2150
+    },
+    apt_sale_dev: {
+      names: ['힐스테이트 대단지', '범어 브랜드 아파트', '역세권 신축 단지', '학군지 중대형 아파트', '대단지 신축 아파트'],
+      subTypes: ['103동 · 달구벌대로 · 중개거래', '108동 · 동대구로 · 중개거래', '205동 · 수성로 · 직거래'],
+      areas: [59.9, 74.8, 84.9, 84.95, 102.4, 114.8],
+      basePerPyeong: 2180,
+      extraDetails: ['등기완료 / 개인→개인 / 중개:대구 수성구', '등기진행 / 개인→개인 / 중개:대구 수성구', '등기완료 / 법인→개인 / 중개:대구 중구']
     },
     apt_rent: {
       names: ['역세권 신축 단지', '학군지 브랜드 아파트', '중소형 실거주 단지', '대단지 아파트'],
@@ -1401,19 +1468,21 @@ function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
   const tpl = templates[category] || templates.commercial_sale;
   const meta = REAL_TRADE_ENDPOINTS[category] || REAL_TRADE_ENDPOINTS.commercial_sale;
   const items = [];
-  const totalCount = Math.min(30, Math.max(12, ymList.length * 7));
+  const totalCount = Math.min(90, Math.max(24, ymList.length * 16));
 
   for (let i = 0; i < totalCount; i++) {
     const ym = ymList[i % ymList.length];
-    const day = String(Math.max(1, Math.min(28, Math.floor(rand() * 27) + 1))).padStart(2, '0');
+    const maxDay = ym === curYm ? curDayCap : 28;
+    const day = String(Math.max(1, Math.min(maxDay, Math.floor(rand() * maxDay) + 1))).padStart(2, '0');
     const dong = dongs[i % dongs.length];
     const areaSqm = tpl.areas[Math.floor(rand() * tpl.areas.length)];
     const areaPyeong = Math.round((areaSqm / 3.305785) * 10) / 10;
     const jitter = 0.84 + rand() * 0.34;
-    const buildYear = String(2004 + Math.floor(rand() * 21));
-    const floorNum = category === 'sh_sale' ? '' : String(1 + Math.floor(rand() * (category.startsWith('apt') ? 22 : 8)));
+    const buildYear = category === 'land_sale' ? '-' : String(2004 + Math.floor(rand() * 21));
+    const floorNum = (category === 'sh_sale' || category === 'land_sale' || category === 'factory_sale') ? '' : String(1 + Math.floor(rand() * (category.startsWith('apt') ? 22 : 8)));
     const name = `${dong} ${tpl.names[i % tpl.names.length]}`;
     const subType = tpl.subTypes[i % tpl.subTypes.length];
+    const extraDetail = tpl.extraDetails ? tpl.extraDetails[i % tpl.extraDetails.length] : '';
 
     if (meta.dealKind === 'sale') {
       const pp = Math.round(tpl.basePerPyeong * m * jitter);
@@ -1423,13 +1492,14 @@ function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
         jibun: `${100 + Math.floor(rand() * 800)}-${Math.floor(rand() * 15) + 1}`,
         name,
         subType,
+        extraDetail,
         dealDate: `${ym.slice(0, 4)}-${ym.slice(4, 6)}-${day}`,
-        floor: floorNum ? `${floorNum}층` : '통건물',
+        floor: category === 'land_sale' ? '토지' : (floorNum ? `${floorNum}층` : '통건물'),
         buildYear,
         dealType: rand() > 0.25 ? '중개거래' : '직거래',
         areaSqm,
         areaPyeong,
-        landAreaSqm: category === 'commercial_sale' || category === 'sh_sale' ? Math.round(areaSqm * 0.65) : 0,
+        landAreaSqm: (category === 'commercial_sale' || category === 'sh_sale' || category === 'factory_sale') ? Math.round(areaSqm * 0.72) : (category === 'land_sale' ? areaSqm : 0),
         dealAmount: Math.max(5000, dealAmount),
         deposit: 0,
         monthlyRent: 0,
@@ -1445,6 +1515,7 @@ function generateDemoRealTradeItems(category, lawdCd, monthsCount) {
         jibun: `${100 + Math.floor(rand() * 800)}`,
         name,
         subType,
+        extraDetail: '',
         dealDate: `${ym.slice(0, 4)}-${ym.slice(4, 6)}-${day}`,
         floor: floorNum ? `${floorNum}층` : '2층',
         buildYear,
@@ -1471,15 +1542,17 @@ async function handleRealTrade(req, res, body) {
   const keywordFilter = String((body && body.keyword) || '').trim().toLowerCase();
   const minPyeong = Number(body && body.minPyeong) || 0;
   const maxPyeong = Number(body && body.maxPyeong) || 0;
+  const regionLabelOverride = String((body && body.regionName) || '').trim();
 
   const rawKey = String((body && body.serviceKey) || process.env.DATA_GO_KR_API_KEY || '').trim();
   const ymList = getRecentMonthsYmd(months);
-  const regInfo = DAEGU_REGIONS_META[lawdCd] || { name: `법정동코드 ${lawdCd}` };
+  const regInfo = DAEGU_REGIONS_META[lawdCd] || { name: regionLabelOverride || `지역코드 ${lawdCd}` };
+  const resolvedRegionName = regionLabelOverride || regInfo.name;
 
   const applyFilters = (list) => list.filter(it => {
     if (dongFilter && !String(it.dong || '').includes(dongFilter)) return false;
     if (keywordFilter) {
-      const hay = `${it.dong} ${it.name} ${it.subType} ${it.jibun}`.toLowerCase();
+      const hay = `${it.dong} ${it.name} ${it.subType} ${it.jibun} ${it.extraDetail || ''}`.toLowerCase();
       if (!hay.includes(keywordFilter)) return false;
     }
     if (minPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong < minPyeong) return false;
@@ -1501,11 +1574,12 @@ async function handleRealTrade(req, res, body) {
       dealKind: meta.dealKind,
       datasetName: meta.datasetName,
       lawdCd,
-      regionName: regInfo.name,
+      regionName: resolvedRegionName,
       months: ymList,
-      notice: `현재 공공데이터포털 무료 인증키가 설정되지 않아 대구 기준 [체험 데이터]로 표시됩니다. 상단 [공공데이터 API 키 설정]에 data.go.kr 무료 인증키를 붙여넣으시면 국토교통부 실시간 실거래가가 즉시 조회됩니다.`,
+      totalMatched: filtered.length,
+      notice: `공공데이터포털 인증키가 아직 연결되지 않아 체험용 예시 데이터로 표시 중입니다. 상단 [인증키 설정]에 키를 저장하거나 Vercel 환경변수(DATA_GO_KR_API_KEY) 설정 후 재배포하시면 국토교통부 실시간 자료가 바로 조회됩니다.`,
       stats,
-      items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 120)
+      items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 500)
     });
   }
 
@@ -1515,7 +1589,7 @@ async function handleRealTrade(req, res, body) {
     for (const baseUrl of meta.urls) {
       const url = `${baseUrl}?serviceKey=${encodedKey}&LAWD_CD=${encodeURIComponent(lawdCd)}&DEAL_YMD=${encodeURIComponent(ym)}&pageNo=1&numOfRows=500`;
       const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 11000);
+      const tid = setTimeout(() => controller.abort(), 12000);
       try {
         const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/xml,text/xml,*/*' } });
         const text = await resp.text();
@@ -1555,9 +1629,9 @@ async function handleRealTrade(req, res, body) {
       categoryLabel: meta.label,
       datasetName: meta.datasetName,
       lawdCd,
-      regionName: regInfo.name,
+      regionName: resolvedRegionName,
       months: ymList,
-      error: `국토교통부 API 조회 오류: ${errors[0]}. 공공데이터포털(data.go.kr)에서 "${meta.datasetName}" 활용신청이 승인되었는지와 인증키를 확인해 주세요.`
+      error: `국토교통부 API 조회 오류: ${errors[0]}. 공공데이터포털(data.go.kr)에서 "${meta.datasetName}" 활용신청 승인 여부와 인증키를 확인해 주세요.`
     });
   }
 
@@ -1574,11 +1648,12 @@ async function handleRealTrade(req, res, body) {
     dealKind: meta.dealKind,
     datasetName: meta.datasetName,
     lawdCd,
-    regionName: regInfo.name,
+    regionName: resolvedRegionName,
     months: ymList,
     totalBeforeFilter: allItems.length,
+    totalMatched: filtered.length,
     stats,
-    items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 150)
+    items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 500)
   });
 }
 
@@ -1586,15 +1661,15 @@ async function handleRealTrade(req, res, body) {
 // FEATURE 2: SEMAS Commercial Area & Underserved Business Analyzer
 // -----------------------------------------------------------------------------
 const COMMERCIAL_BENCHMARKS = [
-  { key: '음식점·식당', targetShare: 0.27, icon: '🍽️', pitch: '직장인·배후세대 유동 대비 외식 선택지가 부족해 점심·저녁 특화 외식 입점 수요가 탄탄합니다.' },
-  { key: '카페·디저트', targetShare: 0.11, icon: '☕', pitch: '배후 오피스·학군 대비 카페 밀도가 낮아 테이크아웃·베이커리 카페 공백 구간입니다.' },
-  { key: '병의원·약국', targetShare: 0.09, icon: '🏥', pitch: '반경 내 의료 인프라 밀도가 낮아 1차 진료과(내과·정형·치과·한의원) 개원 시 선점 효과가 큽니다.' },
-  { key: '학원·교육', targetShare: 0.11, icon: '📚', pitch: '주거·학교 배후 대비 학원 밀집도가 여유로워 입시·예체능·어학원 수요 흡수에 유리합니다.' },
-  { key: '뷰티·생활서비스', targetShare: 0.13, icon: '✂️', pitch: '미용·네일·피부관리·세탁 등 생활밀착 업종 포화도가 낮아 안정적인 단골 확보가 가능합니다.' },
-  { key: '소매·편의점', targetShare: 0.12, icon: '🏪', pitch: '생활소매·편의·식자재 업종 밀도가 낮아 1층 근린상가 회전율 확보에 적합합니다.' },
-  { key: '사무·전문직', targetShare: 0.08, icon: '🏢', pitch: '세무·법무·IT·공유오피스 등 업무지원 시설 비율이 낮아 중대형 사무실 임차 수요가 유효합니다.' },
-  { key: '스포츠·여가', targetShare: 0.05, icon: '🏋️', pitch: '필라테스·PT·스크린골프 등 여가·헬스 시설이 적어 2~5층 중대형 공실 채우기에 매우 유리합니다.' },
-  { key: '부동산·금융', targetShare: 0.04, icon: '🏦', pitch: '금융·보험·컨설팅 등 대면 상담 업종 밀도가 낮아 대로변 접근성을 살리기 좋습니다.' }
+  { key: '음식점·식당', targetShare: 0.27, icon: '🍽️', pitch: '주변 직장인·거주 세대에 비해 식당 수가 적은 편이라 점심·저녁 장사 자리를 찾는 분께 권하기 좋습니다.' },
+  { key: '카페·디저트', targetShare: 0.11, icon: '☕', pitch: '인근 오피스·학군 규모 대비 카페가 덜 몰려 있어 테이크아웃이나 베이커리 카페 입점 여력이 있습니다.' },
+  { key: '병의원·약국', targetShare: 0.09, icon: '🏥', pitch: '반경 안에 병의원 수가 적은 구간이라 내과·정형외과·치과·한의원 등 1차 진료과 개원 자리로 괜찮습니다.' },
+  { key: '학원·교육', targetShare: 0.11, icon: '📚', pitch: '주거·학교 배후 대비 학원 밀도가 높지 않아 보습·예체능·어학원 수요를 받기 좋은 위치입니다.' },
+  { key: '뷰티·생활서비스', targetShare: 0.13, icon: '✂️', pitch: '미용·네일·피부관리·세탁 같은 생활 업종이 과밀하지 않아 동네 단골을 만들기 수월합니다.' },
+  { key: '소매·편의점', targetShare: 0.12, icon: '🏪', pitch: '생활소매·편의점 비중이 낮아 1층 근린상가 자리로 회전율을 내기 좋습니다.' },
+  { key: '사무·전문직', targetShare: 0.08, icon: '🏢', pitch: '세무·법무·IT 등 사무실 비중이 적은 편이라 중대형 사무실 임차 수요를 노려볼 만합니다.' },
+  { key: '스포츠·여가', targetShare: 0.05, icon: '🏋️', pitch: '필라테스·PT·스크린골프 같은 운동 시설이 적어 2~5층 중대형 공실에 맞추기 좋습니다.' },
+  { key: '부동산·금융', targetShare: 0.04, icon: '🏦', pitch: '금융·보험·상담 업종이 많지 않아 대로변 접근성을 살리기 좋습니다.' }
 ];
 
 const MEDICAL_DEPTS = [
@@ -1827,9 +1902,13 @@ async function handleAiFieldNote(req, res, body) {
     return res.status(200).json({ ok: true, mode: 'local-fallback' });
   }
 
-  const prompt = `당신은 대구 최가네부동산 공인중개사사무소의 수석 실무 비서입니다.
-대표님이 현장에서 차 안에서 말한 아래 음성 메모를 읽고, **반드시 순수 JSON 객체 하나만** 출력하세요(코드블록/설명 금지).
-메모에 없는 숫자나 사실은 절대 지어내지 말고, 모르면 빈 문자열 "" 또는 0으로 두세요.
+  const prompt = `당신은 대구 최가네부동산공인중개사사무소의 15년 차 실무 담당자입니다.
+대표님이 현장에서 말한 아래 음성 메모를 읽고, **반드시 순수 JSON 객체 하나만** 출력하세요(코드블록/설명 금지).
+
+[절대 규칙 — AI 말투 금지]
+1. 메모에 없는 숫자·면적·가격·사실은 절대 지어내지 말고, 모르면 "" 또는 0으로 두세요.
+2. "AI가 분석한", "최적의", "혁신적인", "효율적으로", "탁월한", "완벽한", "핵심 포인트는 다음과 같습니다", "~하는 것이 중요합니다", 과장된 감탄사·이모지 남발 같은 AI 특유 말투를 절대 쓰지 마세요.
+3. 실제 부동산 대표님이 현장을 다녀온 뒤 손님께 담백하고 솔직하게 설명하듯 짧은 문장으로 쓰세요.
 
 [현장 음성 메모]
 ${transcript.slice(0, 4000)}
@@ -1860,8 +1939,8 @@ ${transcript.slice(0, 4000)}
     "mustHaves": ["필수 조건 1", "필수 조건 2"],
     "nextAction": "다음 할 일 및 일정"
   },
-  "briefingComment": "손님 브리핑 카드에 바로 넣을 담백하고 신뢰감 있는 최가네부동산 현장 코멘트 (3~4문장, 허위/과장 금지)",
-  "kakaoFollowup": "미팅/통화 직후 손님께 보내는 정중하고 깔끔한 카카오톡 후속 안내 메시지 (인사+핵심정리+다음안내+최가네부동산 서명)"
+  "briefingComment": "손님 브리핑 카드에 바로 넣을 최가네부동산 현장 코멘트 (3~4문장, AI 말투·과장 금지, 담백한 실무 톤)",
+  "kakaoFollowup": "미팅/통화 직후 손님께 보내는 자연스럽고 정중한 카톡 후속 안내 (AI 말투·과한 이모지 금지, 최가네부동산 서명 포함)"
 }`;
 
   const models = [GEMINI_MODEL_CONFIG.primary, GEMINI_MODEL_CONFIG.fallback].filter(Boolean);

@@ -158,43 +158,43 @@
                 <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-[#003891] hover:bg-[#002661] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px]" title="Pretendard 인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성기">
                     <span class="material-symbols-outlined text-[18px] text-amber-300">auto_awesome_mosaic</span> 카드뉴스·PNG
                 </a>
-                <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px]">newspaper</span> 오늘의 정책뉴스·카톡발송
+                <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">newspaper</span> 오늘의 정책뉴스·카톡발송
                 </button>
-                <button type="button" onclick="triggerIndexNowBatch(this)" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1 shadow-sm min-h-[44px] cursor-pointer" title="네이버·Bing(ChatGPT)에 최신 매물 50건 즉시 색인 요청">
-                    <span class="material-symbols-outlined text-[17px]">rocket_launch</span> 즉시 색인
+                <button type="button" onclick="triggerIndexNowBatch(this)" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-extrabold transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer" title="네이버·Bing(ChatGPT)에 최신 매물 50건 즉시 색인 요청">
+                    <span class="material-symbols-outlined text-[19px]">rocket_launch</span> 즉시 색인
                 </button>
-                <a href="news-write.html" class="flex-1 sm:flex-initial bg-primary-container text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-blue-mid transition-all flex items-center justify-center gap-xs shadow-sm min-h-[44px]">
-                    <span class="material-symbols-outlined text-[18px]">add_circle</span> 새 글 작성
+                <a href="news-write.html" class="flex-1 sm:flex-initial bg-primary-container text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-bold hover:bg-blue-mid transition-all flex items-center justify-center gap-xs shadow-sm min-h-[46px]">
+                    <span class="material-symbols-outlined text-[20px]">add_circle</span> 새 글 작성
                 </a>
-                <button id="logout-btn" class="flex-1 sm:flex-initial bg-surface-container-high hover:bg-surface-dim text-ink px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all min-h-[44px] cursor-pointer">로그아웃</button>
+                <button id="logout-btn" class="flex-1 sm:flex-initial bg-surface-container-high hover:bg-surface-dim text-ink px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-bold transition-all min-h-[46px] cursor-pointer">로그아웃</button>
             </div>
         </div>
 
         <!-- Dashboard Navigation Tabs -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 gap-1 text-center">
-            <button id="tab-posts-btn" class="py-2.5 px-1 font-extrabold text-xs sm:text-sm rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[16px] sm:text-[18px]">article</span>
+        <div class="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 gap-1.5 text-center">
+            <button id="tab-posts-btn" class="py-3 px-2 font-extrabold text-sm sm:text-base rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">article</span>
                 <span>게시글<span class="hidden sm:inline"> 관리</span></span>
             </button>
-            <button id="tab-briefing-btn" class="py-2.5 px-1 font-semibold text-xs sm:text-sm rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-amber-500">inventory_2</span>
+            <button id="tab-briefing-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                <span class="material-symbols-outlined text-[19px] sm:text-[20px] text-amber-500">inventory_2</span>
                 <span>메모창고/브리핑</span>
-                <span id="briefing-count-badge" class="bg-blue-600 text-white text-[10px] sm:text-xs px-1.5 py-0.2 sm:py-0.5 rounded-full font-extrabold ml-0.5">1</span>
+                <span id="briefing-count-badge" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">1</span>
             </button>
-            <button id="tab-suite-btn" class="py-2.5 px-1 font-semibold text-xs sm:text-sm rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-[#003891]">smart_toy</span>
+            <button id="tab-suite-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                <span class="material-symbols-outlined text-[19px] sm:text-[20px] text-[#003891]">smart_toy</span>
                 <span>AI 실무 센터</span>
-                <span class="bg-emerald-600 text-white text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-black">NEW</span>
+                <span class="bg-emerald-600 text-white text-[11px] px-1.5 py-0.5 rounded-full font-black">NEW</span>
             </button>
-            <button id="tab-analytics-btn" class="py-2.5 px-1 font-semibold text-xs sm:text-sm rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[16px] sm:text-[18px]">analytics</span>
+            <button id="tab-analytics-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">analytics</span>
                 <span>방문/검색어<span class="hidden sm:inline"> 분석</span></span>
             </button>
-            <button id="tab-leads-btn" class="py-2.5 px-1 font-semibold text-xs sm:text-sm rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all col-span-2 sm:col-span-1">
-                <span class="material-symbols-outlined text-[16px] sm:text-[18px]">mark_email_unread</span>
+            <button id="tab-leads-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all col-span-2 sm:col-span-1">
+                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">mark_email_unread</span>
                 <span>손님 의뢰</span>
-                <span id="leads-count-badge" class="bg-rose-500 text-white text-[10px] sm:text-xs px-1.5 py-0.2 sm:py-0.5 rounded-full font-extrabold ml-0.5">0</span>
+                <span id="leads-count-badge" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">0</span>
             </button>
         </div>
 
@@ -873,9 +873,25 @@
 
                             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-[#f0f5ff] dark:bg-slate-900 border border-blue-200 dark:border-blue-800 cursor-pointer hover:border-[#003891] transition">
                                 <input type="checkbox" id="bf-show-simulator" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-primary" />
-                                <div class="text-xs">
+                                <div class="text-xs sm:text-sm">
                                     <div class="font-extrabold text-[#003891] dark:text-blue-300">🧮 실시간 재무 시뮬레이터 표시</div>
-                                    <div class="text-[11px] text-slate-600 dark:text-slate-400">임대 렌트프리·BEP / 매매 LTV 대출·ROE 고객 실시간 계산기</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400">임대 렌트프리·BEP / 매매 LTV 대출·ROE 고객 실시간 계산기</div>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/70 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 cursor-pointer hover:border-emerald-600 transition">
+                                <input type="checkbox" id="bf-show-realtrade" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-emerald-700" />
+                                <div class="text-xs sm:text-sm">
+                                    <div class="font-extrabold text-emerald-900 dark:text-emerald-300">📊 국토부 실거래가 시세 섹션 표시 (넣기/빼기)</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400">체크 해제 시 손님 화면에서 실거래가 블록 전체 숨김 (매물별 ON/OFF 가능)</div>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/70 dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 cursor-pointer hover:border-emerald-600 transition">
+                                <input type="checkbox" id="bf-show-commercial" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-emerald-700" />
+                                <div class="text-xs sm:text-sm">
+                                    <div class="font-extrabold text-emerald-900 dark:text-emerald-300">🗺️ 반경 상권·공백업종 섹션 표시 (넣기/빼기)</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400">체크 해제 시 손님 화면에서 상권·공백업종 블록 전체 숨김 (매물별 ON/OFF 가능)</div>
                                 </div>
                             </label>
                         </div>
@@ -1303,68 +1319,68 @@
             </div>
         </div>
 
-        <!-- Tab 5: 최가네 AI 중개 실무 센터 (5-in-1 Brokerage Automation Suite) -->
+        <!-- Tab 5: 최가네 AI 중개 실무 센터 (Brokerage Automation Suite) -->
         <div id="tab-suite-content" class="hidden space-y-5">
             <!-- Sub-Tab Navigation Bar -->
-            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-3">
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-3.5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                        <h2 class="font-black text-base sm:text-lg text-[#0B2545] dark:text-white flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-[#003891]">smart_toy</span>
+                        <h2 class="font-black text-lg sm:text-xl text-[#0B2545] dark:text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[#003891] text-[24px]">smart_toy</span>
                             <span>최가네 AI 중개 실무 센터</span>
                         </h2>
-                        <p class="text-xs text-slate-500 mt-0.5">반복 서류·매물 탐색·광고 점검·계약서 초안·현장 확인표까지 한곳에서 자동화해 대표님의 상담 시간을 아껴드립니다.</p>
+                        <p class="text-sm text-slate-600 mt-1">실거래가·상권분석·양식팩·30일 블로그·음성정리부터 서류분석·광고점검·계약서 초안까지 한곳에서 바로 사용하세요.</p>
                     </div>
                 </div>
-                <div class="space-y-2">
-                    <div class="flex items-center gap-1.5 text-[11px] font-black text-[#003891]">
-                        <span class="px-2 py-0.5 rounded-full bg-[#003891] text-white text-[10px]">NEW AI PRO 5종</span>
-                        <span>실거래 브리핑(상업+주거) · 상권 공백분석 · 양식팩 · 30일 블로그 · 현장음성 4종 정리</span>
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black text-[#003891]">
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#003891] text-white text-xs">NEW AI PRO 5종</span>
+                        <span>실거래 브리핑(12종) · 상권 공백분석 · 양식팩 · 30일 블로그 · 현장음성 4종 정리</span>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                        <button type="button" id="bs-subtab-btn-realtrade" onclick="switchBrokerSuiteSubTab('realtrade')" class="px-2.5 py-2.5 rounded-xl bg-blue-50/70 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                        <button type="button" id="bs-subtab-btn-realtrade" onclick="switchBrokerSuiteSubTab('realtrade')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>📊 실거래가 브리핑</span>
                         </button>
-                        <button type="button" id="bs-subtab-btn-commercial" onclick="switchBrokerSuiteSubTab('commercial')" class="px-2.5 py-2.5 rounded-xl bg-blue-50/70 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <button type="button" id="bs-subtab-btn-commercial" onclick="switchBrokerSuiteSubTab('commercial')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>🗺️ 상권·공백업종</span>
                         </button>
-                        <button type="button" id="bs-subtab-btn-forms" onclick="switchBrokerSuiteSubTab('forms')" class="px-2.5 py-2.5 rounded-xl bg-blue-50/70 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <button type="button" id="bs-subtab-btn-forms" onclick="switchBrokerSuiteSubTab('forms')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>📑 실무 양식팩 A4</span>
                         </button>
-                        <button type="button" id="bs-subtab-btn-blog30" onclick="switchBrokerSuiteSubTab('blog30')" class="px-2.5 py-2.5 rounded-xl bg-blue-50/70 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <button type="button" id="bs-subtab-btn-blog30" onclick="switchBrokerSuiteSubTab('blog30')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>✍️ 30일 블로그</span>
                         </button>
-                        <button type="button" id="bs-subtab-btn-fieldvoice" onclick="switchBrokerSuiteSubTab('fieldvoice')" class="px-2.5 py-2.5 rounded-xl bg-blue-50/70 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                        <button type="button" id="bs-subtab-btn-fieldvoice" onclick="switchBrokerSuiteSubTab('fieldvoice')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>🚗 현장음성 4종정리</span>
                         </button>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" id="bs-subtab-btn-matcher" onclick="switchBrokerSuiteSubTab('matcher')" class="px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-xs cursor-pointer transition whitespace-nowrap">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" id="bs-subtab-btn-matcher" onclick="switchBrokerSuiteSubTab('matcher')" class="px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap">
                         <span>🔍 자연어 매물 매칭</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-voice" onclick="switchBrokerSuiteSubTab('voice')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-voice" onclick="switchBrokerSuiteSubTab('voice')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>🎙️ 음성·녹취 분석</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-reply" onclick="switchBrokerSuiteSubTab('reply')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-reply" onclick="switchBrokerSuiteSubTab('reply')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>💬 카톡·문자 답장</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-finder" onclick="switchBrokerSuiteSubTab('finder')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-finder" onclick="switchBrokerSuiteSubTab('finder')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>🏛️ 사용승인일 주소찾기</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-law" onclick="switchBrokerSuiteSubTab('law')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-law" onclick="switchBrokerSuiteSubTab('law')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>⚖️ 법조문·판례 검색</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-doc" onclick="switchBrokerSuiteSubTab('doc')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-doc" onclick="switchBrokerSuiteSubTab('doc')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>📄 등기부·대장 분석</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-monitor" onclick="switchBrokerSuiteSubTab('monitor')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-monitor" onclick="switchBrokerSuiteSubTab('monitor')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>🚨 광고·표시법 감시</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-contract" onclick="switchBrokerSuiteSubTab('contract')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-contract" onclick="switchBrokerSuiteSubTab('contract')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>📝 계약서·특약 초안</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-checklist" onclick="switchBrokerSuiteSubTab('checklist')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-checklist" onclick="switchBrokerSuiteSubTab('checklist')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>✅ AI 답 확인표</span>
                     </button>
                 </div>
@@ -1938,9 +1954,9 @@
 <script src="db.js?v=20261206_v280"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
 <script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261206_v8"></script>
+<script src="broker-suite.js?v=20261207_v9"></script>
 <script src="broker-automation.js?v=20261206_v6"></script>
-<script src="ai-pro-suite.js?v=20261206_v2"></script>
+<script src="ai-pro-suite.js?v=20261207_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -1971,8 +1987,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tabAnalyticsContent = document.getElementById('tab-analytics-content');
         const tabLeadsContent = document.getElementById('tab-leads-content');
 
-        const activeTabClass = 'py-2.5 px-1 font-extrabold text-xs sm:text-sm rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all';
-        const inactiveTabClass = 'py-2.5 px-1 font-semibold text-xs sm:text-sm rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all';
+        const activeTabClass = 'py-3 px-2 font-extrabold text-sm sm:text-base rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all';
+        const inactiveTabClass = 'py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all';
 
         function showTab(target) {
             if (tabPostsBtn) tabPostsBtn.className = target === 'posts' ? activeTabClass : inactiveTabClass;
@@ -4383,6 +4399,10 @@ function startNewBriefingEditor(scroll = true) {
     if (sd) sd.checked = true;
     const ssim = document.getElementById('bf-show-simulator');
     if (ssim) ssim.checked = true;
+    const srt = document.getElementById('bf-show-realtrade');
+    if (srt) srt.checked = true;
+    const scm = document.getElementById('bf-show-commercial');
+    if (scm) scm.checked = true;
     document.getElementById('bf-expires-at').value = '';
 
     _editingBriefingItems = [];
@@ -4425,6 +4445,10 @@ function loadBriefingIntoEditor(id, scroll = true) {
     if (sd) sd.checked = found.showDistrictReport !== false;
     const ssim = document.getElementById('bf-show-simulator');
     if (ssim) ssim.checked = found.showSimulator !== false;
+    const srt = document.getElementById('bf-show-realtrade');
+    if (srt) srt.checked = found.showRealTradeBrief !== false;
+    const scm = document.getElementById('bf-show-commercial');
+    if (scm) scm.checked = found.showCommercialBrief !== false;
     document.getElementById('bf-expires-at').value = found.expiresAt || '';
 
     _editingBriefingItems = JSON.parse(JSON.stringify(found.items || []));
@@ -4899,6 +4923,96 @@ function choiAppendToActiveBriefingComment(text, label) {
     }
 }
 window.choiAppendToActiveBriefingComment = choiAppendToActiveBriefingComment;
+
+function pickTargetBriefingItemIdx(actionLabel) {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    if (!Array.isArray(_editingBriefingItems) || _editingBriefingItems.length === 0) {
+        addStealthBriefingItem();
+        return 0;
+    }
+    if (_editingBriefingItems.length === 1) return 0;
+    const listTxt = _editingBriefingItems.map((it, i) => `${i + 1}번: ${(it.title || it.address || '매물').slice(0, 26)}`).join('\n');
+    const ans = prompt(`[${actionLabel}] 어느 매물 카드에 넣으시겠습니까? 번호를 입력하세요.\n\n${listTxt}`, '1');
+    if (ans === null) return -1;
+    const idx = Math.max(0, Math.min(_editingBriefingItems.length - 1, (parseInt(ans, 10) || 1) - 1));
+    return idx;
+}
+
+function choiAttachRealTradeToBriefing(payload) {
+    const idx = pickTargetBriefingItemIdx('국토부 실거래가 섹션 넣기');
+    if (idx < 0) return;
+    const item = _editingBriefingItems[idx];
+    item.realTradeBrief = {
+        enabled: true,
+        title: String((payload && payload.title) || '인근 국토부 실거래가 시세 참고').trim(),
+        body: String((payload && payload.body) || '').trim(),
+        updatedAt: new Date().toISOString().slice(0, 10)
+    };
+    const gCk = document.getElementById('bf-show-realtrade');
+    if (gCk) gCk.checked = true;
+    if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof window.showAdminTab === 'function') window.showAdminTab('briefing');
+    const el = document.getElementById(`bf-item-${idx}-pro-blocks`) || document.getElementById('briefing-editor-card');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (typeof showToast === 'function') {
+        showToast(`📊 [${idx + 1}번 매물]에 국토부 실거래가 섹션을 넣었습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
+    }
+}
+window.choiAttachRealTradeToBriefing = choiAttachRealTradeToBriefing;
+
+function choiAttachCommercialToBriefing(payload) {
+    const idx = pickTargetBriefingItemIdx('반경 상권·공백업종 섹션 넣기');
+    if (idx < 0) return;
+    const item = _editingBriefingItems[idx];
+    item.commercialBrief = {
+        enabled: true,
+        title: String((payload && payload.title) || '반경 상권 · 주변 공백업종 현황').trim(),
+        body: String((payload && payload.body) || '').trim(),
+        updatedAt: new Date().toISOString().slice(0, 10)
+    };
+    const gCk = document.getElementById('bf-show-commercial');
+    if (gCk) gCk.checked = true;
+    if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof window.showAdminTab === 'function') window.showAdminTab('briefing');
+    const el = document.getElementById(`bf-item-${idx}-pro-blocks`) || document.getElementById('briefing-editor-card');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (typeof showToast === 'function') {
+        showToast(`🗺️ [${idx + 1}번 매물]에 상권·공백업종 섹션을 넣었습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
+    }
+}
+window.choiAttachCommercialToBriefing = choiAttachCommercialToBriefing;
+
+function toggleBriefingProBlock(idx, kind) {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    const isRt = kind === 'rt';
+    const prop = isRt ? 'realTradeBrief' : 'commercialBrief';
+    const ck = document.getElementById(`bf-item-${idx}-${kind}-enabled`);
+    const wrap = document.getElementById(`bf-item-${idx}-${kind}-fields`);
+    if (!item[prop] || typeof item[prop] !== 'object') item[prop] = { enabled: false, title: '', body: '' };
+    item[prop].enabled = ck ? Boolean(ck.checked) : !item[prop].enabled;
+    if (wrap) wrap.style.opacity = item[prop].enabled ? '1' : '0.42';
+    if (typeof showToast === 'function') {
+        showToast(item[prop].enabled
+            ? `✅ ${idx + 1}번 매물 브리핑에 [${isRt ? '실거래가' : '상권·공백업종'}] 섹션을 포함합니다.`
+            : `➖ ${idx + 1}번 매물 브리핑에서 [${isRt ? '실거래가' : '상권·공백업종'}] 섹션을 뺐습니다.`);
+    }
+}
+window.toggleBriefingProBlock = toggleBriefingProBlock;
+
+function clearBriefingProBlock(idx, kind) {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    const isRt = kind === 'rt';
+    item[isRt ? 'realTradeBrief' : 'commercialBrief'] = { enabled: false, title: '', body: '' };
+    if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof showToast === 'function') {
+        showToast(`🗑️ ${idx + 1}번 매물에서 [${isRt ? '실거래가' : '상권·공백업종'}] 내용을 비웠습니다.`);
+    }
+}
+window.clearBriefingProBlock = clearBriefingProBlock;
 
 function choiAddParsedItemToBriefing(draft) {
     const d = draft || {};
@@ -5395,6 +5509,32 @@ function syncEditorInputsToMemory() {
                 axis3: drAxis3 !== null ? drAxis3.trim() : (prevDr.axis3 || ''),
                 axis4: drAxis4 !== null ? drAxis4.trim() : (prevDr.axis4 || ''),
                 manualEdited: Boolean(prevDr.manualEdited)
+            };
+        }
+
+        const rtEnabledEl = document.getElementById(`bf-item-${idx}-rt-enabled`);
+        const rtTitle = getVal('rt-title');
+        const rtBody = getVal('rt-body');
+        if (rtEnabledEl || rtTitle !== null || rtBody !== null) {
+            const prevRt = (item.realTradeBrief && typeof item.realTradeBrief === 'object') ? item.realTradeBrief : {};
+            item.realTradeBrief = {
+                enabled: rtEnabledEl ? Boolean(rtEnabledEl.checked) : Boolean(prevRt.enabled),
+                title: rtTitle !== null ? rtTitle.trim() : (prevRt.title || ''),
+                body: rtBody !== null ? rtBody.trim() : (prevRt.body || ''),
+                updatedAt: prevRt.updatedAt || ''
+            };
+        }
+
+        const cmEnabledEl = document.getElementById(`bf-item-${idx}-cm-enabled`);
+        const cmTitle = getVal('cm-title');
+        const cmBody = getVal('cm-body');
+        if (cmEnabledEl || cmTitle !== null || cmBody !== null) {
+            const prevCm = (item.commercialBrief && typeof item.commercialBrief === 'object') ? item.commercialBrief : {};
+            item.commercialBrief = {
+                enabled: cmEnabledEl ? Boolean(cmEnabledEl.checked) : Boolean(prevCm.enabled),
+                title: cmTitle !== null ? cmTitle.trim() : (prevCm.title || ''),
+                body: cmBody !== null ? cmBody.trim() : (prevCm.body || ''),
+                updatedAt: prevCm.updatedAt || ''
             };
         }
     });
@@ -6858,6 +6998,43 @@ function renderBriefingEditorItems() {
                         </div>
                     </div>
 
+                    <!-- Row 5-C: Optional Real-Trade & Commercial-Area Briefing Blocks (Per-Item ON/OFF 넣기/빼기) -->
+                    <div id="bf-item-${idx}-pro-blocks" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div class="bg-blue-50/50 rounded-xl border border-blue-200 p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-blue-200/80">
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="bf-item-${idx}-rt-enabled" ${(item.realTradeBrief && item.realTradeBrief.enabled && item.realTradeBrief.body) ? 'checked' : ''} onchange="toggleBriefingProBlock(${idx}, 'rt')" class="w-4 h-4 rounded text-[#003891]" />
+                                    <span class="text-sm font-black text-[#0B2545]">📊 국토부 실거래가 브리핑 포함 (넣기/빼기)</span>
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="window.showAdminTab('suite'); if(typeof switchBrokerSuiteSubTab==='function') switchBrokerSuiteSubTab('realtrade');" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">실거래 조회 →</button>
+                                    <button type="button" onclick="clearBriefingProBlock(${idx}, 'rt')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 text-xs font-bold cursor-pointer">빼기</button>
+                                </div>
+                            </div>
+                            <div id="bf-item-${idx}-rt-fields" class="space-y-2 transition-opacity" style="opacity:${(item.realTradeBrief && item.realTradeBrief.enabled && item.realTradeBrief.body) ? '1' : '0.45'};">
+                                <input type="text" id="bf-item-${idx}-rt-title" value="${escAdminHtml((item.realTradeBrief && item.realTradeBrief.title) || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 대구 수성구 상업·업무용 매매 실거래가 참고" class="w-full rounded-lg border-blue-200 bg-white text-sm font-bold px-3 py-2 text-slate-900" />
+                                <textarea id="bf-item-${idx}-rt-body" rows="4" oninput="syncEditorInputsToMemory()" placeholder="AI 실무 센터 [실거래가 브리핑] 탭에서 [브리핑에 넣기]를 누르거나 직접 입력하세요. 체크를 끄면 손님 화면에서 빠집니다." class="w-full rounded-lg border-blue-200 bg-white text-sm leading-relaxed p-2.5 text-slate-900 resize-y">${escAdminHtml((item.realTradeBrief && item.realTradeBrief.body) || '')}</textarea>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-50/50 rounded-xl border border-emerald-200 p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-200/80">
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="bf-item-${idx}-cm-enabled" ${(item.commercialBrief && item.commercialBrief.enabled && item.commercialBrief.body) ? 'checked' : ''} onchange="toggleBriefingProBlock(${idx}, 'cm')" class="w-4 h-4 rounded text-emerald-700" />
+                                    <span class="text-sm font-black text-[#0B2545]">🗺️ 반경 상권·공백업종 분석 포함 (넣기/빼기)</span>
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="window.showAdminTab('suite'); if(typeof switchBrokerSuiteSubTab==='function') switchBrokerSuiteSubTab('commercial');" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer">상권 분석 →</button>
+                                    <button type="button" onclick="clearBriefingProBlock(${idx}, 'cm')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 text-xs font-bold cursor-pointer">빼기</button>
+                                </div>
+                            </div>
+                            <div id="bf-item-${idx}-cm-fields" class="space-y-2 transition-opacity" style="opacity:${(item.commercialBrief && item.commercialBrief.enabled && item.commercialBrief.body) ? '1' : '0.45'};">
+                                <input type="text" id="bf-item-${idx}-cm-title" value="${escAdminHtml((item.commercialBrief && item.commercialBrief.title) || '')}" oninput="syncEditorInputsToMemory()" placeholder="예: 대구 수성구 범어네거리 반경 500m 상권·공백업종 분석" class="w-full rounded-lg border-emerald-200 bg-white text-sm font-bold px-3 py-2 text-slate-900" />
+                                <textarea id="bf-item-${idx}-cm-body" rows="4" oninput="syncEditorInputsToMemory()" placeholder="AI 실무 센터 [상권·공백업종] 탭에서 [브리핑에 넣기]를 누르거나 직접 입력하세요. 체크를 끄면 손님 화면에서 빠집니다." class="w-full rounded-lg border-emerald-200 bg-white text-sm leading-relaxed p-2.5 text-slate-900 resize-y">${escAdminHtml((item.commercialBrief && item.commercialBrief.body) || '')}</textarea>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Row 6: Photos & Stealth Upload -->
                     <div>
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -6978,6 +7155,8 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
         const showMap = document.getElementById('bf-show-map') ? document.getElementById('bf-show-map').checked : true;
         const showDistrictReport = document.getElementById('bf-show-district') ? document.getElementById('bf-show-district').checked : true;
         const showSimulator = document.getElementById('bf-show-simulator') ? document.getElementById('bf-show-simulator').checked : true;
+        const showRealTradeBrief = document.getElementById('bf-show-realtrade') ? document.getElementById('bf-show-realtrade').checked : true;
+        const showCommercialBrief = document.getElementById('bf-show-commercial') ? document.getElementById('bf-show-commercial').checked : true;
         const expiresAt = (document.getElementById('bf-expires-at').value || '').trim();
         const attachedMemoIds = Array.from(document.querySelectorAll('input[name="bf-attach-memo"]:checked')).map(cb => cb.value);
 
@@ -7022,6 +7201,8 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
             showMap,
             showDistrictReport,
             showSimulator,
+            showRealTradeBrief,
+            showCommercialBrief,
             generalNote,
             attachedMemoIds,
             customerPicks: prevBriefing ? (prevBriefing.customerPicks || []) : [],
