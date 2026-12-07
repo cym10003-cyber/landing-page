@@ -187,28 +187,305 @@
         return related;
     }
 
+    // ================= SMART LISTING RECOGNITION HELPERS (v3) =================
+    const DAEGU_STATIONS = [
+        '대구한의대학교병원역', '칠곡경대병원역', '수성구민운동장역', '성서산업단지역', '서부정류장역',
+        '어린이세상역', '설화명곡역', '칠곡운암역', '팔달시장역', '칠성시장역', '매천시장역', '서문시장역',
+        '달성공원역', '건들바위역', '청라언덕역', '경대병원역', '영대병원역', '수성구청역', '수성시장역',
+        '대구은행역', '동대구역', '서대구역', '반월당역', '중앙로역', '반고개역', '계명대역', '영남대역',
+        '수성못역', '대봉교역', '북구청역', '동구청역', '아양교역', '반야월역', '현충로역', '안지랑역',
+        '대구역', '경산역', '범어역', '만촌역', '담티역', '연호역', '대공원역', '고산역', '신매역',
+        '사월역', '정평역', '임당역', '내당역', '두류역', '감삼역', '죽전역', '용산역', '이곡역',
+        '강창역', '대실역', '다사역', '문양역', '황금역', '지산역', '범물역', '용지역', '명덕역',
+        '남산역', '원대역', '만평역', '공단역', '팔달역', '매천역', '태전역', '구암역', '동천역',
+        '팔거역', '학정역', '신천역', '동촌역', '해안역', '방촌역', '용계역', '율하역', '신기역',
+        '각산역', '안심역', '부호역', '하양역', '교대역', '대명역', '송현역', '월촌역', '상인역',
+        '월배역', '진천역', '대곡역', '화원역'
+    ];
+
+    const DAEGU_LANDMARKS = [
+        '대구지방법원 앞', '대구지방법원', '수성네거리', '범어네거리', '황금네거리', '만촌네거리',
+        '죽전네거리', '두류네거리', '반월당네거리', '공평네거리', '봉산육거리', '삼덕네거리',
+        '성당못네거리', '본리네거리', '신남네거리', '수성IC', '동대구IC', '북대구IC', '남대구IC',
+        '법조타운', '수성구청', '동성로', '들안길', '반월당', '목련시장', '새길시장', '서문시장',
+        '칠성시장', '북성로', '동성초네거리', '동성학교네거리', '신세계백화점'
+    ];
+
+    const DAEGU_ROADS = [
+        '달구벌대로변', '달구벌대로', '동대구로', '범어로', '수성로', '들안로', '청수로',
+        '국채보상로', '중앙대로', '태평로', '신천대로', '화랑로', '동촌로', '월배로',
+        '성서로', '달서대로', '앞산순환로', '명덕로', '대명로', '공평로', '경산로',
+        '대학로', '팔달로', '칠곡중앙대로', '호국로', '유니버시아드로'
+    ];
+
+    function stripPostBoilerplate(rawContent) {
+        let s = String(rawContent || '').normalize('NFC');
+        s = s.replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<video[\s\S]*?<\/video>/gi, '');
+        // 상단 고정 홍보 배너("📢달구벌대로변 50~300평대 중대형 매물 모두 확보 중📢" 등) 제거 -> 엉뚱한 달구벌대로 오인식 차단
+        s = s.replace(/📢[^\n]*(?:모두\s*확보\s*중|매물\s*다수\s*확보|상가\s*전문)[^\n]*/g, '');
+        s = s.replace(/✨[^\n]*최가네부동산[^\n]*/g, '');
+        s = s.replace(/😊[^\n]*010-3548-4000[^\n]*/g, '');
+        s = s.replace(/━+[\s\S]*?choi114\.com[\s\S]*?━+/g, '');
+        // 하단 고정 이력·중개사무소 정보 컷 -> 타 매물 역명·단독·인테리어 누수 원천 차단
+        const cutIdx = s.search(/🏬\s*주요중개\s*이력|주요중개\s*이력|🏬\s*개업공인중개사\s*정보|개업공인중개사\s*정보/);
+        if (cutIdx >= 0) s = s.slice(0, cutIdx);
+
+        // "💼본 건물 내 다른 매물💼" 구간만 분리 추출(본문 서술은 보존!)
+        let otherUnitsBlock = '';
+        const otherRe = /💼\s*본\s*건물\s*내\s*다른\s*매물\s*💼?([\s\S]*?)(?=\n\s*(?:📢|⭐|Q\.|🏢|$))/;
+        const om = s.match(otherRe);
+        if (om) {
+            otherUnitsBlock = om[1].trim();
+            s = s.replace(otherRe, '\n');
+        }
+        return { mainBody: s.trim(), otherUnitsBlock };
+    }
+
+    function normalizeSpecKey(k) {
+        return String(k || '').replace(/\s+/g, '').trim();
+    }
+
+    function getSpecVal(specMapNorm, ...keys) {
+        for (const k of keys) {
+            const nk = normalizeSpecKey(k);
+            if (specMapNorm[nk]) return specMapNorm[nk];
+        }
+        return '';
+    }
+
+    function shortenMoneyToken(raw) {
+        const s = formatKoreanMoney(raw || '');
+        return s
+            .replace(/\s*부가세\s*별도.*/i, '')
+            .replace(/\s*VAT\s*별도.*/i, '')
+            .replace(/억원/g, '억')
+            .replace(/만원/g, '만')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function extractLocationAnchors(title, cleanMainBody, locationFull) {
+        const searchText = `${title}\n${cleanMainBody}`;
+        // 아파트·주상복합 브랜드명(예: e편한세상동대구역센텀스퀘어) 안의 역명 오매칭 방지용 텍스트
+        const stationSearch = searchText.replace(/e편한세상\s*동대구역[^\s,]*/gi, '');
+
+        let stationName = '';
+        let stationTag = '';
+        for (const st of DAEGU_STATIONS) {
+            if (stationSearch.includes(st)) {
+                stationName = st;
+                const escSt = st.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                if (new RegExp(`${escSt}\\s*초역세권`).test(stationSearch)) {
+                    stationTag = `${st} 초역세권`;
+                } else if (new RegExp(`${escSt}\\s*역세권`).test(stationSearch)) {
+                    stationTag = `${st} 역세권`;
+                } else {
+                    const walkM = stationSearch.match(new RegExp(`${escSt}[^\\n,.]{0,12}도보\\s*(\\d+\\s*분)`));
+                    if (walkM) stationTag = `${st} 도보 ${walkM[1].replace(/\s+/g, '')}`;
+                    else if (new RegExp(`${escSt}\\s*인근`).test(stationSearch)) stationTag = `${st} 인근`;
+                    else stationTag = st;
+                }
+                break;
+            }
+        }
+
+        let landmarkName = '';
+        for (const lm of DAEGU_LANDMARKS) {
+            if (searchText.includes(lm)) {
+                landmarkName = lm;
+                break;
+            }
+        }
+
+        let roadName = '';
+        for (const rd of DAEGU_ROADS) {
+            if (searchText.includes(rd)) {
+                roadName = rd === '달구벌대로' ? '달구벌대로변' : rd;
+                break;
+            }
+        }
+
+        const isCorner = /코너\s*건물|사거리\s*코너|대로변\s*코너|양면\s*코너|삼거리\s*코너|코너에\s*(?:위치|자리|접해)/.test(searchText);
+        const isMainRoad = Boolean(roadName) || /대로변|왕복\s*[4-9]\d*차선|가시성\s*(?:좋|우수|뛰어)|전면\s*노출|노출\s*(?:잘|우수|좋)/.test(searchText);
+        const isHighway = /고속도로/.test(searchText);
+        const dongToken = String(locationFull || '').replace('대구광역시 ', '대구 ').trim().split(/\s+/).pop() || '';
+
+        return { stationName, stationTag, landmarkName, roadName, isCorner, isMainRoad, isHighway, dongToken };
+    }
+
+    function classifyInteriorState(title, featuresText, narrativeText, isSale) {
+        const primaryText = `${title}\n${featuresText}`;
+        const allText = `${primaryText}\n${narrativeText}`;
+
+        // 1. 매매 신축부지 / 리모델링 추천
+        if (/신축\s*부지|매입\s*후\s*(?:신축|리모델링)|매수\s*후\s*(?:외부\s*및\s*내부\s*)?(?:신축|리모델링)|리모델링\s*추천|재건축\s*추천/.test(allText)) {
+            return {
+                state: 'remodel',
+                titleTop: '입지 · 개발 가치 높은',
+                titleBot: '리모델링 · 신축 추천',
+                itemTitle: '신축 · 리모델링 추천',
+                itemDesc: '입지 가치가 높아 매수 후 리모델링·사옥 신축 활용 적합',
+                kpiDesc: '매수 후 리모델링·사옥 활용 추천'
+            };
+        }
+
+        // 2. 이미 철거 완료 / 원상복구 완료된 상태 (단, "철거 후 원상복구 임대도 가능" 같은 조건부 선택 문구는 제외)
+        const isAlreadyDemolished = /철거\s*완료|철거된|올\s*철거|전면\s*철거|완전\s*철거|내부\s*철거(?:가)?\s*(?:깔끔하게\s*)?완료|원상복구\s*(?:완료|된\s*상태)|원상\s*복구\s*완료/.test(allText);
+        if (isAlreadyDemolished) {
+            return {
+                state: 'demolished',
+                titleTop: '맞춤 시공 바로 가능한',
+                titleBot: '철거 완료 공실 컨디션',
+                itemTitle: '철거 완료 · 자유 시공',
+                itemDesc: '내부 철거 완료 상태, 원하는 업종 맞춤 시공 바로 가능',
+                kpiDesc: '철거 완료 공실, 바로 인테리어 착공 가능'
+            };
+        }
+
+        // 3. 기존 시설이 있으나 철거/원상복구도 선택 협의 가능 (예: #1844, #1774)
+        const hasPositiveInterior = /(?:최신|기본|풀|최상급(?:의)?|멋진|고급)?\s*인테리어\s*(?:가\s*)?(?:완비|완료|새로\s*완비|되어|돼\s*있|깔끔|깨끗)|(?:기본|최신|최상급(?:의)?|멋진|고급|풀)\s*인테리어|시설\s*(?:및\s*인테리어\s*)?완비|리모델링\s*완료/.test(allText);
+        const hasConditionalDemo = /철거(?:를)?\s*원할\s*시|철거\s*(?:해드립니다|가능합니다|협의)|원상복구\s*후(?:에)?\s*임대도\s*가능|현\s*인테리어\s*철거\s*후/.test(allText);
+        if (hasConditionalDemo) {
+            return {
+                state: 'interior_or_demo',
+                titleTop: '인수 · 철거 선택 가능한',
+                titleBot: '유연한 내부 컨디션',
+                itemTitle: hasPositiveInterior ? '인테리어 완비 · 철거 협의' : '현 상태 · 철거 협의 가능',
+                itemDesc: '현 시설 그대로 인수하거나 업종 맞춤 철거·원상복구 협의 가능',
+                kpiDesc: '현 상태 활용 또는 철거 협의 후 입주 가능'
+            };
+        }
+
+        // 4. 무시설 / 무권리 공실 · 처음부터 맞춤 인테리어 (예: #1848 "무권리 공실이라 진료 동선에 맞춰 처음부터 인테리어를 잡기 좋습니다")
+        const isEmptyForCustomInterior = /무시설|처음부터\s*인테리어|동선에\s*맞춰\s*(?:처음부터\s*)?인테리어|원하는\s*(?:동선|컨셉|구조|대로)[^.\n]{0,18}인테리어|인테리어(?:를|을)\s*(?:잡기|꾸미기|새로\s*하기|직접\s*하기)|인테리어\s*(?:없음|미비|필요|전\s*상태|X\b)|골조\s*상태|신축\s*첫\s*입주/.test(allText);
+        if (isEmptyForCustomInterior && !hasPositiveInterior) {
+            return {
+                state: 'empty_shell',
+                titleTop: '업종 동선에 딱 맞추는',
+                titleBot: '자유로운 맞춤 공간',
+                itemTitle: '무권리 공실 · 자유 시공',
+                itemDesc: '기존 시설 부담 없이 원하는 동선으로 처음부터 시공 가능',
+                kpiDesc: '무권리 공실, 업종 맞춤 인테리어 바로 착공 가능'
+            };
+        }
+
+        // 5. 인테리어 완비 / 최신 인테리어 완비
+        if (hasPositiveInterior) {
+            const isBrandNew = /최신\s*인테리어|새로\s*완비/.test(allText);
+            return {
+                state: 'interior_done',
+                titleTop: '초기 공사비 줄이는',
+                titleBot: isBrandNew ? '최신 인테리어 완비' : '인테리어 완비 컨디션',
+                itemTitle: isBrandNew ? '최신 인테리어 완비' : '내부 인테리어 완비',
+                itemDesc: '기존 인테리어 활용 가능해 초기 시설 공사비 절감',
+                kpiDesc: '인테리어 완비, 초기 공사비·준비기간 절감'
+            };
+        }
+
+        // 6. 인테리어 언급 없음 -> 과장 없이 사실 기반 중립 표현
+        return {
+            state: 'neutral',
+            titleTop: isSale ? '실사용 · 수익 가치 갖춘' : '실사용 효율을 높이는',
+            titleBot: '핵심 시설 · 편의 구성',
+            itemTitle: '',
+            itemDesc: '',
+            kpiDesc: '현장 확인 후 입주 일정 협의 가능'
+        };
+    }
+
+    function detectListingCategory(title, usage, recBizRaw, cleanMainBody, isWhole, isSale, floorShort) {
+        const intentText = `${recBizRaw} ${title}`;
+        const hasMedicalIntent = /병의원|의원|의료시설|한의원|치과|클리닉|병원/.test(intentText);
+        const hasMedicalUsage = /의원|의료시설/.test(usage);
+        const hasAcademy = /학원|교습소|강의실|독서실|스터디/.test(intentText);
+        const hasBeautyFit = /뷰티|미용|피부|네일|필라테스|PT|헬스|피트니스|요가|스튜디오/.test(intentText);
+        const hasFnbRetail = /카페|음식점|식당|베이커리|판매점|소매점|약국|매장|점포/.test(intentText) && !hasMedicalIntent;
+        const hasOfficeIntent = /사무실|업무시설|사무소|오피스|법인|변호사|법무|세무|보험/.test(intentText);
+        const isFirstFloor = /(?:^|[^\d])1층(?:\b|$|\s)/.test(floorShort) && !/~/.test(floorShort);
+
+        if (isWhole) return 'whole';
+        if (hasMedicalIntent) return 'medical';
+        if (hasAcademy) return 'academy';
+        if (hasBeautyFit) return 'beauty';
+        if (isFirstFloor && (hasFnbRetail || !hasOfficeIntent)) return 'retail';
+        if (hasFnbRetail && !hasOfficeIntent) return 'retail';
+        if (hasOfficeIntent) return 'office';
+        if (hasMedicalUsage && !recBizRaw) return 'medical';
+        if (/근린생활/.test(usage) && isFirstFloor) return 'retail';
+        return 'general';
+    }
+
+    function formatCleanBathroomCard(bathCnt, cleanMainBody) {
+        const raw = String(bathCnt || '').trim();
+        if (!raw || raw === '없음' || raw.toLowerCase() === 'x') return null;
+        const totalM = raw.match(/(\d+)\s*개/);
+        const totalTxt = totalM ? `${totalM[1]}개` : raw.split('(')[0].trim();
+        const parenM = raw.match(/\(([^)]+)\)/);
+        const innerNote = parenM ? parenM[1].trim() : '';
+
+        const hasDisabled = /장애인\s*화장실/.test(`${raw} ${cleanMainBody}`);
+        const hasInside = /내부\s*화장실/.test(`${raw} ${cleanMainBody}`);
+        const hasSeparate = /남녀\s*분리|분리형|호텔식/.test(`${raw} ${cleanMainBody}`);
+
+        const cleanNote = innerNote
+            .replace(/내부화장실\s*(\d+개)?/g, (_, n) => `내부 화장실${n ? ' ' + n : ''}`)
+            .replace(/외부남자장애인화장실\s*(\d+개)?/g, (_, n) => `외부 남자 장애인 화장실${n ? ' ' + n : ''}`)
+            .replace(/외부여자장애인화장실\s*(\d+개)?/g, (_, n) => `외부 여자 장애인 화장실${n ? ' ' + n : ''}`)
+            .replace(/외부장애인화장실\s*(\d+개)?/g, (_, n) => `외부 장애인 화장실${n ? ' ' + n : ''}`)
+            .replace(/외부화장실/g, '외부 화장실')
+            .replace(/,\s*/g, ' · ')
+            .trim();
+
+        if (hasDisabled) {
+            return {
+                title: `화장실 ${totalTxt} (장애인 포함)`,
+                desc: cleanNote || '내부 화장실 및 장애인 화장실 구비, 환자·방문객 이용 편리'
+            };
+        }
+        if (hasSeparate) {
+            return {
+                title: `남녀 분리형 화장실 ${totalTxt}`,
+                desc: cleanNote || '쾌적한 분리형 화장실 구성'
+            };
+        }
+        if (hasInside) {
+            return {
+                title: `내부 화장실 ${totalTxt}`,
+                desc: cleanNote && cleanNote !== '내부 화장실' ? cleanNote : '호실 내부 전용 화장실로 동선 편리'
+            };
+        }
+        return {
+            title: `화장실 ${totalTxt}`,
+            desc: cleanNote || '관리 상태 양호한 화장실 구성'
+        };
+    }
+
     function verifyLegalSpecsFromList(specs, isSale) {
         const specMap = {};
+        const specMapNorm = {};
         (specs || []).forEach(sp => {
             const k = (sp.rawKey || sp.key || '').trim();
+            const nk = normalizeSpecKey(k);
             const v = (sp.value || '').trim();
             if (k && v) {
                 specMap[k] = v;
-                if (k.includes('위치')) specMap['위치'] = v;
-                if (k.includes('주차')) specMap['주차'] = v;
+                specMapNorm[nk] = v;
+                if (nk.includes('위치') || nk.includes('소재지')) specMapNorm['위치'] = v;
+                if (nk.includes('주차')) specMapNorm['주차'] = v;
+                if (nk.includes('건축물용도') || nk.includes('중개대상물종류')) specMapNorm['중개대상물종류'] = v;
             }
         });
         const warnings = [];
         const checks = [
             ['위치', ['위치', '소재지', '위치(소재지)']],
-            ['면적', ['면적', '전용면적', '연면적']],
-            ['방 수', ['방 수']],
-            ['욕실 수', ['욕실 수']],
+            ['면적', ['면적', '전용면적', '공급면적', '연면적', '대지면적']],
+            ['방 수', ['방수', '방 수']],
+            ['욕실 수', ['욕실수', '욕실 수']],
             ['주차', ['주차', '주차대수']],
-            ['총 층수', ['총 층수']],
-            ['해당 층수', ['해당 층수']],
+            ['총 층수', ['총층수', '총 층수']],
+            ['해당 층수', ['해당층수', '해당 층수']],
             ['방향', ['방향']],
-            ['중개대상물 종류', ['중개대상물 종류']],
+            ['중개대상물 종류', ['중개대상물종류', '중개대상물 종류', '건축물용도']],
             ['사용승인일', ['사용승인일']],
             ['거래형태', ['거래형태']],
             ['입주가능일', ['입주가능일']]
@@ -219,11 +496,11 @@
             checks.push(['보증금', ['보증금']], ['월세', ['월세']], ['공용관리비', ['공용관리비', '관리비']]);
         }
         for (const [label, keys] of checks) {
-            if (!keys.some(k => specMap[k])) {
+            if (!keys.some(k => specMapNorm[normalizeSpecKey(k)])) {
                 warnings.push(`필수 항목 누락 의심: ${label}`);
             }
         }
-        const dir = specMap['방향'] || '';
+        const dir = specMapNorm['방향'] || '';
         if (dir && !dir.includes('기준')) {
             warnings.push(`방향 기준점 미기재 주의: "${dir}" (예: 건물 1층 주출입구 기준)`);
         }
@@ -231,21 +508,24 @@
     }
 
     function parseListingData(posts, post, includeBuildingPhotos) {
-        const content = post.content || '';
-        const title = post.title || '';
+        const rawContent = String(post.content || '').normalize('NFC');
+        const title = String(post.title || '').normalize('NFC');
         const listingNo = extractListingNo(post);
 
-        let infoSection = content;
-        const mStart = content.match(/매물정보/);
-        const mEnd = content.match(/⭐\s*매물특징|주요중개\s*이력/);
+        const { mainBody, otherUnitsBlock } = stripPostBoilerplate(rawContent);
+
+        let infoSection = mainBody;
+        const mStart = mainBody.match(/매물정보/);
+        const mEnd = mainBody.match(/⭐\s*매물특징|💼\s*본\s*건물|📢/);
         if (mStart) {
             const sIdx = mStart.index;
-            const eIdx = mEnd && mEnd.index > sIdx ? mEnd.index : content.length;
-            infoSection = content.slice(sIdx, eIdx);
+            const eIdx = mEnd && mEnd.index > sIdx ? mEnd.index : mainBody.length;
+            infoSection = mainBody.slice(sIdx, eIdx);
         }
 
         const specs = [];
         const specMap = {};
+        const specMapNorm = {};
         const specRe = /✅\s*([^:\n]+?)\s*[:：]\s*([^\n]+)/g;
         let sm;
         while ((sm = specRe.exec(infoSection)) !== null) {
@@ -253,24 +533,34 @@
             const val = formatKoreanMoney(sm[2].trim());
             specs.push({ key, value: val });
             specMap[key] = val;
+            specMapNorm[normalizeSpecKey(key)] = val;
         }
 
         const features = [];
         const featRe = /🔎\s*([^\n]+)/g;
         let fm;
-        while ((fm = featRe.exec(content)) !== null) {
+        while ((fm = featRe.exec(mainBody)) !== null) {
             if (fm[1].trim()) features.push(fm[1].trim());
         }
+        const featuresText = features.join('\n');
 
         function extractSection(re) {
-            const m = content.match(re);
+            const m = mainBody.match(re);
             if (!m) return '';
-            const rest = content.slice(m.index + m[0].length).replace(/^[\s\r\n"“']+/, '');
+            const rest = mainBody.slice(m.index + m[0].length).replace(/^[\s\r\n"“']+/, '');
             return rest.split(/\n\n/)[0].trim().replace(/^["“”']+|["“”']+$/g, '').replace(/\s+/g, ' ');
         }
         const insightPara = extractSection(/(?:최가네부동산의|최소장의)\s*전문가\s*인사이트/);
 
-        const ownImgs = extractImages(content).map((im, i) => ({ ...im, tag: `매물 사진 #${i + 1}` }));
+        // 본문 서술부(📢 요약문 + 상세 본문) 추출
+        const narrativeStart = mainBody.search(/📢\s*/);
+        const narrativeText = narrativeStart >= 0 ? mainBody.slice(narrativeStart).trim() : '';
+        const firstLeadPara = (() => {
+            const m = narrativeText.match(/^📢\s*([^\n]{20,})/);
+            return m ? m[1].trim().replace(/^["“”']+|["“”']+$/g, '') : '';
+        })();
+
+        const ownImgs = extractImages(rawContent).map((im, i) => ({ ...im, tag: `매물 사진 #${i + 1}` }));
         const related = includeBuildingPhotos ? findRelatedBuildingPhotos(posts, post) : {};
         const gallery = [];
         const seenUrl = new Set();
@@ -304,154 +594,390 @@
             agent: 'agent.jpg'
         };
 
-        const tradeType = specMap['거래형태'] || '';
-        const isSale = tradeType.includes('매매') || Boolean(specMap['매매가']);
-        const locationFull = specMap['위치'] || post.address || '';
+        const tradeType = getSpecVal(specMapNorm, '거래형태');
+        const salePrice = getSpecVal(specMapNorm, '매매가', '매매금액');
+        const isSale = tradeType.includes('매매') || Boolean(salePrice);
+        const locationFull = getSpecVal(specMapNorm, '위치', '소재지', '위치(소재지)') || post.address || '';
         const locationShort = locationFull.replace('대구광역시 ', '대구 ').trim();
-        const areaRaw = specMap['면적'] || specMap['전용면적'] || specMap['연면적'] || '';
-        const pyMatch = areaRaw.match(/약?\s*([\d,.]+평)/);
-        const pyShort = pyMatch ? `약 ${pyMatch[1]}` : areaRaw;
 
-        const deposit = specMap['보증금'] || '';
-        const rent = specMap['월세'] || '';
-        const salePrice = specMap['매매가'] || '';
-        const commonFee = specMap['공용관리비'] || '';
-        const indivFee = specMap['개별관리비'] || '';
-        const premium = specMap['권리금(시설비)'] || '';
-        const approvalDate = specMap['사용승인일'] || '';
-        const direction = specMap['방향'] || '';
-        const usage = specMap['중개대상물 종류'] || '';
-        const moveIn = specMap['입주가능일'] || '';
-        const parkingReg = specMap['주차'] || '';
-        const elevator = specMap['엘리베이터'] || '';
-        const targetFloors = specMap['해당 층수'] || '';
-        const bathCnt = specMap['욕실 수'] || '';
+        const exclusiveAreaRaw = getSpecVal(specMapNorm, '전용면적');
+        const supplyAreaRaw = getSpecVal(specMapNorm, '공급면적', '계약면적');
+        const landAreaRaw = getSpecVal(specMapNorm, '대지면적');
+        const grossAreaRaw = getSpecVal(specMapNorm, '연면적');
+        const generalAreaRaw = getSpecVal(specMapNorm, '면적');
+        const areaRaw = exclusiveAreaRaw || generalAreaRaw || grossAreaRaw || landAreaRaw || supplyAreaRaw || '';
+        const pyMatch = areaRaw.match(/약?\s*([\d,.]+)\s*평/);
+        const pyNum = pyMatch ? parseFloat(pyMatch[1].replace(/,/g, '')) : 0;
+        const pyShort = pyMatch ? `약 ${pyMatch[1]}평` : areaRaw;
+        const areaHeadLabel = exclusiveAreaRaw ? '전용' : (grossAreaRaw && !generalAreaRaw ? '연면적' : (generalAreaRaw ? '전용' : '약'));
 
-        const actualParkM = features.join('\n').match(/주차\s*(?:현황상\s*)?(약?\s*\d+대[^,\n]*)/);
-        const actualParkNote = actualParkM ? actualParkM[1].trim() : '';
+        const deposit = getSpecVal(specMapNorm, '보증금');
+        const rent = getSpecVal(specMapNorm, '월세', '임대료');
+        const commonFee = getSpecVal(specMapNorm, '공용관리비', '관리비');
+        const indivFee = getSpecVal(specMapNorm, '개별관리비');
+        const premium = getSpecVal(specMapNorm, '권리금(시설비)', '권리금', '시설비');
+        const approvalDate = getSpecVal(specMapNorm, '사용승인일');
+        const approvalYear = Number((approvalDate.match(/(19|20)\d{2}/) || [])[0]) || 0;
+        const direction = getSpecVal(specMapNorm, '방향');
+        const usage = getSpecVal(specMapNorm, '중개대상물종류', '건축물용도');
+        const moveIn = getSpecVal(specMapNorm, '입주가능일');
+        const parkingReg = getSpecVal(specMapNorm, '주차', '주차대수');
+        const elevator = getSpecVal(specMapNorm, '엘리베이터');
+        const targetFloors = getSpecVal(specMapNorm, '해당층수', '해당층');
+        const totalFloors = getSpecVal(specMapNorm, '총층수', '총층');
+        const bathCnt = getSpecVal(specMapNorm, '욕실수', '화장실');
+
+        // 주차 현황 중복 방지 + 특화 혜택 파싱
+        const actualParkM = `${featuresText}\n${narrativeText}`.match(/(?:현황(?:상)?\s*(?:주차\s*)?(?:약\s*)?(\d+\s*대)(?:\s*정도)?\s*주차\s*가능|현황(?:상)?\s*주차\s*(약?\s*\d+\s*대[^,\n.]*)|주차\s*현황(?:상)?\s*(약?\s*\d+\s*대[^,\n.]*))/);
+        const actualParkNote = actualParkM ? (actualParkM[1] || actualParkM[2] || actualParkM[3] || '').trim() : '';
         let parkingDisplay = parkingReg;
-        if (actualParkNote && !parkingReg.includes('현황')) {
-            const numM = actualParkNote.match(/(\d+대)/);
-            if (numM && numM[1] !== parkingReg) {
-                parkingDisplay = `${parkingReg} (현황 약 ${numM[1]} 가능)`;
+        if (actualParkNote && parkingReg && !/현황/.test(parkingReg)) {
+            const numM = actualParkNote.match(/(\d+)\s*대/);
+            if (numM && !parkingReg.includes(`${numM[1]}대`)) {
+                parkingDisplay = `${parkingReg} (현황 약 ${numM[1]}대 가능)`;
             }
         }
+        const parkPerks = [];
+        const fixedParkM = `${featuresText}\n${narrativeText}`.match(/(?:무료\s*)?고정\s*주차\s*(\d+대(?:\([^)]+\))?)/);
+        if (fixedParkM) parkPerks.push(`고정주차 ${fixedParkM[1]}`);
+        if (/주차\s*관리인/.test(`${featuresText}\n${narrativeText}`)) parkPerks.push('주차관리인 상주');
+        if (/고객\s*주차\s*무료|방문\s*고객\s*주차(?:는)?\s*무료|무료\s*고객\s*주차/.test(`${featuresText}\n${narrativeText}`)) parkPerks.push('고객 무료주차');
+        if (/임차인\s*주차\s*무료/.test(`${featuresText}\n${narrativeText}`)) parkPerks.push('임차인 무료주차');
+        if (/공영주차장|유료주차장/.test(`${featuresText}\n${narrativeText}`)) parkPerks.push('인근 공영·유료주차장');
 
         const enrichedSpecs = specs.map(sp => {
             const k = sp.key;
+            const nk = normalizeSpecKey(k);
             let v = sp.value;
             let label = k;
-            if (k === '위치') label = '위치(소재지)';
-            else if (k === '주차') {
+            if (nk === '위치') label = '위치(소재지)';
+            else if (nk === '주차') {
                 label = '주차대수';
                 v = parkingDisplay;
-            } else if (k === '월세' && v.includes('부가세별도') && !v.includes('(')) {
-                v = v.replace(' 부가세별도', ' (부가세별도)');
-            } else if (k === '방향' && v.includes('(') && !v.includes(' (')) {
+            } else if (nk === '월세' && v.includes('부가세별도') && !v.includes('(')) {
+                v = v.replace(/\s*부가세별도/, ' (부가세별도)');
+            } else if (nk === '방향' && v.includes('(') && !v.includes(' (')) {
                 v = v.replace('(', ' (');
-            } else if (k === '중개대상물 종류') {
+            } else if (nk === '중개대상물종류' || nk === '건축물용도') {
+                label = '중개대상물 종류';
                 v = v.replace(/,\s*\(/, '\n(').replace('건축물 대장상', '건축물대장상');
             }
             return { key: label, value: v, rawKey: k };
         });
 
-        let recBiz = '기업 단독 사옥 · 브랜드 플래그십 매장 · 대형 오피스';
-        for (const f of features) {
-            const rm = f.match(/추천업종\s*[:：]\s*(.+)/);
-            if (rm) { recBiz = rm[1].trim(); break; }
-        }
-        if (content.includes('건설·제조·IT')) {
-            recBiz = '기업 단독 사옥(건설·제조·IT·유통·의료기기) · 가구/가전 전시장 · 브랜드 매장';
-        }
-
+        // 층수 & 통건물 판별 (단독 화장실 / 타 매물 이력 오인식 차단!)
         let floorShort = '';
         if (areaRaw.includes('1~3층') || (targetFloors.includes('1층') && targetFloors.includes('3층'))) {
             floorShort = '1~3층';
         } else if (targetFloors) {
-            floorShort = targetFloors.replace(/지상\s*/g, '');
+            floorShort = targetFloors.replace(/지상\s*/g, '').trim();
         }
-        const isWhole = title.includes('통건물') || content.includes('통임대') || content.includes('단독');
-        const line2Accent = isSale ? (floorShort || '단독 통건물') : (floorShort || '프리미엄');
-        const line2Main = isSale
-            ? (isWhole ? '상가건물 · 사옥 매매' : '상업용 매매')
-            : (isWhole ? '단독 통건물 사옥' : (title.includes('사무실') ? '대형 오피스 · 상가' : '상가 · 사무실 임대'));
+        const isSingleFloorTarget = Boolean(targetFloors) && !/[~～-]/.test(targetFloors) && !/전\s*층|통건물/.test(targetFloors) && /\d+\s*층/.test(targetFloors);
+        const isWhole = !isSingleFloorTarget && (
+            /통건물|통임대|상가건물\s*매매|빌딩\s*매매|꼬마빌딩|단독\s*(?:건물|사옥|빌딩|주택)|전\s*층\s*(?:단독|임대|매매)/.test(`${title}\n${featuresText}`) ||
+            (isSale && Boolean(landAreaRaw) && Boolean(grossAreaRaw) && !exclusiveAreaRaw)
+        );
 
-        const stM = (title + ' ' + content).match(/([가-힣]+역\s*초역세권|[가-힣]+역\s*인근|[가-힣]+역)/);
-        const rdM = (title + ' ' + content).match(/(달구벌대로변|달구벌대로|동대구로|범어로|수성로)/);
+        // 추천업종 추출 + 본문 구체 진료과/업종 보강
+        let recBizRaw = '';
+        for (const f of features) {
+            const rm = f.match(/추천\s*업종\s*[:：]\s*(.+)/);
+            if (rm) { recBizRaw = rm[1].trim(); break; }
+        }
+
+        const category = detectListingCategory(title, usage, recBizRaw, mainBody, isWhole, isSale, floorShort);
+        let recBiz = recBizRaw;
+        if (!recBiz) {
+            if (category === 'whole') recBiz = '기업 단독 사옥 · 브랜드 플래그십 매장 · 대형 오피스';
+            else if (category === 'medical') recBiz = '병의원 · 한의원 · 치과 · 메디컬 클리닉';
+            else if (category === 'academy') recBiz = '전문 학원 · 어학원 · 교습소 · 스터디 공간';
+            else if (category === 'beauty') recBiz = '뷰티샵 · 피부관리 · 필라테스 · 프라이빗 스튜디오';
+            else if (category === 'retail') recBiz = '브랜드 매장 · 카페 · 전시장 · 근린생활 업종';
+            else recBiz = '법인 사무실 · 지사 · 전문직 사무소 · 상담센터';
+        } else if (/^병의원\s*등?$/.test(recBiz)) {
+            const medDepts = ['정형외과', '통증의학과', '내과', '한의원', '치과', '피부과', '안과', '소아과', '이비인후과', '재활의학과', '정신건강의학과']
+                .filter(d => narrativeText.includes(d));
+            if (medDepts.length >= 2) {
+                recBiz = `병의원 (${medDepts.slice(0, 4).join(' · ')}) · 클리닉`;
+            }
+        }
+        if (mainBody.includes('건설·제조·IT')) {
+            recBiz = '기업 단독 사옥(건설·제조·IT·유통·의료기기) · 가구/가전 전시장 · 브랜드 매장';
+        }
+
+        // 위치 앵커 (실제 대구/경산 역명 화이트리스트 + 네거리/랜드마크 + 도로명)
+        const anchors = extractLocationAnchors(title, mainBody, locationFull);
+
+        // 내부 상태 / 철거 / 인테리어 정확 분류
+        const interior = classifyInteriorState(title, featuresText, narrativeText, isSale);
+
+        // 1p 표지 제목 & 키워드 태그
+        const line2Accent = isSale ? (isWhole ? (floorShort || '단독 통건물') : (floorShort || '상업용')) : (floorShort || '프리미엄');
+        let line2Main = '상가 · 사무실 임대';
+        if (isSale) {
+            line2Main = isWhole ? '상가건물 · 사옥 매매' : '상업용 매매';
+        } else if (isWhole) {
+            line2Main = '단독 통건물 사옥';
+        } else if (category === 'medical') {
+            line2Main = title.includes('사무실') ? '병의원 · 사무실 임대' : '병의원 · 클리닉 임대';
+        } else if (category === 'academy') {
+            line2Main = '학원 · 오피스 임대';
+        } else if (category === 'beauty') {
+            line2Main = '뷰티 · 스튜디오 임대';
+        } else if (category === 'retail') {
+            line2Main = '상가 · 매장 임대';
+        } else if (category === 'office') {
+            line2Main = pyNum >= 50 ? '대형 오피스 · 상가' : '사무실 · 오피스 임대';
+        }
+
         const subTags = [];
-        if (stM) subTags.push(stM[1].trim());
-        if (rdM) subTags.push(rdM[1] === '달구벌대로' ? '달구벌대로변' : rdM[1]);
+        if (anchors.stationTag) subTags.push(anchors.stationTag);
+        else if (anchors.landmarkName) subTags.push(anchors.landmarkName);
+        if (anchors.roadName) subTags.push(anchors.isCorner ? `${anchors.roadName} 코너` : anchors.roadName);
+        else if (anchors.isCorner) subTags.push('사거리 코너');
         if (pyShort) subTags.push(pyShort);
         if (premium.includes('무권리')) subTags.push('무권리');
-        else if (isSale && title.includes('명도가능')) subTags.push('명도 가능');
+        else if (isSale && /명도\s*가능/.test(`${title} ${featuresText}`)) subTags.push('명도 가능');
+        if (interior.state === 'demolished' && subTags.length < 4) subTags.push('철거 완료');
 
+        // 1p 가격 강조 박스 (깔끔한 단축 표기 + VAT/관리비 정확 반영)
+        const rentHasVat = !/부가세\s*포함|VAT\s*포함|부가세\s*없음/i.test(rent) && (/부가세|VAT/i.test(rent) || !isSale);
+        const feeCompact = (() => {
+            if (!commonFee) return '별도';
+            if (commonFee === '없음' || commonFee === '0원') return '0원';
+            if (/미고지/.test(commonFee)) return '미고지';
+            if (/비공개/.test(commonFee)) return '별도문의';
+            if (/포함/.test(commonFee)) return '월세포함';
+            const cleaned = commonFee.replace(/\([^)]*\)/g, '').replace(/\s*부가세\s*별도.*/i, '').replace(/정도\s*발생/, '').trim();
+            return shortenMoneyToken(cleaned);
+        })();
         let priceText = '';
         if (isSale) {
-            priceText = `매매가 ${salePrice} (${pyShort} · 공용관리비 ${commonFee || '없음'})`;
+            priceText = `매매가 ${shortenMoneyToken(salePrice)} (${pyShort}${commonFee && !/미고지|비공개/.test(commonFee) ? ` · 관리비 ${feeCompact}` : ''})`;
         } else {
-            const depShort = deposit.replace('억원', '억').replace('만원', '만');
-            const rentShort = rent.replace(/\s*부가세별도.*/, '').replace('만원', '만').trim();
-            const feeShort = commonFee === '없음' ? '0원' : (commonFee || '별도');
-            priceText = `보증금 ${depShort} / 월세 ${rentShort} (부가세별도 · 공용관리비 ${feeShort})`;
+            const depShort = shortenMoneyToken(deposit);
+            const rentShort = shortenMoneyToken(rent);
+            const vatTag = rentHasVat ? '부가세별도 · ' : '';
+            priceText = `보증금 ${depShort} / 월세 ${rentShort} (${vatTag}공용관리비 ${feeCompact})`;
         }
 
-        const rentClean = rent.replace(/\s*부가세별도.*/, '').trim();
-        const usageShort = usage.replace(/,?\s*\(건축물[^)]*\)/g, '').trim().replace(/,$/, '');
+        const rentClean = rent.replace(/\s*\(?부가세\s*별도\)?.*/i, '').trim();
+        const usageShort = usage.replace(/,?\s*\((?:건축물|중개대상물)[^)]*\)/g, '').trim().replace(/,$/, '');
+
+        // 2p 위치 괄호 라벨: 오직 지리적 앵커만 사용! (절대 평수/대구광역 안 들어감)
+        const locGeoBits = [];
+        if (anchors.stationTag) locGeoBits.push(anchors.stationTag);
+        if (anchors.landmarkName && !locGeoBits.some(b => b.includes(anchors.landmarkName))) locGeoBits.push(anchors.landmarkName);
+        if (anchors.roadName && locGeoBits.length < 2) locGeoBits.push(anchors.isCorner ? `${anchors.roadName} 코너` : anchors.roadName);
+        const locParenText = locGeoBits.slice(0, 2).join(' · ') || '핵심 상권 입지';
+
+        // 2p 면적 카드: 전용+공급 또는 대지+연면적 있으면 함께 깔끔 표기
+        let s2AreaValue = areaRaw.replace(/,\s*/, '\n');
+        if (exclusiveAreaRaw && supplyAreaRaw) {
+            s2AreaValue = `전용 ${exclusiveAreaRaw}\n공급 ${supplyAreaRaw.replace(/\([^)]+\)/g, '').trim()}`;
+        } else if (isWhole && landAreaRaw && grossAreaRaw) {
+            s2AreaValue = `대지 ${landAreaRaw.replace(/\([^)]+\)/g, '').trim()}\n연면적 ${grossAreaRaw.replace(/\([^)]+\)/g, '').trim()}`;
+        }
+        const feeCardStr = commonFee ? commonFee.replace(/\([^)]+\)/g, '').trim() : '없음';
+        const premCardStr = premium ? (premium.length > 22 ? premium.replace(/\([^)]+\)/g, '').trim() : premium) : '협의';
 
         const s2Cards = [
-            { label: '위치(소재지)', value: `${locationFull}\n(${(subTags[0] || '핵심 입지')})` },
-            { label: '면적', value: areaRaw.replace(/,\s*/, '\n') },
+            { label: '위치(소재지)', value: `${locationFull}\n(${locParenText})` },
+            { label: (exclusiveAreaRaw && supplyAreaRaw) ? '전용 · 공급면적' : (isWhole && landAreaRaw && grossAreaRaw ? '대지 · 연면적' : '면적'), value: s2AreaValue },
             {
                 label: isSale ? '매매가 · 거래형태' : '임대료 · 거래형태',
                 value: isSale
                     ? `매매가 ${salePrice}\n(${tradeType || '매매계약'})`
-                    : `보증금 ${deposit} / 월세 ${rentClean}\n(임대차 월세 · 부가세별도)`
+                    : `보증금 ${deposit} / 월세 ${rentClean}\n(${tradeType ? tradeType.replace(/계약\s*/, '') : '임대차 월세'}${rentHasVat ? ' · 부가세별도' : ''})`
             },
-            { label: '관리비 · 권리금', value: `공용관리비 ${commonFee || '없음'} ·\n${premium || '협의'}` },
-            { label: '승인일 · 방향', value: `${approvalDate} 사용승인\n${direction}` },
-            { label: '입주 · 용도', value: `${moveIn} ·\n${usageShort}` }
+            { label: '관리비 · 권리금', value: `공용관리비 ${feeCardStr} ·\n${premCardStr}` },
+            { label: '승인일 · 방향', value: `${approvalDate ? `${approvalDate} 사용승인` : '사용승인일 확인'}\n${direction || '현장 확인'}` },
+            { label: '입주 · 용도', value: `${moveIn || '일정 협의 가능'} ·\n${usageShort || '근린생활시설'}` }
         ];
 
+        // 3p 입지 · 노출 강점 (실제 역/네거리/도로/코너/주차 팩트 기반, 중복 제거!)
         const s3Points = [];
-        if (content.includes('고산역') && content.includes('수성IC')) {
+        if (mainBody.includes('고산역') && mainBody.includes('수성IC')) {
             s3Points.push({ title: '고산역 · 수성IC 바로 인접', desc: '대구 2호선 고산역 도보권·수성IC 인접, 대구·경산 차량 이동 편리' });
-        } else if (stM || rdM) {
-            s3Points.push({ title: '대로변 · 역세권 위치', desc: `${locationFull} 중심 구간, 대중교통·차량 접근 모두 수월` });
+        } else if (anchors.stationTag && anchors.roadName) {
+            s3Points.push({
+                title: `${anchors.stationTag} · ${anchors.roadName}`,
+                desc: `${locationFull} 중심 구간, 대중교통과 차량 접근 모두 수월`
+            });
+        } else if (anchors.landmarkName && anchors.roadName) {
+            s3Points.push({
+                title: `${anchors.landmarkName} · ${anchors.roadName}${anchors.isCorner ? ' 코너' : ''}`,
+                desc: `${locationFull} 핵심 구간, 차량·보행 고객 모두 찾기 쉬운 자리`
+            });
+        } else if (anchors.stationTag) {
+            s3Points.push({
+                title: `${anchors.stationTag} 위치`,
+                desc: `${locationFull} 역세권 입지, 직원 출퇴근·고객 방문 수월`
+            });
+        } else if (anchors.landmarkName) {
+            s3Points.push({
+                title: `${anchors.landmarkName} 인근 입지`,
+                desc: `${locationFull} 주요 거점 인접, 고객·직원 방문이 편한 자리`
+            });
         } else {
-            s3Points.push({ title: '접근성 좋은 위치', desc: `${locationFull} 인근으로 고객·직원 방문이 편한 자리` });
+            s3Points.push({
+                title: `${locationShort} 중심 접근성`,
+                desc: `${locationFull} 인근으로 고객·직원 방문이 편한 자리`
+            });
         }
-        if (content.includes('고속도로')) {
+
+        if (anchors.isHighway) {
             s3Points.push({ title: '외벽 · 옥상 간판 단독 사용', desc: '타 업종 간섭 없이 건물 전체 간판 활용, 고속도로에서도 건물 노출' });
+        } else if (anchors.isCorner) {
+            s3Points.push({
+                title: `${floorShort ? floorShort + ' ' : ''}사거리 코너 전면 노출`,
+                desc: `${anchors.roadName || '대로변'} 코너 건물이라 차량·보행자 시선에 간판 가시성 우수`
+            });
+        } else if (anchors.isMainRoad) {
+            s3Points.push({
+                title: `${anchors.roadName || '대로변'} 전면 가시성`,
+                desc: '차량·보행 통행량이 많아 외벽 간판 노출이 좋은 자리'
+            });
         } else {
-            s3Points.push({ title: '대로변 전면 노출', desc: '차량·보행 통행량이 많아 간판 노출이 좋은 자리' });
+            s3Points.push({
+                title: '쾌적한 업무 · 상권 환경',
+                desc: `${locationShort} 생활·업무 배후 수요가 탄탄한 실속 입지`
+            });
         }
-        const parkNumM = actualParkNote.match(/(\d+대)/);
+
+        const actualParkCountM = `${parkingReg} ${actualParkNote}`.match(/현황(?:상)?\s*(?:주차\s*)?(?:약\s*)?(\d+)\s*대/)
+            || (actualParkNote ? actualParkNote.match(/(\d+)\s*대/) : null);
+        const regParkNum = Number((String(parkingReg || '').match(/(\d+)\s*대/) || [])[1]) || 0;
+        const parkPrefix = String(parkingReg || '').split('(')[0].trim();
+        const parkParenNote = (String(parkingReg || '').match(/\(([^)]+)\)/) || [])[1] || '';
+        const parkNone = !parkPrefix || /^(?:없음|x|0대?|-)$/i.test(parkPrefix);
+        const parkTitle = parkPerks.includes('주차관리인 상주') && actualParkCountM
+            ? `현황 ${actualParkCountM[1]}대 · 주차관리인 상주`
+            : (parkPerks.includes('고객 무료주차') && actualParkCountM
+                ? `현황 ${actualParkCountM[1]}대 · 고객 무료주차`
+                : (parkPerks.length > 0
+                    ? `주차 편리 (${parkPerks.slice(0, 2).join(' · ')})`
+                    : (actualParkCountM
+                        ? `현황 약 ${actualParkCountM[1]}대 주차 가능`
+                        : (regParkNum >= 30
+                            ? `대형 주차장 ${regParkNum}대 완비`
+                            : (regParkNum >= 10
+                                ? `주차 ${regParkNum}대 여유`
+                                : (parkNone ? (parkParenNote ? '주차 여건 안내' : '인근 주차 · 대중교통 이용') : `주차 여건 (${parkPrefix})`))))));
+        const parkDescParts = [];
+        if (parkNone) {
+            if (parkParenNote) parkDescParts.push(parkParenNote.trim());
+            else if (actualParkCountM) parkDescParts.push(`현황 약 ${actualParkCountM[1]}대 주차 가능`);
+            else parkDescParts.push('건물 내 전용 주차 없음 (인근 공영·유료주차장 이용 권장)');
+        } else {
+            parkDescParts.push(/현황/.test(parkingReg) ? `대장 ${parkingReg}` : `대장상 ${parkingReg}${actualParkCountM ? ` (현황 약 ${actualParkCountM[1]}대 가능)` : ''}`);
+        }
+        if (parkPerks.length > 0) parkDescParts.push(parkPerks.join(' · '));
         s3Points.push({
-            title: '주차 여건 우수',
-            desc: `대장상 ${parkingReg || '협의'}${parkNumM ? ` / 현황 약 ${parkNumM[1]} 주차 가능` : ''}, 직원·방문객 주차 부담 적음`
+            title: parkTitle,
+            desc: parkDescParts.length > 0 ? parkDescParts.join(', ') : '현장 주차 여건 상담 시 상세 안내'
         });
 
-        const acM = content.match(/천장형\s*냉난방기\s*(\d+대(?:\([^)]+\))?)/);
-        const s4Items = [
-            content.includes('인테리어')
-                ? { num: '01', title: '내부 인테리어 완료', desc: '별도 철거 없이 바로 입주 가능' }
-                : { num: '01', title: '깔끔한 내부 상태', desc: '바로 입주해 쓰기 좋은 구조' },
-            acM
-                ? {
-                    num: '02',
-                    title: `천장형 냉난방기 ${acM[1].replace(/\([^)]+\)/, '').trim()}`,
-                    desc: content.includes('각층 3대') ? '1~3층 각 층 3대씩 설치 완료' : '전 구역 냉난방기 설치 완료'
-                }
-                : { num: '02', title: '기본 설비 완료', desc: '전기·수도·냉난방 기본 설비 갖춤' },
-            elevator && elevator !== '없음'
-                ? { num: '03', title: `엘리베이터 ${elevator} 운행`, desc: '전 층 이동 편리' }
-                : { num: '03', title: '편리한 출입 동선', desc: '방문객·직원 출입이 편한 구조' },
-            content.includes('호텔식') && bathCnt
-                ? { num: '04', title: `분리형 화장실 ${(bathCnt.match(/\d+개/) || [bathCnt])[0]}`, desc: '2층 남녀 분리 화장실 설치' }
-                : { num: '04', title: bathCnt ? `화장실 ${bathCnt.split('(')[0].trim()}` : '즉시 입주 가능', desc: bathCnt ? `관리 상태 양호 (${bathCnt})` : (moveIn || '일정 협의 가능') }
-        ];
+        // 4p 시설 · 옵션 (실제 확인된 팩트만 조합 — 없는 냉난방기/인테리어 절대 지어내지 않음!)
+        const s4Raw = [];
 
-        const perFloorM = content.match(/각\s*층\s*(?:면적\s*)?(약?\s*[\d.]+평\s*\([\d.]+㎡\))/);
+        // (1) 내부 상태 / 인테리어 / 철거 현황
+        const roomPartitionM = `${featuresText}\n${narrativeText}`.match(/(?:중앙홀[^,\n]*,\s*)?칸막이\s*(?:공간|룸)?\s*(\d+\s*개)/);
+        if (interior.itemTitle) {
+            let desc = interior.itemDesc;
+            if (interior.state === 'interior_done' && roomPartitionM) {
+                desc = `${roomPartitionM[0].trim()} 구성, 초기 시설 공사비 절감`;
+            }
+            s4Raw.push({ title: interior.itemTitle, desc });
+        }
+
+        // (2) 천장형 냉난방기 / 중앙집중식 냉난방 (실제 언급된 경우에만!)
+        const acCountM = `${featuresText}\n${narrativeText}`.match(/천장형\s*냉난방기\s*(\d+\s*대(?:\([^)]+\))?)/);
+        const acGeneralM = `${featuresText}\n${narrativeText}`.match(/냉난방기\s*(\d+\s*대)/);
+        const hasCentralHvac = /중앙\s*집중식.*냉난방|냉난방.*중앙\s*집중/.test(`${featuresText}\n${narrativeText}`);
+        const hasAcMention = /천장형\s*냉난방기|시스템\s*에어컨|냉난방기\s*설치/.test(`${featuresText}\n${narrativeText}`);
+        if (hasCentralHvac) {
+            s4Raw.push({ title: '중앙집중식 냉난방 지원', desc: '건물 중앙 냉난방 시스템으로 쾌적한 실내 환경 유지' });
+        } else if (acCountM || acGeneralM) {
+            const cntTxt = (acCountM ? acCountM[1] : acGeneralM[1]).replace(/\([^)]+\)/, '').trim();
+            const isSmallFee = /냉난방기\s*비용|시설비\s*(?:초)?소액/.test(`${featuresText}\n${premium}`);
+            s4Raw.push({
+                title: `천장형 냉난방기 ${cntTxt}`,
+                desc: mainBody.includes('각층 3대')
+                    ? '1~3층 각 층 3대씩 설치 완료'
+                    : (isSmallFee ? '기존 냉난방기 설치 완료 (소액 인수 협의 가능)' : '전 구역 냉난방기 설치 완료')
+            });
+        } else if (hasAcMention) {
+            s4Raw.push({ title: '천장형 냉난방기 설치', desc: '실내 천장형 냉난방기 구비 완료' });
+        }
+
+        // (3) 칸막이/룸/테라스/복층 등 구조 특화 (interior_done에 이미 넣지 않은 경우)
+        if (roomPartitionM && interior.state !== 'interior_done') {
+            s4Raw.push({ title: `룸 · 칸막이 구성`, desc: `${roomPartitionM[0].trim()} 완비, 공간 분리 효율 우수` });
+        }
+        if (/옥상\s*테라스|테라스\s*공간/.test(`${featuresText}\n${narrativeText}`)) {
+            s4Raw.push({ title: '전용 테라스 공간', desc: '휴게·야외 공간으로 활용 가능한 테라스 구비' });
+        }
+
+        // (4) 화장실 구성 (중복 괄호 제거 + 장애인/내부 화장실 강조)
+        const bathCard = formatCleanBathroomCard(bathCnt, mainBody);
+        if (bathCard) s4Raw.push(bathCard);
+
+        // (5) 엘리베이터 (실제 운행 확인 시에만! "x (현황상 있음)"도 정확 인식!)
+        const elevHasActual = /현황(?:상)?\s*엘리베이터(?:가)?\s*있/.test(`${elevator} ${featuresText}`);
+        const elevNone = !elevator || /^(?:없음|x|0대?|-)$/i.test(elevator.trim());
+        if (elevHasActual) {
+            s4Raw.push({ title: '현황 엘리베이터 운행', desc: '건축물대장 미기재이나 현황상 승강기 정상 운행 중' });
+        } else if (!elevNone) {
+            const evClean = elevator.replace(/\([^)]*\)/g, '').trim();
+            s4Raw.push({ title: `엘리베이터 ${evClean} 운행`, desc: '방문객·직원 전 층 이동 동선 편리' });
+        }
+
+        // (6) 병의원 용도 / 주차관리인 무료주차 / 인접 층 확장 등 실제 강점으로 빈 슬롯(4개) 채우기
+        if (s4Raw.length < 4 && /의원|의료시설/.test(usage)) {
+            s4Raw.push({
+                title: '의원 용도 등록 완료',
+                desc: `${usageShort} 등록으로 병의원 개원 시 별도 용도변경 불필요`
+            });
+        }
+        if (s4Raw.length < 4 && (parkPerks.includes('주차관리인 상주') || parkPerks.includes('고객 무료주차') || parkPerks.includes('고정주차 1대') || parkPerks.length >= 2)) {
+            s4Raw.push({
+                title: parkPerks.includes('주차관리인 상주') ? '주차관리인 · 무료주차' : '편리한 주차 혜택',
+                desc: `${actualParkCountM ? `현황 ${actualParkCountM[1]}대 · ` : ''}${parkPerks.join(' · ')}`
+            });
+        }
+        // 본 건물 내 인접 층 합계약 확장 옵션 (예: #1848의 "3~4층 약 143.49평" — 반드시 현재 매물 평수보다 1.2배 이상 클 때만!)
+        const expandCandidate = `${otherUnitsBlock}\n${narrativeText}`.match(/(\d+\s*[~·-]\s*\d+층)[^\n]{0,10}?(?:약\s*)?([\d,.]+)\s*평/);
+        const expandPyNum = expandCandidate ? parseFloat(expandCandidate[2].replace(/,/g, '')) : 0;
+        const expandM = (expandCandidate && expandPyNum > Math.max(pyNum * 1.2, 10))
+            ? [expandCandidate[0], expandCandidate[1], `${expandCandidate[2]}평`]
+            : null;
+        if (s4Raw.length < 4 && expandM) {
+            s4Raw.push({
+                title: `${expandM[1].replace(/\s+/g, '')} 확장 계약 가능`,
+                desc: `인접 층 함께 묶어 총 약 ${expandM[2]} 대형 공간으로 확장 가능`
+            });
+        }
+        if (s4Raw.length < 4 && premium.includes('무권리')) {
+            s4Raw.push({
+                title: '권리금 · 시설비 0원',
+                desc: '바닥 권리금 없는 무권리 조건으로 초기 자금 부담 절감'
+            });
+        }
+        if (s4Raw.length < 4) {
+            s4Raw.push({
+                title: moveIn && moveIn.includes('즉시') ? '즉시 입주 협의 가능' : '입주 일정 유연 협의',
+                desc: moveIn || '계약 후 입주·시공 일정 조율 가능'
+            });
+        }
+        const s4Items = s4Raw.slice(0, 4).map((it, i) => ({
+            num: String(i + 1).padStart(2, '0'),
+            title: it.title,
+            desc: it.desc
+        }));
+
+        // 5p 공간 활용 · 추천 업종 (업종·층수·룸 구성에 맞춰 정확 생성!)
+        const perFloorM = mainBody.match(/각\s*층\s*(?:면적\s*)?(약?\s*[\d.]+평\s*\([\d.]+㎡\))/);
         let s5;
         if (perFloorM) {
             const pPy = (perFloorM[1].match(/[\d.]+평/) || [''])[0];
@@ -463,46 +989,120 @@
                 head2: `${pSq} 층별 활용 예시`,
                 cols: [
                     { floor: '1F', sub: `(약 ${pPy})`, desc: '전시장 · 매장 · 접수 데스크 · 고객 대기 공간' },
-                    { floor: '2F', sub: `(약 ${pPy})`, desc: '상담실 · 전시 공간 또는 사무실 (화장실 2개)' },
+                    { floor: '2F', sub: `(약 ${pPy})`, desc: '상담실 · 전시 공간 또는 사무실' },
                     { floor: '3F', sub: `(약 ${pPy})`, desc: '본사 사무실 · 대표실 · 회의실 · 지원 공간' }
                 ],
                 recLabel: '추천 업종',
                 recBiz
             };
         } else {
+            let zoneCols;
+            if (category === 'medical') {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '접수 · 대기실', desc: '접수 데스크 · 환자 대기 라운지 · 상담실' },
+                    { floor: 'ZONE 2', sub: '진료 · 치료존', desc: '원장 진료실 · 처치실 · 검사/물리치료실' },
+                    { floor: 'ZONE 3', sub: '지원 · 편의존', desc: bathCard && bathCard.title.includes('장애인') ? '원무/직원실 · 탕비실 · 내부/장애인 화장실' : '원무/직원실 · 탕비실 · 내부 화장실' }
+                ];
+            } else if (category === 'academy') {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '안내 · 상담존', desc: '안내 데스크 · 학부모 상담실 · 대기 공간' },
+                    { floor: 'ZONE 2', sub: '강의 · 학습존', desc: '대/중/소 강의실 · 자습실 · 스터디룸' },
+                    { floor: 'ZONE 3', sub: '관리 · 지원존', desc: '원장실 · 교무실 · 교재 보관 및 휴게실' }
+                ];
+            } else if (category === 'beauty') {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '프론트 · 라운지', desc: '예약 접수 · 고객 대기 라운지 · 상담존' },
+                    { floor: 'ZONE 2', sub: '시술 · 레슨존', desc: '프라이빗 룸 · 메인 시술/운동 공간' },
+                    { floor: 'ZONE 3', sub: '편의 · 지원존', desc: '파우더룸 · 탈의/준비 공간 · 창고' }
+                ];
+            } else if (category === 'retail') {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '전면 · 카운터', desc: '도로변 전면 쇼윈도 · 카운터 · 픽업존' },
+                    { floor: 'ZONE 2', sub: '메인 고객 홀', desc: '고객 테이블 · 상품 진열 메인 홀' },
+                    { floor: 'ZONE 3', sub: '주방 · 지원존', desc: '주방/작업실 · 창고 · 스태프 공간' }
+                ];
+            } else if (roomPartitionM) {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '중앙 메인 홀', desc: '접수 데스크 · 오픈 업무 및 응대 메인 홀' },
+                    { floor: 'ZONE 2', sub: `칸막이 ${roomPartitionM[1]}`, desc: '팀별 사무실 · 상담실 · 임원실 분리 활용' },
+                    { floor: 'ZONE 3', sub: '지원 · 편의존', desc: '회의실 · 탕비실 · 창고 및 휴게 공간' }
+                ];
+            } else {
+                zoneCols = [
+                    { floor: 'ZONE 1', sub: '리셉션 · 응대', desc: '안내 데스크 · 방문객 대기 · 미팅 라운지' },
+                    { floor: 'ZONE 2', sub: '메인 업무홀', desc: '임직원 오픈 오피스 · 팀별 워크존' },
+                    { floor: 'ZONE 3', sub: '임원 · 지원존', desc: '대표실 · 회의실 · 탕비실 및 창고' }
+                ];
+            }
             s5 = {
                 badge: '04  |  공간 활용 · 추천 업종',
-                head1: '전용',
-                headAccent: pyShort.replace('약 ', ''),
-                head2: '공간 배치 예시',
-                cols: [
-                    { floor: 'ZONE 1', sub: '응대 공간', desc: '접수 데스크 · 고객 대기실 · 전시장' },
-                    { floor: 'ZONE 2', sub: '메인 공간', desc: '업무 · 영업 · 진료 메인 홀' },
-                    { floor: 'ZONE 3', sub: '지원 공간', desc: '대표실 · 회의실 · 창고 및 휴게실' }
-                ],
+                head1: areaHeadLabel,
+                headAccent: pyShort.replace(/^약\s*/, ''),
+                head2: category === 'medical' ? '병의원 공간 배치 예시' : '공간 배치 예시',
+                cols: zoneCols,
                 recLabel: '추천 업종',
                 recBiz
             };
         }
 
-        const qM = insightPara.match(/'([^']{15,90})'/);
-        const quote = qM ? qM[1] : (insightPara ? insightPara.split('.')[0].slice(0, 88) : `${locationShort}에서 위치·주차·내부 상태를 함께 갖춘 실매물입니다.`);
-        const dongToken = locationShort.split(/\s+/).pop() || locationShort;
+        // 6p 현장 핵심 정리 인용문 + KPI 3개 (오해·거짓 문구 Zero!)
+        const qM = insightPara.match(/['"“]([^'"”]{15,95})['"”]/);
+        let quote = '';
+        if (qM) {
+            quote = qM[1].trim();
+        } else if (insightPara) {
+            quote = insightPara.split(/[.!?](?:\s|$)/)[0].trim().slice(0, 92);
+        } else if (firstLeadPara) {
+            const firstSent = firstLeadPara.split(/[.!?](?:\s|$)/)[0].trim();
+            quote = firstSent.length <= 96 ? firstSent : `${firstSent.slice(0, 92).replace(/[,·\s]+$/, '')}…`;
+        } else {
+            quote = `${locationShort} ${locParenText} 입지와 주차 여건을 함께 갖춘 실매물입니다.`;
+        }
+        const dongToken = anchors.dongToken || locationShort;
 
+        const isBothZero = premium.includes('무권리') && (commonFee === '없음' || commonFee === '0원');
         const kpis = [
             {
-                big: (premium.includes('무권리') || commonFee === '없음') ? '0원' : (commonFee || '실속'),
-                desc: (premium.includes('무권리') && commonFee === '없음') ? '바닥 권리금 · 공용관리비 없음' : `권리금 ${premium || '협의'} · 공용관리비 ${commonFee || '확인'}`
+                big: isBothZero ? '0원' : (premium.includes('무권리') ? '무권리' : (commonFee === '없음' ? '관리비 0원' : '실속 조건')),
+                desc: isBothZero
+                    ? '바닥 권리금 · 공용관리비 없음'
+                    : (premium.includes('무권리')
+                        ? `권리금·시설비 0원 (공용관리비 ${feeCompact})`
+                        : `권리금 ${premCardStr} · 공용관리비 ${feeCompact}`)
             },
             {
-                big: pyShort.replace('약 ', ''),
-                desc: isWhole ? `${floorShort || targetFloors} 전 층 단독 사용 가능` : `${targetFloors} 반듯한 사각 구조`
+                big: pyShort.replace(/^약\s*/, ''),
+                desc: isWhole
+                    ? `${floorShort || targetFloors || '전 층'} 단독 사용 가능`
+                    : (expandM
+                        ? `${targetFloors || floorShort} (인접 층 포함 ${expandM[2]} 확장 가능)`
+                        : `${targetFloors || floorShort}${usageShort ? ` · ${usageShort}` : ''}`)
             },
             {
-                big: moveIn.includes('즉시') ? '즉시 입주' : (moveIn || '협의 입주'),
-                desc: acM ? '인테리어 · 냉난방기 완비, 빠른 입주 가능' : '내부 상태 깔끔해 바로 입주 가능'
+                big: moveIn.includes('즉시') ? '즉시 입주' : (moveIn ? moveIn.split('(')[0].trim() : '입주 협의'),
+                desc: interior.kpiDesc
             }
         ];
+
+        // 3p 상단 제목도 실제 입지 앵커에 맞춰 동적 생성
+        const s3TitleTop = anchors.isHighway
+            ? '달구벌대로 + 고속도로'
+            : (anchors.stationTag && anchors.roadName
+                ? `${anchors.stationTag} · ${anchors.roadName}`
+                : (anchors.landmarkName && anchors.roadName
+                    ? `${anchors.landmarkName} · ${anchors.roadName}`
+                    : `${locationShort} 입지 요약`));
+        const s3TitleBotNavy = anchors.isHighway
+            ? '이중 노출'
+            : (anchors.isCorner ? '사거리 코너 ·' : (anchors.stationTag ? '초역세권 ·' : '접근성 ·'));
+        const s3TitleBotGold = anchors.isHighway
+            ? '전면 간판 노출'
+            : (anchors.isMainRoad ? '전면 간판 가시성' : '실속 입지 경쟁력');
+
+        // 4p 상단 제목: 연식 보정은 인테리어 완비일 때만 준신축 반영 (철거완료/공실/리모델링은 상태 제목 유지!)
+        const s4TitleBot = (interior.state === 'interior_done' && approvalYear >= 2020 && !interior.titleBot.includes('최신'))
+            ? '준신축 인테리어 컨디션'
+            : interior.titleBot;
 
         return {
             id: String(post.id || ''),
@@ -533,14 +1133,14 @@
                 titleMain: '한눈에 보기',
                 cards: s2Cards,
                 footLeft: `개별관리비 ${indivFee || '실비정산'}`,
-                footRight: `${targetFloors} ${isWhole ? '전 층 단독 사용' : '즉시 상담 가능'}`
+                footRight: `${targetFloors || floorShort || '현장'} ${isWhole ? '전 층 단독 사용' : '즉시 상담 가능'}`
             },
             s3: {
                 badgeNum: '02',
                 badgeLabel: '입지 · 노출 강점',
-                titleTop: content.includes('고속도로') ? '달구벌대로 + 고속도로' : `${locationShort} 입지 요약`,
-                titleBotNavy: content.includes('고속도로') ? '이중 노출' : '유동인구 ·',
-                titleBotGold: content.includes('고속도로') ? '전면 간판 노출' : '대로변 가시성',
+                titleTop: s3TitleTop,
+                titleBotNavy: s3TitleBotNavy,
+                titleBotGold: s3TitleBotGold,
                 points: s3Points,
                 footerOffice: BROKER.office,
                 footerDesc: '대구 상업용 부동산 전문'
@@ -548,8 +1148,8 @@
             s4: {
                 badgeNum: '03',
                 badgeLabel: '시설 · 옵션',
-                titleTop: '초기 공사비 줄이는',
-                titleBot: approvalDate >= '2020' ? '준신축 내부 컨디션' : '깔끔한 내부 컨디션',
+                titleTop: interior.titleTop,
+                titleBot: s4TitleBot,
                 items: s4Items,
                 footerOffice: BROKER.office,
                 footerDesc: '대구 상업용 부동산 전문'
@@ -560,7 +1160,7 @@
                 badgeLabel: '현장 핵심 정리',
                 title1: `왜 ${dongToken}`,
                 title2: `${listingNo}번`,
-                title3: isWhole ? '단독 통건물인가?' : '추천 매물인가?',
+                title3: isWhole ? '단독 통건물인가?' : (category === 'medical' ? '병의원 자리인가?' : '추천 매물인가?'),
                 quote,
                 kpis
             },
@@ -571,7 +1171,7 @@
                 footerLine2: `${BROKER.address}  |  등록번호 ${BROKER.regNo}  |  매수신청대리인 ${BROKER.auctionReg}`
             },
             s8: {
-                pill: '상가 · 사무실 · 사옥 중개 전문',
+                pill: category === 'medical' ? '병의원 · 상가 · 사무실 중개 전문' : '상가 · 사무실 · 사옥 중개 전문',
                 subNo: `매물번호 ${listingNo}`,
                 headline: '현장 투어 ·\n맞춤 상담',
                 repPrefix: `${BROKER.shortOffice} 대표소장`,
@@ -1137,7 +1737,7 @@
 
         const d = state.data;
         const idx = state.activeEditSlide;
-        let htmlOut = `<div class="ed-slide-head"><span>${esc(SLIDE_META[idx].label)} 전체 글자 수정</span><button type="button" id="cn-reset-slide-btn" class="ed-reset-btn">이 페이지 원본 복원</button></div>`;
+        let htmlOut = `<div class="ed-slide-head"><span>${esc(SLIDE_META[idx].label)} 전체 글자 수정</span><div style="display:flex;gap:4px;"><button type="button" id="cn-reset-all-slides-btn" class="ed-reset-btn" title="현재 매물 원문을 다시 분석해 1p~8p 문구를 일괄 갱신합니다 (교체한 사진은 유지)">전체 재인식</button><button type="button" id="cn-reset-slide-btn" class="ed-reset-btn">이 페이지 복원</button></div></div>`;
 
         if (idx === 0) {
             htmlOut += `
@@ -1320,17 +1920,43 @@
             });
         });
 
+        const resolveCurrentPost = () => {
+            if (state.currentPost) return state.currentPost;
+            if (!state.data) return null;
+            return state.posts.find(p => String(p.id) === String(state.data.id) || extractListingNo(p) === String(state.data.listingNo)) || null;
+        };
+
         const resetBtn = document.getElementById('cn-reset-slide-btn');
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
-                if (!state.currentPost) return;
-                const fresh = parseListingData(state.posts, state.currentPost, state.includeBuildingPhotos);
+                const postObj = resolveCurrentPost();
+                if (!postObj) return;
+                state.currentPost = postObj;
+                const fresh = parseListingData(state.posts, postObj, state.includeBuildingPhotos);
                 const keyMap = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
                 const sk = keyMap[state.activeEditSlide];
                 state.data[sk] = fresh[sk];
                 if (state.activeEditSlide === 6) state.data.specs = fresh.specs;
+                state.dirty = true;
                 refreshAllViews();
-                showToast(`${SLIDE_META[state.activeEditSlide].label} 내용을 원본으로 복원했습니다.`);
+                showToast(`${SLIDE_META[state.activeEditSlide].label} 내용을 매물 원문 기준으로 다시 인식했습니다.`);
+            });
+        }
+
+        const resetAllBtn = document.getElementById('cn-reset-all-slides-btn');
+        if (resetAllBtn) {
+            resetAllBtn.addEventListener('click', () => {
+                const postObj = resolveCurrentPost();
+                if (!postObj) return;
+                state.currentPost = postObj;
+                const fresh = parseListingData(state.posts, postObj, state.includeBuildingPhotos);
+                ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].forEach(sk => {
+                    state.data[sk] = fresh[sk];
+                });
+                state.data.specs = fresh.specs;
+                state.dirty = true;
+                refreshAllViews();
+                showToast('🔄 1p~8p 전체 문구를 매물 원문 기준으로 다시 인식했습니다! (선택한 사진 유지)');
             });
         }
 
