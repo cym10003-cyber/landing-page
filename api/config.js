@@ -2268,6 +2268,147 @@ ${transcript.slice(0, 4000)}
   return res.status(200).json({ ok: true, mode: 'local-fallback' });
 }
 
+// -----------------------------------------------------------------------------
+// FEATURE 4: 30-Day Regional Blog Studio — Topic-Specific Gemini Writer
+// -----------------------------------------------------------------------------
+async function handleBlogDraft(req, res, body) {
+  const title = String((body && body.title) || '').trim();
+  const region = String((body && body.region) || '대구 수성구').trim();
+  const niche = String((body && body.niche) || '상가·사무실 임대').trim();
+  const target = String((body && body.target) || '예비 임차인·매수자').trim();
+  const pillar = String((body && body.pillar) || '').trim();
+  const keyword = String((body && body.keyword) || '').trim();
+  const day = Number(body && body.day) || 1;
+  const linked = (body && body.linkedListing && typeof body.linkedListing === 'object') ? body.linkedListing : null;
+
+  if (!title) {
+    return res.status(400).json({ ok: false, error: '작성할 블로그 주제 제목이 없습니다.' });
+  }
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) {
+    return res.status(200).json({ ok: true, mode: 'local-fallback' });
+  }
+
+  const linkedBlock = linked
+    ? `\n[연동된 실제 매물 정보 — 아래 사실만 사용하고 없는 수치는 지어내지 마세요]\n- 매물번호: #${linked.propNo || ''}\n- 제목: ${linked.title || ''}\n- 소재지: ${linked.address || ''}\n- 층/면적: ${linked.floor || '확인중'} / 전용 ${linked.exclusivePyeong ? linked.exclusivePyeong + '평' : '확인중'}\n- 거래조건: ${linked.priceSummary || '문의'}\n- 주차/특징: ${linked.parking || '확인중'} ${linked.premiumText || ''}\n`
+    : '\n[매물 미연동 — 특정 매물 스펙을 지어내지 말고, 해당 주제에 집중한 현장 실무 경험·계산법·체크기준 글로 작성하세요.]\n';
+
+  const prompt = `당신은 대구 수성구에서 15년째 병의원·사무실·상가·꼬마빌딩·주거 매물을 중개하는 '최가네부동산공인중개사사무소' 대표 공인중개사 최이명입니다.
+아래 네이버 블로그 주제를 보고, **오직 이 주제 하나에만 완전히 집중한 독창적인 실무 블로그 원고**를 순수 JSON 객체로 작성하세요(코드블록/설명 금지).
+
+[글감 정보]
+- DAY ${day} | 분류: ${pillar}
+- 제목: ${title}
+- 핵심 지역: ${region}
+- 전문 분야: ${niche}
+- 주 독자층: ${target}
+- 네이버 검색 키워드: ${keyword}
+${linkedBlock}
+[절대 준수 규칙 — 반드시 지키세요]
+1. **주제 일탈·돌려막기 절대 금지**: 제목이 "20평·30평·50평 예산 감 잡기"라면 20평/30평/50평 각각의 현실 예산·초기비용·인테리어·월고정비 감각을 구체적으로 비교해야 합니다. 제목이 "가계약금 문자 3줄"이라면 실제 보낼 수 있는 문자 예시 3줄과 각 조항이 왜 필요한지 써야 합니다. 어떤 글에나 갖다 붙이는 뻔한 '건축물대장·주차·관리비 3종 세트' 복붙 금지!
+2. **AI 말투·클리셰 완전 금지**: 아래 표현은 단 한 번도 쓰지 마세요.
+   - 금지어: "오늘은 ~에 대해 알아보겠습니다", "~하는 것이 중요합니다", "핵심 포인트", "최적의 솔루션", "완벽한 가이드", "결론적으로", "마무리하며", "필수적입니다", "탁월한", "혁신적인", "효율적으로", "다양한 요소를 고려해야", "AI", 과장된 감탄사(! 남발), 본문 내 이모지 남발.
+3. **자연스러운 대구 현장 중개사 말투**:
+   - 실제 현장에서 손님과 마주 앉아 차분히 설명하는 톤으로 쓰세요. ("현장에서 안내하다 보면~", "막상 계약서 쓰기 직전에~", "실제로 많이 헷갈려 하시는 게~", "~하시는 편이 훨씬 안전합니다")
+   - 문단은 2~4문장씩 호흡을 짧게 끊어 모바일 네이버 블로그에서 읽기 편하게 쓰세요.
+   - 전체 분량은 한글 기준 약 1,600~2,300자 수준으로 충실하게 작성하세요.
+4. **허위 사실 금지**: 실존하지 않는 통계 출처나 가짜 매물 가격을 단정하지 마세요. 시장 예산 범위는 "대구 현장 체감 기준 대략 ~ 선"처럼 솔직하게 표현하세요.
+5. **요약표(tableRows) 길이 제한**: 1080×1080 요약 이미지 카드에도 그대로 들어가므로, 각 행의 [항목]은 7자 이내, [내용]은 22자 이내로 핵심만 또렷하게 쓰세요!
+
+[출력 JSON 스키마]
+{
+  "intro": [
+    "이 주제와 바로 연결되는 현장 일화나 실제 상담 질문으로 시작하는 첫 문단 (2~3문장)",
+    "이 글에서 어떤 기준을 짚어줄지 담백하게 풀어내는 두 번째 문단 (2~3문장)"
+  ],
+  "calloutTitle": "이 주제에 딱 맞는 짧은 강조 박스 제목 (예: 평형대 정하기 전 먼저 따져볼 3가지)",
+  "calloutPoints": [
+    "주제 특화 핵심 기준 1 (1문장)",
+    "주제 특화 핵심 기준 2 (1문장)",
+    "주제 특화 핵심 기준 3 (1문장)"
+  ],
+  "tableTitle": "주제에 맞는 정리표 제목",
+  "tableRows": [
+    ["항목1(7자이내)", "핵심 내용(22자이내)"],
+    ["항목2(7자이내)", "핵심 내용(22자이내)"],
+    ["항목3(7자이내)", "핵심 내용(22자이내)"],
+    ["항목4(7자이내)", "핵심 내용(22자이내)"],
+    ["항목5(7자이내)", "핵심 내용(22자이내)"]
+  ],
+  "sections": [
+    {
+      "heading": "1. 주제 핵심 소제목 1",
+      "paragraphs": ["구체적 현장 설명 문단 1 (3~4문장)", "실전 예시/주의사항 문단 2 (2~4문장)"]
+    },
+    {
+      "heading": "2. 주제 핵심 소제목 2",
+      "paragraphs": ["구체적 현장 설명 문단 1 (3~4문장)", "실전 예시/주의사항 문단 2 (2~4문장)"]
+    },
+    {
+      "heading": "3. 주제 핵심 소제목 3",
+      "paragraphs": ["구체적 현장 설명 문단 1 (3~4문장)", "실전 예시/주의사항 문단 2 (2~4문장)"]
+    }
+  ],
+  "faqs": [
+    {
+      "q": "이 주제에 대해 손님이 실제로 자주 묻는 구체적 질문 1",
+      "a": "현장 경험 바탕의 솔직하고 실무적인 답변 (3~4문장)"
+    },
+    {
+      "q": "이 주제에 대해 손님이 실제로 자주 묻는 구체적 질문 2",
+      "a": "현장 경험 바탕의 솔직하고 실무적인 답변 (3~4문장)"
+    }
+  ],
+  "closing": "부담 없이 마무리하는 자연스러운 맺음말 (2문장)",
+  "hashtags": ["#지역키워드", "#주제키워드", "#최가네부동산", "#대구부동산", "#키워드5", "#키워드6", "#키워드7", "#키워드8"]
+}`;
+
+  const models = [
+    GEMINI_MODEL_CONFIG.primary,
+    GEMINI_MODEL_CONFIG.fallback,
+    { id: 'gemini-2.5-flash', thinking: null, timeout: 22000 }
+  ].filter(Boolean);
+
+  for (const m of models) {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), Math.min(24000, m.timeout || 20000));
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const genCfg = { temperature: 0.72, responseMimeType: 'application/json' };
+      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: genCfg
+      };
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      if (!resp.ok) continue;
+      const json = await resp.json();
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (
+        parsed &&
+        Array.isArray(parsed.intro) && parsed.intro.length >= 1 &&
+        Array.isArray(parsed.sections) && parsed.sections.length >= 2 &&
+        Array.isArray(parsed.tableRows) && parsed.tableRows.length >= 3
+      ) {
+        return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
+      }
+    } catch (_) {
+      // Try fallback model
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+  return res.status(200).json({ ok: true, mode: 'local-fallback' });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -2312,6 +2453,7 @@ export default async function handler(req, res) {
         reqUrl.includes('action=real-trade') ? 'real-trade' :
         reqUrl.includes('action=commercial-area') ? 'commercial-area' :
         reqUrl.includes('action=ai-field-note') ? 'ai-field-note' :
+        reqUrl.includes('action=blog-draft') ? 'blog-draft' :
         reqUrl.includes('action=transcribe-audio') ? 'transcribe-audio' : '');
 
     if (action === 'law-brief') {
@@ -2328,6 +2470,9 @@ export default async function handler(req, res) {
     }
     if (action === 'ai-field-note') {
       return await handleAiFieldNote(req, res, body);
+    }
+    if (action === 'blog-draft') {
+      return await handleBlogDraft(req, res, body);
     }
     if (action === 'transcribe-audio') {
       return await handleTranscribeAudio(req, res, body);
