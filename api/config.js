@@ -1224,18 +1224,22 @@ function parseMolitXmlItems(xmlText, category) {
       const bUse = parseXmlTag(block, ['buildingUse', '건물주용도']);
       const bType = parseXmlTag(block, ['buildingType', '유형']);
       const landUse = parseXmlTag(block, ['landUse', '용도지역']);
+      const share = parseXmlTag(block, ['shareDealingType', '지분거래구분']);
       name = bUse || bType || meta.label;
-      subType = [bType, landUse].filter(Boolean).join(' · ');
+      subType = [bType, landUse, share].filter(Boolean).join(' · ');
       areaSqm = parseNumKorean(parseXmlTag(block, ['buildingAr', '건물면적']));
       landAreaSqm = parseNumKorean(parseXmlTag(block, ['plottageAr', '대지면적']));
       if (areaSqm <= 0 && landAreaSqm > 0) areaSqm = landAreaSqm;
       dealAmount = parseNumKorean(parseXmlTag(block, ['dealAmount', '거래금액']));
-      if (landAreaSqm > 0) extraDetail = `대지 ${Math.round(landAreaSqm * 10) / 10}㎡`;
+      extraDetail = [
+        landAreaSqm > 0 ? `대지 ${Math.round(landAreaSqm * 10) / 10}㎡` : '',
+        dealType || ''
+      ].filter(Boolean).join(' · ');
     } else if (category === 'land_sale') {
       const jimok = parseXmlTag(block, ['jimok', '지목']);
       const landUse = parseXmlTag(block, ['landUse', '용도지역']);
       const share = parseXmlTag(block, ['shareDealingType', '지분거래구분', 'dealingGbn', '거래유형']);
-      name = [jimok ? `지목: ${jimok}` : '토지', jibun || ''].filter(Boolean).join(' ');
+      name = jimok ? `지목: ${jimok}` : '토지';
       subType = [landUse, share].filter(Boolean).join(' · ');
       areaSqm = parseNumKorean(parseXmlTag(block, ['dealArea', '거래면적', 'plottageAr', '대지면적']));
       landAreaSqm = areaSqm;
@@ -1244,11 +1248,14 @@ function parseMolitXmlItems(xmlText, category) {
       name = parseXmlTag(block, ['aptNm', '아파트']) || meta.label;
       const aptDong = parseXmlTag(block, ['aptDong', '동']);
       const roadNm = parseXmlTag(block, ['roadNm', '도로명']);
+      const roadBon = parseXmlTag(block, ['roadNmBonbun', '도로명건물본번호코드']).replace(/^0+/, '');
+      const roadBu = parseXmlTag(block, ['roadNmBubun', '도로명건물부번호코드']).replace(/^0+/, '');
+      const fullRoad = roadNm ? `${roadNm}${roadBon ? ' ' + roadBon + (roadBu ? '-' + roadBu : '') : ''}` : '';
       const rgstDate = parseXmlTag(block, ['rgstDate', '등기일자']);
       const buyerGbn = parseXmlTag(block, ['buyerGbn', '매수자']);
       const slerGbn = parseXmlTag(block, ['slerGbn', '매도자']);
       const agentSgg = parseXmlTag(block, ['estateAgentSggNm', '중개사소재지']);
-      subType = [aptDong ? `${aptDong}` : '', roadNm || '', dealType || ''].filter(Boolean).join(' · ');
+      subType = [aptDong ? `${aptDong}` : '', fullRoad || '', dealType || ''].filter(Boolean).join(' · ');
       extraDetail = [
         rgstDate ? `등기 ${rgstDate}` : '',
         (slerGbn || buyerGbn) ? `${slerGbn || '-'}→${buyerGbn || '-'}` : '',
@@ -1539,7 +1546,9 @@ async function handleRealTrade(req, res, body) {
   const lawdCd = String((body && body.lawdCd) || '27260').replace(/[^0-9]/g, '').slice(0, 5) || '27260';
   const months = Math.max(1, Math.min(6, Number(body && body.months) || 3));
   const dongFilter = String((body && body.dong) || '').trim();
-  const keywordFilter = String((body && body.keyword) || '').trim().toLowerCase();
+  const keywordRaw = String((body && body.keyword) || '').trim();
+  const keywordTokens = keywordRaw.toLowerCase().split(/\s+/).filter(Boolean);
+  const keywordCompact = keywordRaw.toLowerCase().replace(/\s+/g, '');
   const minPyeong = Number(body && body.minPyeong) || 0;
   const maxPyeong = Number(body && body.maxPyeong) || 0;
   const regionLabelOverride = String((body && body.regionName) || '').trim();
@@ -1549,20 +1558,44 @@ async function handleRealTrade(req, res, body) {
   const regInfo = DAEGU_REGIONS_META[lawdCd] || { name: regionLabelOverride || `지역코드 ${lawdCd}` };
   const resolvedRegionName = regionLabelOverride || regInfo.name;
 
-  const applyFilters = (list) => list.filter(it => {
+  const applyBaseFilters = (list) => list.filter(it => {
     if (dongFilter && !String(it.dong || '').includes(dongFilter)) return false;
-    if (keywordFilter) {
-      const hay = `${it.dong} ${it.name} ${it.subType} ${it.jibun} ${it.extraDetail || ''}`.toLowerCase();
-      if (!hay.includes(keywordFilter)) return false;
-    }
     if (minPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong < minPyeong) return false;
     if (maxPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong > maxPyeong) return false;
     return true;
   });
 
+  const applyKeywordFilter = (list) => {
+    if (!keywordCompact) return list;
+    return list.filter(it => {
+      const hay = `${it.dong} ${it.name} ${it.subType} ${it.jibun} ${it.extraDetail || ''}`.toLowerCase();
+      const hayCompact = hay.replace(/\s+/g, '');
+      if (hayCompact.includes(keywordCompact)) return true;
+      return keywordTokens.length > 1 && keywordTokens.every(tok => hayCompact.includes(tok));
+    });
+  };
+
+  const extractTopComplexNames = (baseList) => {
+    if (!['apt_sale', 'apt_sale_dev', 'apt_rent', 'offi_sale', 'offi_rent', 'rh_sale', 'rh_rent'].includes(category)) {
+      return [];
+    }
+    const counts = new Map();
+    for (const it of baseList) {
+      const nm = String(it.name || '').trim();
+      if (!nm || nm === meta.label) continue;
+      counts.set(nm, (counts.get(nm) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 10)
+      .map(([name, count]) => ({ name, count }));
+  };
+
   if (!rawKey) {
     const rawItems = generateDemoRealTradeItems(category, lawdCd, months);
-    const filtered = applyFilters(rawItems);
+    const baseFiltered = applyBaseFilters(rawItems);
+    const topNames = extractTopComplexNames(baseFiltered);
+    const filtered = applyKeywordFilter(baseFiltered);
     const stats = buildRealTradeStats(filtered, category);
     return res.status(200).json({
       ok: true,
@@ -1575,6 +1608,8 @@ async function handleRealTrade(req, res, body) {
       datasetName: meta.datasetName,
       lawdCd,
       regionName: resolvedRegionName,
+      keyword: keywordRaw,
+      topNames,
       months: ymList,
       totalMatched: filtered.length,
       notice: `공공데이터포털 인증키가 아직 연결되지 않아 체험용 예시 데이터로 표시 중입니다. 상단 [인증키 설정]에 키를 저장하거나 Vercel 환경변수(DATA_GO_KR_API_KEY) 설정 후 재배포하시면 국토교통부 실시간 자료가 바로 조회됩니다.`,
@@ -1659,7 +1694,9 @@ async function handleRealTrade(req, res, body) {
     });
   }
 
-  const filtered = applyFilters(allItems);
+  const baseFiltered = applyBaseFilters(allItems);
+  const topNames = extractTopComplexNames(baseFiltered);
+  const filtered = applyKeywordFilter(baseFiltered);
   const stats = buildRealTradeStats(filtered, category);
 
   return res.status(200).json({
@@ -1673,6 +1710,8 @@ async function handleRealTrade(req, res, body) {
     datasetName: meta.datasetName,
     lawdCd,
     regionName: resolvedRegionName,
+    keyword: keywordRaw,
+    topNames,
     months: ymList,
     totalBeforeFilter: allItems.length,
     totalMatched: filtered.length,
@@ -1833,23 +1872,214 @@ function generateDemoCommercialArea(lat, lng, radius, address) {
 
 const _semasCache = new Map();
 const SEMAS_CACHE_TTL_MS = 10 * 60 * 1000;
+const _geoCache = new Map();
+
+const DAEGU_QUICK_LANDMARKS = [
+  { kw: '범어네거리', lat: 35.8588, lng: 128.6285, label: '대구 수성구 범어네거리' },
+  { kw: '만촌네거리', lat: 35.8584, lng: 128.6416, label: '대구 수성구 만촌네거리' },
+  { kw: '황금네거리', lat: 35.8445, lng: 128.6258, label: '대구 수성구 황금네거리' },
+  { kw: '수성네거리', lat: 35.8581, lng: 128.6177, label: '대구 수성구 수성네거리' },
+  { kw: '수성못', lat: 35.8275, lng: 128.6177, label: '대구 수성구 수성못' },
+  { kw: '동대구역', lat: 35.8778, lng: 128.6286, label: '대구 동구 동대구역' },
+  { kw: '반월당', lat: 35.8655, lng: 128.5934, label: '대구 중구 반월당' },
+  { kw: '동성로', lat: 35.8688, lng: 128.5955, label: '대구 중구 동성로' },
+  { kw: '중앙로역', lat: 35.8714, lng: 128.5958, label: '대구 중구 중앙로역' },
+  { kw: '상인네거리', lat: 35.8190, lng: 128.5376, label: '대구 달서구 상인네거리' },
+  { kw: '죽전네거리', lat: 35.8515, lng: 128.5355, label: '대구 달서구 죽전네거리' },
+  { kw: '두류네거리', lat: 35.8569, lng: 128.5567, label: '대구 달서구 두류네거리' },
+  { kw: '칠곡3지구', lat: 35.9426, lng: 128.5621, label: '대구 북구 칠곡3지구' },
+  { kw: '경북대', lat: 35.8906, lng: 128.6121, label: '대구 북구 경북대학교 인근' },
+  { kw: '계명대', lat: 35.8555, lng: 128.4876, label: '대구 달서구 계명대학교 인근' },
+  { kw: '성서공단', lat: 35.8435, lng: 128.4970, label: '대구 달서구 성서산업단지' },
+  { kw: '혁신도시', lat: 35.8775, lng: 128.7265, label: '대구 동구 신서혁신도시' },
+  { kw: '이시아폴리스', lat: 35.9212, lng: 128.6365, label: '대구 동구 이시아폴리스' },
+  { kw: '테크노폴리스', lat: 35.6945, lng: 128.4585, label: '대구 달성군 테크노폴리스' },
+  { kw: '영남대역', lat: 35.8364, lng: 128.7536, label: '경북 경산시 영남대역' }
+];
+
+async function queryArcGisSingle(queryStr) {
+  const q = String(queryStr || '').trim();
+  if (!q) return null;
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 7000);
+  try {
+    const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&countryCode=KOR&outFields=Addr_type,Match_addr&maxLocations=3`;
+    const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const candidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+    for (const cand of candidates) {
+      if (!cand || !cand.location) continue;
+      const lat = Number(cand.location.y);
+      const lng = Number(cand.location.x);
+      const score = Number(cand.score) || 0;
+      const addrType = String((cand.attributes && cand.attributes.Addr_type) || '');
+      if (lat < 33 || lat > 39 || lng < 124 || lng > 132) continue;
+      if (score < 76) continue;
+      return {
+        lat,
+        lng,
+        score,
+        addrType,
+        matchedAddress: String(cand.address || (cand.attributes && cand.attributes.Match_addr) || q)
+      };
+    }
+  } catch (_) {} finally {
+    clearTimeout(tid);
+  }
+  return null;
+}
+
+async function queryNominatimSingle(queryStr) {
+  const q = String(queryStr || '').trim();
+  if (!q) return null;
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 6000);
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&limit=1&q=${encodeURIComponent(q)}`;
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'ChoiRealEstateBrokerTool/1.0' }
+    });
+    if (!resp.ok) return null;
+    const arr = await resp.json();
+    const top = Array.isArray(arr) ? arr[0] : null;
+    if (!top) return null;
+    const lat = Number(top.lat);
+    const lng = Number(top.lon);
+    if (lat < 33 || lat > 39 || lng < 124 || lng > 132) return null;
+    return { lat, lng, score: 80, addrType: 'Nominatim', matchedAddress: q };
+  } catch (_) {} finally {
+    clearTimeout(tid);
+  }
+  return null;
+}
+
+async function geocodeKoreanPlaceServer(rawQuery) {
+  const clean = String(rawQuery || '').replace(/\(#\d+[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length < 2) return null;
+
+  const cached = _geoCache.get(clean);
+  if (cached && (Date.now() - cached.ts) < 60 * 60 * 1000) return cached.val;
+
+  const hasNonDaeguSido = /(서울|부산|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)/.test(clean);
+  const hasAnySido = hasNonDaeguSido || /대구/.test(clean);
+  const hasSpecificNum = /(?:동|가|리|로|길)\s*\d+(?:-\d+)?/.test(clean) || /\d+-\d+/.test(clean);
+
+  // 1) Quick exact landmark check when no specific lot/road number and no non-Daegu city/province
+  if (!hasSpecificNum && !hasNonDaeguSido) {
+    for (const lm of DAEGU_QUICK_LANDMARKS) {
+      if (clean.includes(lm.kw)) {
+        const resVal = { lat: lm.lat, lng: lm.lng, matchedAddress: lm.label, source: 'landmark' };
+        _geoCache.set(clean, { ts: Date.now(), val: resVal });
+        return resVal;
+      }
+    }
+  }
+
+  // 2) Build prioritized candidate queries (defaulting short dong names to Daegu or Gyeongsan, while supporting all of Korea)
+  const queries = [];
+  if (hasAnySido) {
+    queries.push(clean);
+  } else if (/(중방동|정평동|옥산동|사동|임당동|계양동|백천동|하양읍|진량읍|압량읍|경산)/.test(clean)) {
+    queries.push(`경북 경산시 ${clean}`);
+    queries.push(clean);
+  } else if (/(강남구|서초구|송파구|마포구|영등포구|해운대구|수영구|분당구|일산|포항|구미|경주|창원|김해|유성구|연수구)/.test(clean)) {
+    queries.push(clean);
+  } else {
+    queries.push(`대구광역시 ${clean}`);
+    queries.push(clean);
+  }
+
+  const dongTokenMatch = clean.match(/([가-힣0-9]{2,6}(?:동|읍|면|리|가|로|길))/);
+  const keyTok = dongTokenMatch ? dongTokenMatch[1] : clean.split(/\s+/).slice(-1)[0];
+
+  let best = null;
+  for (const q of queries) {
+    const hit = await queryArcGisSingle(q);
+    if (!hit) continue;
+    const tokMatched = keyTok && hit.matchedAddress.includes(keyTok.replace(/(?:동|읍|면)$/, ''));
+    const rank = hit.score + (tokMatched ? 15 : 0) + (['PointAddress', 'StreetAddress', 'Subaddress'].includes(hit.addrType) ? 10 : 0);
+    if (!best || rank > best.rank) {
+      best = Object.assign({}, hit, { rank, source: 'arcgis' });
+    }
+    if (hit.score >= 95 && tokMatched) break;
+  }
+
+  // Reject vague region-only fallback when user typed gibberish or unmatched dong
+  if (best && keyTok && keyTok.length >= 2 && best.score < 88 && !best.matchedAddress.includes(keyTok.slice(0, 2))) {
+    best = null;
+  }
+
+  if (!best) {
+    for (const q of queries) {
+      const nom = await queryNominatimSingle(q);
+      if (nom) {
+        best = Object.assign({}, nom, { source: 'nominatim' });
+        break;
+      }
+    }
+  }
+
+  if (best) {
+    const out = { lat: best.lat, lng: best.lng, matchedAddress: best.matchedAddress, source: best.source };
+    _geoCache.set(clean, { ts: Date.now(), val: out });
+    if (_geoCache.size > 200) {
+      const oldest = _geoCache.keys().next().value;
+      if (oldest) _geoCache.delete(oldest);
+    }
+    return out;
+  }
+  return null;
+}
 
 async function handleCommercialArea(req, res, body) {
-  const lat = Number(body && body.lat) || 35.8581;
-  const lng = Number(body && body.lng) || 128.6285;
+  let lat = Number(body && body.lat) || 0;
+  let lng = Number(body && body.lng) || 0;
   const radius = Math.max(200, Math.min(2000, Number(body && body.radius) || 500));
   const address = String((body && body.address) || '대구 수성구 범어네거리').trim();
+  const autoGeocode = Boolean(body && body.autoGeocode) || !lat || !lng;
   const rawKey = String((body && body.serviceKey) || process.env.DATA_GO_KR_API_KEY || '').trim();
 
+  let resolvedAddress = '';
+  let geocoded = false;
+  if (autoGeocode) {
+    const geo = await geocodeKoreanPlaceServer(address);
+    if (!geo) {
+      return res.status(200).json({
+        ok: false,
+        mode: 'geocode-error',
+        error: `"${address}" 위치를 찾지 못했습니다. "대구 북구 침산동", "수성구 달구벌대로 2500", "경산시 사동"처럼 구·동명이나 주소를 입력해 보세요.`
+      });
+    }
+    lat = geo.lat;
+    lng = geo.lng;
+    resolvedAddress = geo.matchedAddress;
+    geocoded = true;
+  } else {
+    if (!lat) lat = 35.8581;
+    if (!lng) lng = 128.6285;
+  }
+
   if (!rawKey) {
-    return res.status(200).json(generateDemoCommercialArea(lat, lng, radius, address));
+    const demoOut = generateDemoCommercialArea(lat, lng, radius, address);
+    if (resolvedAddress) demoOut.resolvedAddress = resolvedAddress;
+    demoOut.geocoded = geocoded;
+    return res.status(200).json(demoOut);
   }
 
   // Fast 10-minute cache for repeat taps on the same location/radius
   const cacheKey = `${lat.toFixed(3)}_${lng.toFixed(3)}_${radius}`;
   const cached = _semasCache.get(cacheKey);
   if (cached && (Date.now() - cached.ts) < SEMAS_CACHE_TTL_MS) {
-    return res.status(200).json(Object.assign({}, cached.data, { address, fromCache: true }));
+    return res.status(200).json(Object.assign({}, cached.data, {
+      address,
+      lat,
+      lng,
+      resolvedAddress: resolvedAddress || cached.data.resolvedAddress || '',
+      geocoded,
+      fromCache: true
+    }));
   }
 
   const encodedKey = encodeDataGoKrKey(rawKey);
@@ -1934,6 +2164,8 @@ async function handleCommercialArea(req, res, body) {
   const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, allStores.length, radius, lat, lng, address, 'live');
   out.reportedTotalCount = totalEffective;
   out.partialFallback = totalEffective > allStores.length && allStores.length < 1000;
+  if (resolvedAddress) out.resolvedAddress = resolvedAddress;
+  out.geocoded = geocoded;
   out.sampleStores = allStores.slice(0, 18).map(st => ({
     name: st.bizesNm || '',
     category: st.indsSclsNm || st.indsMclsNm || st.indsLclsNm || '',

@@ -346,12 +346,15 @@
         const isNoPremium = /무권리|권리금\s*없음|권리금\s*0/.test(text);
 
         let lat = 35.8581, lng = 128.6285;
-        if (Array.isArray(p.coordinates) && p.coordinates.length >= 2) {
-            lat = Number(p.coordinates[0]) || lat;
-            lng = Number(p.coordinates[1]) || lng;
-        } else if (p.lat && p.lng) {
-            lat = Number(p.lat) || lat;
-            lng = Number(p.lng) || lng;
+        let hasCoords = false;
+        if (Array.isArray(p.coordinates) && p.coordinates.length >= 2 && Number(p.coordinates[0]) && Number(p.coordinates[1])) {
+            lat = Number(p.coordinates[0]);
+            lng = Number(p.coordinates[1]);
+            hasCoords = true;
+        } else if (Number(p.lat) && Number(p.lng)) {
+            lat = Number(p.lat);
+            lng = Number(p.lng);
+            hasCoords = true;
         }
 
         const addr = p.location || p.address || extractDaeguAddressFromText(text) || '대구광역시 수성구';
@@ -364,6 +367,7 @@
             address: addr,
             lat,
             lng,
+            hasCoords,
             exclusivePyeong,
             exclusiveSqm,
             landArea: mLand ? mLand[0] : '',
@@ -659,7 +663,7 @@
                 <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-3">
                     <div class="text-sm font-black text-[#003891]">💬 한 줄로 바로 검색 (지역·유형·평형 자동 인식)</div>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="rt-nl-input" onkeydown="if(event.key==='Enter'){event.preventDefault();window._rtRunNaturalQuery();}" placeholder="예: 수성구 범어동 상업업무용 3개월 / 황금동 아파트 상세 30평대 / 달성군 공장 창고 / 경산 토지 매매" class="flex-1 rounded-xl border-blue-200 bg-white text-sm sm:text-base font-bold p-3" />
+                        <input type="text" id="rt-nl-input" onkeydown="if(event.key==='Enter'){event.preventDefault();window._rtRunNaturalQuery();}" placeholder="예: 수성구 범어동 상업업무용 3개월 / 황금동 아파트 상세 30평대 / 달성군 공장 창고 / 경산 토지 매매" class="flex-1 min-w-0 rounded-xl border-blue-200 bg-white text-sm sm:text-base font-bold p-3" />
                         <button type="button" onclick="if(typeof toggleKoreanVoiceInput==='function'){toggleKoreanVoiceInput('rt-nl-input', this, {replace:true, onDone:(t)=>{if(t) window._rtRunNaturalQuery(t);}});}" class="px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-sm cursor-pointer shrink-0">🎤 말로 조회</button>
                         <button type="button" onclick="window._rtRunNaturalQuery()" class="px-5 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm sm:text-base cursor-pointer shrink-0">🚀 바로 조회</button>
                     </div>
@@ -689,7 +693,7 @@
                             ${RT_REGIONS.map(r => `<option value="${r.code}">${r.label}</option>`).join('')}
                         </select>
                         <div id="rt-custom-code-wrap" class="hidden mt-2 flex gap-1.5">
-                            <input type="text" id="rt-custom-code" maxlength="5" placeholder="5자리 코드 (예: 11680)" class="flex-1 rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
+                            <input type="text" id="rt-custom-code" maxlength="5" placeholder="5자리 코드 (예: 11680)" class="flex-1 min-w-0 rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
                             <input type="hidden" id="rt-custom-region-name" value="" />
                             <button type="button" onclick="window._rtOpenLawdModal()" class="px-3 py-2 rounded-xl bg-blue-100 text-[#003891] text-sm font-black cursor-pointer shrink-0">찾기</button>
                         </div>
@@ -702,11 +706,11 @@
                             <option value="6">최근 6개월</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-2">
+                    <div class="sm:col-span-3">
                         <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">법정동 필터</label>
-                        <input type="text" id="rt-dong" placeholder="예: 범어동" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
+                        <input type="text" id="rt-dong" onkeydown="if(event.key==='Enter'){event.preventDefault();window._rtFetchAndRender();}" placeholder="예: 범어동, 만촌동" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
                     </div>
-                    <div class="sm:col-span-2">
+                    <div class="sm:col-span-3">
                         <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">평형대</label>
                         <select id="rt-pyeong-band" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
                             <option value="">전체 평형</option>
@@ -717,8 +721,16 @@
                             <option value="55-9999">55평 이상</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-2 flex items-end">
-                        <button type="button" id="rt-run-btn" onclick="window._rtFetchAndRender()" class="w-full py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm cursor-pointer transition">📊 실거래 조회</button>
+
+                    <div class="sm:col-span-8">
+                        <label class="block text-xs sm:text-sm font-black text-[#003891] mb-1">🏢 단지명 · 건물명 검색 <span class="font-semibold text-slate-500">(아파트명 · 오피스텔명 · 연립·다세대명 · 용도)</span></label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="rt-keyword" onkeydown="if(event.key==='Enter'){event.preventDefault();window._rtFetchAndRender();}" placeholder="예: 수성범어W, 힐스테이트, 클래시아, 빌라명 (띄어쓰기 무관)" class="flex-1 min-w-0 rounded-xl border-blue-200 bg-white text-sm font-bold p-2.5" />
+                            <button type="button" onclick="window._rtClearKeyword()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs sm:text-sm font-extrabold cursor-pointer shrink-0">초기화</button>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-4 flex items-end">
+                        <button type="button" id="rt-run-btn" onclick="window._rtFetchAndRender()" class="w-full py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm sm:text-base cursor-pointer transition shadow-xs">📊 실거래 조회</button>
                     </div>
                 </div>
 
@@ -751,12 +763,42 @@
         window._rtFetchAndRender();
     }
 
+    function getRealTradeKeywordPlaceholder(catId) {
+        if (/^apt_/.test(catId)) return '아파트명 검색 (예: 수성범어W, 힐스테이트, 래미안, 자이)';
+        if (/^offi_/.test(catId)) return '오피스텔명 검색 (예: 힐스테이트 만촌 엘퍼스트, 클래시아)';
+        if (/^rh_/.test(catId)) return '연립·다세대(빌라)명 검색 (예: 성암, 파크빌, 스위트홈)';
+        if (/^sh_/.test(catId)) return '단독·다가구·지번 일부 검색 (예: 다가구, 단독)';
+        if (catId === 'land_sale') return '지목·용도지역 검색 (예: 대, 전, 답, 상업지역)';
+        if (catId === 'factory_sale') return '공장·창고·용도지역 검색 (예: 공장, 창고, 공업지역)';
+        return '건물용도·구분 검색 (예: 제2종근린생활, 업무, 집합, 일반상업)';
+    }
+
+    function getRealTradeFamily(catId) {
+        if (/^apt_/.test(catId)) return 'apt';
+        if (/^offi_/.test(catId)) return 'offi';
+        if (/^rh_/.test(catId)) return 'rh';
+        if (/^sh_/.test(catId)) return 'sh';
+        return catId;
+    }
+
+    window._rtPickComplexName = function (name) {
+        const kwEl = document.getElementById('rt-keyword');
+        if (kwEl) kwEl.value = name || '';
+        window._rtFetchAndRender();
+    };
+
+    window._rtClearKeyword = function () {
+        const kwEl = document.getElementById('rt-keyword');
+        if (kwEl) kwEl.value = '';
+        window._rtFetchAndRender();
+    };
+
     async function populateRealTradeCompareSelect() {
         const posts = await loadBrokerPosts();
         const sel = document.getElementById('rt-compare-post');
         if (!sel) return;
         const sorted = [...posts].sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-        sel.innerHTML = `<option value="">-- 등록 매물 선택 또는 우측 직접 입력 --</option>` + sorted.slice(0, 150).map(p => {
+        sel.innerHTML = `<option value="">-- 등록 매물 선택 또는 우측 직접 입력 --</option>` + sorted.map(p => {
             const d = extractPostDetails(p);
             return `<option value="${esc(p.id)}">[#${esc(d.propNo)}] ${esc(d.title).slice(0, 42)}</option>`;
         }).join('');
@@ -774,7 +816,14 @@
     };
 
     window._rtSelectCategory = function (catId) {
+        const prevFam = getRealTradeFamily(_rtState.category);
+        const nextFam = getRealTradeFamily(catId);
         _rtState.category = catId;
+        const kwEl = document.getElementById('rt-keyword');
+        if (kwEl) {
+            kwEl.placeholder = getRealTradeKeywordPlaceholder(catId);
+            if (prevFam !== nextFam) kwEl.value = '';
+        }
         document.querySelectorAll('[data-rt-cat]').forEach(btn => {
             const active = btn.getAttribute('data-rt-cat') === catId;
             btn.className = active
@@ -846,6 +895,11 @@
         else if (/상업|업무|상가|근생|빌딩|사무실|꼬마/.test(q)) cat = 'commercial_sale';
 
         _rtState.category = cat;
+        const kwEl = document.getElementById('rt-keyword');
+        if (kwEl) {
+            kwEl.placeholder = getRealTradeKeywordPlaceholder(cat);
+            kwEl.value = '';
+        }
         document.querySelectorAll('[data-rt-cat]').forEach(btn => {
             const active = btn.getAttribute('data-rt-cat') === cat;
             btn.className = active
@@ -889,6 +943,7 @@
 
         const months = Number((document.getElementById('rt-months') || {}).value) || 3;
         const dong = ((document.getElementById('rt-dong') || {}).value || '').trim();
+        const keyword = ((document.getElementById('rt-keyword') || {}).value || '').trim();
         const pyBand = ((document.getElementById('rt-pyeong-band') || {}).value || '').trim();
         let minPyeong = 0, maxPyeong = 0;
         if (pyBand.includes('-')) {
@@ -907,6 +962,7 @@
                 regionName,
                 months,
                 dong,
+                keyword,
                 minPyeong,
                 maxPyeong,
                 serviceKey: getSavedDataGoKrKey()
@@ -917,7 +973,7 @@
                     <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
                         <div>⚠️ ${esc((data && data.error) || '실거래가 조회 중 오류가 발생했습니다.')}</div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="window._rtRunQuery()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
+                            <button type="button" onclick="window._rtFetchAndRender()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
                         </div>
                     </div>
                 `;
@@ -930,7 +986,7 @@
             resEl.innerHTML = `
                 <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
                     <div>⚠️ 네트워크 오류: ${esc(err && err.message)}</div>
-                    <button type="button" onclick="window._rtRunQuery()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
+                    <button type="button" onclick="window._rtFetchAndRender()" class="px-4 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">🔄 다시 조회</button>
                 </div>
             `;
         } finally {
@@ -941,7 +997,8 @@
     function buildRealTradeBriefingText(data) {
         const st = data.stats || {};
         const dongTag = ((document.getElementById('rt-dong') || {}).value || '').trim();
-        const areaStr = `${data.regionName}${dongTag ? ' ' + dongTag : ''}`;
+        const kwTag = String(data.keyword || ((document.getElementById('rt-keyword') || {}).value || '')).trim();
+        const areaStr = `${data.regionName}${dongTag ? ' ' + dongTag : ''}${kwTag ? ' [' + kwTag + ']' : ''}`;
         const ymRange = Array.isArray(data.months) && data.months.length
             ? `${data.months[data.months.length - 1]}~${data.months[0]}`
             : '최근';
@@ -980,7 +1037,8 @@
                 const priceTxt = st.dealKind === 'sale'
                     ? `${fmtManwon(it.dealAmount)}${it.pricePerPyeong ? ` (평당 ${it.pricePerPyeong.toLocaleString()}만)` : ''}`
                     : (it.monthlyRent > 0 ? `보증금 ${fmtManwon(it.deposit)} / 월 ${it.monthlyRent}만` : `전세 ${fmtManwon(it.deposit)}`);
-                lines.push(`${idx + 1}) ${it.dealDate} · ${it.dong} ${it.name} (${it.areaPyeong}평, ${it.floor}) — ${priceTxt}`);
+                const locTxt = `${it.dong}${it.jibun ? ' ' + it.jibun : ''}`;
+                lines.push(`${idx + 1}) ${it.dealDate} · ${locTxt} ${it.name} (${it.areaPyeong}평, ${it.floor}) — ${priceTxt}`);
             });
         }
         lines.push('', '최가네부동산공인중개사사무소 (010-3548-4000)');
@@ -1028,7 +1086,10 @@
             return `
                 <tr class="border-b border-slate-100 hover:bg-slate-50 text-sm">
                     <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap font-medium">${esc(it.dealDate)}</td>
-                    <td class="px-3 py-2.5 font-bold text-slate-800 whitespace-nowrap">${esc(it.dong)}</td>
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                        <div class="font-bold text-slate-800">${esc(it.dong)}</div>
+                        ${it.jibun ? `<div class="text-xs font-semibold text-slate-500">${esc(it.jibun)}</div>` : ''}
+                    </td>
                     <td class="px-3 py-2.5 font-bold text-slate-900 min-w-[200px]">
                         <div>${esc(it.name)}</div>
                         ${it.subType ? `<div class="text-xs text-slate-500 font-medium">${esc(it.subType)}</div>` : ''}
@@ -1049,6 +1110,7 @@
                 : (it.monthlyRent > 0
                     ? `<span class="text-sm font-black text-amber-800 whitespace-nowrap">${fmtManwonShort(it.deposit)} / 월 ${it.monthlyRent}만</span>`
                     : `<span class="text-base font-black text-emerald-700 whitespace-nowrap">전세 ${fmtManwon(it.deposit)}</span>`);
+            const locBadge = `${it.dong || '-'}${it.jibun ? ' ' + it.jibun : ''}`;
             const areaTxt = it.areaSqm ? `${it.areaSqm}㎡ (${it.areaPyeong || '-'}평)` : '-';
             const floorTxt = it.floor && it.floor !== '-' ? it.floor : '';
             const ppTxt = it.pricePerPyeong ? `평당 ${it.pricePerPyeong.toLocaleString()}만` : '';
@@ -1058,7 +1120,7 @@
                     <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-extrabold whitespace-nowrap">${esc(it.dong)}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-extrabold whitespace-nowrap">${esc(locBadge)}</span>
                                 <span class="text-[15px] font-black text-slate-900 break-keep leading-snug">${esc(it.name)}</span>
                             </div>
                             ${it.subType ? `<div class="text-xs font-medium text-slate-500 leading-snug">${esc(it.subType)}</div>` : ''}
@@ -1081,11 +1143,11 @@
 
         const tbody = document.getElementById('rt-table-body');
         if (tbody) {
-            tbody.innerHTML = rowsHtml || '<tr><td colspan="8" class="p-6 text-center text-slate-500 text-sm">조건에 맞는 거래 내역이 없습니다. 동/평형 필터를 완화해 보세요.</td></tr>';
+            tbody.innerHTML = rowsHtml || '<tr><td colspan="8" class="p-6 text-center text-slate-500 text-sm">조건에 맞는 거래 내역이 없습니다. 단지명·동·평형 필터를 완화해 보세요.</td></tr>';
         }
         const mobileWrap = document.getElementById('rt-mobile-cards');
         if (mobileWrap) {
-            mobileWrap.innerHTML = cardsHtml || '<div class="p-6 text-center text-slate-500 text-sm font-semibold">조건에 맞는 거래 내역이 없습니다. 동/평형 필터를 완화해 보세요.</div>';
+            mobileWrap.innerHTML = cardsHtml || '<div class="p-6 text-center text-slate-500 text-sm font-semibold">조건에 맞는 거래 내역이 없습니다. 단지명·동·평형 필터를 완화해 보세요.</div>';
         }
         const statusEl = document.getElementById('rt-table-count-label');
         if (statusEl) {
@@ -1127,22 +1189,41 @@
         }
         const st = data.stats || {};
         const isSale = st.dealKind === 'sale';
+        const activeKw = String(data.keyword || '').trim();
+        const kwBadge = activeKw ? ` · 검색: "${esc(activeKw)}"` : '';
 
         const bannerHtml = data.mode === 'live'
             ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold flex flex-wrap items-center justify-between gap-2">
-                <span>✅ 국토교통부 공식 실거래가 실시간 조회 완료 · ${esc(data.regionName)} ${esc(data.categoryLabel)} (${(data.months || []).join(', ')})</span>
+                <span>✅ 국토교통부 공식 실거래가 실시간 조회 완료 · ${esc(data.regionName)} ${esc(data.categoryLabel)}${kwBadge} (${(data.months || []).join(', ')})</span>
                 <span class="text-xs opacity-80">${esc(data.datasetName || '')}</span>
                </div>`
             : `<div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-bold leading-relaxed">
                 🧪 <b>체험 데이터 표시 중</b> — ${esc(data.notice || '')}
                </div>`;
 
+        const topNames = Array.isArray(data.topNames) ? data.topNames : [];
+        const topNamesHtml = topNames.length ? `
+            <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-black text-[#003891]">🏘️ 이 지역 최근 거래 단지·건물 빠른선택 (클릭하면 해당 단지 시세만 집계)</span>
+                    ${activeKw ? `<button type="button" onclick="window._rtClearKeyword()" class="text-xs font-black text-rose-700 hover:underline cursor-pointer">✕ 검색 해제 (전체 보기)</button>` : ''}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="window._rtPickComplexName('')" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold cursor-pointer border ${!activeKw ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">전체</button>
+                    ${topNames.map(tn => {
+                        const isSel = activeKw && activeKw.toLowerCase() === String(tn.name || '').toLowerCase();
+                        return `<button type="button" data-complex-name="${esc(tn.name)}" onclick="window._rtPickComplexName(this.getAttribute('data-complex-name'))" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold cursor-pointer border ${isSel ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-800 border-blue-200 hover:bg-blue-100'}">${esc(tn.name)} <span class="opacity-75">(${tn.count})</span></button>`;
+                    }).join('')}
+                </div>
+            </div>
+        ` : '';
+
         const kpiCards = isSale ? `
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div class="text-xs sm:text-sm font-bold text-slate-600">조회 거래건수</div>
                     <div class="text-2xl font-black text-[#0B2545] mt-1">${(st.count || 0).toLocaleString()}건</div>
-                    <div class="text-xs text-slate-500 mt-1">${esc(data.regionName)} · ${esc(data.categoryLabel)}</div>
+                    <div class="text-xs text-slate-500 mt-1">${esc(data.regionName)} · ${esc(activeKw || data.categoryLabel)}</div>
                 </div>
                 <div class="p-4 rounded-xl bg-blue-50/80 border border-blue-200">
                     <div class="text-xs sm:text-sm font-bold text-[#003891]">실거래가 중위값</div>
@@ -1213,6 +1294,7 @@
 
         resEl.innerHTML = `
             ${bannerHtml}
+            ${topNamesHtml}
             ${kpiCards}
             <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" onclick="window._rtCopyBriefing()" class="px-4 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer shadow-xs">📋 손님 카톡·브리핑 문구 복사</button>
@@ -1220,9 +1302,14 @@
             </div>
             ${chartHtml}
             <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
-                <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm font-black text-slate-800">
-                    <span id="rt-table-count-label">📋 실거래 상세 내역</span>
-                    <span class="text-xs sm:text-sm font-semibold text-slate-500">면적: 전용/건물/토지면적 기준</span>
+                <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-black text-slate-800">
+                        <span id="rt-table-count-label">📋 실거래 상세 내역</span>
+                        <span class="text-xs sm:text-sm font-semibold text-slate-500">면적: 전용/건물/토지면적 기준</span>
+                    </div>
+                    <div class="text-xs font-medium text-slate-500 leading-relaxed">
+                        ℹ️ 국토부 공개 기준: 전용 호수는 12종 전체 비공개이며, 상업·토지·공장·단독은 지번 뒷자리(**)가 가려져 제공됩니다. (아파트·오피스텔·연립다세대는 지번·단지명 공개, 아파트 상세는 등기 완료 시 동·도로명 추가 공개)
+                    </div>
                 </div>
                 <!-- Mobile Card List (avoids narrow vertical table columns on phones) -->
                 <div id="rt-mobile-cards" class="md:hidden divide-y divide-slate-200 bg-white"></div>
@@ -1232,7 +1319,7 @@
                         <thead class="bg-white sticky top-0 border-b border-slate-200 text-xs sm:text-sm text-slate-600">
                             <tr>
                                 <th class="px-3 py-2.5 whitespace-nowrap">거래일</th>
-                                <th class="px-3 py-2.5 whitespace-nowrap">법정동</th>
+                                <th class="px-3 py-2.5 whitespace-nowrap">법정동 · 지번</th>
                                 <th class="px-3 py-2.5 whitespace-nowrap min-w-[200px]">단지·건물·지목 / 상세정보</th>
                                 <th class="px-3 py-2.5 text-center whitespace-nowrap">층</th>
                                 <th class="px-3 py-2.5 text-right whitespace-nowrap">면적 (평)</th>
@@ -1260,7 +1347,8 @@
         if (!_rtState.lastResponse) return;
         const d = _rtState.lastResponse;
         const body = buildRealTradeBriefingText(d);
-        const title = `${d.regionName} ${d.categoryLabel} 실거래가 시세 참고 (${(d.stats && d.stats.count) || 0}건)`;
+        const kwPart = d.keyword ? ` [${d.keyword}]` : '';
+        const title = `${d.regionName}${kwPart} ${d.categoryLabel} 실거래가 시세 참고 (${(d.stats && d.stats.count) || 0}건)`;
         if (typeof window.choiAttachRealTradeToBriefing === 'function') {
             window.choiAttachRealTradeToBriefing({ title, body, regionName: d.regionName, categoryLabel: d.categoryLabel });
         } else {
@@ -1283,6 +1371,17 @@
     ];
 
     let _caLastResponse = null;
+    let _caUseAutoGeocode = false;
+
+    function updateCommercialCoordStatus(text, tone) {
+        const el = document.getElementById('ca-coord-status');
+        if (!el) return;
+        const cls = tone === 'live'
+            ? 'text-xs font-bold text-emerald-800 mt-1.5'
+            : (tone === 'edit' ? 'text-xs font-bold text-[#003891] mt-1.5' : 'text-xs font-semibold text-slate-600 mt-1.5');
+        el.className = cls;
+        el.textContent = text;
+    }
 
     function mountCommercialAreaTool(mountId) {
         const root = document.getElementById(mountId);
@@ -1294,39 +1393,54 @@
                     <h3 class="font-black text-lg sm:text-xl text-[#0B2545] dark:text-white flex items-center gap-2">
                         <span>🗺️ 반경 300m~1km 상권 · 공백(저포화) 업종 분석기</span>
                     </h3>
-                    <p class="text-sm text-slate-600 mt-1">매물 반경 안의 영업 점포 분포를 집계해 주변에 적은 추천 업종 TOP 3와 공백 진료과를 정리합니다. 손님 브리핑에도 원클릭으로 넣거나 뺄 수 있습니다.</p>
+                    <p class="text-sm text-slate-600 mt-1">보유 매물(번호/목록)은 물론, <b>매물이 없는 동네도 동명·주소·역명만 입력</b>하면 반경 내 영업 점포와 공백 추천 업종 TOP 3·공백 진료과를 바로 분석합니다.</p>
                 </div>
 
                 <div id="ca-key-banner-slot">${renderApiKeyBannerHtml('ca')}</div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                    <div class="lg:col-span-5">
-                        <label class="block text-xs sm:text-sm font-black text-[#003891] mb-1">1) 등록 매물로 바로 불러오기 (좌표 자동입력)</label>
-                        <select id="ca-post-select" onchange="window._caSelectPost(this.value)" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
-                            <option value="">-- 등록 매물 선택 --</option>
-                        </select>
-                    </div>
-                    <div class="lg:col-span-4">
-                        <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">2) 위치명 / 주소</label>
-                        <input type="text" id="ca-address" value="대구 수성구 범어네거리" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
-                    </div>
-                    <div class="lg:col-span-3">
-                        <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">3) 분석 반경</label>
-                        <select id="ca-radius" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
-                            <option value="300">반경 300m (도보 4분)</option>
-                            <option value="500" selected>반경 500m (도보 7분)</option>
-                            <option value="1000">반경 1km (배후상권)</option>
-                        </select>
+                <div class="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <!-- Row 1: Optional Listing Lookup (by Property Number OR Dropdown) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3.5 border-b border-slate-200">
+                        <div class="lg:col-span-5">
+                            <label class="block text-xs sm:text-sm font-black text-[#003891] mb-1">1-A) 매물번호로 바로 찾기 <span class="font-semibold text-slate-500">(선택)</span></label>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="ca-propno-input" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();window._caFindByPropNo();}" placeholder="매물번호 입력 (예: 1849)" class="flex-1 min-w-0 rounded-xl border-blue-200 bg-white text-sm font-bold p-2.5" />
+                                <button type="button" onclick="window._caFindByPropNo()" class="px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer shrink-0">🔎 불러오기</button>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-7">
+                            <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">1-B) 등록 매물 목록에서 선택 <span class="font-semibold text-slate-500">(선택 안 해도 2번 주소 검색 가능)</span></label>
+                            <select id="ca-post-select" onchange="window._caSelectPost(this.value)" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
+                                <option value="">-- 등록 매물 선택 --</option>
+                            </select>
+                        </div>
                     </div>
 
-                    <div class="lg:col-span-9 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                    <!-- Row 2: Direct Dong / Address / Station Search (Works Without Any Listing!) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                        <div class="lg:col-span-6">
+                            <label class="block text-xs sm:text-sm font-black text-emerald-900 mb-1">2) 동명 · 주소 · 역명 직접 검색 <span class="font-semibold text-slate-500">(미보유 동네·전국 분석 가능)</span></label>
+                            <input type="text" id="ca-address" value="대구 수성구 범어네거리" oninput="window._caOnAddressInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();window._caRunAnalysis();}" placeholder="예: 침산동, 달서구 월성동, 수성구 달구벌대로 2500, 경산 사동" class="w-full rounded-xl border-emerald-300 bg-white text-sm font-bold p-2.5" />
+                            <div id="ca-coord-status" class="text-xs font-semibold text-slate-600 mt-1.5">📍 현재 기준: 대구 수성구 범어네거리 (동명·주소를 수정하고 분석 버튼을 누르면 해당 동네로 자동 검색됩니다)</div>
+                        </div>
+                        <div class="lg:col-span-3">
+                            <label class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">3) 분석 반경</label>
+                            <select id="ca-radius" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
+                                <option value="300">반경 300m (도보 4분)</option>
+                                <option value="500" selected>반경 500m (도보 7분)</option>
+                                <option value="1000">반경 1km (배후상권)</option>
+                            </select>
+                        </div>
+                        <div class="lg:col-span-3 lg:pt-6">
+                            <input type="hidden" id="ca-lat" value="35.8588" />
+                            <input type="hidden" id="ca-lng" value="128.6285" />
+                            <button type="button" id="ca-run-btn" onclick="window._caRunAnalysis()" class="w-full py-3 px-4 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm cursor-pointer shadow-xs">🔍 상권·공백업종 분석</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm pt-1">
                         <span class="font-extrabold text-slate-600">대구 핵심 상권 빠른선택:</span>
                         ${DAEGU_HUBS.map((h, i) => `<button type="button" onclick="window._caPickHub(${i})" class="px-3 py-1.5 rounded-full bg-white hover:bg-blue-50 text-slate-800 border border-slate-300 font-bold cursor-pointer">${h.name}</button>`).join('')}
-                    </div>
-                    <div class="lg:col-span-3 flex items-center gap-2">
-                        <input type="hidden" id="ca-lat" value="35.8588" />
-                        <input type="hidden" id="ca-lng" value="128.6285" />
-                        <button type="button" id="ca-run-btn" onclick="window._caRunAnalysis()" class="w-full py-3 px-4 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm cursor-pointer shadow-xs">🔍 상권·공백업종 분석</button>
                     </div>
                 </div>
 
@@ -1334,6 +1448,7 @@
             </div>
         `;
 
+        _caUseAutoGeocode = false;
         populateCommercialPostSelect();
         window._caRunAnalysis();
     }
@@ -1343,28 +1458,77 @@
         const sel = document.getElementById('ca-post-select');
         if (!sel) return;
         const sorted = [...posts].sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-        sel.innerHTML = `<option value="">-- 등록 매물 선택 (좌표 자동연동) --</option>` + sorted.slice(0, 150).map(p => {
+        sel.innerHTML = `<option value="">-- 등록 매물 선택 (선택 안 해도 2번에 동명·주소 직접 입력 가능) --</option>` + sorted.map(p => {
             const d = extractPostDetails(p);
-            return `<option value="${esc(p.id)}">[#${esc(d.propNo)}] ${esc(d.title).slice(0, 40)}</option>`;
+            return `<option value="${esc(p.id)}">[#${esc(d.propNo)}] ${esc(d.title).slice(0, 42)}</option>`;
         }).join('');
     }
 
+    window._caOnAddressInput = function () {
+        _caUseAutoGeocode = true;
+        const sel = document.getElementById('ca-post-select');
+        if (sel) sel.value = '';
+        const noEl = document.getElementById('ca-propno-input');
+        if (noEl) noEl.value = '';
+        updateCommercialCoordStatus('✏️ 입력하신 동명·주소로 자동 좌표 변환 후 분석합니다 (등록 매물 선택 불필요)', 'edit');
+    };
+
+    window._caFindByPropNo = async function () {
+        const inp = document.getElementById('ca-propno-input');
+        const raw = String((inp && inp.value) || '').replace(/[^0-9]/g, '').trim();
+        if (!raw) {
+            toast('찾으실 매물번호 숫자를 입력해 주세요. (예: 1849)');
+            return;
+        }
+        if (!_cachedPosts.length) await loadBrokerPosts();
+        const hit = _cachedPosts.find(p => {
+            const d = extractPostDetails(p);
+            const pNo = String((d && d.propNo) || '').replace(/[^0-9]/g, '');
+            const idStr = String(p.id || '').replace(/[^0-9]/g, '');
+            return pNo === raw || idStr === raw || (raw.length >= 3 && pNo.endsWith(raw));
+        });
+        if (!hit) {
+            toast(`매물번호 #${raw}을(를) 찾지 못했습니다. 번호를 다시 확인해 주세요.`);
+            return;
+        }
+        const sel = document.getElementById('ca-post-select');
+        if (sel) sel.value = String(hit.id);
+        window._caSelectPost(hit.id);
+    };
+
     window._caSelectPost = function (postId) {
+        if (!postId) return;
         const p = _cachedPosts.find(x => String(x.id) === String(postId));
         if (!p) return;
         const d = extractPostDetails(p);
-        document.getElementById('ca-address').value = `${d.address} (#${d.propNo} ${d.title.slice(0, 20)})`;
+        const addrEl = document.getElementById('ca-address');
+        const noEl = document.getElementById('ca-propno-input');
+        if (addrEl) addrEl.value = `${d.address} (#${d.propNo} ${d.title.slice(0, 20)})`;
+        if (noEl) noEl.value = String(d.propNo || '');
         document.getElementById('ca-lat').value = d.lat;
         document.getElementById('ca-lng').value = d.lng;
+        if (d.hasCoords) {
+            _caUseAutoGeocode = false;
+            updateCommercialCoordStatus(`📍 등록 매물 #${d.propNo} 좌표 연동 완료 (${d.address})`, 'live');
+        } else {
+            _caUseAutoGeocode = true;
+            updateCommercialCoordStatus(`📍 매물 #${d.propNo} 주소(${d.address})로 좌표를 자동 확인해 분석합니다.`, 'edit');
+        }
         window._caRunAnalysis();
     };
 
     window._caPickHub = function (idx) {
         const h = DAEGU_HUBS[idx];
         if (!h) return;
+        const sel = document.getElementById('ca-post-select');
+        const noEl = document.getElementById('ca-propno-input');
+        if (sel) sel.value = '';
+        if (noEl) noEl.value = '';
         document.getElementById('ca-address').value = `대구 ${h.name}`;
         document.getElementById('ca-lat').value = h.lat;
         document.getElementById('ca-lng').value = h.lng;
+        _caUseAutoGeocode = false;
+        updateCommercialCoordStatus(`📍 빠른선택 위치: 대구 ${h.name}`, 'live');
         window._caRunAnalysis();
     };
 
@@ -1379,13 +1543,17 @@
         const btn = document.getElementById('ca-run-btn');
         if (!resEl) return;
 
-        const address = ((document.getElementById('ca-address') || {}).value || '대구 수성구 범어네거리').trim();
+        const address = ((document.getElementById('ca-address') || {}).value || '').trim();
+        if (!address) {
+            toast('분석할 동명이나 주소를 입력해 주세요. (예: 침산동, 달서구 월성동)');
+            return;
+        }
         const radius = Number((document.getElementById('ca-radius') || {}).value) || 500;
         const lat = Number((document.getElementById('ca-lat') || {}).value) || 35.8588;
         const lng = Number((document.getElementById('ca-lng') || {}).value) || 128.6285;
 
         if (btn) { btn.disabled = true; btn.textContent = '분석 중...'; }
-        resEl.innerHTML = `<div class="p-8 text-center text-sm sm:text-base font-bold text-slate-600 bg-slate-50 rounded-2xl border border-slate-200 leading-relaxed">⏳ 반경 ${radius}m 안의 영업 업소를 집계하는 중입니다...<div class="text-xs font-medium text-slate-500 mt-1.5">점포가 많은 도심 상권은 공공서버 응답에 5~15초 정도 걸릴 수 있습니다.</div></div>`;
+        resEl.innerHTML = `<div class="p-8 text-center text-sm sm:text-base font-bold text-slate-600 bg-slate-50 rounded-2xl border border-slate-200 leading-relaxed">⏳ ${_caUseAutoGeocode ? `"${esc(address)}" 좌표를 확인하고 ` : ''}반경 ${radius}m 안의 영업 업소를 집계하는 중입니다...<div class="text-xs font-medium text-slate-500 mt-1.5">점포가 많은 도심 상권은 공공서버 응답에 5~15초 정도 걸릴 수 있습니다.</div></div>`;
 
         const renderErrBox = (msg) => `
             <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold leading-relaxed space-y-3">
@@ -1399,12 +1567,24 @@
 
         try {
             const data = await postAdminApi('commercial-area', {
-                lat, lng, radius, address,
+                lat,
+                lng,
+                radius,
+                address,
+                autoGeocode: _caUseAutoGeocode,
                 serviceKey: getSavedDataGoKrKey()
             });
             if (!data || !data.ok) {
                 resEl.innerHTML = renderErrBox((data && data.error) || '상권 분석 오류');
                 return;
+            }
+            if (data.lat && data.lng) {
+                document.getElementById('ca-lat').value = data.lat;
+                document.getElementById('ca-lng').value = data.lng;
+            }
+            if (data.resolvedAddress) {
+                _caUseAutoGeocode = false;
+                updateCommercialCoordStatus(`✅ 확인된 분석 위치: ${data.resolvedAddress} (반경 ${data.radius}m 기준)`, 'live');
             }
             _caLastResponse = data;
             renderCommercialResult(data);
@@ -1417,9 +1597,10 @@
 
     function buildCommercialBriefingText(data) {
         const modeTag = data.mode === 'live' ? '소상공인시장진흥공단 상권정보 기준' : '대구 상권 기준 참고 자료';
+        const locTitle = data.resolvedAddress && !String(data.address || '').includes('#') ? data.resolvedAddress : data.address;
         const lines = [
-            `■ ${data.address} 반경 ${data.radius}m 주변 업종 현황 (${modeTag})`,
-            `반경 내 영업 점포 수: 총 ${(data.totalStores || 0).toLocaleString()}곳`,
+            `■ ${locTitle} 반경 ${data.radius}m 주변 업종 현황 (${modeTag})`,
+            `반경 내 영업 점포 수: 총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳`,
             '',
             '▶ 주변에 비교적 적은 업종 (입점 검토 추천 TOP 3)'
         ];
@@ -1452,10 +1633,13 @@
         const countSummary = data.partialFallback
             ? `총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳 중 표본 ${(data.totalStores || 0).toLocaleString()}곳 집계`
             : `총 ${(data.reportedTotalCount || data.totalStores || 0).toLocaleString()}곳`;
+        const locLabel = data.resolvedAddress && data.resolvedAddress !== data.address
+            ? `${data.address} → ${data.resolvedAddress}`
+            : data.address;
 
         const bannerHtml = data.mode === 'live'
-            ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold leading-relaxed">✅ 소상공인시장진흥공단 실시간 상권정보 집계 완료 · ${esc(data.address)} (반경 ${data.radius}m, ${countSummary})</div>`
-            : `<div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-bold leading-relaxed">🧪 <b>체험 분석 표시 중</b> — ${esc(data.notice || '')}</div>`;
+            ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold leading-relaxed">✅ 소상공인시장진흥공단 실시간 상권정보 집계 완료 · ${esc(locLabel)} (반경 ${data.radius}m, ${countSummary})</div>`
+            : `<div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-bold leading-relaxed">🧪 <b>체험 분석 표시 중</b>${data.resolvedAddress ? ` (확인 위치: ${esc(data.resolvedAddress)})` : ''} — ${esc(data.notice || '')}</div>`;
 
         const maxCatCnt = Math.max(1, ...(data.categories || []).map(c => c.count || 0));
 
