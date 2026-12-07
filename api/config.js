@@ -2365,10 +2365,12 @@ ${linkedBlock}
 
   const models = [
     GEMINI_MODEL_CONFIG.primary,
+    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 22000 },
     GEMINI_MODEL_CONFIG.fallback,
-    { id: 'gemini-2.5-flash', thinking: null, timeout: 22000 }
+    { id: 'gemini-2.5-flash', thinking: null, timeout: 20000 }
   ].filter(Boolean);
 
+  const diag = [];
   for (const m of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
@@ -2393,9 +2395,11 @@ ${linkedBlock}
           signal: controller.signal
         });
         if (!resp.ok) {
+          const errText = await resp.text().catch(() => '');
+          diag.push(`${m.id}#${attempt}:HTTP_${resp.status}:${errText.slice(0, 80)}`);
           if ((resp.status === 429 || resp.status === 503) && attempt === 0) {
             clearTimeout(tid);
-            await new Promise(r => setTimeout(r, 900));
+            await new Promise(r => setTimeout(r, 800));
             continue;
           }
           break;
@@ -2415,18 +2419,21 @@ ${linkedBlock}
         ) {
           return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
         }
+        diag.push(`${m.id}#${attempt}:bad_shape`);
         break;
-      } catch (_) {
-        if (attempt === 0) {
+      } catch (err) {
+        diag.push(`${m.id}#${attempt}:${err && err.name === 'AbortError' ? 'timeout' : String(err && err.message || 'err').slice(0, 80)}`);
+        if (attempt === 0 && !(err && err.name === 'AbortError')) {
           clearTimeout(tid);
           continue;
         }
+        break;
       } finally {
         clearTimeout(tid);
       }
     }
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback' });
+  return res.status(200).json({ ok: true, mode: 'local-fallback', diag });
 }
 
 export default async function handler(req, res) {
