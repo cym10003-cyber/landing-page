@@ -239,11 +239,15 @@
         return m ? m[0].trim() : '';
     }
 
+    let _serverDataGoKrConfigured = false;
+
     function renderApiKeyBannerHtml(prefix) {
         const saved = getSavedDataGoKrKey();
         const statusBadge = saved
             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✅ 무료 인증키 저장됨 (실시간 API 연결)</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black">🧪 체험 모드 · 공공데이터포털 무료 키 입력 시 실시간 전환</span>`;
+            : (_serverDataGoKrConfigured
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✅ Vercel 서버 인증키 연결됨 (PC·모바일 자동 실시간)</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black">🧪 체험 모드 · 공공데이터포털 무료 키 입력 시 실시간 전환</span>`);
 
         return `
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 p-3 space-y-2">
@@ -259,7 +263,7 @@
                 <div id="${prefix}-key-panel" class="hidden pt-2 border-t border-slate-200 space-y-2">
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="text" id="${prefix}-key-input" value="${esc(saved)}" placeholder="data.go.kr 마이페이지 → 일반 인증키 (Encoding 또는 Decoding 모두 자동 인식)" class="flex-1 rounded-lg border-slate-300 bg-white text-xs font-mono p-2" />
-                        <button type="button" onclick="window._aiProSaveKey('${prefix}')" class="px-3.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer shrink-0">💾 저장 & 적용</button>
+                        <button type="button" onclick="window._aiProSaveKey('${prefix}')" class="px-3.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer shrink-0">💾 저장 & 바로 조회</button>
                         <button type="button" onclick="window._aiProClearKey('${prefix}')" class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer shrink-0">초기화</button>
                     </div>
                     <div class="text-[11px] text-slate-600 leading-relaxed bg-white p-2.5 rounded-lg border border-slate-200">
@@ -286,9 +290,10 @@
             const other = document.getElementById(`${p}-key-input`);
             if (other) other.value = val;
         });
-        toast(val ? '✅ 공공데이터 무료 인증키가 저장되었습니다! 이제 실시간 조회를 눌러보세요.' : '인증키가 비워져 체험 모드로 전환됩니다.');
-        // Refresh key banners
+        toast(val ? '✅ 공공데이터 무료 인증키가 저장되었습니다! 실시간 데이터를 바로 불러옵니다.' : '인증키가 비워졌습니다.');
         if (typeof window._aiProRefreshKeyBanners === 'function') window._aiProRefreshKeyBanners();
+        if (prefix === 'rt' && typeof window._rtFetchAndRender === 'function') window._rtFetchAndRender();
+        if (prefix === 'ca' && typeof window._caRunAnalysis === 'function') window._caRunAnalysis();
     };
     window._aiProClearKey = function (prefix) {
         setSavedDataGoKrKey('');
@@ -678,6 +683,10 @@
     function renderRealTradeResult(data) {
         const resEl = document.getElementById('rt-results');
         if (!resEl) return;
+        if (data && data.mode === 'live' && !getSavedDataGoKrKey() && !_serverDataGoKrConfigured) {
+            _serverDataGoKrConfigured = true;
+            if (typeof window._aiProRefreshKeyBanners === 'function') window._aiProRefreshKeyBanners();
+        }
         const st = data.stats || {};
         const isSale = st.dealKind === 'sale';
 
@@ -994,6 +1003,10 @@
     function renderCommercialResult(data) {
         const resEl = document.getElementById('ca-results');
         if (!resEl) return;
+        if (data && data.mode === 'live' && !getSavedDataGoKrKey() && !_serverDataGoKrConfigured) {
+            _serverDataGoKrConfigured = true;
+            if (typeof window._aiProRefreshKeyBanners === 'function') window._aiProRefreshKeyBanners();
+        }
 
         const topCat = (data.categories || [])[0] || { key: '-', count: 0 };
         const topOpp = (data.opportunities || [])[0] || { key: '-', saturationIdx: 0 };
