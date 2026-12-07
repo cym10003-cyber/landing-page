@@ -2365,16 +2365,16 @@ ${linkedBlock}
 
   const models = [
     GEMINI_MODEL_CONFIG.primary,
-    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 22000 },
+    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 18000 },
+    { id: 'gemini-3.6-flash', thinking: null, timeout: 16000 },
     GEMINI_MODEL_CONFIG.fallback,
-    { id: 'gemini-2.5-flash', thinking: null, timeout: 20000 }
+    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 14000 }
   ].filter(Boolean);
 
-  const diag = [];
   for (const m of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), Math.min(26000, m.timeout || 22000));
+      const tid = setTimeout(() => controller.abort(), Math.min(24000, m.timeout || 18000));
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
         // Gemini 4 shares maxOutputTokens across thinking + final output; use 16384 without heavy responseSchema decoding
@@ -2395,11 +2395,9 @@ ${linkedBlock}
           signal: controller.signal
         });
         if (!resp.ok) {
-          const errText = await resp.text().catch(() => '');
-          diag.push(`${m.id}#${attempt}:HTTP_${resp.status}:${errText.slice(0, 80)}`);
           if ((resp.status === 429 || resp.status === 503) && attempt === 0) {
             clearTimeout(tid);
-            await new Promise(r => setTimeout(r, 800));
+            await new Promise(r => setTimeout(r, 700));
             continue;
           }
           break;
@@ -2419,10 +2417,8 @@ ${linkedBlock}
         ) {
           return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
         }
-        diag.push(`${m.id}#${attempt}:bad_shape`);
         break;
       } catch (err) {
-        diag.push(`${m.id}#${attempt}:${err && err.name === 'AbortError' ? 'timeout' : String(err && err.message || 'err').slice(0, 80)}`);
         if (attempt === 0 && !(err && err.name === 'AbortError')) {
           clearTimeout(tid);
           continue;
@@ -2433,7 +2429,7 @@ ${linkedBlock}
       }
     }
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback', diag });
+  return res.status(200).json({ ok: true, mode: 'local-fallback' });
 }
 
 export default async function handler(req, res) {
