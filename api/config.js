@@ -2329,11 +2329,11 @@ ${linkedBlock}
   ],
   "tableTitle": "주제에 맞는 정리표 제목",
   "tableRows": [
-    ["항목1(7자이내)", "핵심 내용(22자이내)"],
-    ["항목2(7자이내)", "핵심 내용(22자이내)"],
-    ["항목3(7자이내)", "핵심 내용(22자이내)"],
-    ["항목4(7자이내)", "핵심 내용(22자이내)"],
-    ["항목5(7자이내)", "핵심 내용(22자이내)"]
+    { "label": "항목1(7자이내)", "value": "핵심 내용(22자이내)" },
+    { "label": "항목2(7자이내)", "value": "핵심 내용(22자이내)" },
+    { "label": "항목3(7자이내)", "value": "핵심 내용(22자이내)" },
+    { "label": "항목4(7자이내)", "value": "핵심 내용(22자이내)" },
+    { "label": "항목5(7자이내)", "value": "핵심 내용(22자이내)" }
   ],
   "sections": [
     {
@@ -2363,6 +2363,52 @@ ${linkedBlock}
   "hashtags": ["#지역키워드", "#주제키워드", "#최가네부동산", "#대구부동산", "#키워드5", "#키워드6", "#키워드7", "#키워드8"]
 }`;
 
+  const responseSchema = {
+    type: 'OBJECT',
+    properties: {
+      intro: { type: 'ARRAY', items: { type: 'STRING' } },
+      calloutTitle: { type: 'STRING' },
+      calloutPoints: { type: 'ARRAY', items: { type: 'STRING' } },
+      tableTitle: { type: 'STRING' },
+      tableRows: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            label: { type: 'STRING' },
+            value: { type: 'STRING' }
+          },
+          required: ['label', 'value']
+        }
+      },
+      sections: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            heading: { type: 'STRING' },
+            paragraphs: { type: 'ARRAY', items: { type: 'STRING' } }
+          },
+          required: ['heading', 'paragraphs']
+        }
+      },
+      faqs: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            q: { type: 'STRING' },
+            a: { type: 'STRING' }
+          },
+          required: ['q', 'a']
+        }
+      },
+      closing: { type: 'STRING' },
+      hashtags: { type: 'ARRAY', items: { type: 'STRING' } }
+    },
+    required: ['intro', 'calloutTitle', 'calloutPoints', 'tableTitle', 'tableRows', 'sections', 'faqs', 'closing', 'hashtags']
+  };
+
   const models = [
     GEMINI_MODEL_CONFIG.primary,
     GEMINI_MODEL_CONFIG.fallback,
@@ -2370,40 +2416,58 @@ ${linkedBlock}
   ].filter(Boolean);
 
   for (const m of models) {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), Math.min(24000, m.timeout || 20000));
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const genCfg = { temperature: 0.72, responseMimeType: 'application/json' };
-      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
-      const payload = {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: genCfg
-      };
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-      if (!resp.ok) continue;
-      const json = await resp.json();
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const parsed = JSON.parse(cleaned);
-      if (
-        parsed &&
-        Array.isArray(parsed.intro) && parsed.intro.length >= 1 &&
-        Array.isArray(parsed.sections) && parsed.sections.length >= 2 &&
-        Array.isArray(parsed.tableRows) && parsed.tableRows.length >= 3
-      ) {
-        return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), Math.min(24000, m.timeout || 20000));
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const genCfg = {
+          temperature: 0.7,
+          responseMimeType: 'application/json',
+          responseSchema
+        };
+        if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: genCfg
+        };
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        if (!resp.ok) {
+          if ((resp.status === 429 || resp.status === 503) && attempt === 0) {
+            clearTimeout(tid);
+            await new Promise(r => setTimeout(r, 900));
+            continue;
+          }
+          break;
+        }
+        const json = await resp.json();
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const jsonSlice = (cleaned.match(/\{[\s\S]*\}/) || [cleaned])[0];
+        const parsed = JSON.parse(jsonSlice);
+        if (
+          parsed &&
+          Array.isArray(parsed.intro) && parsed.intro.length >= 1 &&
+          Array.isArray(parsed.sections) && parsed.sections.length >= 2 &&
+          Array.isArray(parsed.tableRows) && parsed.tableRows.length >= 3
+        ) {
+          return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
+        }
+        break;
+      } catch (_) {
+        if (attempt === 0) {
+          clearTimeout(tid);
+          continue;
+        }
+      } finally {
+        clearTimeout(tid);
       }
-    } catch (_) {
-      // Try fallback model
-    } finally {
-      clearTimeout(tid);
     }
   }
   return res.status(200).json({ ok: true, mode: 'local-fallback' });
