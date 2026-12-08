@@ -4,140 +4,228 @@
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity 스킬 매니저 &amp; 자동 셀렉 허브 - 관리자 전용</title>
+  <title>Antigravity 스킬 매니저 &amp; 원클릭 루틴 프리셋 허브 - 관리자 전용</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Malgun Gothic", sans-serif; }
     .material-symbols-outlined { font-family: 'Material Symbols Outlined' !important; letter-spacing: normal !important; }
-    .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    .glass-card { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); }
+    #toast-box { transition: opacity 0.25s ease, transform 0.25s ease; }
   </style>
   <script src="/ui-scale.js?v=20261208_v1"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
+  <!-- Toast -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-[100] hidden max-w-sm bg-[#0B2545] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl border border-white/10"></div>
+
   <!-- Admin Auth Gate -->
   <section id="skills-login-gate" class="min-h-screen flex items-center justify-center p-4 bg-slate-100">
     <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-8 space-y-5">
       <div class="text-center space-y-1.5">
-        <div class="w-12 h-12 mx-auto rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-[#0B2545] text-amber-400 flex items-center justify-center shadow-xs">
           <span class="material-symbols-outlined text-3xl">admin_panel_settings</span>
         </div>
-        <h1 class="text-xl font-extrabold text-slate-900">Antigravity 스킬 매니저</h1>
+        <h1 class="text-xl font-black text-[#0B2545]">스킬 &amp; 루틴 프리셋 허브</h1>
         <p class="text-xs text-slate-500">관리자 전용 도구입니다. 비밀번호로 인증해 주세요.</p>
       </div>
       <form id="skills-login-form" class="space-y-3">
         <div>
           <label for="skills-admin-pw" class="block text-xs font-bold text-slate-700 mb-1">관리자 비밀번호</label>
           <input id="skills-admin-pw" type="password" autocomplete="current-password" required placeholder="관리자 비밀번호 입력"
-                 class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                 class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#003891] outline-none">
         </div>
         <p id="skills-login-error" class="hidden text-xs font-bold text-rose-600"></p>
-        <button id="skills-login-btn" type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition cursor-pointer">
+        <button id="skills-login-btn" type="submit" class="w-full py-2.5 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm transition cursor-pointer">
           관리자 인증 후 열기
         </button>
       </form>
       <div class="text-center pt-1">
-        <a href="admin.html" class="text-xs font-semibold text-slate-500 hover:text-blue-700">← 관리자 대시보드로 돌아가기</a>
+        <a href="admin.html" class="text-xs font-semibold text-slate-500 hover:text-[#003891]">← 관리자 대시보드로 돌아가기</a>
       </div>
     </div>
   </section>
 
   <!-- Protected App -->
   <div id="skills-protected-app" class="hidden">
+
     <!-- Header -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center space-x-3 min-w-0">
-          <span class="material-symbols-outlined text-blue-600 text-3xl shrink-0">auto_awesome</span>
-          <div class="min-w-0">
-            <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">Antigravity 스킬 매니저</h1>
-            <p class="text-xs text-slate-500 truncate">data/skills.json 실데이터 연동 · 중복검증 · SKILL.md 내보내기</p>
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-[#0B2545] text-amber-400 flex items-center justify-center shadow-xs shrink-0">
+            <span class="material-symbols-outlined text-2xl">auto_awesome</span>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-black text-[#0B2545] leading-tight">Antigravity 스킬 &amp; 원클릭 루틴 프리셋 허브</h1>
+            <p class="text-[11px] sm:text-xs text-slate-500">최가네부동산 · 이커머스/SNS 공구 · 멀티에이전트 반복 업무 원클릭 실행 &amp; 노션·NotebookLM 동기화</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="admin.html" class="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg transition">
-            <span class="material-symbols-outlined text-base">arrow_back</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <a href="admin.html" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+            <span class="material-symbols-outlined text-sm">arrow_back</span>
             <span>관리자 홈</span>
           </a>
-          <button type="button" onclick="exportToNotion()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
-            <span class="material-symbols-outlined text-base">description</span>
-            <span>노션 마크다운 복사</span>
+          <a href="admin.html?tab=suite&sub=osmu" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition shadow-xs">
+            <span class="material-symbols-outlined text-sm">auto_awesome</span>
+            <span>OSMU 5채널</span>
+          </a>
+          <a href="admin.html?tab=content" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-xs">
+            <span class="material-symbols-outlined text-sm">factory</span>
+            <span>콘텐츠·투잡 공장</span>
+          </a>
+          <button type="button" onclick="exportToNotion()" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
+            <span class="material-symbols-outlined text-sm">description</span>
+            <span>노션 복사</span>
           </button>
-          <button type="button" onclick="exportToNotebookLM()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition border border-blue-200 cursor-pointer">
-            <span class="material-symbols-outlined text-base">library_books</span>
-            <span>NotebookLM 소스 다운로드</span>
+          <button type="button" onclick="exportToNotebookLM()" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-blue-50 hover:bg-blue-100 text-[#003891] rounded-lg transition border border-blue-200 cursor-pointer">
+            <span class="material-symbols-outlined text-sm">library_books</span>
+            <span>NotebookLM</span>
           </button>
         </div>
       </div>
     </header>
 
     <!-- Main Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
 
-      <!-- Top Alert / Info -->
-      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="inline-flex items-center space-x-1 bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-medium">
-            <span class="material-symbols-outlined text-xs">bolt</span>
-            <span id="skills-source-badge">실제 data/skills.json + 브라우저 임시저장 연동</span>
+      <!-- Hero Banner -->
+      <div class="bg-gradient-to-r from-[#0B2545] via-[#003891] to-indigo-700 rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+            <span class="material-symbols-outlined text-xs text-amber-300">bolt</span>
+            <span id="skills-source-badge">1인 AI 콘텐츠 팀 · 원클릭 반복 루틴 &amp; 스킬 허브</span>
           </div>
-          <h2 class="text-xl font-bold">프롬프트를 입력하면 가장 잘 맞는 스킬 매칭을 검증합니다</h2>
-          <p class="text-xs sm:text-sm text-blue-100 max-w-2xl">
-            새 스킬 초안은 브라우저 임시 저장소에 보관되며, <code class="bg-black/20 px-1 py-0.5 rounded">SKILL.md</code> 또는 <code class="bg-black/20 px-1 py-0.5 rounded">skills.json</code>으로 다운로드해 저장소 <code class="bg-black/20 px-1 py-0.5 rounded">_agent/skills/</code>에 반영할 수 있습니다.
+          <h2 class="text-lg sm:text-xl font-black">잘 된 워크플로우를 '루틴'으로 저장하고 버튼 한 번으로 반복 실행하세요</h2>
+          <p class="text-xs sm:text-sm text-blue-100 max-w-2xl leading-relaxed">
+            매물 5채널 OSMU 각색·대구 상권 리서치·1점 리뷰 공구 발굴·멀티에이전트 병렬 조사까지 웹 도구 바로 실행과 Antigravity/ELDO용 6요소 프롬프트 원클릭 복사를 한곳에 모았습니다.
           </p>
         </div>
-        <button type="button" onclick="openAddModal()" class="px-4 py-2.5 bg-white text-blue-600 font-bold text-sm rounded-xl hover:bg-blue-50 shadow-md transition whitespace-nowrap flex items-center space-x-1 cursor-pointer">
-          <span class="material-symbols-outlined text-base">add_circle</span>
-          <span>새 스킬 초안 만들기</span>
-        </button>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button type="button" onclick="openRoutineModal()" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition whitespace-nowrap flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-base">repeat</span>
+            <span>새 루틴 저장</span>
+          </button>
+          <button type="button" onclick="openAddModal()" class="px-4 py-2.5 bg-white hover:bg-blue-50 text-[#0B2545] font-black text-xs sm:text-sm rounded-xl shadow-md transition whitespace-nowrap flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-base">add_circle</span>
+            <span>새 스킬 등록</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Simulator Section -->
-      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center space-x-2">
-            <span class="material-symbols-outlined text-indigo-600">psychology</span>
-            <h3 class="text-base font-bold text-slate-900">프롬프트 자동 셀렉 시뮬레이터</h3>
+      <!-- SECTION 1: One-Click Routine Preset Hub -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[#003891]">repeat</span>
+            <h3 class="text-base sm:text-lg font-black text-[#0B2545]">원클릭 반복 루틴 프리셋 (<span id="routineCount">0</span>)</h3>
           </div>
-          <span class="text-xs text-slate-400">자연어 입력 시 어떤 스킬이 트리거되는지 실시간 테스트</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-rfilter="all" onclick="setRoutineFilter('all')" class="rfilter-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#0B2545] text-white cursor-pointer">전체</button>
+            <button type="button" data-rfilter="realestate" onclick="setRoutineFilter('realestate')" class="rfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🏢 최가네부동산</button>
+            <button type="button" data-rfilter="commerce" onclick="setRoutineFilter('commerce')" class="rfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🛒 이커머스·공구</button>
+            <button type="button" data-rfilter="multiagent" onclick="setRoutineFilter('multiagent')" class="rfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🌏 멀티에이전트·ELDO</button>
+            <button type="button" onclick="exportRoutinesJson()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer" title="내 루틴 JSON 백업">💾 백업</button>
+          </div>
+        </div>
+
+        <div id="routinesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- SECTION 2: Prompt Auto-Selector Simulator -->
+      <section class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-indigo-600">psychology</span>
+            <h3 class="text-base font-black text-slate-900">프롬프트 자동 셀렉 시뮬레이터</h3>
+          </div>
+          <span class="text-xs text-slate-400">자연어 입력 시 어떤 Antigravity 스킬이 자동 트리거되는지 실시간 테스트</span>
         </div>
 
         <div class="relative">
-          <input type="text" id="promptInput" oninput="simulateSelection()" placeholder="예: '매물 1820 카드뉴스 만들어줘' 또는 '공인중개사법 제18조의2 과태료 찾아줘' 입력..."
+          <input type="text" id="promptInput" oninput="simulateSelection()" placeholder="예: '매물번호 1847번 블로그·스레드·릴스 OSMU 각색해줘' 또는 '카드뉴스 PNG 만들어줘' 또는 '권리금 법조문 찾아줘'..."
                  class="w-full px-4 py-3 pl-11 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
           <span class="material-symbols-outlined absolute left-3.5 top-3 text-slate-400">search</span>
         </div>
 
-        <!-- Simulation Result Card -->
         <div id="simResult" class="hidden p-4 rounded-xl border transition-all"></div>
-      </div>
+      </section>
 
-      <!-- Skills List & Management -->
-      <div class="space-y-4">
+      <!-- SECTION 3: Skills List & Management -->
+      <section class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-slate-700">folder_special</span>
-            <h3 class="text-base font-bold text-slate-900">등록된 Antigravity 스킬 목록 (<span id="skillCount">0</span>)</h3>
+            <h3 class="text-base sm:text-lg font-black text-slate-900">등록된 Antigravity 스킬 목록 (<span id="skillCount">0</span>)</h3>
           </div>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span><span>저장소 등록본</span></span>
-            <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span><span>브라우저 로컬 초안</span></span>
-            <button type="button" onclick="exportSkillsJson()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">
-              skills.json 내보내기
-            </button>
+          <div class="text-xs text-slate-500 flex flex-wrap items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> 저장소 등록</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> 브라우저 로컬 초안</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-500 inline-block"></span> NotebookLM 소스 포함</span>
           </div>
         </div>
 
-        <!-- Skill Cards Grid -->
         <div id="skillsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-      </div>
+      </section>
 
     </main>
 
-    <!-- Add Skill Modal -->
-    <div id="addModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <!-- Modal 1: Add Routine Preset -->
+    <div id="routineModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b pb-3">
+          <h3 class="text-lg font-black text-[#0B2545] flex items-center gap-2">
+            <span class="material-symbols-outlined text-[#003891]">repeat</span>
+            <span>새 반복 루틴 프리셋 저장</span>
+          </h3>
+          <button type="button" onclick="closeRoutineModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">루틴 이름</label>
+              <input type="text" id="rtTitle" placeholder="예: 매주 금요일 쿠팡 1점 리뷰 공구템 3개 발굴" class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">카테고리</label>
+              <select id="rtCategory" class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl">
+                <option value="realestate">🏢 최가네부동산</option>
+                <option value="commerce">🛒 이커머스·공구</option>
+                <option value="multiagent">🌏 멀티에이전트·ELDO</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">반복 주기</label>
+              <input type="text" id="rtSchedule" placeholder="예: 매주 월요일 09:00 / 신규 매물 등록 시" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">바로 실행 URL (선택)</label>
+              <input type="text" id="rtActionUrl" placeholder="예: admin.html?tab=suite&sub=osmu" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">한 줄 설명</label>
+            <input type="text" id="rtDesc" placeholder="이 루틴이 끝났을 때 어떤 결과물이 나오는지 적어주세요." class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">6요소 실행 프롬프트 (역할 · 대상 사이트 · 범위 · 결과물 · 멈출 지점 · 완료 조건)</label>
+            <textarea id="rtPrompt" rows="6" placeholder="[역할] ...\n[대상] ...\n[범위] ...\n[결과] ...\n[멈출 지점] 로그인/결제/최종발행 전 멈추기\n[완료] ..." class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl"></textarea>
+          </div>
+          <button type="button" onclick="saveNewRoutine()" class="w-full py-2.5 bg-[#0B2545] hover:bg-[#003891] text-white font-black text-sm rounded-xl transition cursor-pointer">
+            💾 루틴 프리셋 허브에 저장하기 (브라우저 로컬 보관)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 2: Add Skill Modal -->
+    <div id="addModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b pb-3">
           <h3 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
@@ -151,7 +239,7 @@
 
         <div class="space-y-3">
           <div>
-            <label for="rawIdeaInput" class="block text-xs font-semibold text-slate-600 mb-1">스킬 아이디어 / 원본 프롬프트 붙여넣기</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">스킬 아이디어 / 원본 프롬프트 붙여넣기</label>
             <textarea id="rawIdeaInput" rows="5" placeholder="인터넷이나 노션에서 발견한 유용한 프롬프트, 워크플로우를 그대로 붙여넣으세요..."
                       class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"></textarea>
           </div>
@@ -164,20 +252,21 @@
           <div id="draftPreviewArea" class="hidden space-y-3 pt-3 border-t">
             <div id="duplicateWarning" class="hidden p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs"></div>
             <div>
-              <label for="generatedSkillMd" class="block text-xs font-semibold text-slate-600 mb-1">생성된 SKILL.md 규격 (편집 가능)</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">생성된 SKILL.md 규격 (자동 완성)</label>
               <textarea id="generatedSkillMd" rows="8" class="w-full font-mono text-xs px-3 py-2 bg-slate-900 text-emerald-400 rounded-xl"></textarea>
             </div>
-            <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              안내: 정적 웹페이지에서는 로컬 디스크의 <code>_agent/skills/</code> 폴더에 직접 파일을 쓸 수 없습니다. 아래 버튼으로 <strong>브라우저 로컬 초안 저장 + SKILL.md 파일 다운로드</strong>를 함께 진행한 뒤 저장소에 반영해 주세요.
+            <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              안내: 웹 브라우저에서는 저장소 <code>_agent/skills/</code> 디스크에 직접 파일을 기록할 수 없습니다. 브라우저 로컬 초안에 저장한 뒤 <strong>SKILL.md 다운로드</strong>로 저장소에 반영해 주세요.
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button type="button" onclick="saveNewSkill(false)" class="py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition flex items-center justify-center space-x-1 cursor-pointer">
-                <span class="material-symbols-outlined text-base">bookmark_added</span>
-                <span>브라우저 초안만 저장</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button type="button" onclick="copyGeneratedSkillMd()" class="py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer">
+                📋 SKILL.md 복사
               </button>
-              <button type="button" onclick="saveNewSkill(true)" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition flex items-center justify-center space-x-1 cursor-pointer">
-                <span class="material-symbols-outlined text-base">download</span>
-                <span>저장 + SKILL.md 다운로드</span>
+              <button type="button" onclick="saveNewSkill(false)" class="py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+                💾 로컬 초안 저장
+              </button>
+              <button type="button" onclick="saveNewSkill(true)" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+                ⬇️ 저장 + SKILL.md 받기
               </button>
             </div>
           </div>
@@ -188,145 +277,414 @@
 
   <script src="db.js?v=20261208_v282"></script>
   <script>
-    const LOCAL_CUSTOM_SKILLS_KEY = 'choi_custom_skills_drafts_v1';
-    let repoSkills = [];
-    let skills = [];
+    const CUSTOM_SKILLS_KEY = 'choi_custom_skills_v2';
+    const CUSTOM_ROUTINES_KEY = 'choi_routine_presets_v1';
+    let activeRoutineFilter = 'all';
+    let repoSkillsFromJson = [];
 
-    function escHtml(v) {
-      return String(v == null ? '' : v)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function loadCustomDrafts() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(LOCAL_CUSTOM_SKILLS_KEY) || '[]');
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (_) {
-        return [];
+    function jsAttrArg(s) {
+      return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r|\n/g, ' '));
+    }
+
+    function safeActionHref(url) {
+      const u = String(url || '').trim();
+      if (!u) return '';
+      if (/^(?:https?:\/\/|\/|[a-zA-Z0-9._-]+\.html(?:[?#].*)?$)/i.test(u)) return u;
+      return '';
+    }
+
+    let toastTimer = null;
+    function showToastMsg(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return alert(msg);
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function downloadTextFile(filename, text, mime = 'text/markdown;charset=utf-8') {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    }
+
+    function copyText(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToastMsg(msg || '클립보드에 복사되었습니다!')).catch(() => {
+          prompt('아래 내용을 복사해 주세요:', text);
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToastMsg(msg || '복사되었습니다!');
       }
     }
 
-    function saveCustomDrafts(drafts) {
+    // Built-in workspace skills synced with _agent/skills/*
+    const BUILTIN_SKILLS = [
+      {
+        id: "osmu-content-team",
+        name: "원소스 멀티채널(OSMU) 1인 AI 콘텐츠 팀",
+        description: "매물번호 1건 또는 블로그·이커머스·공구 원문 1개를 받아 네이버 블로그·스레드 타래·인스타 릴스(자동DM)·카드뉴스 8장·당근/X 다국어 5채널로 동시 각색하고, 상권 및 별점 1점 리뷰 페인포인트 리서치를 수행합니다.",
+        category: "Marketing & OSMU",
+        tags: ["OSMU", "네이버블로그", "스레드", "릴스", "1점리뷰", "공구", "크로스포스팅"],
+        trigger_keywords: ["osmu", "각색", "스레드", "릴스", "쇼츠", "크로스포스팅", "1점 리뷰", "페인포인트", "공구", "공동구매", "멀티채널"],
+        path: "_agent/skills/osmu-content-team/SKILL.md",
+        actionUrl: "admin.html?tab=suite&sub=osmu"
+      },
+      {
+        id: "cardnews-generator",
+        name: "최가네부동산 카드뉴스 & PNG 자동 생성기",
+        description: "매물번호로 인스타그램(4:5) 및 네이버 블로그(1:1) 홍보 카드뉴스 16장 PNG를 AI 한도 소모 없이 3~10초 만에 자동 생성합니다. 표시광고법 18~19종 원문 100% 반영, '최가네부동산로그' 및 '밀어서 보기 →' 규칙을 강제합니다.",
+        category: "Design & Compliance",
+        tags: ["카드뉴스", "PNG", "인스타4:5", "블로그1:1", "표시광고법", "Pretendard"],
+        trigger_keywords: ["카드뉴스", "png", "인스타", "슬라이드", "캔바", "canva", "cardnews"],
+        path: "_agent/skills/cardnews-generator/SKILL.md",
+        actionUrl: "cardnews.html"
+      },
+      {
+        id: "law-search",
+        name: "국가법령정보센터 법조문·판례·과태료 검색",
+        description: "공인중개사법, 상가임대차보호법, 건축법, 장애인등편의법, 대구시 조례 등 실시간 국가법령정보센터 원문과 Gemini AI 실무 브리핑·특약 초안을 조회할 때 사용합니다.",
+        category: "Real Estate Legal",
+        tags: ["법조문", "판례", "과태료", "상가임대차법", "장애인편의시설", "특약"],
+        trigger_keywords: ["법령", "법조문", "판례", "과태료", "특약", "용도변경", "장애인", "권리금", "law"],
+        path: "_agent/skills/law-search/SKILL.md",
+        actionUrl: "admin.html?tab=suite&sub=law"
+      },
+      {
+        id: "board-builder",
+        name: "정적 게시판 & 대시보드 빌더",
+        description: "GitHub API & Vercel 기반 정적 게시판 홈페이지 빌더. 데이터베이스 없이 GitHub API와 Vercel Serverless Function을 연동하여 공지사항, 부동산 뉴스, 대시보드 관리 기능을 구축/수정할 때 사용합니다.",
+        category: "Frontend & Serverless",
+        tags: ["게시판", "Vercel", "GitHub API", "대시보드", "db.js", "마크다운"],
+        trigger_keywords: ["게시판", "글쓰기", "뉴스", "어드민", "포스트", "board", "admin", "dashboard", "수정", "삭제"],
+        path: "_agent/skills/board-builder/SKILL.md",
+        actionUrl: "admin.html"
+      },
+      {
+        id: "skill-curator",
+        name: "스킬 큐레이터 & 자동 등록기",
+        description: "새로운 프롬프트나 아이디어를 Antigravity 표준 SKILL.md로 자동 변환·등록하고, 기존 스킬과의 중복 검증, Notion DB 및 Gemini NotebookLM 지식 베이스 동기화를 수행할 때 사용합니다.",
+        category: "Automation & Meta",
+        tags: ["스킬등록", "중복제거", "큐레이션", "노션연동", "NotebookLM", "루틴"],
+        trigger_keywords: ["스킬", "스킬등록", "스킬정리", "중복정리", "노트북LM", "노션", "skill", "curator", "루틴"],
+        path: "_agent/skills/skill-curator/SKILL.md",
+        actionUrl: "skills-admin.html"
+      }
+    ];
+
+    // Built-in One-Click Repeatable Routines
+    const BUILTIN_ROUTINES = [
+      {
+        id: "rt-re-osmu",
+        category: "realestate",
+        badge: "🏢 최가네부동산",
+        schedule: "신규 매물 등록 시마다",
+        title: "신규 매물 1건 → 5채널 OSMU + 카드뉴스 16장 올인원 발행",
+        desc: "매물번호 1개로 네이버 블로그(표시광고법 18종)·스레드 4연속 타래·릴스 30초 대본(댓글 DM)·카드뉴스 PNG·당근 홍보문까지 3분 완성.",
+        actionLabel: "✨ OSMU 스튜디오 열기",
+        actionUrl: "admin.html?tab=suite&sub=osmu&mode=realestate",
+        prompt: "[역할] 최가네부동산 1인 AI 마케팅 팀장\n[대상] choi114.com 매물번호 [XXXX]번\n[범위] 매물 원문 법정 18종을 누락 없이 유지하며 ① 네이버 블로그 SEO 원고(제목 3안+사진배치) ② 스레드 4연속 타래(500자 이내) ③ 인스타 릴스 30초 대본+댓글 DM 유도 ④ 카드뉴스 8장 기획('밀어서 보기 →', '최가네부동산로그') ⑤ 당근부동산 단문 작성\n[결과] 5채널 완성본 출력 및 임시저장 준비\n[멈출 지점] 최종 발행 버튼 클릭 직전 사람 확인 대기\n[완료] 5채널 카피 검수 + 과태료 리스크 0건 확인"
+      },
+      {
+        id: "rt-re-trend",
+        category: "realestate",
+        badge: "🏢 최가네부동산",
+        schedule: "매주 월요일 오전",
+        title: "대구·경산 상권/임차인 수요 트렌드 & 문의 폭증 주제 5선",
+        desc: "보유 매물 DB 실시간 평균 월세·평당가·무권리 비율 교차 분석 + 네이버 데이터랩·구글 트렌드·유튜브 조회 후 주간 콘텐츠 기획.",
+        actionLabel: "📈 상권 리서치 열기",
+        actionUrl: "admin.html?tab=suite&sub=research&mode=market",
+        prompt: "[역할] 대구 상업용 부동산 상권·트렌드 리서치 에이전트\n[대상] 대구 [수성구/동대구역/달서구] [사무실/1층 상가/병의원] 임차인·창업자\n[범위] 네이버 데이터랩·구글 트렌드·유튜브 검색 및 최가네 매물 DB 시세(보증금·월세·무권리 비율)를 교차 분석해 임차인 핵심 고민 TOP 4와 조회수 터지는 블로그·스레드·릴스 주제 5선 도출\n[결과] trend_brief.md 요약 + 바로 쓸 OSMU 1번 초안\n[멈출 지점] 읽기 전용 리서치(외부 발행 없음)\n[완료] 주간 발행 캘린더 5건 확정"
+      },
+      {
+        id: "rt-com-1star",
+        category: "commerce",
+        badge: "🛒 이커머스·공구",
+        schedule: "주 2~3회 (화·목)",
+        title: "네이버쇼핑·쿠팡 별점 1점 리뷰 발굴 → 블로그·스레드·릴스 생성 ('판식이' 루틴)",
+        desc: "인기 카테고리 TOP 5의 별점 1점 불만만 집중 수집해 공구/소싱 위닝템 조건을 뽑고, 3초 훅 릴스·스레드 타래·비교 블로그로 즉시 각색.",
+        actionLabel: "🛒 1점 리뷰 분석 열기",
+        actionUrl: "admin.html?tab=suite&sub=research&mode=reviews",
+        prompt: "[역할] 이커머스·SNS 공동구매 리서처 & 콘텐츠 팀장 (판식이)\n[대상] 네이버쇼핑·쿠팡 [카테고리명, 예: 겨울 방한용품/주방 살림템] 인기 TOP 5\n[범위] 별점 1~2점 리뷰만 집중 수집해 반복 불만 TOP 5 추출 → 이를 해결하는 공구/사입 아이템 조건 정리 → ① 네이버 블로그 비교 리뷰 ② 스레드 4연속 타래 ③ 인스타 릴스 30초 대본(댓글 '링크' 자동 DM 유도) 작성\n[결과] painpoints_report.md + 5채널 OSMU 초안\n[멈출 지점] 로그인/캡차/최종 게시 직전 사람 인계\n[완료] 불만 기반 소구점 + 댓글 전환 CTA 완성"
+      },
+      {
+        id: "rt-multi-global",
+        category: "multiagent",
+        badge: "🌏 멀티에이전트·ELDO",
+        schedule: "매주 수요일",
+        title: "국내(네이버) + 해외(아마존·레딧) + 현지화(한/영/일) 병렬 팀 루틴",
+        desc: "영상 Part 3 '판식이·다나카상·제시카' 3인 팀 구조! 국내/해외 1점 불만을 동시 조사해 국내 미출시 위닝템과 3개 국어 X 포스트 도출.",
+        actionLabel: "✨ 공구 OSMU 열기",
+        actionUrl: "admin.html?tab=suite&sub=osmu&mode=commerce",
+        prompt: "[역할] 3인 멀티에이전트 팀 (팀장 판식이=국내 네이버/쿠팡, 해외 리서처 다나카상=아마존/레딧, 현지화 제시카=한/영/일 네이티브 카피)\n[대상] 키워드: [아이템명, 예: 방한 모자 / 주방 정리함]\n[범위] 스페이스 3개를 병렬로 열어 국내·해외 소비자의 공통 불만과 해외에서 이미 검증된 해결 제품을 비교 분석 → 비즈니스/공구 아이템 3개 도출 → X(트위터) 한국어·영어·일본어 포스트 동시 작성\n[결과] global_research_compare.md + X 3개 국어 초안\n[멈출 지점] 로그인/결제/최종 발행 전 사람 확인\n[완료] 국내외 비교표 + 다국어 포스트 검수 완료"
+      },
+      {
+        id: "rt-re-cardnews",
+        category: "realestate",
+        badge: "🏢 최가네부동산",
+        schedule: "핵심 추천 매물 발행 시",
+        title: "매물번호 Pretendard 카드뉴스 16장 PNG + 표시광고법 0% 위반 검수",
+        desc: "AI 한도 소모 0원으로 인스타 4:5 (8장) + 블로그 1:1 (8장) 고해상도 PNG와 캡션을 10초 만에 일괄 생성하고 18종 원문 누락 검증.",
+        actionLabel: "🎨 카드뉴스 스튜디오 열기",
+        actionUrl: "cardnews.html",
+        prompt: "[역할] 최가네부동산 카드뉴스 제작·법정 검수 에이전트\n[대상] 매물번호 [XXXX]번\n[범위] cardnews-generator 스킬 규칙에 따라 ① 법정 18종 원문 100% 반영 ② 1P '밀어서 보기 →' ③ 7P 제목 '매물번호 XXXX 상세 정보' ④ 8P '최가네부동산로그' 적용 후 4:5(8장) + 1:1(8장) PNG 및 인스타 캡션 생성\n[결과] output/cardnews/[XXXX]/ (16장 PNG + caption.txt)\n[멈출 지점] 누락된 법정 항목 발견 시 즉시 경고\n[완료] 16장 PNG 렌더링 및 과태료 항목 0건 확인"
+      },
+      {
+        id: "rt-reels-voicestudio",
+        category: "realestate",
+        badge: "🎬 릴스 · VoiceStudio",
+        schedule: "추천 매물·공구템 홍보 시",
+        title: "9:16 릴스·쇼츠 영상 렌더링 + VoiceStudio 대표님 목소리 나레이션 합성",
+        desc: "매물 사진 또는 공구 사진으로 Pretendard 자막·Ken Burns 모션·법정 표기 씬까지 0원으로 9:16 영상 생성 후 VoiceStudio 로컬 음성 합성.",
+        actionLabel: "🎬 릴스·VoiceStudio 열기",
+        actionUrl: "admin.html?tab=suite&sub=reels",
+        prompt: "[역할] 숏폼 영상 PD & 나레이션 에이전트 (HyperFrames + VoiceStudio)\n[대상] 매물번호 [XXXX]번 또는 공구 상품\n[범위] 15~25초 5씬 구성(0~3초 훅 → 핵심 강점 2컷 → 댓글 DM 유도 → 부동산 모드 시 마지막 씬 표시광고법 18종·등록번호 표기) + VoiceStudio 클로닝 나레이션 대본 및 .srt 자막 생성\n[결과] 9:16 영상(.mp4/.webm) + .srt 자막 + VoiceStudio 대본\n[멈출 지점] 표시광고법 금지어·㎡/방향기준점 누락 시 경고\n[완료] 영상·음성 싱크 및 법정 표기 검증 완료"
+      },
+      {
+        id: "rt-briefing-pptx",
+        category: "realestate",
+        badge: "📊 브리핑 PPTX",
+        schedule: "법인·병의원·건물 미팅 전",
+        title: "최가네 공식 양식 매물 비교 브리핑 PPTX(.pptx) 원클릭 제작",
+        desc: "후보 매물 비교표·실사진·법정 제원·실거래/상권 분석·층별 임대현황까지 최가네 네이비/골드 공식 PPTX 또는 임원 내부보고용 PPTX 즉시 생성.",
+        actionLabel: "📊 브리핑 보드 열기",
+        actionUrl: "admin.html?tab=briefing",
+        prompt: "[역할] 상업용 부동산 VIP 브리핑 기획자\n[대상] 고객명 [OOO] / 후보 매물번호 목록\n[범위] 표지 → 종합 총평 & 후보 매물 비교표 → 매물별 사진·표시광고법 필수 제원(㎡·방향기준점·부가세) → 실거래·상권 분석 → 법정 표기/연락처 슬라이드 구성\n[결과] 최가네 공식 PPTX 또는 내부보고용 PPTX 파일\n[멈출 지점] 번지 비공개(blindAddress) 및 내부보고용(internal) 옵션 확인\n[완료] PPTX 다운로드 및 슬라이드 검수 완료"
+      }
+    ];
+
+    function loadCustomSkills() {
       try {
-        localStorage.setItem(LOCAL_CUSTOM_SKILLS_KEY, JSON.stringify(drafts));
-      } catch (_) {}
+        const parsed = JSON.parse(localStorage.getItem(CUSTOM_SKILLS_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) { return []; }
     }
 
-    function rebuildMergedSkills() {
-      const drafts = loadCustomDrafts().map(d => Object.assign({}, d, { isLocalDraft: true }));
-      const seenIds = new Set(repoSkills.map(s => s.id));
-      skills = [
-        ...repoSkills.map(s => Object.assign({}, s, { isLocalDraft: false })),
-        ...drafts.filter(d => !seenIds.has(d.id))
-      ];
+    function getAllSkills() {
+      const merged = new Map();
+      BUILTIN_SKILLS.forEach(s => merged.set(s.id, Object.assign({}, s, { custom: false })));
+      repoSkillsFromJson.forEach(s => {
+        if (!s || !s.id) return;
+        const existing = merged.get(s.id);
+        merged.set(s.id, Object.assign({}, existing || {}, s, {
+          actionUrl: (existing && existing.actionUrl) || s.actionUrl || '',
+          custom: false
+        }));
+      });
+      loadCustomSkills().forEach(s => {
+        if (!s || !s.id || merged.has(s.id)) return;
+        merged.set(s.id, Object.assign({}, s, { custom: true }));
+      });
+      return Array.from(merged.values());
     }
 
-    async function loadSkillsFromRepo() {
+    function loadCustomRoutines() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CUSTOM_ROUTINES_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) { return []; }
+    }
+
+    function getAllRoutines() {
+      return [...BUILTIN_ROUTINES, ...loadCustomRoutines()];
+    }
+
+    async function fetchRepoSkillsJson() {
       const badge = document.getElementById('skills-source-badge');
       try {
         const res = await fetch(`data/skills.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (!Array.isArray(data)) throw new Error('Invalid skills.json format');
-        repoSkills = data;
-        if (badge) badge.textContent = `data/skills.json 실데이터 ${repoSkills.length}건 연동 완료`;
-      } catch (err) {
-        console.warn('[skills-admin] data/skills.json load failed:', err);
-        repoSkills = [];
-        if (badge) badge.textContent = '⚠️ data/skills.json 로드 실패 · 로컬 초안만 표시 중';
+        if (res.ok) {
+          const arr = await res.json();
+          if (Array.isArray(arr)) {
+            repoSkillsFromJson = arr;
+            if (badge) badge.textContent = `1인 AI 콘텐츠 팀 · data/skills.json(${arr.length}건) + 루틴 프리셋 연동 완료`;
+          }
+        }
+      } catch (_) {}
+    }
+
+    function setRoutineFilter(cat) {
+      activeRoutineFilter = cat;
+      document.querySelectorAll('.rfilter-btn').forEach(btn => {
+        const isOn = btn.getAttribute('data-rfilter') === cat;
+        btn.className = isOn
+          ? 'rfilter-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#0B2545] text-white cursor-pointer'
+          : 'rfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer';
+      });
+      renderRoutines();
+    }
+
+    function renderRoutines() {
+      const all = getAllRoutines();
+      const visible = activeRoutineFilter === 'all' ? all : all.filter(r => r.category === activeRoutineFilter);
+      document.getElementById('routineCount').textContent = String(visible.length);
+      const grid = document.getElementById('routinesGrid');
+      grid.innerHTML = visible.map(r => {
+        const isCustom = Boolean(r.custom);
+        const safeHref = safeActionHref(r.actionUrl);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition p-5 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-black">${esc(r.badge || '🔁 커스텀 루틴')}</span>
+                <span class="text-[11px] font-bold text-slate-500">⏰ ${esc(r.schedule || '수시 실행')}</span>
+              </div>
+              <h4 class="text-sm font-black text-[#0B2545] leading-snug">${esc(r.title)}</h4>
+              <p class="text-xs text-slate-600 leading-relaxed">${esc(r.desc || '')}</p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+              ${safeHref ? `<a href="${esc(safeHref)}" class="flex-1 text-center px-3 py-2 rounded-xl bg-[#0B2545] hover:bg-[#003891] text-white text-xs font-black transition whitespace-nowrap">${esc(r.actionLabel || '🚀 바로 실행')}</a>` : ''}
+              <button type="button" onclick="copyRoutinePrompt('${jsAttrArg(r.id)}')" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition cursor-pointer whitespace-nowrap">📋 프롬프트 복사</button>
+              ${isCustom ? `<button type="button" onclick="deleteCustomRoutine('${jsAttrArg(r.id)}')" class="px-2 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer" title="삭제">삭제</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyRoutinePrompt(id) {
+      const r = getAllRoutines().find(x => x.id === id);
+      if (!r) return;
+      copyText(r.prompt, `📋 [${r.title.slice(0, 22)}...] 프롬프트가 복사되었습니다! Antigravity나 ELDO에 바로 붙여넣으세요.`);
+    }
+
+    function openRoutineModal() { document.getElementById('routineModal').classList.remove('hidden'); }
+    function closeRoutineModal() { document.getElementById('routineModal').classList.add('hidden'); }
+
+    function saveNewRoutine() {
+      const title = document.getElementById('rtTitle').value.trim();
+      const category = document.getElementById('rtCategory').value;
+      const schedule = document.getElementById('rtSchedule').value.trim() || '주간 반복';
+      const rawUrl = document.getElementById('rtActionUrl').value.trim();
+      const actionUrl = rawUrl ? safeActionHref(rawUrl) : '';
+      if (rawUrl && !actionUrl) {
+        return alert('바로 실행 URL은 https://, /경로, 또는 .html 파일 경로 형식만 입력할 수 있습니다.');
       }
-      rebuildMergedSkills();
+      const desc = document.getElementById('rtDesc').value.trim();
+      const prompt = document.getElementById('rtPrompt').value.trim();
+      if (!title || !prompt) return alert('루틴 이름과 실행 프롬프트를 입력해 주세요.');
+
+      const badgeMap = { realestate: '🏢 최가네부동산', commerce: '🛒 이커머스·공구', multiagent: '🌏 멀티에이전트·ELDO' };
+      const custom = loadCustomRoutines();
+      custom.unshift({
+        id: 'rt_custom_' + Date.now(),
+        custom: true,
+        category,
+        badge: badgeMap[category] || '🔁 커스텀 루틴',
+        schedule,
+        title,
+        desc: desc || prompt.slice(0, 80),
+        actionLabel: '🚀 도구 열기',
+        actionUrl,
+        prompt
+      });
+      localStorage.setItem(CUSTOM_ROUTINES_KEY, JSON.stringify(custom));
+      ['rtTitle', 'rtSchedule', 'rtActionUrl', 'rtDesc', 'rtPrompt'].forEach(id => { document.getElementById(id).value = ''; });
+      closeRoutineModal();
+      renderRoutines();
+      showToastMsg(`💾 새 반복 루틴 [${title}]이 브라우저 로컬에 저장되었습니다!`);
+    }
+
+    function deleteCustomRoutine(id) {
+      if (!confirm('이 커스텀 루틴을 삭제할까요?')) return;
+      const next = loadCustomRoutines().filter(r => r.id !== id);
+      localStorage.setItem(CUSTOM_ROUTINES_KEY, JSON.stringify(next));
+      renderRoutines();
+      showToastMsg('삭제되었습니다.');
+    }
+
+    function exportRoutinesJson() {
+      const payload = { exportedAt: new Date().toISOString(), routines: getAllRoutines(), skills: getAllSkills() };
+      downloadTextFile('choi-antigravity-routines-backup.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+      showToastMsg('💾 스킬 & 루틴 JSON 백업 파일이 다운로드되었습니다.');
+    }
+
+    function deleteCustomSkill(id) {
+      if (!confirm(`로컬 초안 스킬 [${id}]을(를) 삭제할까요?`)) return;
+      const next = loadCustomSkills().filter(s => s.id !== id);
+      localStorage.setItem(CUSTOM_SKILLS_KEY, JSON.stringify(next));
       renderSkills();
+      showToastMsg('로컬 초안 스킬이 삭제되었습니다.');
+    }
+
+    function downloadCustomSkillMd(id) {
+      const found = loadCustomSkills().find(s => s.id === id);
+      if (found && found.rawMarkdown) {
+        downloadTextFile(`${found.id}-SKILL.md`, found.rawMarkdown);
+        showToastMsg(`⬇️ ${found.id}-SKILL.md 다운로드 완료`);
+      }
     }
 
     function renderSkills() {
+      const skills = getAllSkills();
       const container = document.getElementById('skillsGrid');
-      const countEl = document.getElementById('skillCount');
-      if (countEl) countEl.textContent = String(skills.length);
-      if (!container) return;
+      document.getElementById('skillCount').textContent = String(skills.length);
       container.innerHTML = '';
 
-      if (skills.length === 0) {
-        container.innerHTML = '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center text-sm text-slate-500">표시할 스킬이 없습니다. 상단 [새 스킬 초안 만들기]로 추가해 보세요.</div>';
-        return;
-      }
-
-      skills.forEach((s, idx) => {
+      skills.forEach(s => {
         const card = document.createElement('div');
-        card.className = 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition space-y-3';
-        const tags = Array.isArray(s.tags) ? s.tags : [];
-        const statusBadge = s.isLocalDraft
-          ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">로컬 초안</span>'
-          : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">저장소 등록</span>';
-        const syncText = s.isLocalDraft
-          ? '브라우저 로컬 저장 (미배포)'
-          : (s.notion_synced || s.notebooklm_synced
-              ? `${s.notion_synced ? 'Notion' : ''}${s.notion_synced && s.notebooklm_synced ? ' & ' : ''}${s.notebooklm_synced ? 'NotebookLM' : ''} 메타 표시`
-              : '로컬 저장소 전용');
-
+        card.className = 'bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition space-y-3';
+        const safeHref = safeActionHref(s.actionUrl);
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="inline-flex items-center space-x-1 bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[11px] font-semibold mb-1">
-                <span>${escHtml(s.category || 'General')}</span>
+                <span>${esc(s.category || 'General')}</span>
               </div>
-              <h4 class="text-base font-bold text-slate-900 break-words">${escHtml(s.name || s.id)}</h4>
-              <p class="text-xs font-mono text-slate-400 break-all">${escHtml(s.path || '')}</p>
+              <h4 class="text-base font-black text-slate-900 break-words">${esc(s.name)}</h4>
+              <p class="text-xs font-mono text-slate-400 break-all">${esc(s.path)}</p>
             </div>
-            ${statusBadge}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${s.custom ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+              ${s.custom ? '로컬 초안' : '저장소 등록'}
+            </span>
           </div>
 
-          <p class="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-            <strong class="text-slate-800">트리거 조건:</strong> ${escHtml(s.description || '')}
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <strong class="text-slate-800">트리거 조건:</strong> ${esc(s.description)}
           </p>
 
           <div class="flex flex-wrap gap-1">
-            ${tags.map(t => `<span class="bg-blue-50 text-blue-700 text-[11px] px-2 py-0.5 rounded font-medium">#${escHtml(t)}</span>`).join('')}
+            ${(s.tags || []).map(t => `<span class="bg-blue-50 text-[#003891] text-[11px] px-2 py-0.5 rounded font-bold">#${esc(t)}</span>`).join('')}
           </div>
 
-          <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span class="${s.isLocalDraft ? 'text-amber-700' : 'text-emerald-600'} font-medium flex items-center space-x-1">
-              <span class="material-symbols-outlined text-sm">${s.isLocalDraft ? 'draft' : 'cloud_done'}</span>
-              <span>${escHtml(syncText)}</span>
+          <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500 gap-2">
+            <span class="${s.custom ? 'text-amber-700' : 'text-emerald-600'} font-semibold flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">${s.custom ? 'draft' : 'cloud_done'}</span>
+              <span>${s.custom ? '브라우저 로컬 초안 (미배포)' : '워크스페이스 실파일 연동'}</span>
             </span>
             <div class="flex items-center gap-2">
-              ${s.isLocalDraft && s.rawMarkdown ? `<button type="button" data-dl-draft="${idx}" class="text-emerald-700 hover:text-emerald-900 font-semibold text-[11px] cursor-pointer">SKILL.md 받기</button>` : ''}
-              ${s.isLocalDraft ? `<button type="button" data-del-draft="${escHtml(s.id)}" class="text-rose-600 hover:text-rose-800 font-semibold text-[11px] cursor-pointer">초안 삭제</button>` : ''}
-              <button type="button" data-copy-path="${escHtml(s.path || '')}" class="text-blue-600 hover:text-blue-800 font-semibold text-[11px] cursor-pointer">경로 복사</button>
+              ${s.custom && s.rawMarkdown ? `<button type="button" onclick="downloadCustomSkillMd('${jsAttrArg(s.id)}')" class="text-emerald-700 hover:underline font-bold text-[11px] cursor-pointer">SKILL.md 받기</button>` : ''}
+              ${s.custom ? `<button type="button" onclick="deleteCustomSkill('${jsAttrArg(s.id)}')" class="text-rose-600 hover:underline font-bold text-[11px] cursor-pointer">삭제</button>` : ''}
+              ${safeHref ? `<a href="${esc(safeHref)}" class="text-indigo-700 hover:underline font-extrabold text-[11px]">바로 열기 ↗</a>` : ''}
+              <button type="button" onclick="copySkillPath('${jsAttrArg(s.path)}')" class="text-blue-600 hover:text-blue-800 font-bold text-[11px] cursor-pointer">경로 복사</button>
             </div>
           </div>
         `;
         container.appendChild(card);
       });
-
-      container.querySelectorAll('[data-copy-path]').forEach(btn => {
-        btn.addEventListener('click', () => copySkillPath(btn.dataset.copyPath || ''));
-      });
-      container.querySelectorAll('[data-del-draft]').forEach(btn => {
-        btn.addEventListener('click', () => deleteLocalDraft(btn.dataset.delDraft || ''));
-      });
-      container.querySelectorAll('[data-dl-draft]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = skills[Number(btn.dataset.dlDraft)];
-          if (item && item.rawMarkdown) downloadTextFile(`${item.id || 'skill'}-SKILL.md`, item.rawMarkdown);
-        });
-      });
-    }
-
-    function deleteLocalDraft(skillId) {
-      if (!skillId || !confirm(`로컬 초안 [${skillId}]을(를) 삭제하시겠습니까?`)) return;
-      const next = loadCustomDrafts().filter(d => d.id !== skillId);
-      saveCustomDrafts(next);
-      rebuildMergedSkills();
-      renderSkills();
     }
 
     function simulateSelection() {
-      const query = (document.getElementById('promptInput').value || '').trim().toLowerCase();
+      const skills = getAllSkills();
+      const query = document.getElementById('promptInput').value.trim().toLowerCase();
       const resultBox = document.getElementById('simResult');
       if (!query) {
         resultBox.classList.add('hidden');
@@ -341,15 +699,15 @@
 
       skills.forEach(s => {
         let score = 0;
-        const terms = [];
-        const keywords = Array.isArray(s.trigger_keywords) ? s.trigger_keywords : [];
-        keywords.forEach(kw => {
-          const k = String(kw || '').toLowerCase();
-          if (k && query.includes(k)) {
+        let terms = [];
+
+        (s.trigger_keywords || []).forEach(kw => {
+          if (kw && query.includes(String(kw).toLowerCase())) {
             score += 10;
             terms.push(kw);
           }
         });
+
         if (String(s.name || '').toLowerCase().includes(query)) score += 15;
         if (String(s.description || '').toLowerCase().includes(query)) score += 5;
 
@@ -363,26 +721,26 @@
       if (highestScore > 0 && bestMatch) {
         resultBox.className = 'p-4 rounded-xl border bg-emerald-50 border-emerald-200 text-slate-800 space-y-2';
         resultBox.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center space-x-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-600">check_circle</span>
-              <strong class="text-sm text-emerald-900">추천 매칭 스킬: [${escHtml(bestMatch.name || bestMatch.id)}]</strong>
+              <strong class="text-sm text-emerald-900">Antigravity 자동 선택 스킬: [${esc(bestMatch.name)}]</strong>
             </div>
-            <span class="text-xs bg-emerald-200 text-emerald-800 px-2 py-0.5 rounded-full font-bold">일치도 ${highestScore}점</span>
+            <span class="text-xs bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full font-black">일치도 ${highestScore}점</span>
           </div>
-          <p class="text-xs text-slate-700"><strong>매칭된 키워드:</strong> ${escHtml(matchedTerms.join(', ') || '문맥 일치')}</p>
-          <p class="text-xs text-slate-600 bg-white/70 p-2 rounded border border-emerald-100">
-            위 프롬프트 입력 시 참조 경로: <code class="font-bold text-emerald-800">${escHtml(bestMatch.path || '')}</code>
+          <p class="text-xs text-slate-700"><strong>매칭된 키워드:</strong> ${esc(matchedTerms.join(', ') || '문맥 일치')}</p>
+          <p class="text-xs text-slate-600 bg-white/80 p-2.5 rounded-lg border border-emerald-100">
+            위 프롬프트를 입력하면 Antigravity는 <code class="font-bold text-emerald-800">${esc(bestMatch.path)}</code> 파일을 즉시 읽어 해당 런북대로 실행합니다.
           </p>
         `;
       } else {
         resultBox.className = 'p-4 rounded-xl border bg-amber-50 border-amber-200 text-slate-800 space-y-1';
         resultBox.innerHTML = `
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-amber-600">help</span>
             <strong class="text-sm text-amber-900">특정 스킬 트리거 없음 (일반 어시스턴트 모드)</strong>
           </div>
-          <p class="text-xs text-amber-800">이 작업에 특화된 스킬이 아직 등록되지 않았습니다. 우측 상단의 '새 스킬 초안 만들기'로 새 런북을 작성해 보세요.</p>
+          <p class="text-xs text-amber-800">이 작업에 특화된 스킬이 아직 등록되지 않았습니다. 우측 상단의 [새 스킬 등록]으로 새 런북을 추가할 수 있습니다.</p>
         `;
       }
     }
@@ -391,119 +749,127 @@
     function closeAddModal() { document.getElementById('addModal').classList.add('hidden'); }
 
     function analyzeAndDraftSkill() {
-      const raw = (document.getElementById('rawIdeaInput').value || '').trim();
+      const skills = getAllSkills();
+      const raw = document.getElementById('rawIdeaInput').value.trim();
       if (!raw) return alert('프롬프트나 아이디어를 입력해주세요.');
 
       const preview = document.getElementById('draftPreviewArea');
       const warning = document.getElementById('duplicateWarning');
       preview.classList.remove('hidden');
 
-      const rawLower = raw.toLowerCase();
-      const dup = skills.find(s => (Array.isArray(s.trigger_keywords) ? s.trigger_keywords : []).some(k => k && rawLower.includes(String(k).toLowerCase())));
+      const dup = skills.find(s => (s.trigger_keywords || []).some(k => k && raw.toLowerCase().includes(String(k).toLowerCase())));
       if (dup) {
         warning.classList.remove('hidden');
-        warning.innerHTML = `⚠️ <strong>중복 가능성 감지:</strong> 기존 스킬 <b>[${escHtml(dup.name || dup.id)}]</b>과 유사한 목적일 수 있습니다. 기존 스킬에 기능을 추가하거나, 차별화된 트리거 조건을 기술하세요.`;
+        warning.innerHTML = `⚠️ <strong>중복 가능성 감지:</strong> 기존 스킬 <b>[${esc(dup.name)}]</b>과 유사한 목적일 수 있습니다. 기존 스킬에 기능을 추가하거나 차별화된 트리거 조건을 기술하세요.`;
       } else {
         warning.classList.add('hidden');
       }
 
       const slug = 'skill-' + Math.floor(Math.random() * 899 + 100);
-      const safeSnippet = raw.replace(/\r?\n/g, ' ').slice(0, 60);
-      const generatedMd = `---\nname: ${slug}\ndescription: >-\n  ${safeSnippet}\n---\n\n# ${safeSnippet.slice(0, 24)} 스킬 가이드\n\n## 목적 및 개요\n${raw}\n\n## 단계별 실행 지침\n1. 작업 대상 파일 검토\n2. 단계별 구현 및 검증 실행\n`;
+      const generatedMd = `---
+name: ${slug}
+description: >-
+  Use this skill when the user asks to ${raw.slice(0, 50).replace(/\n/g, ' ')}...
+  관련 키워드: [자동화, 루틴, 워크플로우]
+---
+
+# ${raw.slice(0, 24).replace(/\n/g, ' ')} 스킬 가이드
+
+## 목적 및 개요
+${raw}
+
+## 단계별 실행 지침
+1. 입력 데이터 및 대상 조건 확인
+2. 핵심 결과물 생성 및 품질·법적 리스크 검수
+3. 반복 활용 가능하도록 결과 저장
+`;
       document.getElementById('generatedSkillMd').value = generatedMd;
     }
 
-    function downloadTextFile(filename, text, mime = 'text/markdown;charset=utf-8') {
-      const blob = new Blob([text], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    function copyGeneratedSkillMd() {
+      copyText(document.getElementById('generatedSkillMd').value, '📋 SKILL.md 규격이 복사되었습니다!');
     }
 
     function saveNewSkill(alsoDownload) {
-      const content = (document.getElementById('generatedSkillMd').value || '').trim();
+      const content = document.getElementById('generatedSkillMd').value.trim();
       if (!content) return alert('생성된 SKILL.md 내용이 비어 있습니다.');
       const nameMatch = content.match(/^name:\s*([^\r\n]+)/m);
-      const rawName = nameMatch ? nameMatch[1].trim() : 'custom-skill';
-      const skillId = rawName.replace(/[^a-zA-Z0-9가-힣_-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-skill';
-      const rawIdea = (document.getElementById('rawIdeaInput').value || '').trim();
+      const rawName = nameMatch ? nameMatch[1].trim() : 'new-skill';
+      const skillId = rawName.replace(/[^a-zA-Z0-9가-힣_-]+/g, '-').replace(/^-+|-+$/g, '') || 'new-skill';
+      const rawIdea = document.getElementById('rawIdeaInput').value.trim();
 
-      const drafts = loadCustomDrafts().filter(d => d.id !== skillId);
-      drafts.unshift({
+      const custom = loadCustomSkills().filter(s => s.id !== skillId);
+      custom.unshift({
         id: skillId,
+        custom: true,
         name: rawName,
-        description: rawIdea.slice(0, 140) || '사용자 커스텀 스킬 초안',
+        description: rawIdea.slice(0, 120) || '사용자 커스텀 스킬 초안',
         category: 'Custom Draft',
         tags: ['로컬초안', 'SKILL.md'],
         trigger_keywords: [skillId, ...rawIdea.split(/\s+/).filter(w => w.length >= 2).slice(0, 4)],
         path: `_agent/skills/${skillId}/SKILL.md`,
-        notion_synced: false,
-        notebooklm_synced: false,
-        rawMarkdown: content,
-        updated_at: new Date().toISOString()
+        rawMarkdown: content
       });
-      saveCustomDrafts(drafts);
-      rebuildMergedSkills();
+      localStorage.setItem(CUSTOM_SKILLS_KEY, JSON.stringify(custom));
       renderSkills();
       closeAddModal();
-
       if (alsoDownload) {
         downloadTextFile(`${skillId}-SKILL.md`, content);
-        alert(`로컬 초안 [${rawName}]을 저장하고 ${skillId}-SKILL.md 파일을 다운로드했습니다.\n저장소의 _agent/skills/${skillId}/SKILL.md 경로에 추가하면 영구 반영됩니다.`);
+        showToastMsg(`⬇️ 로컬 초안 저장 + ${skillId}-SKILL.md 다운로드 완료!`);
       } else {
-        alert(`로컬 초안 [${rawName}]이 이 브라우저에 저장되었습니다.\n(서버 파일에는 자동 기록되지 않으므로 필요 시 [SKILL.md 받기]로 내보내 주세요.)`);
+        showToastMsg(`✅ 로컬 초안 [${rawName}]이 브라우저에 저장되었습니다!`);
       }
     }
 
-    function exportSkillsJson() {
-      const clean = skills.map(({ isLocalDraft, rawMarkdown, ...rest }) => rest);
-      downloadTextFile('skills.json', JSON.stringify(clean, null, 2), 'application/json;charset=utf-8');
-    }
-
     function exportToNotion() {
-      let md = '# 📚 Antigravity Skills Database\n\n| 스킬명 | 구분 | 트리거 설명 | 경로 |\n|---|---|---|---|\n';
+      const skills = getAllSkills();
+      const routines = getAllRoutines();
+      let md = '# 📚 Antigravity Skills & Routines Hub\n\n## 🔁 원클릭 반복 루틴\n\n| 루틴명 | 분야 | 주기 | 설명 |\n|---|---|---|---|\n';
+      routines.forEach(r => {
+        md += `| **${r.title}** | ${r.badge} | ${r.schedule} | ${String(r.desc || '').replace(/\|/g, '/')} |\n`;
+      });
+      md += '\n## 🧩 등록된 Antigravity 스킬\n\n| 스킬명 | 상태 | 트리거 설명 | 경로 |\n|---|---|---|---|\n';
       skills.forEach(s => {
-        const safeDesc = String(s.description || '').replace(/\|/g, '/').replace(/\r?\n/g, ' ');
-        md += `| **${s.name || s.id}** | ${s.isLocalDraft ? '🟡 로컬 초안' : '🟢 저장소 등록'} | ${safeDesc} | \`${s.path || ''}\` |\n`;
+        md += `| **${s.name}** | ${s.custom ? '🟡 로컬 초안' : '🟢 저장소 등록'} | ${String(s.description || '').replace(/\|/g, '/')} | \`${s.path}\` |\n`;
       });
-      navigator.clipboard.writeText(md).then(() => {
-        alert('📋 노션(Notion)에 그대로 붙여넣을 수 있는 마크다운 테이블이 클립보드에 복사되었습니다!');
-      }).catch(() => {
-        downloadTextFile('skills-for-notion.md', md);
-      });
+      copyText(md, '📋 노션(Notion)에 그대로 붙여넣을 수 있는 스킬+루틴 마크다운 테이블이 복사되었습니다!');
     }
 
     function exportToNotebookLM() {
-      let doc = '# Google NotebookLM & Gemini Knowledge Source\n\n';
-      skills.forEach(s => {
-        doc += `## [스킬] ${s.name || s.id}\n- 경로: ${s.path || ''}\n- 트리거 설명: ${s.description || ''}\n\n`;
+      const skills = getAllSkills();
+      const routines = getAllRoutines();
+      let doc = '# Google NotebookLM & Gemini Knowledge Source\n\n## 1. 반복 루틴 프리셋\n\n';
+      routines.forEach(r => {
+        doc += `### [루틴] ${r.title} (${r.schedule})\n- 분야: ${r.badge}\n- 설명: ${r.desc}\n- 실행 프롬프트:\n${r.prompt}\n\n`;
       });
-      downloadTextFile('notebooklm-skills-source.md', doc);
+      doc += '## 2. Antigravity 스킬 목록\n\n';
+      skills.forEach(s => {
+        doc += `### [스킬] ${s.name}\n- 경로: ${s.path}\n- 트리거 설명: ${s.description}\n\n`;
+      });
+      downloadTextFile('notebooklm-skills-routines-source.md', doc);
+      showToastMsg('📥 NotebookLM 지식 소스 파일(.md)이 다운로드되었습니다!');
     }
 
     function copySkillPath(path) {
-      if (!path) return;
-      navigator.clipboard.writeText(path).then(() => alert(`경로 복사됨: ${path}`)).catch(() => prompt('아래 경로를 복사해 주세요:', path));
+      copyText(path, `경로 복사됨: ${path}`);
     }
 
-    async function unlockSkillsApp() {
+    async function unlockSkillsHub() {
       document.getElementById('skills-login-gate').classList.add('hidden');
       document.getElementById('skills-protected-app').classList.remove('hidden');
       ['floating-quick-bar', 'quickbar-modal', 'mobile-bottom-bar'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.remove();
       });
-      await loadSkillsFromRepo();
+      await fetchRepoSkillsJson();
+      renderRoutines();
+      renderSkills();
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         if (typeof hasVerifiedAdminSession === 'function' && await hasVerifiedAdminSession()) {
-          await unlockSkillsApp();
+          await unlockSkillsHub();
           return;
         }
       } catch (_) {}
@@ -523,7 +889,7 @@
           try {
             const ok = typeof authenticateAdmin === 'function' ? await authenticateAdmin(pw) : false;
             if (!ok) throw new Error('비밀번호가 일치하지 않습니다.');
-            await unlockSkillsApp();
+            await unlockSkillsHub();
           } catch (err) {
             errEl.textContent = err.message || '관리자 인증에 실패했습니다.';
             errEl.classList.remove('hidden');

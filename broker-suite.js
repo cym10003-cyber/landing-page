@@ -309,6 +309,8 @@
         }
         return _bsAllPosts;
     }
+    window.ensureBrokerSuitePostsLoaded = ensureBrokerSuitePostsLoaded;
+    window.getBrokerSuitePosts = function () { return _bsAllPosts; };
 
     // =========================================================================
     // TAB INITIALIZATION & SUB-TAB NAVIGATION
@@ -330,11 +332,15 @@
     let _bsFormsMounted = false;
     let _bsBlog30Mounted = false;
     let _bsFieldVoiceMounted = false;
+    let _bsOsmuMounted = false;
+    let _bsResearchMounted = false;
+    let _bsReelsMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
         const keys = [
             'realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice',
+            'osmu', 'research', 'reels',
             'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'
         ];
         keys.forEach(k => {
@@ -342,11 +348,14 @@
             const pane = document.getElementById(`bs-subview-${k}`);
             if (btn) {
                 const isNewPro = ['realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice'].includes(k);
+                const isOsmuPro = ['osmu', 'research', 'reels'].includes(k);
                 btn.className = (k === sub)
                     ? 'px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap'
-                    : (isNewPro
-                        ? 'px-3 py-3 rounded-xl bg-blue-50/80 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
-                        : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap');
+                    : (isOsmuPro
+                        ? 'px-3 py-3 rounded-xl bg-indigo-50/90 dark:bg-slate-800 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-slate-700 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
+                        : (isNewPro
+                            ? 'px-3 py-3 rounded-xl bg-blue-50/80 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
+                            : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'));
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
@@ -370,6 +379,18 @@
         if (sub === 'fieldvoice' && !_bsFieldVoiceMounted && typeof window.mountFieldVoiceTool === 'function') {
             window.mountFieldVoiceTool('bs-fieldvoice-mount');
             _bsFieldVoiceMounted = true;
+        }
+        if (sub === 'osmu' && !_bsOsmuMounted && typeof window.mountOsmuStudioTool === 'function') {
+            window.mountOsmuStudioTool('bs-osmu-mount');
+            _bsOsmuMounted = true;
+        }
+        if (sub === 'research' && !_bsResearchMounted && typeof window.mountTrendResearchTool === 'function') {
+            window.mountTrendResearchTool('bs-research-mount');
+            _bsResearchMounted = true;
+        }
+        if (sub === 'reels' && !_bsReelsMounted && typeof window.mountReelsStudioTool === 'function') {
+            window.mountReelsStudioTool('bs-reels-mount');
+            _bsReelsMounted = true;
         }
         if (sub === 'voice' && !_bsVoiceMounted && typeof window.mountVoiceConsultationTool === 'function') {
             window.mountVoiceConsultationTool('bs-voice-mount');
