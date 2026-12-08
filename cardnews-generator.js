@@ -43,15 +43,28 @@
     ];
 
     const PHOTO_SLOTS = [
-        { id: 'cover', label: '표지 / 외관 (1p · 3p)' },
-        { id: 'showroom', label: '메인 쇼룸 (2p · 6p)' },
-        { id: 'parking', label: '주차 / 주변 (3p)' },
-        { id: 'hall', label: '내부 메인홀 (4p 상)' },
-        { id: 'elev', label: '엘리베이터 / 동선 (4p 중)' },
-        { id: 'bathroom', label: '화장실 / 부대시설 (4p 하)' },
-        { id: 'office', label: '업무 / 넓은 홀 (5p 좌)' },
-        { id: 'meeting', label: '회의 / 상담공간 (5p 우)' }
+        { id: 'cover', label: '1p 표지 메인 사진', short: '표지 사진', slideIndex: 0, aspect45: 1080 / 1350, aspect11: 1080 / 1080 },
+        { id: 'showroom', label: '2p 핵심요약 상단 사진', short: '2p 상단 사진', slideIndex: 1, aspect45: 1080 / 455, aspect11: 1080 / 325 },
+        { id: 's3_left', label: '3p 입지·노출 좌측 사진', short: '3p 좌측 사진', slideIndex: 2, aspect45: 479 / 365, aspect11: 487 / 270 },
+        { id: 'parking', label: '3p 입지·노출 우측 사진', short: '3p 우측 사진', slideIndex: 2, aspect45: 479 / 365, aspect11: 487 / 270 },
+        { id: 'hall', label: '4p 시설·옵션 상단 사진', short: '4p 상단 사진', slideIndex: 3, aspect45: 588 / 327, aspect11: 598 / 266 },
+        { id: 'elev', label: '4p 시설·옵션 중단 사진', short: '4p 중단 사진', slideIndex: 3, aspect45: 588 / 327, aspect11: 598 / 266 },
+        { id: 'bathroom', label: '4p 시설·옵션 하단 사진', short: '4p 하단 사진', slideIndex: 3, aspect45: 588 / 327, aspect11: 598 / 266 },
+        { id: 'office', label: '5p 공간·업종 좌측 사진', short: '5p 좌측 사진', slideIndex: 4, aspect45: 493 / 346, aspect11: 499 / 258 },
+        { id: 'meeting', label: '5p 공간·업종 우측 사진', short: '5p 우측 사진', slideIndex: 4, aspect45: 493 / 346, aspect11: 499 / 258 },
+        { id: 's6_bg', label: '6p 인사이트 배경 사진', short: '6p 배경 사진', slideIndex: 5, aspect45: 702 / 742, aspect11: 702 / 594 },
+        { id: 'agent', label: '8p 대표소장 프로필 사진', short: '8p 프로필', slideIndex: 7, aspect45: 1, aspect11: 1, isCircle: true }
     ];
+
+    const SLIDE_PHOTO_SLOTS = {
+        0: ['cover'],
+        1: ['showroom'],
+        2: ['s3_left', 'parking'],
+        3: ['hall', 'elev', 'bathroom'],
+        4: ['office', 'meeting'],
+        5: ['s6_bg'],
+        7: ['agent']
+    };
 
     const ICONS = {
         pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-7-6.5-7-12a7 7 0 1 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>',
@@ -78,6 +91,8 @@
         includeBuildingPhotos: true,
         editable: true, // 카드 위 직접 클릭 수정 기본 활성화!
         activePhotoSlot: 'cover',
+        photoModalOpen: false,
+        photoModalSlideIndex: null,
         dataUriCache: new Map(),
         fontEmbedCss: undefined,
         isExporting: false,
@@ -582,15 +597,19 @@
             return ownImgs[Math.min(idx, ownImgs.length - 1)].url;
         };
         const nOwn = ownImgs.length;
+        const coverUrl = (related.exterior && related.exterior.url) || pickOwn(0);
+        const showroomUrl = nOwn >= 10 ? pickOwn(9) : pickOwn(0);
         const images = {
-            cover: (related.exterior && related.exterior.url) || pickOwn(0),
-            showroom: nOwn >= 10 ? pickOwn(9) : pickOwn(0),
+            cover: coverUrl,
+            showroom: showroomUrl,
+            s3_left: coverUrl,
             hall: nOwn >= 6 ? pickOwn(5) : pickOwn(1),
             elev: nOwn >= 3 ? pickOwn(2) : pickOwn(1),
             office: nOwn >= 11 ? pickOwn(10) : pickOwn(Math.max(0, nOwn - 2)),
             meeting: nOwn >= 12 ? pickOwn(11) : pickOwn(Math.max(0, nOwn - 1)),
             parking: (related.parking && related.parking.url) || pickOwn(Math.min(7, Math.max(0, nOwn - 1))),
             bathroom: (related.bathroom && related.bathroom.url) || pickOwn(Math.min(3, Math.max(0, nOwn - 1))),
+            s6_bg: showroomUrl,
             agent: 'agent.jpg'
         };
 
@@ -1113,6 +1132,7 @@
             relatedUsed: Object.entries(related).map(([k, v]) => `${k}(#${v.fromListing})`),
             gallery,
             images,
+            photoTransforms: {},
             specs: enrichedSpecs,
             s1: {
                 ribbonLeft: `${BROKER.shortOffice} 추천 매물`,
@@ -1402,13 +1422,84 @@
         return String(text == null ? '' : text).split('\n').map(esc).join('<br>');
     }
 
+    // ================= PHOTO TRANSFORM & SLOT HELPERS =================
+    function getSlotMeta(slotId) {
+        return PHOTO_SLOTS.find(s => s.id === slotId) || PHOTO_SLOTS[0];
+    }
+
+    function getSlotImageUrl(d, slotId) {
+        if (!d || !d.images) return '';
+        if (d.images[slotId]) return d.images[slotId];
+        if (slotId === 's3_left') return d.images.cover || '';
+        if (slotId === 's6_bg') return d.images.showroom || d.images.cover || '';
+        if (slotId === 'agent') return 'agent.jpg';
+        return '';
+    }
+
+    function getDefaultPhotoTransform(slotId) {
+        if (slotId === 'cover') return { fit: 'cover', zoom: 1, posX: 50, posY: 35, bg: '#001B47' };
+        if (slotId === 'agent') return { fit: 'cover', zoom: 1, posX: 50, posY: 0, bg: '#E2E8F0' };
+        if (slotId === 's6_bg') return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: 'transparent' };
+        return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: '#0B1B36' };
+    }
+
+    function getPhotoTransform(d, slotId) {
+        const def = getDefaultPhotoTransform(slotId);
+        const raw = (d && d.photoTransforms && d.photoTransforms[slotId]) || {};
+        const fit = raw.fit === 'contain' ? 'contain' : 'cover';
+        const minZ = fit === 'contain' ? 0.5 : 1.0;
+        const zoomNum = Number(raw.zoom);
+        const zoom = Number.isFinite(zoomNum) ? Math.max(minZ, Math.min(2.5, zoomNum)) : def.zoom;
+        const pxNum = Number(raw.posX);
+        const pyNum = Number(raw.posY);
+        return {
+            fit,
+            zoom: Math.round(zoom * 100) / 100,
+            posX: Number.isFinite(pxNum) ? Math.max(0, Math.min(100, Math.round(pxNum * 10) / 10)) : def.posX,
+            posY: Number.isFinite(pyNum) ? Math.max(0, Math.min(100, Math.round(pyNum * 10) / 10)) : def.posY,
+            bg: raw.bg || def.bg
+        };
+    }
+
+    function updatePhotoTransform(slotId, patch) {
+        if (!state.data) return getDefaultPhotoTransform(slotId);
+        if (!state.data.photoTransforms) state.data.photoTransforms = {};
+        const cur = getPhotoTransform(state.data, slotId);
+        const nextFit = (patch.fit === 'contain' || patch.fit === 'cover') ? patch.fit : cur.fit;
+        const minZ = nextFit === 'contain' ? 0.5 : 1.0;
+        const rawZ = patch.zoom !== undefined ? Number(patch.zoom) : cur.zoom;
+        const next = {
+            fit: nextFit,
+            zoom: Math.round(Math.max(minZ, Math.min(2.5, Number.isFinite(rawZ) ? rawZ : cur.zoom)) * 100) / 100,
+            posX: Math.round(Math.max(0, Math.min(100, patch.posX !== undefined ? Number(patch.posX) : cur.posX)) * 10) / 10,
+            posY: Math.round(Math.max(0, Math.min(100, patch.posY !== undefined ? Number(patch.posY) : cur.posY)) * 10) / 10,
+            bg: patch.bg !== undefined ? patch.bg : cur.bg
+        };
+        state.data.photoTransforms[slotId] = next;
+        state.dirty = true;
+        return next;
+    }
+
+    function buildPhotoImgStyle(ps, extraCss = '') {
+        const z = ps.fit === 'contain' ? ps.zoom : Math.max(1, ps.zoom);
+        const scaleCss = Math.abs(z - 1) > 0.001 ? `transform:scale(${z});transform-origin:${ps.posX}% ${ps.posY}%;` : '';
+        return `object-fit:${ps.fit};object-position:${ps.posX}% ${ps.posY}%;${scaleCss}${extraCss}`;
+    }
+
+    function buildPhotoFrameHtml(d, slotId, frameClass, altText, extraImgCss = '') {
+        const url = getSlotImageUrl(d, slotId);
+        const ps = getPhotoTransform(d, slotId);
+        const bgCss = slotId === 's6_bg' ? 'background:transparent;' : `background:${esc(ps.bg)};`;
+        return `<div class="cn-photo-frame ${frameClass}" data-photo-slot="${esc(slotId)}" style="${bgCss}"><img class="cn-photo-img" crossorigin="anonymous" src="${esc(url)}" alt="${esc(altText)}" style="${buildPhotoImgStyle(ps, extraImgCss)}" /></div>`;
+    }
+
     // ================= SLIDE RENDERER (1080x1350 & 1080x1080) =================
     function buildSlideElementHtml(d, ratio, slideIndex) {
         if (slideIndex === 0) {
             const s = d.s1;
             return `
             <section class="cn-slide slide-1 ratio-${ratio}" data-slide="01_cover">
-                <img class="s1-bg" crossorigin="anonymous" src="${esc(d.images.cover)}" alt="매물 대표 사진" />
+                ${buildPhotoFrameHtml(d, 'cover', 's1-bg-frame', '매물 대표 사진')}
                 <div class="s1-grad"></div>
                 <div class="s1-top-ribbon">
                     <span${editableAttr('s1.ribbonLeft')}>${esc(s.ribbonLeft)}</span>
@@ -1444,7 +1535,7 @@
             return `
             <section class="cn-slide slide-2 ratio-${ratio}" data-slide="02_specs_summary">
                 <div class="s2-hero">
-                    <img crossorigin="anonymous" src="${esc(d.images.showroom)}" alt="내부 전경" />
+                    ${buildPhotoFrameHtml(d, 'showroom', 's2-hero-frame', '내부 전경')}
                     <div class="s2-tag"><span class="num"${editableAttr('s2.badgeNum')}>${esc(s.badgeNum)}</span><span class="lbl"${editableAttr('s2.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
                 </div>
                 <div class="s2-body">
@@ -1484,8 +1575,8 @@
                     </div>
                 </div>
                 <div class="s3-photos">
-                    <img crossorigin="anonymous" src="${esc(d.images.cover)}" alt="외관 및 전면" />
-                    <img crossorigin="anonymous" src="${esc(d.images.parking)}" alt="주차 공간" />
+                    ${buildPhotoFrameHtml(d, 's3_left', 's3-photo-slot', '외관 및 전면')}
+                    ${buildPhotoFrameHtml(d, 'parking', 's3-photo-slot', '주차 공간')}
                 </div>
                 <div class="s3-list">${ptsHtml}</div>
                 <div class="brand-footer">
@@ -1520,9 +1611,9 @@
                 </div>
                 <div class="s4-main">
                     <div class="s4-photos">
-                        <img crossorigin="anonymous" src="${esc(d.images.hall)}" alt="메인 공간" />
-                        <img crossorigin="anonymous" src="${esc(d.images.elev)}" alt="엘리베이터" />
-                        <img crossorigin="anonymous" src="${esc(d.images.bathroom)}" alt="화장실 시설" />
+                        ${buildPhotoFrameHtml(d, 'hall', 's4-photo-slot', '메인 공간')}
+                        ${buildPhotoFrameHtml(d, 'elev', 's4-photo-slot', '엘리베이터')}
+                        ${buildPhotoFrameHtml(d, 'bathroom', 's4-photo-slot', '화장실 시설')}
                     </div>
                     <div class="s4-panel">${itemsHtml}</div>
                 </div>
@@ -1554,8 +1645,8 @@
                 </div>
                 <div class="s5-sheet">
                     <div class="s5-photos">
-                        <img crossorigin="anonymous" src="${esc(d.images.office)}" alt="업무 공간" />
-                        <img crossorigin="anonymous" src="${esc(d.images.meeting)}" alt="회의 공간" />
+                        ${buildPhotoFrameHtml(d, 'office', 's5-photo-slot', '업무 공간')}
+                        ${buildPhotoFrameHtml(d, 'meeting', 's5-photo-slot', '회의 공간')}
                     </div>
                     <div class="s5-cols">${colsHtml}</div>
                     <div class="s5-rec">
@@ -1577,7 +1668,7 @@
                 </div>`).join('');
             return `
             <section class="cn-slide slide-6 ratio-${ratio}" data-slide="06_insight">
-                <img class="s6-bg" crossorigin="anonymous" src="${esc(d.images.showroom)}" alt="" />
+                ${buildPhotoFrameHtml(d, 's6_bg', 's6-bg-frame', '', 'opacity:0.22;')}
                 <div class="s6-wrap">
                     <div>
                         <div class="s6-badge"><span class="box"${editableAttr('s6.badgeNum')}>${esc(s.badgeNum)}</span> <span${editableAttr('s6.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
@@ -1633,7 +1724,7 @@
         return `
         <section class="cn-slide slide-8 ratio-${ratio}" data-slide="08_cta">
             <div class="s8-diag">
-                <img crossorigin="anonymous" src="${esc(d.images.cover)}" alt="" />
+                <img crossorigin="anonymous" src="${esc(getSlotImageUrl(d, 'cover'))}" alt="" />
             </div>
             <div class="s8-main">
                 <div class="s8-top-center">
@@ -1642,9 +1733,7 @@
                     <div class="s8-h1"${editableAttr('s8.headline')}>${multilineHtml(s.headline)}</div>
                 </div>
                 <div class="s8-profile-row">
-                    <div class="s8-avatar">
-                        <img crossorigin="anonymous" src="${esc(d.images.agent)}" alt="대표소장 ${esc(s.repName)}" />
-                    </div>
+                    ${buildPhotoFrameHtml(d, 'agent', 's8-avatar', `대표소장 ${s.repName}`)}
                     <div class="s8-contact-card">
                         <div class="s8-phone-circle">${ICONS.phone}</div>
                         <div class="s8-rep"><span${editableAttr('s8.repPrefix')}>${esc(s.repPrefix)}</span> <span class="gold"${editableAttr('s8.repName')}>${esc(s.repName)}</span></div>
@@ -2045,6 +2134,406 @@
         }
     }
 
+    function syncSidebarPhotoControls() {
+        if (!state.data) return;
+        const slotId = state.activePhotoSlot;
+        const ps = getPhotoTransform(state.data, slotId);
+        const slotSel = document.getElementById('cn-photo-slot-select');
+        if (slotSel) slotSel.value = slotId;
+
+        const coverBtn = document.getElementById('cn-side-fit-cover');
+        const containBtn = document.getElementById('cn-side-fit-contain');
+        if (coverBtn) coverBtn.classList.toggle('is-active', ps.fit === 'cover');
+        if (containBtn) containBtn.classList.toggle('is-active', ps.fit === 'contain');
+
+        const zoomEl = document.getElementById('cn-side-zoom');
+        const zoomVal = document.getElementById('cn-side-zoom-val');
+        const pct = Math.round(ps.zoom * 100);
+        if (zoomEl) zoomEl.value = String(pct);
+        if (zoomVal) zoomVal.textContent = `${pct}%`;
+
+        const posyEl = document.getElementById('cn-side-posy');
+        const posyVal = document.getElementById('cn-side-posy-val');
+        if (posyEl) posyEl.value = String(Math.round(ps.posY));
+        if (posyVal) posyVal.textContent = `${Math.round(ps.posY)}%`;
+
+        const posxEl = document.getElementById('cn-side-posx');
+        const posxVal = document.getElementById('cn-side-posx-val');
+        if (posxEl) posxEl.value = String(Math.round(ps.posX));
+        if (posxVal) posxVal.textContent = `${Math.round(ps.posX)}%`;
+
+        document.querySelectorAll('#cn-side-bg-swatches .photo-bg-swatch').forEach(sw => {
+            sw.classList.toggle('is-active', sw.dataset.bg === ps.bg);
+        });
+    }
+
+    function applyPhotoSlotToPreviewDom(slotId) {
+        if (!state.data) return;
+        const url = getSlotImageUrl(state.data, slotId);
+        const ps = getPhotoTransform(state.data, slotId);
+        const extraCss = slotId === 's6_bg' ? 'opacity:0.22;' : '';
+        const styleStr = buildPhotoImgStyle(ps, extraCss);
+
+        document.querySelectorAll(`#cn-preview-grid .cn-photo-frame[data-photo-slot="${slotId}"]`).forEach(frame => {
+            if (slotId !== 's6_bg') frame.style.background = ps.bg;
+            const img = frame.querySelector('img.cn-photo-img');
+            if (img) {
+                if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+                img.setAttribute('style', styleStr);
+            }
+        });
+
+        // 8p 좌측 사선 배경도 cover 교체 시 동기화
+        if (slotId === 'cover') {
+            document.querySelectorAll('#cn-preview-grid .s8-diag img').forEach(img => {
+                if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+            });
+        }
+
+        if (state.photoModalOpen && state.activePhotoSlot === slotId) {
+            syncPhotoModalVisuals();
+        }
+        if (state.activePhotoSlot === slotId) {
+            syncSidebarPhotoControls();
+        }
+    }
+
+    function replaceSlotPhotoUrl(slotId, newUrl, resetTransform = true) {
+        if (!state.data || !newUrl) return;
+        state.data.images[slotId] = newUrl;
+        if (resetTransform) {
+            const cur = getPhotoTransform(state.data, slotId);
+            const def = getDefaultPhotoTransform(slotId);
+            updatePhotoTransform(slotId, { fit: cur.fit, zoom: 1, posX: def.posX, posY: def.posY, bg: cur.bg });
+        } else {
+            state.dirty = true;
+        }
+        applyPhotoSlotToPreviewDom(slotId);
+        renderPhotoGallery();
+        if (state.photoModalOpen) renderPhotoModalGallery();
+    }
+
+    function handleZoomSliderChange(slotId, rawPct) {
+        const cur = getPhotoTransform(state.data, slotId);
+        let pct = Math.max(50, Math.min(250, Number(rawPct) || 100));
+        let nextFit = cur.fit;
+        if (cur.fit === 'cover' && pct < 100) {
+            nextFit = 'contain';
+            showToast('🖼️ 전체 사진이 보이도록 축소(전체 보기) 모드로 전환했습니다.');
+        }
+        updatePhotoTransform(slotId, { fit: nextFit, zoom: pct / 100 });
+        applyPhotoSlotToPreviewDom(slotId);
+    }
+
+    function handleZoomStep(slotId, deltaPct) {
+        const cur = getPhotoTransform(state.data, slotId);
+        const curPct = Math.round(cur.zoom * 100);
+        if (cur.fit === 'cover' && deltaPct < 0 && curPct <= 100) {
+            updatePhotoTransform(slotId, { fit: 'contain', zoom: 1, posX: 50, posY: 50 });
+            applyPhotoSlotToPreviewDom(slotId);
+            showToast('🖼️ 전체 사진이 다 나오도록 축소 모드로 전환했습니다.');
+            return;
+        }
+        handleZoomSliderChange(slotId, curPct + deltaPct);
+    }
+
+    function applyPhotoPreset(slotId, preset) {
+        const def = getDefaultPhotoTransform(slotId);
+        if (preset === 'top') {
+            updatePhotoTransform(slotId, { posY: 0 });
+        } else if (preset === 'center') {
+            updatePhotoTransform(slotId, { posX: 50, posY: 50 });
+        } else if (preset === 'bottom') {
+            updatePhotoTransform(slotId, { posY: 100 });
+        } else if (preset === 'reset') {
+            updatePhotoTransform(slotId, { ...def });
+        }
+        applyPhotoSlotToPreviewDom(slotId);
+    }
+
+    function compressImageFileToDataUrl(file, maxSide = 1600, quality = 0.88) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+            reader.onload = () => {
+                const rawUrl = reader.result;
+                const img = new Image();
+                img.onerror = () => resolve(rawUrl);
+                img.onload = () => {
+                    try {
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (w > maxSide || h > maxSide) {
+                            const ratio = Math.min(maxSide / w, maxSide / h);
+                            w = Math.max(1, Math.round(w * ratio));
+                            h = Math.max(1, Math.round(h * ratio));
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    } catch (_) {
+                        resolve(rawUrl);
+                    }
+                };
+                img.src = rawUrl;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    async function handlePhotoFileUpload(fileList) {
+        if (!state.data || !fileList || !fileList.length) return;
+        const files = Array.from(fileList).filter(f => f && f.type && f.type.startsWith('image/'));
+        if (!files.length) {
+            showToast('이미지 파일(JPG · PNG · WEBP 등)만 올릴 수 있습니다.');
+            return;
+        }
+        if (!Array.isArray(state.data.gallery)) state.data.gallery = [];
+        let firstUrl = '';
+        let addedCount = 0;
+        for (const file of files) {
+            try {
+                const dataUrl = await compressImageFileToDataUrl(file);
+                const shortName = String(file.name || '업로드').replace(/\.[^.]+$/, '').slice(0, 14);
+                const customNum = state.data.gallery.filter(g => g.isCustom).length + 1;
+                state.data.gallery.unshift({
+                    url: dataUrl,
+                    tag: `내 사진 #${customNum} (${shortName})`,
+                    fname: file.name || `custom_${Date.now()}.jpg`,
+                    isCustom: true
+                });
+                if (!firstUrl) firstUrl = dataUrl;
+                addedCount++;
+            } catch (err) {
+                console.warn('[cardnews] photo upload failed:', err);
+            }
+        }
+        if (firstUrl) {
+            replaceSlotPhotoUrl(state.activePhotoSlot, firstUrl, true);
+            showToast(addedCount > 1
+                ? `📷 사진 ${addedCount}장을 올리고 현재 위치에 바로 적용했습니다!`
+                : '📷 새 사진을 올리고 바로 교체했습니다!');
+        }
+    }
+
+    function attachPhotoDragBehavior(frameEl, getSlotIdFn, options = {}) {
+        if (!frameEl) return;
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        let startY = 0;
+        let startPosX = 50;
+        let startPosY = 50;
+        let slackX = 0;
+        let slackY = 0;
+        let activeSlot = '';
+
+        frameEl.addEventListener('pointerdown', e => {
+            if (!state.data) return;
+            if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+            if (e.target && e.target.closest && e.target.closest('[contenteditable="true"], .s2-tag')) return;
+            activeSlot = getSlotIdFn();
+            if (!activeSlot) return;
+
+            const rect = frameEl.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const ps = getPhotoTransform(state.data, activeSlot);
+            const img = frameEl.querySelector('img.cn-photo-img');
+            const natW = img ? img.naturalWidth : 0;
+            const natH = img ? img.naturalHeight : 0;
+
+            if (natW > 0 && natH > 0) {
+                const natRatio = natW / natH;
+                const boxRatio = rect.width / rect.height;
+                let baseW, baseH;
+                if (ps.fit === 'contain') {
+                    if (natRatio > boxRatio) { baseW = rect.width; baseH = rect.width / natRatio; }
+                    else { baseH = rect.height; baseW = rect.height * natRatio; }
+                } else {
+                    if (natRatio > boxRatio) { baseH = rect.height; baseW = rect.height * natRatio; }
+                    else { baseW = rect.width; baseH = rect.width / natRatio; }
+                }
+                const z = ps.fit === 'contain' ? ps.zoom : Math.max(1, ps.zoom);
+                slackX = (baseW * z) - rect.width;
+                slackY = (baseH * z) - rect.height;
+            } else {
+                slackX = rect.width * 0.85;
+                slackY = rect.height * 0.85;
+            }
+
+            dragging = true;
+            moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            startPosX = ps.posX;
+            startPosY = ps.posY;
+            try { frameEl.setPointerCapture(e.pointerId); } catch (_) {}
+            e.preventDefault();
+        });
+
+        frameEl.addEventListener('pointermove', e => {
+            if (!dragging || !state.data) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (!moved && Math.hypot(dx, dy) < 3) return;
+            moved = true;
+            frameEl.classList.add('is-dragging');
+
+            let nextX = startPosX;
+            let nextY = startPosY;
+            if (Math.abs(slackX) >= 3) {
+                nextX = Math.max(0, Math.min(100, startPosX + (-dx / slackX) * 100));
+            }
+            if (Math.abs(slackY) >= 3) {
+                nextY = Math.max(0, Math.min(100, startPosY + (-dy / slackY) * 100));
+            }
+            const updated = updatePhotoTransform(activeSlot, { posX: nextX, posY: nextY });
+            frameEl.dataset.dragHud = `가로 ${Math.round(updated.posX)}% · 세로 ${Math.round(updated.posY)}%`;
+            state.activePhotoSlot = activeSlot;
+            applyPhotoSlotToPreviewDom(activeSlot);
+        });
+
+        const finishDrag = (e) => {
+            if (!dragging) return;
+            dragging = false;
+            frameEl.classList.remove('is-dragging');
+            try { frameEl.releasePointerCapture(e.pointerId); } catch (_) {}
+            if (!moved && options.onClickSlot) {
+                options.onClickSlot(activeSlot);
+            } else if (moved) {
+                state.activePhotoSlot = activeSlot;
+                renderPhotoGallery();
+            }
+        };
+
+        frameEl.addEventListener('pointerup', finishDrag);
+        frameEl.addEventListener('pointercancel', finishDrag);
+
+        if (options.onDoubleClickSlot) {
+            frameEl.addEventListener('dblclick', e => {
+                if (e.target && e.target.closest && e.target.closest('[contenteditable="true"], .s2-tag')) return;
+                const sId = getSlotIdFn();
+                if (sId) options.onDoubleClickSlot(sId);
+            });
+        }
+    }
+
+    function syncPhotoModalVisuals() {
+        if (!state.data || !state.photoModalOpen) return;
+        const slotId = state.activePhotoSlot;
+        const meta = getSlotMeta(slotId);
+        const ps = getPhotoTransform(state.data, slotId);
+        const url = getSlotImageUrl(state.data, slotId);
+
+        const titleEl = document.getElementById('cn-modal-title-text');
+        if (titleEl) titleEl.textContent = `${meta.label} — 교체 · 크기 · 위치 조절`;
+
+        const frameEl = document.getElementById('cn-modal-frame');
+        const imgEl = document.getElementById('cn-modal-img');
+        const badgeEl = document.getElementById('cn-modal-stage-badge');
+        if (frameEl) {
+            const aspect = state.ratio === '1x1' ? meta.aspect11 : meta.aspect45;
+            frameEl.style.aspectRatio = String(aspect);
+            frameEl.style.maxWidth = meta.isCircle ? '300px' : (aspect < 1 ? '300px' : '100%');
+            frameEl.classList.toggle('is-circle', Boolean(meta.isCircle));
+            frameEl.style.background = slotId === 's6_bg' ? '#001B47' : ps.bg;
+        }
+        if (imgEl) {
+            if (imgEl.getAttribute('src') !== url) imgEl.setAttribute('src', url);
+            imgEl.setAttribute('style', buildPhotoImgStyle(ps));
+        }
+        if (badgeEl) {
+            const fitLabel = ps.fit === 'contain' ? '전체보기' : '꽉채우기';
+            badgeEl.textContent = `${fitLabel} · 크기 ${Math.round(ps.zoom * 100)}% · 가로 ${Math.round(ps.posX)}% · 세로 ${Math.round(ps.posY)}%`;
+        }
+
+        const coverBtn = document.getElementById('cn-modal-fit-cover');
+        const containBtn = document.getElementById('cn-modal-fit-contain');
+        if (coverBtn) coverBtn.classList.toggle('is-active', ps.fit === 'cover');
+        if (containBtn) containBtn.classList.toggle('is-active', ps.fit === 'contain');
+
+        const zoomEl = document.getElementById('cn-modal-zoom');
+        const zoomVal = document.getElementById('cn-modal-zoom-val');
+        const pct = Math.round(ps.zoom * 100);
+        if (zoomEl) zoomEl.value = String(pct);
+        if (zoomVal) zoomVal.textContent = `${pct}%`;
+
+        const posyEl = document.getElementById('cn-modal-posy');
+        const posyVal = document.getElementById('cn-modal-posy-val');
+        if (posyEl) posyEl.value = String(Math.round(ps.posY));
+        if (posyVal) posyVal.textContent = `${Math.round(ps.posY)}%`;
+
+        const posxEl = document.getElementById('cn-modal-posx');
+        const posxVal = document.getElementById('cn-modal-posx-val');
+        if (posxEl) posxEl.value = String(Math.round(ps.posX));
+        if (posxVal) posxVal.textContent = `${Math.round(ps.posX)}%`;
+
+        document.querySelectorAll('#cn-modal-bg-swatches .photo-bg-swatch').forEach(sw => {
+            sw.classList.toggle('is-active', sw.dataset.bg === ps.bg);
+        });
+    }
+
+    function renderPhotoModalGallery() {
+        const gal = document.getElementById('cn-modal-gallery');
+        if (!gal || !state.data) return;
+        const curUrl = getSlotImageUrl(state.data, state.activePhotoSlot);
+        gal.innerHTML = (state.data.gallery || []).map(im => `
+            <button type="button" class="cn-thumb-btn${im.url === curUrl ? ' is-active' : ''}" data-url="${esc(im.url)}" title="${esc(im.tag)}">
+                <img src="${esc(im.url)}" alt="${esc(im.tag)}" loading="lazy" />
+                <span>${esc(im.tag)}</span>
+            </button>`).join('');
+        gal.querySelectorAll('.cn-thumb-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                replaceSlotPhotoUrl(state.activePhotoSlot, btn.dataset.url, true);
+                showToast('📷 사진이 교체되었습니다. 끌어서 위치를 맞춰보세요!');
+            });
+        });
+    }
+
+    function openPhotoModal(slotId, slideIndex = null) {
+        if (!state.data) return;
+        const targetMeta = getSlotMeta(slotId || state.activePhotoSlot);
+        state.activePhotoSlot = targetMeta.id;
+        state.photoModalSlideIndex = slideIndex != null ? slideIndex : targetMeta.slideIndex;
+        state.photoModalOpen = true;
+
+        const tabsEl = document.getElementById('cn-modal-slot-tabs');
+        if (tabsEl) {
+            const slideSlots = SLIDE_PHOTO_SLOTS[state.photoModalSlideIndex] || PHOTO_SLOTS.map(s => s.id);
+            const showSlots = slideSlots.length > 1 ? slideSlots : PHOTO_SLOTS.map(s => s.id);
+            tabsEl.innerHTML = showSlots.map(id => {
+                const m = getSlotMeta(id);
+                return `<button type="button" class="cn-modal-slot-btn${id === state.activePhotoSlot ? ' is-active' : ''}" data-modal-slot="${esc(id)}">${esc(slideSlots.length > 1 ? m.short : m.label)}</button>`;
+            }).join('');
+            tabsEl.querySelectorAll('[data-modal-slot]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activePhotoSlot = btn.dataset.modalSlot;
+                    tabsEl.querySelectorAll('[data-modal-slot]').forEach(b => b.classList.toggle('is-active', b === btn));
+                    syncPhotoModalVisuals();
+                    renderPhotoModalGallery();
+                    renderPhotoGallery();
+                });
+            });
+        }
+
+        const modal = document.getElementById('cn-photo-modal');
+        if (modal) modal.classList.remove('is-hidden');
+        syncPhotoModalVisuals();
+        renderPhotoModalGallery();
+        renderPhotoGallery();
+    }
+
+    function closePhotoModal() {
+        state.photoModalOpen = false;
+        const modal = document.getElementById('cn-photo-modal');
+        if (modal) modal.classList.add('is-hidden');
+    }
+
     function renderPhotoGallery() {
         const slotSel = document.getElementById('cn-photo-slot-select');
         if (slotSel && !slotSel.options.length) {
@@ -2055,11 +2544,11 @@
                 slotSel.appendChild(opt);
             });
         }
-        if (slotSel) slotSel.value = state.activePhotoSlot;
+        syncSidebarPhotoControls();
 
         const gal = document.getElementById('cn-photo-gallery');
         if (!gal || !state.data) return;
-        const curUrl = state.data.images[state.activePhotoSlot];
+        const curUrl = getSlotImageUrl(state.data, state.activePhotoSlot);
         gal.innerHTML = (state.data.gallery || []).map(im => `
             <button type="button" class="cn-thumb-btn${im.url === curUrl ? ' is-active' : ''}" data-url="${esc(im.url)}" title="${esc(im.tag)}">
                 <img src="${esc(im.url)}" alt="${esc(im.tag)}" loading="lazy" />
@@ -2067,11 +2556,8 @@
             </button>`).join('');
         gal.querySelectorAll('.cn-thumb-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                state.data.images[state.activePhotoSlot] = btn.dataset.url;
-                state.dirty = true;
-                renderPhotoGallery();
-                renderPreviewGrid();
-                showToast('사진이 교체되었습니다.');
+                replaceSlotPhotoUrl(state.activePhotoSlot, btn.dataset.url, true);
+                showToast('📷 사진이 교체되었습니다.');
             });
         });
     }
@@ -2091,11 +2577,17 @@
         const w = 1080;
         const h = ratio === '4x5' ? 1350 : 1080;
 
-        grid.innerHTML = SLIDE_META.map((meta, idx) => `
+        grid.innerHTML = SLIDE_META.map((meta, idx) => {
+            const slideSlots = SLIDE_PHOTO_SLOTS[idx] || [];
+            const photoBtnHtml = slideSlots.length
+                ? `<button type="button" class="cn-mini-photo" data-open-photo-slide="${idx}" title="이 카드의 사진 교체 · 크기 축소 · 끌어서 위치 변경">사진 교체·위치</button>`
+                : '';
+            return `
             <div class="cn-card-shell" data-ratio="${ratio}">
                 <div class="cn-card-bar">
                     <span class="cn-card-name">${esc(meta.label)} <small>${w}×${h}</small></span>
                     <div class="cn-card-btns">
+                        ${photoBtnHtml}
                         <button type="button" class="cn-mini-edit" data-jump-ed="${idx}">글자 수정</button>
                         <button type="button" class="cn-mini-dl" data-idx="${idx}">PNG 저장</button>
                     </div>
@@ -2105,10 +2597,18 @@
                         ${buildSlideElementHtml(state.data, ratio, idx)}
                     </div>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
 
         grid.querySelectorAll('.cn-mini-dl').forEach(btn => {
             btn.addEventListener('click', () => exportSinglePng(Number(btn.dataset.idx)));
+        });
+        grid.querySelectorAll('[data-open-photo-slide]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const sIdx = Number(btn.dataset.openPhotoSlide);
+                const firstSlot = (SLIDE_PHOTO_SLOTS[sIdx] || ['cover'])[0];
+                openPhotoModal(firstSlot, sIdx);
+            });
         });
         grid.querySelectorAll('[data-jump-ed]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -2116,6 +2616,21 @@
                 renderSlideEditorForm();
                 const panel = document.getElementById('cn-editor-panel');
                 if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        // 카드 위 모든 사진 프레임에 직접 끌어서 위치 이동 + 더블클릭 편집 연결!
+        grid.querySelectorAll('.cn-photo-frame[data-photo-slot]').forEach(frame => {
+            const slotId = frame.dataset.photoSlot;
+            attachPhotoDragBehavior(frame, () => slotId, {
+                onClickSlot: (sId) => {
+                    state.activePhotoSlot = sId;
+                    renderPhotoGallery();
+                },
+                onDoubleClickSlot: (sId) => {
+                    const meta = getSlotMeta(sId);
+                    openPhotoModal(sId, meta.slideIndex);
+                }
             });
         });
 
@@ -2172,6 +2687,10 @@
         renderPhotoGallery();
         syncCaptionBoxes();
         renderPreviewGrid();
+        if (state.photoModalOpen) {
+            syncPhotoModalVisuals();
+            renderPhotoModalGallery();
+        }
     }
 
     // ================= PNG / ZIP EXPORT ENGINE =================
@@ -2452,18 +2971,20 @@
                 state.ratio = btn.dataset.ratioBtn;
                 document.querySelectorAll('[data-ratio-btn]').forEach(b => b.classList.toggle('is-active', b === btn));
                 renderPreviewGrid();
+                if (state.photoModalOpen) syncPhotoModalVisuals();
             });
         });
 
-        // 동일 건물 보조사진 토글
+        // 동일 건물 보조사진 토글 (직접 업로드한 내 사진은 유지!)
         const bldgToggle = document.getElementById('cn-toggle-building-photos');
         if (bldgToggle) {
             bldgToggle.addEventListener('change', () => {
                 state.includeBuildingPhotos = bldgToggle.checked;
                 if (state.currentPost) {
+                    const customUploads = (state.data.gallery || []).filter(g => g.isCustom);
                     const fresh = parseListingData(state.posts, state.currentPost, state.includeBuildingPhotos);
                     state.data.images = fresh.images;
-                    state.data.gallery = fresh.gallery;
+                    state.data.gallery = [...customUploads, ...fresh.gallery];
                     state.data.relatedUsed = fresh.relatedUsed;
                     refreshAllViews();
                 }
@@ -2481,12 +3002,161 @@
             });
         }
 
-        // 사진 슬롯 전환
+        // 사진 슬롯 전환 + 사이드바 사진 크기·위치·배경·업로드 컨트롤
         const slotSel = document.getElementById('cn-photo-slot-select');
         if (slotSel) {
             slotSel.addEventListener('change', () => {
                 state.activePhotoSlot = slotSel.value;
                 renderPhotoGallery();
+            });
+        }
+
+        const fileInput = document.getElementById('cn-photo-file-input');
+        const triggerUpload = () => {
+            if (!fileInput) return;
+            fileInput.value = '';
+            fileInput.click();
+        };
+        const sideUploadBtn = document.getElementById('cn-upload-photo-btn');
+        const modalUploadBtn = document.getElementById('cn-modal-upload-btn');
+        if (sideUploadBtn) sideUploadBtn.addEventListener('click', triggerUpload);
+        if (modalUploadBtn) modalUploadBtn.addEventListener('click', triggerUpload);
+        if (fileInput) {
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files && fileInput.files.length) {
+                    handlePhotoFileUpload(fileInput.files);
+                }
+            });
+        }
+
+        const openModalBtn = document.getElementById('cn-open-photo-modal-btn');
+        if (openModalBtn) {
+            openModalBtn.addEventListener('click', () => openPhotoModal(state.activePhotoSlot));
+        }
+
+        // 사이드바 맞춤 모드 / 크기 / 위치 / 프리셋 / 배경색
+        const sideCover = document.getElementById('cn-side-fit-cover');
+        const sideContain = document.getElementById('cn-side-fit-contain');
+        if (sideCover) sideCover.addEventListener('click', () => {
+            updatePhotoTransform(state.activePhotoSlot, { fit: 'cover', zoom: 1 });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+            showToast('📐 프레임 꽉 채우기 모드로 변경했습니다.');
+        });
+        if (sideContain) sideContain.addEventListener('click', () => {
+            updatePhotoTransform(state.activePhotoSlot, { fit: 'contain', zoom: 1, posX: 50, posY: 50 });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+            showToast('🖼️ 사진 전체가 안 잘리고 다 나오게 맞췄습니다.');
+        });
+        const sideZoom = document.getElementById('cn-side-zoom');
+        if (sideZoom) sideZoom.addEventListener('input', () => handleZoomSliderChange(state.activePhotoSlot, sideZoom.value));
+        const sideZoomOut = document.getElementById('cn-side-zoom-out');
+        const sideZoomIn = document.getElementById('cn-side-zoom-in');
+        if (sideZoomOut) sideZoomOut.addEventListener('click', () => handleZoomStep(state.activePhotoSlot, -10));
+        if (sideZoomIn) sideZoomIn.addEventListener('click', () => handleZoomStep(state.activePhotoSlot, 10));
+
+        const sidePosY = document.getElementById('cn-side-posy');
+        const sidePosX = document.getElementById('cn-side-posx');
+        if (sidePosY) sidePosY.addEventListener('input', () => {
+            updatePhotoTransform(state.activePhotoSlot, { posY: Number(sidePosY.value) });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        if (sidePosX) sidePosX.addEventListener('input', () => {
+            updatePhotoTransform(state.activePhotoSlot, { posX: Number(sidePosX.value) });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        document.querySelectorAll('[data-side-preset]').forEach(btn => {
+            btn.addEventListener('click', () => applyPhotoPreset(state.activePhotoSlot, btn.dataset.sidePreset));
+        });
+        document.querySelectorAll('#cn-side-bg-swatches .photo-bg-swatch').forEach(sw => {
+            sw.addEventListener('click', () => {
+                updatePhotoTransform(state.activePhotoSlot, { bg: sw.dataset.bg });
+                applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+            });
+        });
+
+        // 인터랙티브 사진 편집 모달 컨트롤 & 드래그/휠 바인딩
+        const modalBackdrop = document.getElementById('cn-photo-modal');
+        const modalCloseBtn = document.getElementById('cn-modal-close-btn');
+        const modalDoneBtn = document.getElementById('cn-modal-done-btn');
+        if (modalCloseBtn) modalCloseBtn.addEventListener('click', closePhotoModal);
+        if (modalDoneBtn) modalDoneBtn.addEventListener('click', closePhotoModal);
+        if (modalBackdrop) {
+            modalBackdrop.addEventListener('click', e => {
+                if (e.target === modalBackdrop) closePhotoModal();
+            });
+        }
+        window.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && state.photoModalOpen) closePhotoModal();
+        });
+
+        const modalFrame = document.getElementById('cn-modal-frame');
+        if (modalFrame) {
+            attachPhotoDragBehavior(modalFrame, () => state.activePhotoSlot);
+            modalFrame.addEventListener('wheel', e => {
+                if (!state.data || !state.photoModalOpen) return;
+                e.preventDefault();
+                handleZoomStep(state.activePhotoSlot, e.deltaY < 0 ? 8 : -8);
+            }, { passive: false });
+        }
+
+        const modalCover = document.getElementById('cn-modal-fit-cover');
+        const modalContain = document.getElementById('cn-modal-fit-contain');
+        if (modalCover) modalCover.addEventListener('click', () => {
+            updatePhotoTransform(state.activePhotoSlot, { fit: 'cover', zoom: 1 });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        if (modalContain) modalContain.addEventListener('click', () => {
+            updatePhotoTransform(state.activePhotoSlot, { fit: 'contain', zoom: 1, posX: 50, posY: 50 });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        const modalZoom = document.getElementById('cn-modal-zoom');
+        if (modalZoom) modalZoom.addEventListener('input', () => handleZoomSliderChange(state.activePhotoSlot, modalZoom.value));
+        const modalZoomOut = document.getElementById('cn-modal-zoom-out');
+        const modalZoomIn = document.getElementById('cn-modal-zoom-in');
+        if (modalZoomOut) modalZoomOut.addEventListener('click', () => handleZoomStep(state.activePhotoSlot, -10));
+        if (modalZoomIn) modalZoomIn.addEventListener('click', () => handleZoomStep(state.activePhotoSlot, 10));
+
+        const modalPosY = document.getElementById('cn-modal-posy');
+        const modalPosX = document.getElementById('cn-modal-posx');
+        if (modalPosY) modalPosY.addEventListener('input', () => {
+            updatePhotoTransform(state.activePhotoSlot, { posY: Number(modalPosY.value) });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        if (modalPosX) modalPosX.addEventListener('input', () => {
+            updatePhotoTransform(state.activePhotoSlot, { posX: Number(modalPosX.value) });
+            applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+        });
+        document.querySelectorAll('[data-modal-preset]').forEach(btn => {
+            btn.addEventListener('click', () => applyPhotoPreset(state.activePhotoSlot, btn.dataset.modalPreset));
+        });
+        document.querySelectorAll('#cn-modal-bg-swatches .photo-bg-swatch').forEach(sw => {
+            sw.addEventListener('click', () => {
+                updatePhotoTransform(state.activePhotoSlot, { bg: sw.dataset.bg });
+                applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+            });
+        });
+
+        const urlInput = document.getElementById('cn-modal-url-input');
+        const urlApplyBtn = document.getElementById('cn-modal-url-apply');
+        const applyExternalUrl = () => {
+            if (!state.data || !urlInput) return;
+            const raw = (urlInput.value || '').trim();
+            if (!raw || !/^https?:\/\/|^data:image\//i.test(raw)) {
+                showToast('올바른 이미지 주소(https://...)를 입력해 주세요.');
+                return;
+            }
+            if (!Array.isArray(state.data.gallery)) state.data.gallery = [];
+            if (!state.data.gallery.some(g => g.url === raw)) {
+                state.data.gallery.unshift({ url: raw, tag: '직접 입력 사진', fname: 'external.jpg', isCustom: true });
+            }
+            replaceSlotPhotoUrl(state.activePhotoSlot, raw, true);
+            urlInput.value = '';
+            showToast('📷 입력한 주소의 사진으로 교체했습니다!');
+        };
+        if (urlApplyBtn) urlApplyBtn.addEventListener('click', applyExternalUrl);
+        if (urlInput) {
+            urlInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); applyExternalUrl(); }
             });
         }
 
@@ -2582,6 +3252,11 @@
         renderSlideToBlob,
         exportZip,
         saveCurrentProject,
-        openProjectFromLibrary
+        openProjectFromLibrary,
+        openPhotoModal,
+        closePhotoModal,
+        updatePhotoTransform,
+        applyPhotoSlotToPreviewDom,
+        replaceSlotPhotoUrl
     };
 })();

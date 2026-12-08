@@ -148,15 +148,15 @@
     <div id="dashboard-view" class="hidden flex flex-col gap-lg">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-md border-b border-hairline pb-lg">
             <div>
-                <h1 class="font-subsection-h3 text-2xl text-ink font-bold">최가네부동산 통합 대시보드</h1>
-                <p class="text-muted text-sm mt-xs">등록된 매물 관리 · 검색엔진 즉시 색인 · 손님 방문/검색어 실시간 데이터 분석</p>
+                <h1 class="font-subsection-h3 text-2xl sm:text-[26px] text-ink font-bold">최가네부동산 통합 대시보드</h1>
+                <p class="text-muted text-sm sm:text-base mt-xs">등록된 매물 관리 · 검색엔진 즉시 색인 · 손님 방문/검색어 실시간 데이터 분석</p>
             </div>
             <div class="flex flex-wrap gap-sm w-full sm:w-auto">
-                <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px] text-amber-400">smart_toy</span> AI 실무 센터
+                <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
-                <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-[#003891] hover:bg-[#002661] text-white px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[44px]" title="Pretendard 인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성기">
-                    <span class="material-symbols-outlined text-[18px] text-amber-300">auto_awesome_mosaic</span> 카드뉴스·PNG
+                <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-[#003891] hover:bg-[#002661] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px]" title="Pretendard 인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성기">
+                    <span class="material-symbols-outlined text-[19px] text-amber-300">auto_awesome_mosaic</span> 카드뉴스·PNG
                 </a>
                 <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[20px]">newspaper</span> 오늘의 정책뉴스·카톡발송
@@ -174,25 +174,25 @@
         <!-- Dashboard Navigation Tabs -->
         <div class="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 gap-1.5 text-center">
             <button id="tab-posts-btn" class="py-3 px-2 font-extrabold text-sm sm:text-base rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">article</span>
+                <span class="material-symbols-outlined text-[20px]">article</span>
                 <span>게시글<span class="hidden sm:inline"> 관리</span></span>
             </button>
             <button id="tab-briefing-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[19px] sm:text-[20px] text-amber-500">inventory_2</span>
+                <span class="material-symbols-outlined text-[20px] text-amber-500">inventory_2</span>
                 <span>메모창고/브리핑</span>
                 <span id="briefing-count-badge" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">1</span>
             </button>
             <button id="tab-suite-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[19px] sm:text-[20px] text-[#003891]">smart_toy</span>
+                <span class="material-symbols-outlined text-[20px] text-[#003891]">smart_toy</span>
                 <span>AI 실무 센터</span>
-                <span class="bg-emerald-600 text-white text-[11px] px-1.5 py-0.5 rounded-full font-black">NEW</span>
+                <span class="bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-full font-black">NEW</span>
             </button>
             <button id="tab-analytics-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">analytics</span>
+                <span class="material-symbols-outlined text-[20px]">analytics</span>
                 <span>방문/검색어<span class="hidden sm:inline"> 분석</span></span>
             </button>
             <button id="tab-leads-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all col-span-2 sm:col-span-1">
-                <span class="material-symbols-outlined text-[19px] sm:text-[20px]">mark_email_unread</span>
+                <span class="material-symbols-outlined text-[20px]">mark_email_unread</span>
                 <span>손님 의뢰</span>
                 <span id="leads-count-badge" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">0</span>
             </button>
@@ -201,23 +201,23 @@
         <!-- Tab 1: Posts Management (Upgraded: KPI Filters + Search + Sort + Bulk Actions + Pagination) -->
         <div id="tab-posts-content" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden">
             <!-- Posts Toolbar -->
-            <div class="p-3.5 sm:p-4 border-b border-hairline bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div id="posts-filter-chips" class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" data-filter="all" onclick="setPostsAdminFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer transition">전체 <span id="cnt-posts-all">0</span></button>
-                        <button type="button" data-filter="public" onclick="setPostsAdminFilter('public')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🌐 공개 <span id="cnt-posts-public">0</span></button>
-                        <button type="button" data-filter="private" onclick="setPostsAdminFilter('private')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🔒 비공개 <span id="cnt-posts-private">0</span></button>
-                        <button type="button" data-filter="listing" onclick="setPostsAdminFilter('listing')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🏢 매물리스트 <span id="cnt-posts-listing">0</span></button>
-                        <button type="button" data-filter="news" onclick="setPostsAdminFilter('news')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">📰 소식·가이드 <span id="cnt-posts-news">0</span></button>
-                        <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 매물만 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
-                        <button type="button" id="btn-normalize-all-addresses" onclick="handleBulkNormalizeAddresses(false, this)" class="hidden px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition shadow-2xs">🔧 비표준 주소 일괄 교정</button>
+            <div class="p-4 sm:p-5 border-b border-hairline bg-slate-50/80 dark:bg-slate-900/40 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div id="posts-filter-chips" class="flex flex-wrap items-center gap-2">
+                        <button type="button" data-filter="all" onclick="setPostsAdminFilter('all')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-extrabold bg-primary text-white cursor-pointer transition shadow-2xs">전체 <span id="cnt-posts-all">0</span></button>
+                        <button type="button" data-filter="public" onclick="setPostsAdminFilter('public')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🌐 공개 <span id="cnt-posts-public">0</span></button>
+                        <button type="button" data-filter="private" onclick="setPostsAdminFilter('private')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🔒 비공개 <span id="cnt-posts-private">0</span></button>
+                        <button type="button" data-filter="listing" onclick="setPostsAdminFilter('listing')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🏢 매물리스트 <span id="cnt-posts-listing">0</span></button>
+                        <button type="button" data-filter="news" onclick="setPostsAdminFilter('news')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">📰 소식·가이드 <span id="cnt-posts-news">0</span></button>
+                        <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 매물만 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
+                        <button type="button" id="btn-normalize-all-addresses" onclick="handleBulkNormalizeAddresses(false, this)" class="hidden px-3.5 py-2 rounded-xl text-sm font-extrabold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition shadow-2xs">🔧 비표준 주소 일괄 교정</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        <div class="relative flex-1 sm:flex-initial">
-                            <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-2.5 top-2.5">search</span>
-                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-52 pl-8 pr-3 py-1.5 rounded-lg border-slate-300 bg-white text-xs font-bold focus:ring-primary focus:border-primary" />
+                        <div class="relative flex-1 sm:flex-initial min-w-[200px]">
+                            <span class="material-symbols-outlined text-[20px] text-slate-400 absolute left-3 top-2.5">search</span>
+                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-64 pl-9 pr-3 py-2.5 rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold focus:ring-primary focus:border-primary" />
                         </div>
-                        <select id="posts-admin-gu-filter" onchange="onPostsAdminFilterChange()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5 focus:ring-primary focus:border-primary" title="구·지역별 필터">
+                        <select id="posts-admin-gu-filter" onchange="onPostsAdminFilterChange()" class="flex-1 sm:flex-initial rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold py-2.5 px-3 focus:ring-primary focus:border-primary" title="구·지역별 필터">
                             <option value="">전체 지역</option>
                             <option value="수성구">수성구</option>
                             <option value="중구">중구</option>
@@ -230,47 +230,47 @@
                             <option value="경산시">경산시</option>
                             <option value="기타">기타 지역</option>
                         </select>
-                        <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5 focus:ring-primary focus:border-primary">
+                        <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="flex-1 sm:flex-initial rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold py-2.5 px-3 focus:ring-primary focus:border-primary">
                             <option value="newest">최신 등록순</option>
                             <option value="propno_desc">매물번호 높은순</option>
                             <option value="views">조회수 높은순</option>
                             <option value="likes">♥ 찜 많은순</option>
                             <option value="oldest">오래된순</option>
                         </select>
-                        <button type="button" onclick="loadDashboardList(true)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer" title="실시간 목록 새로고침">
-                            <span class="material-symbols-outlined text-[15px]">refresh</span>
+                        <button type="button" onclick="loadDashboardList(true)" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-sm font-bold flex items-center gap-1 cursor-pointer" title="실시간 목록 새로고침">
+                            <span class="material-symbols-outlined text-[19px]">refresh</span>
                         </button>
                     </div>
                 </div>
                 <!-- Bulk Action Bar (shown when checkboxes selected) -->
-                <div id="posts-bulk-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs">
+                <div id="posts-bulk-bar" class="hidden flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-sm sm:text-[15px]">
                     <span class="font-extrabold text-[#003891]"><span id="posts-bulk-count">0</span>건 선택됨</span>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="handleBulkNormalizeAddresses(true, this)" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer transition">📍 선택 주소 표준화</button>
-                        <button type="button" onclick="handleBulkPrivate(true, this)" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer transition">🔒 선택 일괄 비공개(거래완료)</button>
-                        <button type="button" onclick="handleBulkPrivate(false, this)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer transition">🌐 선택 일괄 공개</button>
-                        <button type="button" onclick="clearPostsBulkSelection()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">선택 해제</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="handleBulkNormalizeAddresses(true, this)" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer transition">📍 선택 주소 표준화</button>
+                        <button type="button" onclick="handleBulkPrivate(true, this)" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer transition">🔒 선택 일괄 비공개(거래완료)</button>
+                        <button type="button" onclick="handleBulkPrivate(false, this)" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer transition">🌐 선택 일괄 공개</button>
+                        <button type="button" onclick="clearPostsBulkSelection()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">선택 해제</button>
                     </div>
                 </div>
             </div>
 
             <!-- Mobile Card View for Posts (md:hidden) -->
-            <div id="posts-mobile-container" class="block md:hidden space-y-3 p-3">
-                <div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">불러오는 중...</div>
+            <div id="posts-mobile-container" class="block md:hidden space-y-3.5 p-3">
+                <div class="text-center py-8 text-muted text-base bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">불러오는 중...</div>
             </div>
 
             <!-- Desktop Table View for Posts (hidden md:block) -->
             <div class="hidden md:block overflow-x-auto bg-surface-container-lowest">
-                <table class="w-full text-left text-sm text-ink border-collapse table-fixed min-w-[1180px]">
-                    <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase tracking-wider">
+                <table class="w-full text-left text-[15px] text-ink border-collapse table-fixed min-w-[1100px]">
+                    <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm">
                         <tr>
-                            <th class="px-2 py-3.5 w-10 text-center"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
-                            <th class="px-2 py-3.5 w-16 text-center whitespace-nowrap">번호</th>
-                            <th class="px-2 py-3.5 w-24 whitespace-nowrap">상태/분류</th>
-                            <th class="px-3 py-3.5 w-auto">제목</th>
-                            <th class="px-2 py-3.5 w-20 text-center whitespace-nowrap">조회 / 찜</th>
-                            <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">작성일</th>
-                            <th class="px-2 pr-4 py-3.5 w-[540px] text-center whitespace-nowrap">작업</th>
+                            <th class="px-2 py-4 w-11 text-center"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4.5 h-4.5 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
+                            <th class="px-2 py-4 w-20 text-center whitespace-nowrap">번호</th>
+                            <th class="px-2.5 py-4 w-28 whitespace-nowrap">상태/분류</th>
+                            <th class="px-3.5 py-4 w-auto">제목</th>
+                            <th class="px-2 py-4 w-24 text-center whitespace-nowrap">조회 / 찜</th>
+                            <th class="px-2 py-4 w-28 text-center whitespace-nowrap">작성일</th>
+                            <th class="px-2.5 py-4 w-[375px] text-center whitespace-nowrap">작업</th>
                         </tr>
                     </thead>
                     <tbody id="posts-tbody" class="divide-y divide-hairline">
@@ -279,14 +279,14 @@
             </div>
             <div id="empty-dashboard" class="hidden py-xxl text-center border-t border-hairline">
                 <span class="material-symbols-outlined text-4xl text-muted mb-md">folder_open</span>
-                <p class="text-muted text-sm">조건에 맞는 게시글이 없습니다.</p>
+                <p class="text-muted text-base">조건에 맞는 게시글이 없습니다.</p>
             </div>
             <!-- Pagination / Load More Bar -->
-            <div id="posts-pagination-bar" class="hidden px-4 py-3 border-t border-hairline bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span id="posts-showing-info" class="font-bold text-muted"></span>
+            <div id="posts-pagination-bar" class="hidden px-4 py-3.5 border-t border-hairline bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 text-sm sm:text-[15px]">
+                <span id="posts-showing-info" class="font-bold text-slate-700"></span>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="posts-load-more-btn" onclick="loadMoreAdminPosts(30)" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-ink font-extrabold cursor-pointer">+ 30건 더 보기</button>
-                    <button type="button" id="posts-show-all-btn" onclick="loadMoreAdminPosts(9999)" class="px-3.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">전체 보기</button>
+                    <button type="button" id="posts-load-more-btn" onclick="loadMoreAdminPosts(30)" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-ink font-extrabold cursor-pointer">+ 30건 더 보기</button>
+                    <button type="button" id="posts-show-all-btn" onclick="loadMoreAdminPosts(9999)" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">전체 보기</button>
                 </div>
             </div>
         </div>
@@ -296,27 +296,27 @@
             <!-- Analytics Summary KPI Cards -->
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-md">
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <span class="text-xs font-semibold text-muted mb-xs">👥 오늘 방문 현황</span>
+                    <span class="text-sm font-bold text-slate-700 mb-xs">👥 오늘 방문 현황</span>
                     <span id="stat-today-views" class="text-2xl md:text-3xl font-bold text-primary">0명</span>
-                    <span id="stat-today-sub" class="text-[11px] text-muted mt-1 font-medium">관리자 접속 자동 제외</span>
+                    <span id="stat-today-sub" class="text-xs sm:text-sm text-muted mt-1 font-medium">관리자 접속 자동 제외</span>
                 </div>
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <span class="text-xs font-semibold text-muted mb-xs">🌐 누적 총 방문 수</span>
+                    <span class="text-sm font-bold text-slate-700 mb-xs">🌐 누적 총 방문 수</span>
                     <span id="stat-total-views" class="text-2xl md:text-3xl font-bold text-ink">0회</span>
                 </div>
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <span class="text-xs font-semibold text-rose-600 dark:text-rose-400 mb-xs flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+                    <span class="text-sm font-bold text-rose-600 dark:text-rose-400 mb-xs flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
                         누적 관심 매물 찜
                     </span>
                     <span id="stat-total-likes" class="text-2xl md:text-3xl font-bold text-rose-600 dark:text-rose-400">0회</span>
                 </div>
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <span class="text-xs font-semibold text-muted mb-xs">🔍 누적 총 검색 횟수</span>
+                    <span class="text-sm font-bold text-slate-700 mb-xs">🔍 누적 총 검색 횟수</span>
                     <span id="stat-total-searches" class="text-2xl md:text-3xl font-bold text-ink">0회</span>
                 </div>
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <span class="text-xs font-semibold text-muted mb-xs">📱 모바일 접속 비율</span>
+                    <span class="text-sm font-bold text-slate-700 mb-xs">📱 모바일 접속 비율</span>
                     <span id="stat-mobile-pct" class="text-2xl md:text-3xl font-bold text-ink">0%</span>
                 </div>
             </div>
@@ -325,29 +325,29 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
                 <!-- Daily Visitor Trend Card (Recent 7 Days) -->
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <h3 class="font-bold text-lg text-ink mb-md flex items-center gap-xs">
+                    <h3 class="font-bold text-lg sm:text-xl text-ink mb-md flex items-center gap-xs">
                         <span class="material-symbols-outlined text-primary">calendar_month</span> 최근 7일간 일자별 방문자 추이
                     </h3>
-                    <div id="daily-visitors-chart" class="space-y-sm">
+                    <div id="daily-visitors-chart" class="space-y-sm text-sm sm:text-[15px]">
                         <!-- Populated by JS -->
                     </div>
                 </div>
 
                 <!-- Referrer Traffic Sources Card with Period Toggle -->
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <div class="flex justify-between items-start mb-md flex-wrap gap-xs">
+                    <div class="flex justify-between items-start mb-md flex-wrap gap-2">
                         <div>
-                            <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                            <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                                 <span class="material-symbols-outlined text-primary">alt_route</span> 손님 유입 경로 TOP
                             </h3>
-                            <p class="text-[11px] text-muted mt-0.5">실제 외부·첫 유입 기준 (홈페이지 내부 이동 · 관리자 접속 제외)</p>
+                            <p class="text-xs sm:text-sm text-muted mt-0.5">실제 외부·첫 유입 기준 (홈페이지 내부 이동 · 관리자 접속 제외)</p>
                         </div>
-                        <div class="flex bg-surface-container rounded-lg p-0.5 text-[11px] sm:text-xs font-semibold overflow-x-auto max-w-full">
-                            <button id="ref-period-today" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">오늘</button>
-                            <button id="ref-period-yesterday" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
-                            <button id="ref-period-3days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
-                            <button id="ref-period-7days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
-                            <button id="ref-period-all" class="px-2 sm:px-2.5 py-1 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
+                        <div class="flex bg-surface-container rounded-lg p-1 text-xs sm:text-sm font-bold overflow-x-auto max-w-full">
+                            <button id="ref-period-today" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">오늘</button>
+                            <button id="ref-period-yesterday" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
+                            <button id="ref-period-3days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
+                            <button id="ref-period-7days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
+                            <button id="ref-period-all" class="px-2.5 py-1.5 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
                         </div>
                     </div>
                     <div id="top-referrers-list" class="space-y-sm">
@@ -362,40 +362,40 @@
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
                     <div class="flex justify-between items-start mb-2.5 flex-wrap gap-2">
                         <div>
-                            <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                            <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                                 <span class="material-symbols-outlined text-primary">travel_explore</span> 네이버·구글 검색 유입 도착 매물 &amp; 검색어 TOP 50
                             </h3>
-                            <p class="text-[11px] text-muted mt-0.5">네이버·구글 검색 결과에서 손님이 클릭해 들어온 매물(#매물번호) 및 홈페이지 직접 검색어 순위</p>
+                            <p class="text-xs sm:text-sm text-muted mt-0.5">네이버·구글 검색 결과에서 손님이 클릭해 들어온 매물(#매물번호) 및 홈페이지 직접 검색어 순위</p>
                         </div>
-                        <div class="flex bg-surface-container rounded-lg p-0.5 text-[11px] sm:text-xs font-semibold overflow-x-auto max-w-full">
-                            <button id="query-period-today" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">오늘</button>
-                            <button id="query-period-yesterday" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
-                            <button id="query-period-3days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
-                            <button id="query-period-7days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
-                            <button id="query-period-all" class="px-2 sm:px-2.5 py-1 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
+                        <div class="flex bg-surface-container rounded-lg p-1 text-xs sm:text-sm font-bold overflow-x-auto max-w-full">
+                            <button id="query-period-today" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">오늘</button>
+                            <button id="query-period-yesterday" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
+                            <button id="query-period-3days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
+                            <button id="query-period-7days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
+                            <button id="query-period-all" class="px-2.5 py-1.5 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
                         </div>
                     </div>
                     <!-- Mode Switcher: Search Landed Properties vs Direct Search Keywords vs Combined -->
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-hairline">
-                        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 text-xs">
-                            <button type="button" id="qmode-btn-landing" onclick="setQueryDisplayMode('landing')" class="px-2.5 py-1 rounded-lg bg-[#003891] text-white font-extrabold cursor-pointer transition">
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 text-xs sm:text-sm">
+                            <button type="button" id="qmode-btn-landing" onclick="setQueryDisplayMode('landing')" class="px-3 py-1.5 rounded-lg bg-[#003891] text-white font-extrabold cursor-pointer transition">
                                 🏢 네이버·구글 유입 도착 매물
                             </button>
-                            <button type="button" id="qmode-btn-keyword" onclick="setQueryDisplayMode('keyword')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 font-bold cursor-pointer transition">
+                            <button type="button" id="qmode-btn-keyword" onclick="setQueryDisplayMode('keyword')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-bold cursor-pointer transition">
                                 🔍 홈페이지 직접 입력 검색어
                             </button>
-                            <button type="button" id="qmode-btn-both" onclick="setQueryDisplayMode('both')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 font-bold cursor-pointer transition">
+                            <button type="button" id="qmode-btn-both" onclick="setQueryDisplayMode('both')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-bold cursor-pointer transition">
                                 📊 통합 보기
                             </button>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1">
-                            <button type="button" onclick="triggerIndexNowBatch()" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold cursor-pointer transition" title="최신 공개 매물 50건을 네이버·빙(ChatGPT) 검색엔진에 즉시 색인 요청합니다">
-                                <span>🚀 최신매물 즉시색인(IndexNow)</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="triggerIndexNowBatch()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer transition" title="최신 공개 매물 50건을 네이버·빙(ChatGPT) 검색엔진에 즉시 색인 요청합니다">
+                                <span>🚀 최신매물 즉시색인</span>
                             </button>
-                            <a href="https://searchadvisor.naver.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold transition">
+                            <a href="https://searchadvisor.naver.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition">
                                 <span>N 서치어드바이저 ↗</span>
                             </a>
-                            <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-extrabold transition">
+                            <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-extrabold transition">
                                 <span>G 서치콘솔 ↗</span>
                             </a>
                         </div>
@@ -407,16 +407,16 @@
 
                 <!-- Top 10 Viewed Listings Card with Period Toggle -->
                 <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
-                    <div class="flex justify-between items-center mb-md flex-wrap gap-xs">
-                        <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                    <div class="flex justify-between items-center mb-md flex-wrap gap-2">
+                        <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-primary">visibility</span> 인기 매물 TOP 10
                         </h3>
-                        <div class="flex bg-surface-container rounded-lg p-0.5 text-[11px] sm:text-xs font-semibold overflow-x-auto max-w-full">
-                            <button id="view-period-today" class="px-2 sm:px-2.5 py-1 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">오늘</button>
-                            <button id="view-period-yesterday" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
-                            <button id="view-period-3days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
-                            <button id="view-period-7days" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
-                            <button id="view-period-all" class="px-2 sm:px-2.5 py-1 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
+                        <div class="flex bg-surface-container rounded-lg p-1 text-xs sm:text-sm font-bold overflow-x-auto max-w-full">
+                            <button id="view-period-today" class="px-2.5 py-1.5 rounded-md bg-white text-primary shadow-xs font-bold transition-all cursor-pointer whitespace-nowrap">오늘</button>
+                            <button id="view-period-yesterday" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">어제</button>
+                            <button id="view-period-3days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">3일전</button>
+                            <button id="view-period-7days" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">최근 7일</button>
+                            <button id="view-period-all" class="px-2.5 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer whitespace-nowrap">전체 누적</button>
                         </div>
                     </div>
                     <div id="top-views-list" class="space-y-sm">
@@ -429,41 +429,41 @@
             <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-md">
                     <div>
-                        <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                        <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-rose-500" style="font-variation-settings: 'FILL' 1;">favorite</span>
                             손님들이 찜한 인기 매물 TOP 50 랭킹
                         </h3>
-                        <p class="text-xs text-muted mt-0.5">손님들이 스마트폰과 PC에서 하트(♥)를 누른 관심 매물 및 최다 조회 매물 50개 순위입니다.</p>
+                        <p class="text-sm text-muted mt-0.5">손님들이 스마트폰과 PC에서 하트(♥)를 누른 관심 매물 및 최다 조회 매물 50개 순위입니다.</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <div class="flex bg-surface-container rounded-lg p-0.5 text-xs font-semibold">
-                            <button id="top50-sort-likes-btn" onclick="switchTop50Mode('likes')" class="px-3 py-1.5 rounded-md bg-white text-rose-600 shadow-xs font-black transition-all cursor-pointer flex items-center gap-1">
-                                <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">favorite</span> 최다 찜 순
+                        <div class="flex bg-surface-container rounded-lg p-1 text-sm font-semibold">
+                            <button id="top50-sort-likes-btn" onclick="switchTop50Mode('likes')" class="px-3.5 py-2 rounded-md bg-white text-rose-600 shadow-xs font-black transition-all cursor-pointer flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">favorite</span> 최다 찜 순
                             </button>
-                            <button id="top50-sort-views-btn" onclick="switchTop50Mode('views')" class="px-3 py-1.5 rounded-md text-muted hover:text-ink transition-all cursor-pointer flex items-center gap-1">
-                                <span class="material-symbols-outlined text-[15px]">visibility</span> 최다 조회 순
+                            <button id="top50-sort-views-btn" onclick="switchTop50Mode('views')" class="px-3.5 py-2 rounded-md text-muted hover:text-ink transition-all cursor-pointer flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px]">visibility</span> 최다 조회 순
                             </button>
                         </div>
-                        <input type="text" id="top50-search-input" oninput="filterTop50Table()" placeholder="매물번호·제목 검색..." class="px-3 py-1.5 bg-surface-container-low border border-hairline rounded-lg text-xs font-medium text-ink w-40 sm:w-52 focus:outline-none focus:ring-1 focus:ring-primary">
+                        <input type="text" id="top50-search-input" oninput="filterTop50Table()" placeholder="매물번호·제목 검색..." class="px-3.5 py-2 bg-surface-container-low border border-hairline rounded-xl text-sm font-bold text-ink w-48 sm:w-60 focus:outline-none focus:ring-1 focus:ring-primary">
                     </div>
                 </div>
 
                 <!-- Table container -->
                 <div class="overflow-x-auto max-h-[620px] overflow-y-auto border border-hairline rounded-xl">
-                    <table class="w-full text-left text-sm text-ink border-collapse">
-                        <thead class="bg-surface-container text-muted border-b border-hairline font-bold text-xs uppercase sticky top-0 z-10 shadow-xs">
+                    <table class="w-full text-left text-sm sm:text-[15px] text-ink border-collapse">
+                        <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm sticky top-0 z-10 shadow-xs">
                             <tr>
-                                <th class="px-3 py-3 w-16 text-center">순위</th>
-                                <th class="px-3 py-3 w-28 text-center">매물번호</th>
-                                <th class="px-3 py-3">매물 제목</th>
-                                <th class="px-3 py-3 w-24 text-center">카테고리</th>
-                                <th class="px-3 py-3 w-28 text-center text-rose-600 font-extrabold">관심 찜 ♥</th>
-                                <th class="px-3 py-3 w-24 text-center text-primary font-extrabold">조회수 👁️</th>
-                                <th class="px-3 py-3 w-24 text-center">전환율</th>
-                                <th class="px-3 py-3 w-20 text-center">상세</th>
+                                <th class="px-3 py-3.5 w-16 text-center">순위</th>
+                                <th class="px-3 py-3.5 w-28 text-center">매물번호</th>
+                                <th class="px-3 py-3.5">매물 제목</th>
+                                <th class="px-3 py-3.5 w-28 text-center">카테고리</th>
+                                <th class="px-3 py-3.5 w-28 text-center text-rose-600 font-extrabold">관심 찜 ♥</th>
+                                <th class="px-3 py-3.5 w-28 text-center text-primary font-extrabold">조회수 👁️</th>
+                                <th class="px-3 py-3.5 w-24 text-center">전환율</th>
+                                <th class="px-3 py-3.5 w-24 text-center">상세</th>
                             </tr>
                         </thead>
-                        <tbody id="top50-tbody" class="divide-y divide-hairline text-xs">
+                        <tbody id="top50-tbody" class="divide-y divide-hairline text-sm">
                             <tr><td colspan="8" class="text-center py-8 text-muted">매물 데이터를 불러오는 중입니다...</td></tr>
                         </tbody>
                     </table>
@@ -474,50 +474,50 @@
             <div id="inquiry-conversion-card" class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col gap-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                        <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                        <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-emerald-600">phone_in_talk</span>
                             전화·카톡·문자·콜백 문의 전환 리포트 (효자 매물 TOP)
                         </h3>
-                        <p class="text-xs text-muted mt-0.5">손님이 매물 상세 페이지에서 실제로 전화걸기·카톡상담·문자요청·콜백요청을 누른 횟수와 조회수 대비 문의 전환율입니다.</p>
+                        <p class="text-sm text-muted mt-0.5">손님이 매물 상세 페이지에서 실제로 전화걸기·카톡상담·문자요청·콜백요청을 누른 횟수와 조회수 대비 문의 전환율입니다.</p>
                     </div>
-                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-center">
-                        <div class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white">
-                            <div class="text-[10px] opacity-80 font-bold">총 문의</div>
-                            <div id="stat-inq-total" class="text-sm font-black">0건</div>
+                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
+                        <div class="px-3 py-2 rounded-xl bg-slate-900 text-white">
+                            <div class="text-xs opacity-80 font-bold">총 문의</div>
+                            <div id="stat-inq-total" class="text-base font-black">0건</div>
                         </div>
-                        <div class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#003891] border border-blue-200">
-                            <div class="text-[10px] font-bold">📞 전화</div>
-                            <div id="stat-inq-call" class="text-sm font-black">0건</div>
+                        <div class="px-3 py-2 rounded-xl bg-blue-50 text-[#003891] border border-blue-200">
+                            <div class="text-xs font-bold">📞 전화</div>
+                            <div id="stat-inq-call" class="text-base font-black">0건</div>
                         </div>
-                        <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
-                            <div class="text-[10px] font-bold">💬 카톡</div>
-                            <div id="stat-inq-kakao" class="text-sm font-black">0건</div>
+                        <div class="px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+                            <div class="text-xs font-bold">💬 카톡</div>
+                            <div id="stat-inq-kakao" class="text-base font-black">0건</div>
                         </div>
-                        <div class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
-                            <div class="text-[10px] font-bold">✉️ 문자</div>
-                            <div id="stat-inq-sms" class="text-sm font-black">0건</div>
+                        <div class="px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-200">
+                            <div class="text-xs font-bold">✉️ 문자</div>
+                            <div id="stat-inq-sms" class="text-base font-black">0건</div>
                         </div>
-                        <div class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            <div class="text-[10px] font-bold">📲 콜백</div>
-                            <div id="stat-inq-callback" class="text-sm font-black">0건</div>
+                        <div class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <div class="text-xs font-bold">📲 콜백</div>
+                            <div id="stat-inq-callback" class="text-base font-black">0건</div>
                         </div>
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[420px] overflow-y-auto border border-hairline rounded-xl">
-                    <table class="w-full text-left text-xs text-ink border-collapse">
-                        <thead class="bg-surface-container text-muted border-b border-hairline font-bold uppercase sticky top-0 z-10">
+                    <table class="w-full text-left text-sm text-ink border-collapse">
+                        <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold sticky top-0 z-10">
                             <tr>
-                                <th class="px-3 py-2.5 w-14 text-center">순위</th>
-                                <th class="px-3 py-2.5 w-24 text-center">매물번호</th>
-                                <th class="px-3 py-2.5">매물 제목</th>
-                                <th class="px-2 py-2.5 w-20 text-center">조회수</th>
-                                <th class="px-2 py-2.5 w-14 text-center text-[#003891]">📞전화</th>
-                                <th class="px-2 py-2.5 w-14 text-center text-amber-700">💬카톡</th>
-                                <th class="px-2 py-2.5 w-14 text-center text-teal-700">✉️문자</th>
-                                <th class="px-2 py-2.5 w-14 text-center text-emerald-700">📲콜백</th>
-                                <th class="px-2 py-2.5 w-20 text-center font-black">총 문의</th>
-                                <th class="px-2 py-2.5 w-20 text-center">전환율</th>
-                                <th class="px-2 py-2.5 w-16 text-center">보기</th>
+                                <th class="px-3 py-3 w-14 text-center">순위</th>
+                                <th class="px-3 py-3 w-28 text-center">매물번호</th>
+                                <th class="px-3 py-3">매물 제목</th>
+                                <th class="px-2 py-3 w-24 text-center">조회수</th>
+                                <th class="px-2 py-3 w-16 text-center text-[#003891]">📞전화</th>
+                                <th class="px-2 py-3 w-16 text-center text-amber-700">💬카톡</th>
+                                <th class="px-2 py-3 w-16 text-center text-teal-700">✉️문자</th>
+                                <th class="px-2 py-3 w-16 text-center text-emerald-700">📲콜백</th>
+                                <th class="px-2 py-3 w-24 text-center font-black">총 문의</th>
+                                <th class="px-2 py-3 w-24 text-center">전환율</th>
+                                <th class="px-2 py-3 w-20 text-center">보기</th>
                             </tr>
                         </thead>
                         <tbody id="inquiry-conversion-tbody" class="divide-y divide-hairline">
@@ -526,8 +526,8 @@
                     </table>
                 </div>
                 <div>
-                    <div class="text-xs font-extrabold text-muted mb-1.5">최근 실시간 전화·카톡·문자·콜백 이력 (최신 15건)</div>
-                    <div id="recent-inquiries-list" class="flex flex-wrap gap-1.5 text-[11px] text-muted">
+                    <div class="text-sm font-extrabold text-slate-700 mb-1.5">최근 실시간 전화·카톡·문자·콜백 이력 (최신 15건)</div>
+                    <div id="recent-inquiries-list" class="flex flex-wrap gap-2 text-xs sm:text-sm text-muted">
                         <span>아직 기록이 없습니다.</span>
                     </div>
                 </div>
@@ -536,24 +536,24 @@
             <!-- Real-time Likes Activity Log Table -->
             <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
                 <div class="flex justify-between items-center mb-md">
-                    <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                    <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                         <span class="material-symbols-outlined text-rose-500" style="font-variation-settings: 'FILL' 1;">favorite</span>
                         최근 실시간 손님 관심 매물 찜(♥) 로그
                     </h3>
-                    <span class="text-xs text-muted">손님이 하트를 누른 실시간 기록</span>
+                    <span class="text-sm text-muted">손님이 하트를 누른 실시간 기록</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-ink border-collapse">
-                        <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase">
+                    <table class="w-full text-left text-sm sm:text-[15px] text-ink border-collapse">
+                        <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm">
                             <tr>
-                                <th class="px-md py-3 w-44">시각</th>
-                                <th class="px-md py-3 w-24 text-center">기기</th>
-                                <th class="px-md py-3 w-28 text-center">매물번호</th>
-                                <th class="px-md py-3">매물 제목</th>
+                                <th class="px-md py-3.5 w-48">시각</th>
+                                <th class="px-md py-3.5 w-28 text-center">기기</th>
+                                <th class="px-md py-3.5 w-28 text-center">매물번호</th>
+                                <th class="px-md py-3.5">매물 제목</th>
                             </tr>
                         </thead>
                         <tbody id="recent-likes-tbody" class="divide-y divide-hairline">
-                            <tr><td colspan="4" class="text-center py-6 text-muted text-xs">수집된 실시간 찜 기록이 없습니다.</td></tr>
+                            <tr><td colspan="4" class="text-center py-6 text-muted text-sm">수집된 실시간 찜 기록이 없습니다.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -562,20 +562,20 @@
             <!-- Real-time Activity Log Table -->
             <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col">
                 <div class="flex justify-between items-center mb-md">
-                    <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                    <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                         <span class="material-symbols-outlined text-primary">history</span> 최근 실시간 손님 검색 로그
                     </h3>
-                    <button id="clear-logs-btn" class="bg-error-container hover:bg-error/20 text-error text-xs px-3 py-1.5 rounded font-semibold transition-all flex items-center gap-xs cursor-pointer">
-                        <span class="material-symbols-outlined text-[14px]">delete</span> 로그 초기화
+                    <button id="clear-logs-btn" class="bg-error-container hover:bg-error/20 text-error text-sm px-3.5 py-2 rounded-lg font-bold transition-all flex items-center gap-xs cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">delete</span> 로그 초기화
                     </button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-ink border-collapse">
-                        <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase">
+                    <table class="w-full text-left text-sm sm:text-[15px] text-ink border-collapse">
+                        <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm">
                             <tr>
-                                <th class="px-md py-3 w-44">시각</th>
-                                <th class="px-md py-3 w-28 text-center">기기</th>
-                                <th class="px-md py-3">검색어 키워드</th>
+                                <th class="px-md py-3.5 w-48">시각</th>
+                                <th class="px-md py-3.5 w-28 text-center">기기</th>
+                                <th class="px-md py-3.5">검색어 키워드</th>
                             </tr>
                         </thead>
                         <tbody id="logs-tbody" class="divide-y divide-hairline">
@@ -587,65 +587,65 @@
 
         <!-- Tab 3: Customer Lead Requests Inbox (손님 매물 의뢰 접수함) -->
         <div id="tab-leads-content" class="hidden flex flex-col gap-lg">
-            <div class="bg-surface-container-lowest p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col gap-md">
+            <div class="bg-surface-container-lowest p-4 sm:p-lg rounded-xl shadow-card-soft border border-hairline flex flex-col gap-md">
                 <div class="flex justify-between items-center flex-wrap gap-sm">
                     <div>
-                        <h3 class="font-bold text-lg text-ink flex items-center gap-xs">
+                        <h3 class="font-bold text-lg sm:text-xl text-ink flex items-center gap-xs">
                             <span class="material-symbols-outlined text-primary">mark_email_unread</span> 손님 매물 의뢰 접수함 목록
                         </h3>
-                        <p class="text-xs text-muted mt-1">홈페이지에서 접수된 10초 콜백·브리핑픽·매물 구함/내놓음 내역입니다. 상담 상태(신규/상담중/완료)와 메모는 PC·스마트폰에 실시간 동기화됩니다.</p>
+                        <p class="text-sm text-muted mt-1">홈페이지에서 접수된 10초 콜백·브리핑픽·매물 구함/내놓음 내역입니다. 상담 상태(신규/상담중/완료)와 메모는 PC·스마트폰에 실시간 동기화됩니다.</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="renderClientLeadsTab()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs px-3 py-1.5 rounded font-bold transition-all flex items-center gap-xs cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">refresh</span> 새로고침
+                        <button type="button" onclick="renderClientLeadsTab()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm px-3.5 py-2 rounded-xl font-bold transition-all flex items-center gap-xs cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">refresh</span> 새로고침
                         </button>
-                        <button onclick="clearClientLeads()" class="bg-error-container hover:bg-error/20 text-error text-xs px-3 py-1.5 rounded font-semibold transition-all flex items-center gap-xs cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">delete</span> 접수함 초기화
+                        <button onclick="clearClientLeads()" class="bg-error-container hover:bg-error/20 text-error text-sm px-3.5 py-2 rounded-xl font-bold transition-all flex items-center gap-xs cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">delete</span> 접수함 초기화
                         </button>
                     </div>
                 </div>
                 <!-- Leads Filter & Search Bar -->
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700">
-                    <div id="leads-type-chips" class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" data-lead-type="all" onclick="setLeadsTypeFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer">전체</button>
-                        <button type="button" data-lead-type="callback" onclick="setLeadsTypeFilter('callback')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 cursor-pointer">📲 콜백요청</button>
-                        <button type="button" data-lead-type="briefing" onclick="setLeadsTypeFilter('briefing')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 cursor-pointer">🎯 브리핑픽</button>
-                        <button type="button" data-lead-type="buyer" onclick="setLeadsTypeFilter('buyer')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 cursor-pointer">🔍 매물구함</button>
-                        <button type="button" data-lead-type="seller" onclick="setLeadsTypeFilter('seller')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-purple-700 border border-purple-200 hover:bg-purple-50 cursor-pointer">🏢 매물내놓기</button>
+                <div class="flex flex-wrap items-center justify-between gap-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700">
+                    <div id="leads-type-chips" class="flex flex-wrap items-center gap-2">
+                        <button type="button" data-lead-type="all" onclick="setLeadsTypeFilter('all')" class="px-3.5 py-2 rounded-xl text-sm font-extrabold bg-primary text-white cursor-pointer">전체</button>
+                        <button type="button" data-lead-type="callback" onclick="setLeadsTypeFilter('callback')" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 cursor-pointer">📲 콜백요청</button>
+                        <button type="button" data-lead-type="briefing" onclick="setLeadsTypeFilter('briefing')" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 cursor-pointer">🎯 브리핑픽</button>
+                        <button type="button" data-lead-type="buyer" onclick="setLeadsTypeFilter('buyer')" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 cursor-pointer">🔍 매물구함</button>
+                        <button type="button" data-lead-type="seller" onclick="setLeadsTypeFilter('seller')" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-white text-purple-700 border border-purple-200 hover:bg-purple-50 cursor-pointer">🏢 매물내놓기</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        <select id="leads-status-filter" onchange="renderFilteredLeads()" class="rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-2.5">
+                        <select id="leads-status-filter" onchange="renderFilteredLeads()" class="rounded-xl border-slate-300 bg-white text-sm font-bold py-2 px-3">
                             <option value="all">상담상태: 전체</option>
                             <option value="new">🆕 미처리(신규)</option>
                             <option value="progress">📞 상담중</option>
                             <option value="done">✅ 상담완료</option>
                         </select>
-                        <input type="text" id="leads-search-input" oninput="renderFilteredLeads()" placeholder="고객명·연락처·위치 검색..." class="flex-1 sm:w-48 rounded-lg border-slate-300 bg-white text-xs font-bold py-1.5 px-3" />
+                        <input type="text" id="leads-search-input" oninput="renderFilteredLeads()" placeholder="고객명·연락처·위치 검색..." class="flex-1 sm:w-56 rounded-xl border-slate-300 bg-white text-sm font-bold py-2 px-3" />
                     </div>
                 </div>
                 <!-- Mobile Card View (md:hidden) -->
-                <div id="leads-mobile-container" class="block md:hidden space-y-3 p-1">
-                    <div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">접수된 매물 의뢰가 없습니다.</div>
+                <div id="leads-mobile-container" class="block md:hidden space-y-3.5 p-0.5">
+                    <div class="text-center py-8 text-muted text-base bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">접수된 매물 의뢰가 없습니다.</div>
                 </div>
 
                 <!-- Desktop Table View (hidden md:block) -->
                 <div class="hidden md:block overflow-x-auto rounded-xl border border-hairline bg-surface-container-lowest">
-                    <table class="w-full text-left text-sm text-ink border-collapse table-fixed">
-                        <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase tracking-wider">
+                    <table class="w-full text-left text-sm sm:text-[15px] text-ink border-collapse table-fixed min-w-[1100px]">
+                        <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm">
                             <tr>
-                                <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">구분/상태</th>
-                                <th class="px-1.5 py-3.5 w-20 whitespace-nowrap">성함 / 상호</th>
-                                <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">연락처</th>
-                                <th class="px-1.5 py-3.5 w-20 whitespace-nowrap">매물/업종</th>
-                                <th class="px-2 py-3.5 w-auto">위치 / 층수 / 평수</th>
-                                <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">예산/임대료</th>
-                                <th class="px-1.5 py-3.5 w-28 whitespace-nowrap">상담 메모</th>
-                                <th class="px-1.5 py-3.5 w-24 whitespace-nowrap">접수일시</th>
-                                <th class="px-1 py-3.5 w-44 text-center whitespace-nowrap">작업</th>
+                                <th class="px-2 py-3.5 w-28 whitespace-nowrap">구분/상태</th>
+                                <th class="px-2 py-3.5 w-24 whitespace-nowrap">성함 / 상호</th>
+                                <th class="px-2 py-3.5 w-32 whitespace-nowrap">연락처</th>
+                                <th class="px-2 py-3.5 w-24 whitespace-nowrap">매물/업종</th>
+                                <th class="px-2.5 py-3.5 w-auto">위치 / 층수 / 평수</th>
+                                <th class="px-2 py-3.5 w-28 whitespace-nowrap">예산/임대료</th>
+                                <th class="px-2 py-3.5 w-32 whitespace-nowrap">상담 메모</th>
+                                <th class="px-2 py-3.5 w-28 whitespace-nowrap">접수일시</th>
+                                <th class="px-2 py-3.5 w-56 text-center whitespace-nowrap">작업</th>
                             </tr>
                         </thead>
                         <tbody id="leads-tbody" class="divide-y divide-hairline">
-                            <tr><td colspan="9" class="text-center py-8 text-muted">접수된 매물 의뢰가 없습니다.</td></tr>
+                            <tr><td colspan="9" class="text-center py-8 text-muted text-base">접수된 매물 의뢰가 없습니다.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -657,23 +657,23 @@
             <!-- Sub-tab Switcher Banner (Bright & High-Visibility Theme) -->
             <div class="bg-[#f0f5ff] text-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-[#003891]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
-                    <div class="inline-flex items-center gap-1.5 bg-[#003891] text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded shadow-xs">
+                    <div class="inline-flex items-center gap-1.5 bg-[#003891] text-white text-xs font-extrabold px-2.5 py-0.5 rounded shadow-xs">
                         <span>최가네부동산 상업용 중개 특화 솔루션</span>
                     </div>
-                    <h2 class="text-base sm:text-xl font-black tracking-tight text-slate-900">메모창고 &amp; 손님 맞춤형 매물 브리핑 보드</h2>
-                    <p class="text-xs text-slate-600 font-semibold">손님별 브리핑 링크 무제한 생성 · 브리핑당 매물 수 무제한 추가 · 홈페이지 매물 조건 수정 시 자동 동기화</p>
+                    <h2 class="text-lg sm:text-xl font-black tracking-tight text-slate-900">메모창고 &amp; 손님 맞춤형 매물 브리핑 보드</h2>
+                    <p class="text-sm text-slate-600 font-semibold">손님별 브리핑 링크 무제한 생성 · 브리핑당 매물 수 무제한 추가 · 홈페이지 매물 조건 수정 시 자동 동기화</p>
                 </div>
-                <div class="flex flex-wrap bg-white p-1 rounded-xl border border-blue-200 shadow-xs shrink-0 gap-1">
-                    <button type="button" id="subtab-btn-briefing" onclick="switchBriefingSubTab('briefing')" class="px-3.5 py-2 rounded-lg bg-[#003891] text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition">
-                        <span class="material-symbols-outlined text-[17px]">assignment_ind</span>
+                <div class="flex flex-wrap bg-white p-1.5 rounded-xl border border-blue-200 shadow-xs shrink-0 gap-1.5">
+                    <button type="button" id="subtab-btn-briefing" onclick="switchBriefingSubTab('briefing')" class="px-3.5 py-2.5 rounded-lg bg-[#003891] text-white font-extrabold text-sm flex items-center gap-1.5 cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[18px]">assignment_ind</span>
                         <span>손님 브리핑 보드</span>
                     </button>
-                    <button type="button" id="subtab-btn-memo" onclick="switchBriefingSubTab('memo')" class="px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition">
-                        <span class="material-symbols-outlined text-[17px]">inventory_2</span>
+                    <button type="button" id="subtab-btn-memo" onclick="switchBriefingSubTab('memo')" class="px-3.5 py-2.5 rounded-lg text-slate-700 hover:text-slate-900 font-bold text-sm flex items-center gap-1.5 cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[18px]">inventory_2</span>
                         <span>메모창고 (안내문 보관함)</span>
                     </button>
-                    <button type="button" id="subtab-btn-news" onclick="switchBriefingSubTab('news')" class="px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition">
-                        <span class="material-symbols-outlined text-[17px] text-amber-600">newspaper</span>
+                    <button type="button" id="subtab-btn-news" onclick="switchBriefingSubTab('news')" class="px-3.5 py-2.5 rounded-lg text-slate-700 hover:text-slate-900 font-bold text-sm flex items-center gap-1.5 cursor-pointer transition">
+                        <span class="material-symbols-outlined text-[18px] text-amber-600">newspaper</span>
                         <span>오늘의 부동산 뉴스·정책 발송</span>
                     </button>
                 </div>
@@ -686,40 +686,40 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline pb-3">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="font-extrabold text-base sm:text-lg text-ink flex items-center gap-1.5">
+                                <h3 class="font-extrabold text-lg sm:text-xl text-ink flex items-center gap-1.5">
                                     <span class="material-symbols-outlined text-primary">folder_shared</span>
                                     <span>생성된 손님별 매물 브리핑 리스트</span>
                                 </h3>
-                                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">링크 생성 개수 무제한</span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold">링크 생성 개수 무제한</span>
                             </div>
-                            <p class="text-xs text-muted mt-0.5">생성된 링크를 카톡으로 보내신 뒤 내용을 수정·저장하시면 손님 링크 화면에도 실시간으로 자동 반영됩니다.</p>
+                            <p class="text-sm text-muted mt-1">생성된 링크를 카톡으로 보내신 뒤 내용을 수정·저장하시면 손님 링크 화면에도 실시간으로 자동 반영됩니다.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <input type="text" id="saved-briefings-search" oninput="renderSavedBriefingsList()" placeholder="고객명·제목·매물번호 검색..." class="w-44 sm:w-56 rounded-xl border-slate-300 text-xs font-bold p-2.5" />
-                            <button type="button" onclick="startNewBriefingEditor()" class="px-4 py-2.5 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs cursor-pointer shrink-0">
-                                <span class="material-symbols-outlined text-[18px]">add_circle</span>
+                            <input type="text" id="saved-briefings-search" oninput="renderSavedBriefingsList()" placeholder="고객명·제목·매물번호 검색..." class="w-48 sm:w-64 rounded-xl border-slate-300 text-sm font-bold p-2.5" />
+                            <button type="button" onclick="startNewBriefingEditor()" class="px-4 py-2.5 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-xs cursor-pointer shrink-0">
+                                <span class="material-symbols-outlined text-[19px]">add_circle</span>
                                 <span>+ 새 손님 맞춤 브리핑 만들기</span>
                             </button>
                         </div>
                     </div>
 
                     <!-- Live Briefing Engagement Tracking KPI Strip & Filters -->
-                    <div id="briefing-engagement-kpi-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button type="button" onclick="setSavedBriefingsFilter('all')" data-bf-filter="all" class="bf-filter-pill text-left p-2.5 rounded-xl bg-[#0B2545] text-white border border-[#0B2545] shadow-xs cursor-pointer transition">
-                            <div class="text-[10px] font-bold opacity-80">전체 브리핑</div>
-                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-total">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                    <div id="briefing-engagement-kpi-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button type="button" onclick="setSavedBriefingsFilter('all')" data-bf-filter="all" class="bf-filter-pill text-left p-3 rounded-xl bg-[#0B2545] text-white border border-[#0B2545] shadow-xs cursor-pointer transition">
+                            <div class="text-xs sm:text-sm font-bold opacity-85">전체 브리핑</div>
+                            <div class="text-lg sm:text-xl font-black mt-0.5"><span id="bf-kpi-total">0</span><span class="text-sm font-bold ml-0.5">건</span></div>
                         </button>
-                        <button type="button" onclick="setSavedBriefingsFilter('viewed')" data-bf-filter="viewed" class="bf-filter-pill text-left p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer transition">
-                            <div class="text-[10px] font-extrabold text-emerald-700">👀 고객 열람 완료</div>
-                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-viewed">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        <button type="button" onclick="setSavedBriefingsFilter('viewed')" data-bf-filter="viewed" class="bf-filter-pill text-left p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 cursor-pointer transition">
+                            <div class="text-xs sm:text-sm font-extrabold text-emerald-700">👀 고객 열람 완료</div>
+                            <div class="text-lg sm:text-xl font-black mt-0.5"><span id="bf-kpi-viewed">0</span><span class="text-sm font-bold ml-0.5">건</span></div>
                         </button>
-                        <button type="button" onclick="setSavedBriefingsFilter('unread')" data-bf-filter="unread" class="bf-filter-pill text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 cursor-pointer transition">
-                            <div class="text-[10px] font-extrabold text-slate-500">⏳ 미열람 (팔로업)</div>
-                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-unread">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        <button type="button" onclick="setSavedBriefingsFilter('unread')" data-bf-filter="unread" class="bf-filter-pill text-left p-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 cursor-pointer transition">
+                            <div class="text-xs sm:text-sm font-extrabold text-slate-600">⏳ 미열람 (팔로업)</div>
+                            <div class="text-lg sm:text-xl font-black mt-0.5"><span id="bf-kpi-unread">0</span><span class="text-sm font-bold ml-0.5">건</span></div>
                         </button>
-                        <button type="button" onclick="setSavedBriefingsFilter('hot')" data-bf-filter="hot" class="bf-filter-pill text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer transition">
-                            <div class="text-[10px] font-extrabold text-amber-800">🔥 고관심 (픽·PDF·전화)</div>
-                            <div class="text-base sm:text-lg font-black mt-0.5"><span id="bf-kpi-hot">0</span><span class="text-xs font-bold ml-0.5">건</span></div>
+                        <button type="button" onclick="setSavedBriefingsFilter('hot')" data-bf-filter="hot" class="bf-filter-pill text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer transition">
+                            <div class="text-xs sm:text-sm font-extrabold text-amber-800">🔥 고관심 (픽·PDF·전화)</div>
+                            <div class="text-lg sm:text-xl font-black mt-0.5"><span id="bf-kpi-hot">0</span><span class="text-sm font-bold ml-0.5">건</span></div>
                         </button>
                     </div>
 
@@ -736,17 +736,17 @@
                                 <span class="material-symbols-outlined text-[19px]">edit_document</span>
                             </span>
                             <div>
-                                <h3 class="font-extrabold text-base sm:text-lg text-ink" id="briefing-editor-heading">손님 맞춤 브리핑 보드 작성 / 편집</h3>
-                                <p class="text-xs text-muted" id="briefing-editor-subheading">홈페이지 매물번호 검색으로 1초 만에 불러오거나 현장 비공개 매물을 개수 제한 없이 추가하세요.</p>
+                                <h3 class="font-extrabold text-lg sm:text-xl text-ink" id="briefing-editor-heading">손님 맞춤 브리핑 보드 작성 / 편집</h3>
+                                <p class="text-sm text-muted" id="briefing-editor-subheading">홈페이지 매물번호 검색으로 1초 만에 불러오거나 현장 비공개 매물을 개수 제한 없이 추가하세요.</p>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="openCurrentBriefingPreview()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 shadow-xs cursor-pointer">
-                                <span class="material-symbols-outlined text-[17px]">visibility</span>
+                            <button type="button" onclick="openCurrentBriefingPreview()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm flex items-center gap-1 shadow-xs cursor-pointer">
+                                <span class="material-symbols-outlined text-[18px]">visibility</span>
                                 <span>손님화면 미리보기 / A4인쇄</span>
                             </button>
-                            <button type="button" id="bf-save-share-btn-top" onclick="saveCurrentBriefing(true, false, this)" class="px-4 py-2 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 shadow-xs cursor-pointer">
-                                <span class="material-symbols-outlined text-[17px]">save</span>
+                            <button type="button" id="bf-save-share-btn-top" onclick="saveCurrentBriefing(true, false, this)" class="px-4 py-2.5 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-sm flex items-center gap-1 shadow-xs cursor-pointer">
+                                <span class="material-symbols-outlined text-[18px]">save</span>
                                 <span>저장 및 링크 생성</span>
                             </button>
                         </div>
@@ -2357,22 +2357,22 @@ async function renderAnalyticsView() {
     const lTbody = document.getElementById('logs-tbody');
     if (lTbody) {
         if (!summary.searchLogs || summary.searchLogs.length === 0) {
-            lTbody.innerHTML = '<tr><td colspan="3" class="text-center py-md text-muted text-xs">수집된 실시간 검색 로그가 없습니다. (손님이 네이버/구글 검색 유입 또는 검색창 이용 시 저장)</td></tr>';
+            lTbody.innerHTML = '<tr><td colspan="3" class="text-center py-md text-muted text-sm">수집된 실시간 검색 로그가 없습니다. (손님이 네이버/구글 검색 유입 또는 검색창 이용 시 저장)</td></tr>';
         } else {
             lTbody.innerHTML = summary.searchLogs.slice(0, 50).map(log => {
-                const devBadge = log.device === 'mobile' ? '<span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[11px] font-semibold">📱 모바일</span>' : '<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">💻 PC</span>';
+                const devBadge = log.device === 'mobile' ? '<span class="bg-blue-50 text-blue-600 px-2.5 py-0.5 rounded text-xs font-bold">📱 모바일</span>' : '<span class="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded text-xs font-bold">💻 PC</span>';
                 const src = log.source || '홈페이지 검색';
                 const safeSrc = escAdminHtml(src);
                 const safeQuery = escAdminHtml(log.query || '');
-                let srcBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold mr-1.5">${safeSrc}</span>`;
-                if (src.includes('네이버')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold mr-1.5">N 네이버</span>`;
-                else if (src.includes('구글')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold mr-1.5">G 구글</span>`;
-                else if (src.includes('ChatGPT') || src.includes('AI')) srcBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-extrabold mr-1.5">AI 검색</span>`;
+                let srcBadge = `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-extrabold mr-1.5">${safeSrc}</span>`;
+                if (src.includes('네이버')) srcBadge = `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold mr-1.5">N 네이버</span>`;
+                else if (src.includes('구글')) srcBadge = `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold mr-1.5">G 구글</span>`;
+                else if (src.includes('ChatGPT') || src.includes('AI')) srcBadge = `<span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-xs font-extrabold mr-1.5">AI 검색</span>`;
                 return `
-                    <tr class="hover:bg-surface-container-low transition-colors text-ink text-xs">
-                        <td class="px-md py-2.5 text-muted">${escAdminHtml(log.date || '')}</td>
-                        <td class="px-md py-2.5 text-center">${devBadge}</td>
-                        <td class="px-md py-2.5 font-bold text-ink">${srcBadge}${safeQuery}</td>
+                    <tr class="hover:bg-surface-container-low transition-colors text-ink text-sm">
+                        <td class="px-md py-3 text-muted">${escAdminHtml(log.date || '')}</td>
+                        <td class="px-md py-3 text-center">${devBadge}</td>
+                        <td class="px-md py-3 font-bold text-ink">${srcBadge}${safeQuery}</td>
                     </tr>
                 `;
             }).join('');
@@ -2477,21 +2477,21 @@ function renderInquiryConversionReport(summary) {
             .slice(0, 30);
 
         if (rows.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="11" class="text-center py-6 text-muted">수집된 매물별 전화·카톡·문자·콜백 문의 기록이 아직 없습니다. 손님이 버튼을 누르면 자동 집계됩니다.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" class="text-center py-6 text-muted text-sm">수집된 매물별 전화·카톡·문자·콜백 문의 기록이 아직 없습니다. 손님이 버튼을 누르면 자동 집계됩니다.</td></tr>';
         } else {
             tbody.innerHTML = rows.map((r, i) => `
-                <tr class="hover:bg-surface-container-low transition-colors">
-                    <td class="px-3 py-2.5 text-center font-black">${i + 1}</td>
-                    <td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escAdminHtml(r.dispNo)}</span></td>
-                    <td class="px-3 py-2.5 font-bold text-ink truncate max-w-[240px]" title="${escAdminHtml(r.title)}">${escAdminHtml(r.title)}</td>
-                    <td class="px-2 py-2.5 text-center font-semibold text-muted">${r.views}회</td>
-                    <td class="px-2 py-2.5 text-center font-black text-[#003891]">${r.callCnt}</td>
-                    <td class="px-2 py-2.5 text-center font-black text-amber-700">${r.kakaoCnt}</td>
-                    <td class="px-2 py-2.5 text-center font-black text-teal-700">${r.smsCnt}</td>
-                    <td class="px-2 py-2.5 text-center font-black text-emerald-700">${r.cbCnt}</td>
-                    <td class="px-2 py-2.5 text-center font-black text-ink">${r.total}건</td>
-                    <td class="px-2 py-2.5 text-center font-extrabold text-emerald-700">${r.rate}</td>
-                    <td class="px-2 py-2.5 text-center"><a href="/news-detail?id=${encodeURIComponent(r.pid)}" target="_blank" class="text-primary font-bold hover:underline">보기 ↗</a></td>
+                <tr class="hover:bg-surface-container-low transition-colors text-sm">
+                    <td class="px-3 py-3 text-center font-black">${i + 1}</td>
+                    <td class="px-3 py-3 text-center"><span class="px-2.5 py-0.5 rounded bg-slate-900 text-white text-xs font-black">#${escAdminHtml(r.dispNo)}</span></td>
+                    <td class="px-3 py-3 font-bold text-ink truncate max-w-[260px]" title="${escAdminHtml(r.title)}">${escAdminHtml(r.title)}</td>
+                    <td class="px-2 py-3 text-center font-semibold text-muted">${r.views}회</td>
+                    <td class="px-2 py-3 text-center font-black text-[#003891]">${r.callCnt}</td>
+                    <td class="px-2 py-3 text-center font-black text-amber-700">${r.kakaoCnt}</td>
+                    <td class="px-2 py-3 text-center font-black text-teal-700">${r.smsCnt}</td>
+                    <td class="px-2 py-3 text-center font-black text-emerald-700">${r.cbCnt}</td>
+                    <td class="px-2 py-3 text-center font-black text-ink">${r.total}건</td>
+                    <td class="px-2 py-3 text-center font-extrabold text-emerald-700">${r.rate}</td>
+                    <td class="px-2 py-3 text-center"><a href="/news-detail?id=${encodeURIComponent(r.pid)}" target="_blank" class="text-primary font-bold hover:underline">보기 ↗</a></td>
                 </tr>
             `).join('');
         }
@@ -2511,7 +2511,7 @@ function renderInquiryConversionReport(summary) {
                         ? 'bg-teal-50 text-teal-800 border-teal-200'
                         : (ev.channel === 'callback' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-[#003891] border-blue-200'));
                 const pTag = ev.propNumber ? `#${escAdminHtml(ev.propNumber)} ` : '';
-                return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${chCls} font-bold">${chLabel} ${pTag}<span class="truncate max-w-[140px]">${escAdminHtml(ev.title || '')}</span> <span class="opacity-60 text-[10px]">${escAdminHtml((ev.date || '').slice(-8))}</span></span>`;
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${chCls} font-bold text-xs sm:text-sm">${chLabel} ${pTag}<span class="truncate max-w-[160px]">${escAdminHtml(ev.title || '')}</span> <span class="opacity-70 text-xs">${escAdminHtml((ev.date || '').slice(-8))}</span></span>`;
             }).join('');
         }
     }
@@ -2574,34 +2574,34 @@ function renderTopQueriesList(summary) {
 
         if (it.itemType === 'landing') {
             const eng = it.engine || '네이버';
-            let engBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold shrink-0">N 네이버 유입</span>`;
+            let engBadge = `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold shrink-0">N 네이버 유입</span>`;
             let barColor = 'bg-emerald-600';
             if (eng.includes('구글')) {
-                engBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold shrink-0">G 구글 유입</span>`;
+                engBadge = `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold shrink-0">G 구글 유입</span>`;
                 barColor = 'bg-blue-600';
             } else if (eng.includes('ChatGPT') || eng.includes('AI')) {
-                engBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-extrabold shrink-0">AI 검색 유입</span>`;
+                engBadge = `<span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-xs font-extrabold shrink-0">AI 검색 유입</span>`;
                 barColor = 'bg-purple-600';
             } else if (eng.includes('다음')) {
-                engBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold shrink-0">D 다음 유입</span>`;
+                engBadge = `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold shrink-0">D 다음 유입</span>`;
                 barColor = 'bg-amber-500';
             }
             const propBadge = it.propNo
-                ? `<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black shrink-0">#${it.propNo}</span>`
+                ? `<span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-black shrink-0">#${it.propNo}</span>`
                 : '';
 
             return `
-                <div class="flex flex-col gap-1 text-sm border-b border-hairline/50 pb-xs">
+                <div class="flex flex-col gap-1.5 text-sm sm:text-[15px] border-b border-hairline/50 pb-2">
                     <div class="flex justify-between items-center gap-2">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="w-5 h-5 rounded-full ${badgeClass} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                            <span class="w-6 h-6 rounded-full ${badgeClass} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
                             ${engBadge}
                             ${propBadge}
                             <a href="/news-detail?id=${encodeURIComponent(it.id)}" target="_blank" class="font-bold text-ink hover:text-primary hover:underline truncate" title="${it.title}">
                                 ${it.title}
                             </a>
                         </div>
-                        <span class="text-xs font-extrabold text-primary shrink-0">${it.count}회</span>
+                        <span class="text-sm font-extrabold text-primary shrink-0">${it.count}회</span>
                     </div>
                     <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
                         <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.max(pct, 4)}%"></div>
@@ -2610,24 +2610,24 @@ function renderTopQueriesList(summary) {
             `;
         } else {
             const src = it.source || '홈페이지';
-            let srcBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-extrabold shrink-0">🔍 홈페이지 검색어</span>`;
+            let srcBadge = `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-xs font-extrabold shrink-0">🔍 홈페이지 검색어</span>`;
             let barColor = 'bg-primary';
             if (src.includes('네이버')) {
-                srcBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold shrink-0">N 네이버 검색어</span>`;
+                srcBadge = `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold shrink-0">N 네이버 검색어</span>`;
                 barColor = 'bg-emerald-600';
             } else if (src.includes('구글')) {
-                srcBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold shrink-0">G 구글 검색어</span>`;
+                srcBadge = `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold shrink-0">G 구글 검색어</span>`;
                 barColor = 'bg-blue-600';
             }
             return `
-                <div class="flex flex-col gap-1 text-sm border-b border-hairline/50 pb-xs">
+                <div class="flex flex-col gap-1.5 text-sm sm:text-[15px] border-b border-hairline/50 pb-2">
                     <div class="flex justify-between items-center gap-2">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="w-5 h-5 rounded-full ${badgeClass} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                            <span class="w-6 h-6 rounded-full ${badgeClass} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
                             ${srcBadge}
                             <span class="font-bold text-ink truncate" title="${it.query}">"${it.query}"</span>
                         </div>
-                        <span class="text-xs font-extrabold text-primary shrink-0">${it.count}회</span>
+                        <span class="text-sm font-extrabold text-primary shrink-0">${it.count}회</span>
                     </div>
                     <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
                         <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.max(pct, 4)}%"></div>
@@ -2678,15 +2678,15 @@ function renderReferrersList(summary) {
         else if (r.source.includes('직접')) { iconName = 'touch_app'; iconColor = 'text-primary'; }
 
         return `
-            <div class="flex flex-col gap-1 text-sm border-b border-hairline/50 pb-xs">
+            <div class="flex flex-col gap-1.5 text-sm sm:text-[15px] border-b border-hairline/50 pb-2">
                 <div class="flex justify-between items-center">
                     <div class="flex items-center gap-xs">
-                        <span class="material-symbols-outlined text-[18px] ${iconColor}">${iconName}</span>
+                        <span class="material-symbols-outlined text-[19px] ${iconColor}">${iconName}</span>
                         <span class="font-bold text-ink">${r.source}</span>
                     </div>
                     <div class="flex items-center gap-xs">
-                        <span class="text-xs text-muted font-medium">(${r.pct}%)</span>
-                        <span class="text-xs font-bold text-primary">${r.count}회</span>
+                        <span class="text-sm text-muted font-medium">(${r.pct}%)</span>
+                        <span class="text-sm font-bold text-primary">${r.count}회</span>
                     </div>
                 </div>
                 <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
@@ -2732,13 +2732,13 @@ function renderTopViewsList(summary) {
         const badgeClass = idx === 0 ? 'bg-amber-500 text-white' : idx === 1 ? 'bg-slate-400 text-white' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-surface-container text-muted';
         const pct = Math.round((v.count / maxView) * 100);
         return `
-            <div class="flex flex-col gap-1 text-sm border-b border-hairline/50 pb-xs">
+            <div class="flex flex-col gap-1.5 text-sm sm:text-[15px] border-b border-hairline/50 pb-2">
                 <div class="flex justify-between items-center gap-xs">
-                    <div class="flex items-center gap-xs truncate">
-                        <span class="w-5 h-5 rounded-full ${badgeClass} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                        <a href="/news-detail?id=${encodeURIComponent(String(v.id))}" target="_blank" class="font-medium text-primary hover:underline truncate">${escAdminHtml(v.title || '')}</a>
+                    <div class="flex items-center gap-1.5 truncate">
+                        <span class="w-6 h-6 rounded-full ${badgeClass} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                        <a href="/news-detail?id=${encodeURIComponent(String(v.id))}" target="_blank" class="font-bold text-primary hover:underline truncate">${escAdminHtml(v.title || '')}</a>
                     </div>
-                    <span class="text-xs font-semibold text-primary shrink-0">${v.count}회</span>
+                    <span class="text-sm font-bold text-primary shrink-0">${v.count}회</span>
                 </div>
                 <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
                     <div class="bg-blue-mid h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
@@ -2758,10 +2758,15 @@ function setPostsAdminFilter(filterKey) {
     _postsAdminFilter = filterKey;
     _postsVisibleCount = 30;
     document.querySelectorAll('#posts-filter-chips button[data-filter]').forEach(btn => {
-        const active = btn.getAttribute('data-filter') === filterKey;
-        btn.className = active
-            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer transition'
-            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer transition';
+        const key = btn.getAttribute('data-filter');
+        const active = key === filterKey;
+        if (active) {
+            btn.className = 'px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-extrabold bg-primary text-white cursor-pointer transition shadow-2xs';
+        } else if (key === 'issues') {
+            btn.className = 'px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition';
+        } else {
+            btn.className = 'px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition';
+        }
     });
     renderDashboardPostsFromCache();
 }
@@ -3048,7 +3053,7 @@ function renderDashboardPostsFromCache() {
             const cls = it.tone === 'amber'
                 ? 'bg-amber-50 text-amber-800 border-amber-300'
                 : 'bg-rose-50 text-rose-700 border-rose-300';
-            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${cls}" title="${escAdminHtml(it.tip || it.label)}">⚠️ ${escAdminHtml(it.label)}</span>`;
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-xs font-extrabold ${cls}" title="${escAdminHtml(it.tip || it.label)}">⚠️ ${escAdminHtml(it.label)}</span>`;
         }).join(' ');
     };
 
@@ -3063,63 +3068,63 @@ function renderDashboardPostsFromCache() {
             const checked = _selectedPostIds.has(pid);
             const issueBadgesHtml = renderIssueBadges(pid);
             const statusBadge = isPriv
-                ? `<span class="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
-                : `<span class="bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
+                ? `<span class="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 text-xs sm:text-sm px-2.5 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[15px]">lock</span> 비공개</span>`
+                : `<span class="bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-xs sm:text-sm px-2.5 py-0.5 rounded-full font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[15px]">public</span> 공개</span>`;
             const toggleBtnClass = isPriv
                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300';
+                : 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300';
             const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
             const toggleLabel = isPriv ? '공개 전환' : '비공개';
 
             return `
-                <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border ${checked ? 'border-primary ring-1 ring-primary/30' : 'border-slate-200 dark:border-slate-700'} shadow-sm space-y-2.5">
-                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2 gap-1">
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border ${checked ? 'border-primary ring-1 ring-primary/30' : 'border-slate-200 dark:border-slate-700'} shadow-sm space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2.5 gap-2">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" />
-                            <span class="text-[11px] font-black px-1.5 py-0.5 bg-slate-900 text-white rounded">#${escAdminHtml(propNo)}</span>
-                            <span class="text-xs font-extrabold px-2 py-0.5 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 rounded">${escAdminHtml(post.category || '일반')}</span>
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-5 h-5 rounded text-primary cursor-pointer" />
+                            <span class="text-sm font-black px-2 py-0.5 bg-slate-900 text-white rounded-md">#${escAdminHtml(propNo)}</span>
+                            <span class="text-xs sm:text-sm font-extrabold px-2.5 py-0.5 bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200 rounded-md">${escAdminHtml(post.category || '일반')}</span>
                             ${statusBadge}
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span class="text-xs font-mono text-slate-500 font-bold">👁️ ${vCount}</span>
-                            <span class="text-xs font-mono text-rose-500 font-extrabold">♥ ${lCount}</span>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-sm font-mono text-slate-600 font-bold">👁️ ${vCount}</span>
+                            <span class="text-sm font-mono text-rose-500 font-extrabold">♥ ${lCount}</span>
                         </div>
                     </div>
 
                     <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="block no-underline">
-                        <h4 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white hover:text-blue-600 leading-snug">
+                        <h4 class="text-[17px] font-extrabold text-slate-900 dark:text-white hover:text-blue-600 leading-snug break-keep">
                             ${escAdminHtml(post.title || '')}
                         </h4>
-                        <div class="text-xs text-slate-400 mt-1 flex items-center justify-between gap-2 font-medium flex-wrap">
-                            <span class="flex items-center gap-1 flex-wrap">${escAdminHtml(post.address || '')} ${issueBadgesHtml}</span>
-                            <span>${escAdminHtml(post.date || '')}</span>
+                        <div class="text-sm text-slate-600 dark:text-slate-300 mt-1.5 flex items-center justify-between gap-2 font-medium flex-wrap">
+                            <span class="flex items-center gap-1.5 flex-wrap">${escAdminHtml(post.address || '')} ${issueBadgesHtml}</span>
+                            <span class="text-slate-500 font-semibold">${escAdminHtml(post.date || '')}</span>
                         </div>
                     </a>
 
-                    <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex-wrap">
-                        <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">link</span> 링크
+                    <div class="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex-wrap">
+                        <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">link</span> 링크
                         </button>
-                        <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">article</span> 블로그
+                        <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">article</span> 블로그
                         </button>
-                        <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5">
-                            <span class="material-symbols-outlined text-[14px]">auto_awesome_mosaic</span> 카드뉴스
+                        <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[16px]">auto_awesome_mosaic</span> 카드뉴스
                         </a>
-                        <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] border border-blue-200 hover:bg-blue-100 px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-0.5 cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">assignment_add</span> 브리핑
+                        <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] border border-blue-200 hover:bg-blue-100 px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">assignment_add</span> 브리핑
                         </button>
-                        <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="px-2 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 rounded-lg text-xs font-bold flex items-center gap-0.5">
-                            <span class="material-symbols-outlined text-[14px]">content_copy</span> 복제
+                        <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 rounded-xl text-sm font-bold flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[16px]">content_copy</span> 복제
                         </a>
-                        <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">${toggleIcon}</span> ${toggleLabel}
+                        <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">${toggleIcon}</span> ${toggleLabel}
                         </button>
-                        <a href="news-write.html?id=${encodeURIComponent(pid)}" class="px-2 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-bold flex items-center gap-0.5">
-                            <span class="material-symbols-outlined text-[14px]">edit</span> 수정
+                        <a href="news-write.html?id=${encodeURIComponent(pid)}" class="px-3 py-2 bg-slate-100 text-slate-800 hover:bg-slate-200 rounded-xl text-sm font-bold flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[16px]">edit</span> 수정
                         </a>
-                        <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="px-2 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold flex items-center gap-0.5 cursor-pointer">
-                            <span class="material-symbols-outlined text-[14px]">delete</span> 삭제
+                        <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 rounded-xl text-sm font-bold flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">delete</span> 삭제
                         </button>
                     </div>
                 </div>
@@ -3138,69 +3143,73 @@ function renderDashboardPostsFromCache() {
             const checked = _selectedPostIds.has(pid);
             const issueBadgesHtml = renderIssueBadges(pid);
             const statusBadge = isPriv
-                ? `<span class="bg-gray-200 text-gray-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">lock</span> 비공개</span>`
-                : `<span class="bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded font-bold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">public</span> 공개</span>`;
+                ? `<span class="bg-gray-200 text-gray-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">lock</span> 비공개</span>`
+                : `<span class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">public</span> 공개</span>`;
             const toggleBtnClass = isPriv
-                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                : 'bg-amber-100 text-amber-800 hover:bg-amber-200';
+                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-200'
+                : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300';
             const toggleIcon = isPriv ? 'visibility' : 'visibility_off';
             const toggleLabel = isPriv ? '공개' : '비공개';
 
             return `
                 <tr class="hover:bg-surface-container-low transition-colors text-ink ${checked ? 'bg-blue-50/50' : ''}">
-                    <td class="px-2 py-3 text-center w-10">
-                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" />
+                    <td class="px-2 py-3.5 text-center w-11">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4.5 h-4.5 rounded text-primary cursor-pointer" />
                     </td>
-                    <td class="px-2 py-3 text-center whitespace-nowrap w-16">
-                        <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-black">#${escAdminHtml(propNo)}</span>
+                    <td class="px-2 py-3.5 text-center whitespace-nowrap w-20">
+                        <span class="px-2 py-1 rounded-md bg-slate-900 text-white text-sm font-black">#${escAdminHtml(propNo)}</span>
                     </td>
-                    <td class="px-2 py-3 font-semibold text-xs text-muted whitespace-nowrap w-24">
-                        <div class="flex flex-col gap-1 items-start">
+                    <td class="px-2.5 py-3.5 font-bold text-sm text-slate-700 whitespace-nowrap w-28">
+                        <div class="flex flex-col gap-1.5 items-start">
                             <span>${escAdminHtml(post.category || '일반')}</span>
                             ${statusBadge}
                         </div>
                     </td>
-                    <td class="px-3 py-3 leading-snug text-xs sm:text-sm break-words w-auto">
-                        <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="font-bold text-primary hover:underline">
+                    <td class="px-3.5 py-3.5 leading-snug break-words w-auto">
+                        <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="text-[15.5px] lg:text-base font-extrabold text-primary hover:underline leading-snug">
                             ${escAdminHtml(post.title || '')}
                         </a>
-                        ${isPriv ? '<span class="ml-1 text-xs text-gray-500 font-normal whitespace-nowrap">(비공개)</span>' : ''}
-                        ${(post.address || issueBadgesHtml) ? `<div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap"><span class="truncate">${escAdminHtml(post.address || '')}</span>${issueBadgesHtml}</div>` : ''}
+                        ${isPriv ? '<span class="ml-1.5 text-sm text-gray-500 font-semibold whitespace-nowrap">(비공개)</span>' : ''}
+                        ${(post.address || issueBadgesHtml) ? `<div class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap font-medium"><span class="truncate">${escAdminHtml(post.address || '')}</span>${issueBadgesHtml}</div>` : ''}
                     </td>
-                    <td class="px-2 py-3 text-center font-bold text-xs whitespace-nowrap w-20">
-                        <div class="flex flex-col items-center gap-0.5">
-                            <span class="text-primary font-bold">👁️ ${vCount}회</span>
-                            <span class="text-rose-500 font-extrabold text-[11px]">♥ ${lCount}회</span>
+                    <td class="px-2 py-3.5 text-center font-bold text-sm whitespace-nowrap w-24">
+                        <div class="flex flex-col items-center gap-1">
+                            <span class="text-primary font-extrabold">👁️ ${vCount}회</span>
+                            <span class="text-rose-500 font-extrabold text-xs sm:text-sm">♥ ${lCount}회</span>
                         </div>
                     </td>
-                    <td class="px-2 py-3 text-muted font-medium text-xs whitespace-nowrap w-24 text-center">${escAdminHtml(post.date || '')}</td>
-                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[540px]">
-                        <div class="flex items-center justify-center gap-1 flex-nowrap">
-                            <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
-                                <span class="material-symbols-outlined text-[14px]">link</span>
-                            </button>
-                            ${!isPriv ? `<button type="button" onclick="pingSinglePostIndexNow('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}', this)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="이 매물 네이버·Bing 즉시 색인 요청"><span class="material-symbols-outlined text-[14px]">rocket_launch</span></button>` : ''}
-                            <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="네이버 블로그 원고 생성">
-                                <span class="material-symbols-outlined text-[13px]">article</span> 블로그
-                            </button>
-                            <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0" title="인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성">
-                                <span class="material-symbols-outlined text-[13px]">auto_awesome_mosaic</span> 카드뉴스
-                            </a>
-                            <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0" title="손님 브리핑 보드에 담기">
-                                <span class="material-symbols-outlined text-[13px]">assignment_add</span> 브리핑
-                            </button>
-                            <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0" title="이 매물을 복제해 유사 매물 빠르게 등록">
-                                <span class="material-symbols-outlined text-[13px]">content_copy</span> 복제
-                            </a>
-                            <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0">
-                                <span class="material-symbols-outlined text-[13px]">${toggleIcon}</span> ${toggleLabel}
-                            </button>
-                            <a href="news-write.html?id=${encodeURIComponent(pid)}" class="bg-surface-container-high hover:bg-surface-dim px-2 py-1.5 rounded text-[11px] font-extrabold flex items-center gap-0.5 whitespace-nowrap shrink-0">
-                                <span class="material-symbols-outlined text-[13px]">edit</span> 수정
-                            </a>
-                            <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="bg-error-container hover:bg-error/20 text-error px-1.5 py-1.5 rounded text-[11px] font-extrabold flex items-center cursor-pointer shrink-0" title="삭제">
-                                <span class="material-symbols-outlined text-[14px]">delete</span>
-                            </button>
+                    <td class="px-2 py-3.5 text-slate-600 font-semibold text-sm whitespace-nowrap w-28 text-center">${escAdminHtml(post.date || '')}</td>
+                    <td class="px-2.5 py-3 text-center whitespace-nowrap w-[375px]">
+                        <div class="flex flex-col items-center justify-center gap-1.5">
+                            <div class="flex items-center justify-center gap-1.5 flex-nowrap">
+                                <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[13px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
+                                    <span class="material-symbols-outlined text-[16px]">link</span>
+                                </button>
+                                ${!isPriv ? `<button type="button" onclick="pingSinglePostIndexNow('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}', this)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1.5 rounded-lg text-[13px] font-bold flex items-center cursor-pointer shrink-0" title="이 매물 네이버·Bing 즉시 색인 요청"><span class="material-symbols-outlined text-[16px]">rocket_launch</span></button>` : ''}
+                                <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="네이버 블로그 원고 생성">
+                                    <span class="material-symbols-outlined text-[15px]">article</span> 블로그
+                                </button>
+                                <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0" title="인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성">
+                                    <span class="material-symbols-outlined text-[15px]">auto_awesome_mosaic</span> 카드뉴스
+                                </a>
+                                <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="손님 브리핑 보드에 담기">
+                                    <span class="material-symbols-outlined text-[15px]">assignment_add</span> 브리핑
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-center gap-1.5 flex-nowrap">
+                                <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0" title="이 매물을 복제해 유사 매물 빠르게 등록">
+                                    <span class="material-symbols-outlined text-[15px]">content_copy</span> 복제
+                                </a>
+                                <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
+                                    <span class="material-symbols-outlined text-[15px]">${toggleIcon}</span> ${toggleLabel}
+                                </button>
+                                <a href="news-write.html?id=${encodeURIComponent(pid)}" class="bg-surface-container-high hover:bg-surface-dim text-slate-800 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0">
+                                    <span class="material-symbols-outlined text-[15px]">edit</span> 수정
+                                </a>
+                                <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="bg-error-container hover:bg-error/20 text-error border border-rose-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="삭제">
+                                    <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
+                                </button>
+                            </div>
                         </div>
                     </td>
                 </tr>
@@ -3385,8 +3394,8 @@ window.handleDelete = handleDelete;
             document.querySelectorAll('#leads-type-chips button[data-lead-type]').forEach(btn => {
                 const active = btn.getAttribute('data-lead-type') === typeKey;
                 btn.className = active
-                    ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-primary text-white cursor-pointer'
-                    : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer';
+                    ? 'px-3.5 py-2 rounded-xl text-sm font-extrabold bg-primary text-white cursor-pointer'
+                    : 'px-3.5 py-2 rounded-xl text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer';
             });
             renderFilteredLeads();
         }
@@ -3395,9 +3404,9 @@ window.handleDelete = handleDelete;
         function getLeadStatusBadgeHtml(id) {
             const st = getLeadStatus(id);
             const sid = escAdminHtml(String(id));
-            if (st === 'done') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">✅ 완료</button>`;
-            if (st === 'progress') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">📞 상담중</button>`;
-            return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">🆕 신규</button>`;
+            if (st === 'done') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">✅ 완료</button>`;
+            if (st === 'progress') return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-xs font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">📞 상담중</button>`;
+            return `<button type="button" onclick="cycleLeadStatus('${sid}')" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer" title="클릭하여 상담 상태 변경 (서버 동기화)">🆕 신규</button>`;
         }
 
         function renderFilteredLeads() {
@@ -3427,7 +3436,7 @@ window.handleDelete = handleDelete;
             // Render Mobile Cards View
             if (mobileContainer) {
                 if (filtered.length === 0) {
-                    mobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-sm bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">조건에 맞는 손님 의뢰가 없습니다.</div>';
+                    mobileContainer.innerHTML = '<div class="text-center py-8 text-muted text-base bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">조건에 맞는 손님 의뢰가 없습니다.</div>';
                 } else {
                     mobileContainer.innerHTML = filtered.map(l => {
                         const sid = escAdminHtml(String(l.id));
@@ -3446,68 +3455,68 @@ window.handleDelete = handleDelete;
                         const safePhone = escAdminHtml(l.phone || '');
 
                         return `
-                        <div class="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
-                            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2 gap-1">
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2.5 gap-1">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${typeBadgeClass}">${typeLabel}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-sm font-extrabold ${typeBadgeClass}">${typeLabel}</span>
                                     ${getLeadStatusBadgeHtml(l.id)}
                                 </div>
-                                <span class="text-[11px] text-slate-400 font-mono">${escAdminHtml(l.date || '-')}</span>
+                                <span class="text-xs sm:text-sm text-slate-500 font-mono font-semibold">${escAdminHtml(l.date || '-')}</span>
                             </div>
 
-                            <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <div>
-                                    <span class="text-base font-extrabold text-slate-900 dark:text-white">${escAdminHtml(l.name || '-')}</span>
+                                    <span class="text-lg font-extrabold text-slate-900 dark:text-white">${escAdminHtml(l.name || '-')}</span>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
-                                    <a href="tel:${safePhone}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm">
-                                        <span class="material-symbols-outlined text-[16px]">call</span> ${safePhone || '-'}
+                                    <a href="tel:${safePhone}" class="inline-flex items-center gap-1 px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-extrabold transition shadow-sm">
+                                        <span class="material-symbols-outlined text-[17px]">call</span> ${safePhone || '-'}
                                     </a>
-                                    <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-extrabold transition shadow-sm cursor-pointer" title="안내 문자 보내기">
-                                        <span class="material-symbols-outlined text-[16px]">sms</span> 문자
+                                    <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-1 px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-extrabold transition shadow-sm cursor-pointer" title="안내 문자 보내기">
+                                        <span class="material-symbols-outlined text-[17px]">sms</span> 문자
                                     </button>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60">
+                            <div class="grid grid-cols-1 gap-2 text-sm bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700/60">
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isCallback ? '관심 매물번호:' : (isBriefing ? '의뢰 구분:' : '매물종류/업종:')}</span>
-                                    <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
+                                    <span class="text-slate-600 dark:text-slate-400 font-bold">• ${isCallback ? '관심 매물번호:' : (isBriefing ? '의뢰 구분:' : '매물종류/업종:')}</span>
+                                    <span class="font-extrabold text-slate-900 dark:text-slate-100 ml-1">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '-'))}</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${(isBriefing || isCallback) ? '선택 매물:' : '위치/층수/평수:'}</span>
-                                    <span class="font-extrabold text-slate-800 dark:text-slate-200 ml-1">${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}</span>
+                                    <span class="text-slate-600 dark:text-slate-400 font-bold">• ${(isBriefing || isCallback) ? '선택 매물:' : '위치/층수/평수:'}</span>
+                                    <span class="font-extrabold text-slate-900 dark:text-slate-100 ml-1">${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}</span>
                                     ${l.postId ? `<a href="/news-detail?id=${encodeURIComponent(String(l.postId))}" target="_blank" class="ml-1 text-primary underline font-bold">매물보기 ↗</a>` : ''}
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• ${isCallback ? '희망 시간/방식:' : (isBriefing ? '요청 구분:' : '예산/임대료:')}</span>
-                                    <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'} ml-1">${escAdminHtml(l.budget || '-')}</span>
+                                    <span class="text-slate-600 dark:text-slate-400 font-bold">• ${isCallback ? '희망 시간/방식:' : (isBriefing ? '요청 구분:' : '예산/임대료:')}</span>
+                                    <span class="font-extrabold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-700 dark:text-emerald-400'} ml-1">${escAdminHtml(l.budget || '-')}</span>
                                 </div>
                                 ${memoText ? `
                                 <div>
-                                    <span class="text-slate-500 dark:text-slate-400 font-bold">• 고객 메모:</span>
-                                    <span class="font-bold text-slate-700 dark:text-slate-300 ml-1 line-clamp-1">${escAdminHtml(memoText)}</span>
+                                    <span class="text-slate-600 dark:text-slate-400 font-bold">• 고객 메모:</span>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1 line-clamp-2">${escAdminHtml(memoText)}</span>
                                 </div>
                                 ` : ''}
                                 ${l.adminMemo ? `
                                 <div>
                                     <span class="text-blue-700 dark:text-blue-400 font-bold">• 소장 메모:</span>
-                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1 line-clamp-1">${escAdminHtml(l.adminMemo)}</span>
+                                    <span class="font-bold text-slate-900 dark:text-slate-100 ml-1 line-clamp-2">${escAdminHtml(l.adminMemo)}</span>
                                 </div>
                                 ` : ''}
                             </div>
 
-                            <div class="flex justify-between items-center gap-1.5 pt-1 flex-wrap">
-                                <div class="flex items-center gap-1.5">
-                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-lg font-bold transition cursor-pointer">
-                                        <span class="material-symbols-outlined text-[15px]">search</span> 상세·메모
+                            <div class="flex justify-between items-center gap-2 pt-1 flex-wrap">
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-1 px-3.5 py-2 text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 rounded-xl font-bold transition cursor-pointer">
+                                        <span class="material-symbols-outlined text-[16px]">search</span> 상세·메모
                                     </button>
-                                    <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded-lg font-black transition cursor-pointer">
+                                    <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-1 px-3.5 py-2 text-sm bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded-xl font-black transition cursor-pointer">
                                         💬 카톡답장
                                     </button>
                                 </div>
-                                <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg font-bold transition cursor-pointer">
-                                    <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
+                                <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center gap-1 px-3.5 py-2 text-sm text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-xl font-bold transition cursor-pointer">
+                                    <span class="material-symbols-outlined text-[16px]">delete</span> 삭제
                                 </button>
                             </div>
                         </div>
@@ -3519,7 +3528,7 @@ window.handleDelete = handleDelete;
             // Render Desktop Table View
             if (tbody) {
                 if (filtered.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-muted">조건에 맞는 손님 의뢰가 없습니다.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-muted text-base">조건에 맞는 손님 의뢰가 없습니다.</td></tr>';
                 } else {
                     tbody.innerHTML = filtered.map(l => {
                         const sid = escAdminHtml(String(l.id));
@@ -3538,40 +3547,44 @@ window.handleDelete = handleDelete;
                         const safePhone = escAdminHtml(l.phone || '');
 
                         return `
-                        <tr class="hover:bg-surface-container-low transition text-xs">
-                            <td class="px-1.5 py-3 font-semibold whitespace-nowrap w-28 ${typeColorClass}">
-                                <div class="flex flex-col items-start gap-1">
+                        <tr class="hover:bg-surface-container-low transition text-sm">
+                            <td class="px-2 py-3.5 font-semibold whitespace-nowrap w-28 ${typeColorClass}">
+                                <div class="flex flex-col items-start gap-1.5">
                                     <span>${typeLabel}</span>
                                     ${getLeadStatusBadgeHtml(l.id)}
                                 </div>
                             </td>
-                            <td class="px-1.5 py-3 font-bold text-ink whitespace-nowrap w-20 truncate" title="${escAdminHtml(l.name || '')}">${escAdminHtml(l.name || '-')}</td>
-                            <td class="px-1.5 py-3 font-mono font-bold text-primary whitespace-nowrap w-28">${safePhone || '-'}</td>
-                            <td class="px-1.5 py-3 font-medium whitespace-nowrap w-20 truncate" title="${escAdminHtml(l.category || '')}">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑픽' : '-'))}</td>
-                            <td class="px-2 py-3 leading-tight break-words w-auto">
-                                ${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1 py-0.5 rounded font-semibold inline-block">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}
-                                ${l.postId ? `<a href="/news-detail?id=${encodeURIComponent(String(l.postId))}" target="_blank" class="ml-1 text-[11px] text-primary underline font-bold">매물 ↗</a>` : ''}
+                            <td class="px-2 py-3.5 font-bold text-ink whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.name || '')}">${escAdminHtml(l.name || '-')}</td>
+                            <td class="px-2 py-3.5 font-mono font-bold text-primary whitespace-nowrap w-32">${safePhone || '-'}</td>
+                            <td class="px-2 py-3.5 font-semibold whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.category || '')}">${escAdminHtml(l.category || (isBriefing ? '🎯 브리핑픽' : '-'))}</td>
+                            <td class="px-2.5 py-3.5 leading-snug break-words w-auto">
+                                ${escAdminHtml(l.location || '-')} ${l.floor && l.floor !== '-' ? `<span class="text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded font-semibold inline-block">${escAdminHtml(l.floor)}</span>` : ''} ${l.pyeong && l.pyeong !== '-' ? '(' + escAdminHtml(l.pyeong) + ')' : ''}
+                                ${l.postId ? `<a href="/news-detail?id=${encodeURIComponent(String(l.postId))}" target="_blank" class="ml-1 text-xs text-primary underline font-bold">매물 ↗</a>` : ''}
                             </td>
-                            <td class="px-1.5 py-3 font-semibold ${isBriefing ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-emerald-700'} whitespace-nowrap w-24 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
-                            <td class="px-1.5 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
-                            <td class="px-1.5 py-3 text-[11px] text-muted leading-tight w-24">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
-                            <td class="px-1 py-3 text-center whitespace-nowrap w-52">
-                                <div class="flex items-center justify-center gap-1 flex-nowrap">
-                                    <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="상세보기 및 상담메모">
-                                        <span class="material-symbols-outlined text-[13px]">search</span> 상세
-                                    </button>
-                                    <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded text-[11px] font-black transition shadow-xs cursor-pointer" title="고객 조건이 자동 입력된 카톡·문자 답장 생성기 열기">
-                                        💬 답장
-                                    </button>
-                                    <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold transition shadow-xs">
-                                        <span class="material-symbols-outlined text-[13px]">call</span> 전화
-                                    </a>
-                                    <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-0.5 px-1.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded text-[11px] font-bold transition shadow-xs cursor-pointer" title="안내 문자 보내기 (연락처 저장 불필요)">
-                                        <span class="material-symbols-outlined text-[13px]">sms</span> 문자
-                                    </button>
-                                    <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center p-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-[11px] font-bold transition cursor-pointer" title="삭제">
-                                        <span class="material-symbols-outlined text-[15px]">delete</span>
-                                    </button>
+                            <td class="px-2 py-3.5 font-bold ${isBriefing ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-700'} whitespace-nowrap w-28 truncate" title="${escAdminHtml(l.budget || '')}">${escAdminHtml(l.budget || '-')}</td>
+                            <td class="px-2 py-3.5 text-sm text-slate-700 dark:text-slate-300 max-w-[140px] truncate cursor-pointer font-medium hover:text-blue-600 w-32" onclick="openLeadDetail('${sid}')" title="${escAdminHtml(memoText)}">${escAdminHtml(memoText)}</td>
+                            <td class="px-2 py-3.5 text-xs sm:text-sm text-slate-600 leading-tight w-28">${escAdminHtml(l.date || '-').replace(' ', '<br>')}</td>
+                            <td class="px-2 py-3 text-center whitespace-nowrap w-56">
+                                <div class="flex flex-col items-center justify-center gap-1.5">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <button type="button" onclick="openLeadDetail('${sid}')" class="inline-flex items-center gap-0.5 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[13px] font-bold transition shadow-xs cursor-pointer" title="상세보기 및 상담메모">
+                                            <span class="material-symbols-outlined text-[15px]">search</span> 상세
+                                        </button>
+                                        <button type="button" onclick="openSmartReplyGenerator({ leadId: '${sid}' })" class="inline-flex items-center gap-0.5 px-2.5 py-1.5 bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 rounded-lg text-[13px] font-black transition shadow-xs cursor-pointer" title="고객 조건이 자동 입력된 카톡·문자 답장 생성기 열기">
+                                            💬 답장
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <a href="tel:${safePhone}" class="inline-flex items-center gap-0.5 px-2.5 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-[13px] font-bold transition shadow-xs">
+                                            <span class="material-symbols-outlined text-[15px]">call</span> 전화
+                                        </a>
+                                        <button type="button" onclick="openLeadSms('${sid}')" class="inline-flex items-center gap-0.5 px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[13px] font-bold transition shadow-xs cursor-pointer" title="안내 문자 보내기 (연락처 저장 불필요)">
+                                            <span class="material-symbols-outlined text-[15px]">sms</span> 문자
+                                        </button>
+                                        <button type="button" onclick="deleteSingleLead('${sid}')" class="inline-flex items-center px-2 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg text-[13px] font-bold transition cursor-pointer" title="삭제">
+                                            <span class="material-symbols-outlined text-[16px]">delete</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </td>
                         </tr>
@@ -3910,49 +3923,49 @@ async function renderTop50Table(summary = null) {
 
     tbody.innerHTML = filtered.map((item, idx) => {
         const rank = idx + 1;
-        let rankBadge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs">${rank}</span>`;
+        let rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm">${rank}</span>`;
         if (rank === 1) {
-            rankBadge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-white font-black text-xs shadow-xs" title="1위">🥇1</span>`;
+            rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-white font-black text-sm shadow-xs" title="1위">🥇1</span>`;
         } else if (rank === 2) {
-            rankBadge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-400 text-white font-black text-xs shadow-xs" title="2위">🥈2</span>`;
+            rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400 text-white font-black text-sm shadow-xs" title="2위">🥈2</span>`;
         } else if (rank === 3) {
-            rankBadge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-700 text-white font-black text-xs shadow-xs" title="3위">🥉3</span>`;
+            rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white font-black text-sm shadow-xs" title="3위">🥉3</span>`;
         }
 
         return `
-            <tr class="hover:bg-surface-container-low transition-colors">
-                <td class="px-3 py-3 text-center whitespace-nowrap">${rankBadge}</td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">
-                    <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded font-black text-[11px]">
+            <tr class="hover:bg-surface-container-low transition-colors text-sm sm:text-[15px]">
+                <td class="px-3 py-3.5 text-center whitespace-nowrap">${rankBadge}</td>
+                <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                    <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded font-black text-xs sm:text-sm">
                         ${item.propNo}
                     </span>
                 </td>
-                <td class="px-3 py-3">
+                <td class="px-3 py-3.5">
                     <a href="/news-detail?id=${item.id}" target="_blank" class="font-bold text-slate-900 dark:text-white hover:text-blue-600 line-clamp-1 no-underline">
                         ${item.title}
                     </a>
                 </td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">
-                    <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded text-[11px] font-bold">
+                <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                    <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold">
                         ${item.category}
                     </span>
                 </td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">
-                    <span class="text-rose-600 dark:text-rose-400 font-black flex items-center justify-center gap-0.5 text-xs">
-                        <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+                <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                    <span class="text-rose-600 dark:text-rose-400 font-black flex items-center justify-center gap-0.5 text-sm">
+                        <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
                         ${item.likes}회
                     </span>
                 </td>
-                <td class="px-3 py-3 text-center whitespace-nowrap font-bold text-primary dark:text-blue-400">
+                <td class="px-3 py-3.5 text-center whitespace-nowrap font-bold text-primary dark:text-blue-400">
                     👁️ ${item.views}회
                 </td>
-                <td class="px-3 py-3 text-center whitespace-nowrap font-medium text-slate-600 dark:text-slate-400">
+                <td class="px-3 py-3.5 text-center whitespace-nowrap font-semibold text-slate-600 dark:text-slate-400">
                     ${item.views > 0 ? `${item.rate}%` : '-'}
                 </td>
-                <td class="px-3 py-3 text-center whitespace-nowrap">
-                    <a href="/news-detail?id=${item.id}" target="_blank" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-[11px] font-bold no-underline inline-flex items-center gap-0.5 transition-all">
+                <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                    <a href="/news-detail?id=${item.id}" target="_blank" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-xs sm:text-sm font-bold no-underline inline-flex items-center gap-0.5 transition-all">
                         <span>보기</span>
-                        <span class="material-symbols-outlined text-[13px]">arrow_outward</span>
+                        <span class="material-symbols-outlined text-[14px]">arrow_outward</span>
                     </a>
                 </td>
             </tr>
@@ -3972,25 +3985,25 @@ function renderRecentLikesTable(summary) {
 
     const recentLikes = (summary && summary.recentLikes) ? summary.recentLikes : [];
     if (!recentLikes || recentLikes.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-6 text-muted text-xs">아직 수집된 실시간 찜 기록이 없습니다. (손님이 하트 클릭 시 실시간 기록)</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-6 text-muted text-sm">아직 수집된 실시간 찜 기록이 없습니다. (손님이 하트 클릭 시 실시간 기록)</td></tr>';
         return;
     }
 
     tbody.innerHTML = recentLikes.slice(0, 30).map(log => {
         const devBadge = log.device === 'desktop' 
-            ? '<span class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2 py-0.5 rounded text-[11px] font-semibold">💻 PC</span>' 
-            : '<span class="bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded text-[11px] font-semibold">📱 모바일</span>';
+            ? '<span class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2.5 py-0.5 rounded text-xs font-bold">💻 PC</span>' 
+            : '<span class="bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300 px-2.5 py-0.5 rounded text-xs font-bold">📱 모바일</span>';
         
         return `
-            <tr class="hover:bg-surface-container-low transition-colors text-ink text-xs">
-                <td class="px-md py-2.5 text-muted whitespace-nowrap">${log.date || ''}</td>
-                <td class="px-md py-2.5 text-center whitespace-nowrap">${devBadge}</td>
-                <td class="px-md py-2.5 text-center whitespace-nowrap">
-                    <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded font-black text-[11px]">
+            <tr class="hover:bg-surface-container-low transition-colors text-ink text-sm">
+                <td class="px-md py-3 text-muted whitespace-nowrap">${log.date || ''}</td>
+                <td class="px-md py-3 text-center whitespace-nowrap">${devBadge}</td>
+                <td class="px-md py-3 text-center whitespace-nowrap">
+                    <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded font-black text-xs sm:text-sm">
                         ${log.propNumber || '-'}
                     </span>
                 </td>
-                <td class="px-md py-2.5 font-bold text-ink truncate max-w-xs">
+                <td class="px-md py-3 font-bold text-ink truncate max-w-xs">
                     <a href="/news-detail?id=${log.postId}" target="_blank" class="hover:text-primary no-underline text-ink">
                         ${log.title || '매물 상세'}
                     </a>
@@ -4254,39 +4267,39 @@ function renderSavedBriefingsList() {
 
         const lastViewMeta = [b.lastViewedAt, b.lastViewDevice].filter(Boolean).join(' · ');
         const viewBadgeHtml = vCnt > 0
-            ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-[11px]" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
-            : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 font-bold text-[11px]" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
+            ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-xs sm:text-sm" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
+            : `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs sm:text-sm" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
 
         const extraBadges = [];
         if (maxStay > 0) {
             const stayLabel = formatBriefingStayDuration(maxStay);
             const totalLabel = totalStay > maxStay ? ` / 누적 ${formatBriefingStayDuration(totalStay)}` : '';
-            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-[11px]" title="고객 브리핑 체류 시간 (최대 ${stayLabel}${totalLabel})">⏱️ 체류 ${stayLabel}</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-xs sm:text-sm" title="고객 브리핑 체류 시간 (최대 ${stayLabel}${totalLabel})">⏱️ 체류 ${stayLabel}</span>`);
         }
         if (pdfCnt > 0) {
-            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-[11px]" title="고객이 PDF 저장 또는 인쇄를 실행한 횟수">📄 PDF ${pdfCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-xs sm:text-sm" title="고객이 PDF 저장 또는 인쇄를 실행한 횟수">📄 PDF ${pdfCnt}회</span>`);
         }
         if (callCnt > 0) {
-            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-[11px]" title="브리핑 내 전화 버튼 클릭 횟수">📞 전화 ${callCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-xs sm:text-sm" title="브리핑 내 전화 버튼 클릭 횟수">📞 전화 ${callCnt}회</span>`);
         }
         if (mapCnt > 0) {
-            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-[11px]" title="네이버지도·카카오맵 위치 클릭 횟수">🗺️ 지도 ${mapCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-xs sm:text-sm" title="네이버지도·카카오맵 위치 클릭 횟수">🗺️ 지도 ${mapCnt}회</span>`);
         }
         if (favCnt > 0) {
-            extraBadges.push(`<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-[11px]" title="고객 관심 매물 찜 클릭 횟수">⭐ 찜 ${favCnt}건</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-xs sm:text-sm" title="고객 관심 매물 찜 클릭 횟수">⭐ 찜 ${favCnt}건</span>`);
         }
 
         const historyHtml = history.length > 0 ? `
-            <details class="mt-1 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px]">
+            <details class="mt-1.5 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm">
                 <summary class="cursor-pointer font-bold text-slate-600 dark:text-slate-300 select-none">
                     📋 열람 타임라인 보기 (최근 ${Math.min(history.length, 10)}회 기록)
                 </summary>
                 <div class="mt-1.5 space-y-1 border-t border-slate-200 dark:border-slate-700 pt-1.5">
                     ${history.slice(0, 10).map((h, i) => `
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                             <span class="font-mono text-slate-400">#${i + 1}</span>
                             <span class="font-bold">${escAdminHtml(h.at || '-')}</span>
-                            ${h.device ? `<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">${escAdminHtml(h.device)}</span>` : ''}
+                            ${h.device ? `<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">${escAdminHtml(h.device)}</span>` : ''}
                             ${Number(h.staySec) > 0 ? `<span class="text-indigo-700 dark:text-indigo-300 font-extrabold">⏱️ ${formatBriefingStayDuration(h.staySec)}</span>` : ''}
                         </div>
                     `).join('')}
@@ -4296,17 +4309,17 @@ function renderSavedBriefingsList() {
 
         const picksHtml = latestPick ? (
             picks.length === 1
-                ? `<div class="mt-1 inline-flex flex-wrap items-center gap-1.5 bg-amber-50 border border-amber-300 text-slate-900 px-3 py-1 rounded-lg text-xs font-extrabold">
+                ? `<div class="mt-1.5 inline-flex flex-wrap items-center gap-1.5 bg-amber-50 border border-amber-300 text-slate-900 px-3 py-1.5 rounded-lg text-sm font-extrabold">
                     <span>🔥 손님 반응 (${escAdminHtml(latestPick.date)}): [매물 ${escAdminHtml(latestPick.propNo)}] ${escAdminHtml(latestPick.pickType)}</span>
                     ${latestPick.customerMemo ? `<span class="text-[#003891] font-bold">"${escAdminHtml(latestPick.customerMemo)}"</span>` : ''}
                    </div>`
-                : `<details class="mt-1 bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs">
+                : `<details class="mt-1.5 bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-sm">
                     <summary class="cursor-pointer font-extrabold text-slate-900 select-none">
                         🔥 손님 실시간 반응 총 ${picks.length}건 · 최근(${escAdminHtml(latestPick.date)}): [매물 ${escAdminHtml(latestPick.propNo)}] ${escAdminHtml(latestPick.pickType)}
                     </summary>
                     <div class="mt-1.5 space-y-1 border-t border-amber-200 pt-1.5">
                         ${picks.map(pk => `
-                            <div class="text-[11px] font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
+                            <div class="text-xs sm:text-sm font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
                                 <span class="text-slate-500">[${escAdminHtml(pk.date || '-')}]</span>
                                 <span class="text-[#003891] font-extrabold">매물 ${escAdminHtml(pk.propNo || '-')}</span>
                                 <span>${escAdminHtml(pk.pickType || '')}</span>
@@ -4318,57 +4331,57 @@ function renderSavedBriefingsList() {
         ) : '';
 
         return `
-            <div class="p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:border-slate-400 transition">
-                <div class="space-y-1.5 flex-1 min-w-0">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:border-slate-400 transition">
+                <div class="space-y-2 flex-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-extrabold text-xs">
+                        <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-extrabold text-sm">
                             ${escAdminHtml(b.customerName || 'VIP 고객')}
                         </span>
-                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 font-extrabold text-xs">
+                        <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 font-extrabold text-sm">
                             매물 ${itemCount}건
                         </span>
                         ${viewBadgeHtml}
                         ${extraBadges.join('')}
-                        ${b.expiresAt ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px]">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
-                        <span class="text-[11px] text-slate-400 font-medium">${escAdminHtml(b.createdAt || '')}</span>
+                        ${b.expiresAt ? `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
+                        <span class="text-xs sm:text-sm text-slate-500 font-medium">${escAdminHtml(b.createdAt || '')}</span>
                     </div>
-                    <div class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+                    <div class="font-extrabold text-base sm:text-[17px] text-slate-900 dark:text-white truncate">
                         ${escAdminHtml(b.title || '맞춤 매물 브리핑')}
                     </div>
-                    <div class="text-xs text-slate-500 truncate">
+                    <div class="text-xs sm:text-sm text-slate-500 truncate">
                         ${escAdminHtml(shareUrl)}
                     </div>
                     ${picksHtml}
                     ${historyHtml}
                 </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="openSmartReplyGenerator({ briefingId: '${escAdminHtml(b.id)}' })" class="px-2.5 py-2 rounded-lg bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 font-black text-xs flex items-center gap-1 shadow-2xs cursor-pointer" title="열람 여부·매물 목록이 자동 채워진 6대 상황별 카톡·문자 답장 생성기 열기">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="openSmartReplyGenerator({ briefingId: '${escAdminHtml(b.id)}' })" class="px-3 py-2 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 font-black text-sm flex items-center gap-1 shadow-2xs cursor-pointer" title="열람 여부·매물 목록이 자동 채워진 6대 상황별 카톡·문자 답장 생성기 열기">
                         <span>💬 맞춤 답장</span>
                     </button>
-                    <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">link</span> 링크
+                    <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">link</span> 링크
                     </button>
-                    <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">chat</span> 카톡 복사
+                    <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">chat</span> 카톡 복사
                     </button>
-                    <button type="button" onclick="openKakaoShareTemplatesModal('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="상황별 카톡 안내문 3종 (투어 후·사전 제안·임원 내부보고용)">
-                        <span class="material-symbols-outlined text-[15px]">forum</span> 카톡 3종
+                    <button type="button" onclick="openKakaoShareTemplatesModal('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="상황별 카톡 안내문 3종 (투어 후·사전 제안·임원 내부보고용)">
+                        <span class="material-symbols-outlined text-[16px]">forum</span> 카톡 3종
                     </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산 명시 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[15px]">print</span> 최가네/인쇄
+                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="최가네부동산 명시 브리핑 화면/인쇄">
+                        <span class="material-symbols-outlined text-[16px]">print</span> 최가네/인쇄
                     </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[15px]">domain_verification</span> 내부보고용
+                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
+                        <span class="material-symbols-outlined text-[16px]">domain_verification</span> 내부보고용
                     </button>
-                    <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-xs flex items-center gap-0.5 cursor-pointer" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
-                        <span class="material-symbols-outlined text-[15px]">content_copy</span> 복제
+                    <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
+                        <span class="material-symbols-outlined text-[16px]">content_copy</span> 복제
                     </button>
-                    <button type="button" onclick="loadBriefingIntoEditor('${escAdminHtml(b.id)}', true)" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-0.5 cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">edit</span> 수정
+                    <button type="button" onclick="loadBriefingIntoEditor('${escAdminHtml(b.id)}', true)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">edit</span> 수정
                     </button>
-                    <button type="button" onclick="deleteBriefingById('${escAdminHtml(b.id)}')" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 font-bold text-xs flex items-center cursor-pointer" title="삭제">
-                        <span class="material-symbols-outlined text-[15px]">delete</span>
+                    <button type="button" onclick="deleteBriefingById('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-sm flex items-center cursor-pointer" title="삭제">
+                        <span class="material-symbols-outlined text-[16px]">delete</span>
                     </button>
                 </div>
             </div>

@@ -591,13 +591,165 @@
             cursor: pointer;
         }
 
-        /* Photo gallery picker */
+        /* Photo gallery picker & framing controls */
+        .photo-upload-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .photo-action-btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border);
+            background: #FFFFFF;
+            color: var(--navy);
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .photo-action-btn:hover { background: var(--ice); border-color: var(--blue); }
+        .photo-action-btn.primary {
+            background: var(--blue);
+            border-color: var(--blue);
+            color: #FFFFFF;
+        }
+        .photo-action-btn.primary:hover { background: var(--navy); border-color: var(--navy); }
+        .photo-action-btn.accent {
+            background: #FFFBEB;
+            border-color: #F59E0B;
+            color: #92400E;
+        }
+        .photo-action-btn.accent:hover { background: #FEF3C7; }
+        .photo-ctrl-box {
+            margin-top: 10px;
+            padding: 11px;
+            border-radius: 12px;
+            background: var(--ice);
+            border: 1.5px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .photo-fit-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .photo-fit-btn {
+            padding: 8px 6px;
+            border-radius: 9px;
+            border: 1.5px solid var(--border);
+            background: #FFFFFF;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .photo-fit-btn:hover { border-color: var(--blue); color: var(--navy); }
+        .photo-fit-btn.is-active {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #FFFFFF;
+        }
+        .photo-slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .photo-slider-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--navy);
+        }
+        .photo-slider-head .val {
+            color: var(--blue);
+            font-variant-numeric: tabular-nums;
+        }
+        .photo-range-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .photo-range-wrap input[type="range"] {
+            flex: 1;
+            accent-color: var(--blue);
+            cursor: pointer;
+        }
+        .photo-step-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 7px;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: var(--navy);
+            font-size: 15px;
+            font-weight: 900;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .photo-step-btn:hover { background: #E2EAF6; border-color: var(--blue); }
+        .photo-preset-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+        .photo-preset-btn {
+            padding: 6px 4px;
+            border-radius: 8px;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #334155;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .photo-preset-btn:hover { background: #E2EAF6; border-color: var(--blue); color: var(--navy); }
+        .photo-bg-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--muted);
+        }
+        .photo-bg-swatches {
+            display: flex;
+            gap: 6px;
+        }
+        .photo-bg-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            border: 2px solid #CBD5E1;
+            cursor: pointer;
+            transition: transform .12s, border-color .12s;
+        }
+        .photo-bg-swatch:hover { transform: scale(1.1); }
+        .photo-bg-swatch.is-active {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+        }
         .photo-grid {
             margin-top: 10px;
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            max-height: 220px;
+            max-height: 240px;
             overflow-y: auto;
         }
         .cn-thumb-btn {
@@ -622,7 +774,7 @@
         .cn-thumb-btn span {
             display: block;
             margin-top: 3px;
-            font-size: 10.5px;
+            font-size: 11px;
             font-weight: 700;
             color: #334155;
             white-space: nowrap;
@@ -642,7 +794,7 @@
             border: 1.5px solid var(--border);
             background: var(--ice);
             color: var(--navy);
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 800;
             cursor: pointer;
             transition: background .15s;
@@ -832,6 +984,18 @@
             gap: 5px;
             flex-shrink: 0;
         }
+        .cn-mini-photo {
+            padding: 5px 9px;
+            border-radius: 8px;
+            border: 1px solid #BFDBFE;
+            background: #EFF6FF;
+            color: #1D4ED8;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .cn-mini-photo:hover { background: #1D4ED8; color: #FFFFFF; border-color: #1D4ED8; }
         .cn-mini-edit {
             padding: 5px 9px;
             border-radius: 8px;
@@ -909,9 +1073,189 @@
             opacity: 0;
             pointer-events: none;
             transition: opacity .2s, transform .2s;
-            z-index: 90;
+            z-index: 120;
         }
         .cn-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* ================= INTERACTIVE PHOTO EDITOR MODAL ================= */
+        .cn-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+        .cn-modal-card {
+            width: 100%;
+            max-width: 900px;
+            max-height: 92vh;
+            background: #FFFFFF;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            box-shadow: 0 24px 60px rgba(0, 27, 71, 0.35);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .cn-modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 18px;
+            background: var(--navy);
+            color: #FFFFFF;
+            border-bottom: 3px solid var(--gold);
+        }
+        .cn-modal-title {
+            font-size: 16px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .cn-modal-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.28);
+            background: rgba(255,255,255,0.12);
+            color: #FFFFFF;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cn-modal-close:hover { background: rgba(255,255,255,0.25); }
+        .cn-modal-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .cn-modal-body { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
+        }
+        .cn-modal-slots {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .cn-modal-slot-btn {
+            padding: 7px 12px;
+            border-radius: 9px;
+            border: 1.5px solid var(--border);
+            background: #F8FAFC;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .cn-modal-slot-btn.is-active {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #FFFFFF;
+        }
+        .cn-stage-wrap {
+            background: #0F172A;
+            border-radius: 14px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .cn-stage-hint {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #FDE68A;
+            text-align: center;
+        }
+        .cn-modal-frame {
+            width: 100%;
+            max-height: 360px;
+            border-radius: 12px;
+            border: 2.5px solid #F59E0B;
+            overflow: hidden;
+            position: relative;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+        }
+        .cn-modal-frame.is-circle { border-radius: 50%; }
+        .cn-modal-frame.is-dragging { cursor: grabbing; }
+        .cn-modal-frame .cn-stage-grid {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px);
+            background-size: 33.333% 33.333%;
+            opacity: 0.35;
+            transition: opacity .15s;
+        }
+        .cn-modal-frame.is-dragging .cn-stage-grid { opacity: 0.85; }
+        .cn-stage-badge {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.82);
+            color: #FDE68A;
+            font-size: 11.5px;
+            font-weight: 800;
+            pointer-events: none;
+            font-variant-numeric: tabular-nums;
+        }
+        .cn-modal-gallery {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            margin-top: 8px;
+        }
+        .cn-modal-foot {
+            padding: 12px 18px;
+            border-top: 1px solid var(--border);
+            background: var(--ice);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .cn-modal-foot-note {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--muted);
+        }
+        .cn-modal-done-btn {
+            padding: 10px 22px;
+            border-radius: 11px;
+            border: none;
+            background: var(--navy);
+            color: #FFFFFF;
+            font-size: 13.5px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        .cn-modal-done-btn:hover { background: var(--blue); }
 
         /* =================================================================
            PIXEL-EXACT SLIDE ENGINE CSS (1080x1350 4:5 & 1080x1080 1:1)
@@ -944,11 +1288,69 @@
             background: rgba(251, 191, 36, 0.16);
         }
 
+        /* Photo frame wrapper (shared by live preview and 1:1 PNG export) */
+        .cn-photo-frame {
+            overflow: hidden;
+            position: relative;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .cn-photo-img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        /* Interactive drag cues ONLY inside preview grid (never exported!) */
+        #cn-preview-grid .cn-photo-frame {
+            cursor: grab;
+            touch-action: none;
+        }
+        #cn-preview-grid .cn-photo-frame:hover {
+            box-shadow: inset 0 0 0 7px rgba(245, 158, 11, 0.9);
+        }
+        #cn-preview-grid .cn-photo-frame:hover::after {
+            content: '✋ 끌어서 위치 이동 · 더블클릭 사진교체';
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #FDE68A;
+            font-size: 24px;
+            font-weight: 800;
+            z-index: 6;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        #cn-preview-grid .cn-photo-frame.is-dragging {
+            cursor: grabbing;
+            box-shadow: inset 0 0 0 9px #F59E0B;
+        }
+        #cn-preview-grid .cn-photo-frame.is-dragging::after {
+            content: attr(data-drag-hud);
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            background: #F59E0B;
+            color: #0F172A;
+            font-size: 26px;
+            font-weight: 900;
+            z-index: 6;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
         /* SLIDE 1 */
         .slide-1 { background: var(--navy-deep); color: #FFFFFF; }
-        .s1-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+        .s1-bg-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
         .s1-grad {
-            position: absolute; inset: 0;
+            position: absolute; inset: 0; pointer-events: none;
             background: linear-gradient(180deg, rgba(0,27,71,0.28) 0%, rgba(0,27,71,0.08) 32%, rgba(0,27,71,0.80) 56%, rgba(0,24,64,0.97) 75%, #00173D 100%);
         }
         .s1-top-ribbon {
@@ -1000,9 +1402,9 @@
         /* SLIDE 2 */
         .s2-hero { position: relative; width: 100%; height: 455px; overflow: hidden; }
         .ratio-1x1 .s2-hero { height: 325px; }
-        .s2-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .s2-hero-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
         .s2-tag {
-            position: absolute; top: 0; left: 0;
+            position: absolute; top: 0; left: 0; z-index: 3;
             background: var(--navy); padding: 18px 46px 18px 34px;
             clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
             display: flex; align-items: center; gap: 14px; color: #FFFFFF;
@@ -1056,7 +1458,7 @@
         .s3-title .gold { color: var(--gold); }
         .s3-photos { padding: 0 52px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; height: 365px; }
         .ratio-1x1 .s3-photos { padding: 0 46px; height: 270px; gap: 14px; }
-        .s3-photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; border: 2px solid var(--border); display: block; }
+        .s3-photo-slot { width: 100%; height: 100%; border-radius: 16px; border: 2px solid var(--border); overflow: hidden; position: relative; }
         .s3-list { padding: 26px 52px 0; display: flex; flex-direction: column; gap: 16px; }
         .ratio-1x1 .s3-list { padding: 18px 46px 0; gap: 11px; }
         .s3-card { background: var(--ice); border: 1.5px solid var(--border); border-radius: 16px; display: flex; align-items: stretch; overflow: hidden; min-height: 132px; }
@@ -1096,7 +1498,7 @@
         .ratio-1x1 .s4-main { padding: 16px 32px; gap: 16px; height: calc(1080px - 162px - 68px); }
         .s4-photos { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 14px; height: 100%; min-height: 0; }
         .ratio-1x1 .s4-photos { gap: 10px; }
-        .s4-photos img { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 14px; border: 2px solid var(--border); display: block; }
+        .s4-photo-slot { width: 100%; height: 100%; min-height: 0; border-radius: 14px; border: 2px solid var(--border); overflow: hidden; position: relative; }
         .s4-panel {
             background: var(--ice); border: 2.5px solid var(--navy); border-radius: 18px;
             padding: 16px 22px; display: grid; grid-template-rows: repeat(4, minmax(0, 1fr));
@@ -1131,7 +1533,7 @@
         .ratio-1x1 .s5-sheet { top: 215px; left: 24px; right: 24px; bottom: 24px; border-radius: 18px; }
         .s5-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 14px 0; height: 360px; flex-shrink: 0; }
         .ratio-1x1 .s5-photos { height: 270px; padding: 12px 12px 0; }
-        .s5-photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; }
+        .s5-photo-slot { width: 100%; height: 100%; border-radius: 12px; overflow: hidden; position: relative; }
         .s5-cols { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 28px 20px 18px; }
         .ratio-1x1 .s5-cols { padding: 18px 16px 12px; }
         .s5-col { padding: 0 22px; display: flex; flex-direction: column; align-items: center; text-align: center; border-right: 2px solid #E2E8F0; }
@@ -1155,8 +1557,8 @@
 
         /* SLIDE 6 */
         .slide-6 { background: var(--navy-deep); color: #FFFFFF; }
-        .s6-bg {
-            position: absolute; top: 0; right: 0; width: 65%; height: 55%; object-fit: cover; opacity: 0.22;
+        .s6-bg-frame {
+            position: absolute; top: 0; right: 0; width: 65%; height: 55%; overflow: hidden;
             mask-image: linear-gradient(225deg, rgba(0,0,0,0.9) 0%, transparent 75%);
             -webkit-mask-image: linear-gradient(225deg, rgba(0,0,0,0.9) 0%, transparent 75%);
         }
@@ -1244,10 +1646,10 @@
         .ratio-1x1 .s8-profile-row { margin-top: 24px; gap: 22px; }
         .s8-avatar {
             width: 286px; height: 286px; border-radius: 50%; border: 8px solid #FFFFFF;
-            box-shadow: 0 12px 30px rgba(0,38,97,0.22); overflow: hidden; background: #E2E8F0; flex-shrink: 0;
+            box-shadow: 0 12px 30px rgba(0,38,97,0.22); overflow: hidden; background: #E2E8F0; flex-shrink: 0; position: relative;
         }
         .ratio-1x1 .s8-avatar { width: 215px; height: 215px; border-width: 6px; }
-        .s8-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+        .s8-avatar img { width: 100%; height: 100%; display: block; }
         .s8-contact-card {
             flex: 1; background: var(--navy); border: 3px solid var(--gold); border-radius: 20px;
             padding: 28px 30px; text-align: center; color: #FFFFFF; box-shadow: 0 12px 28px rgba(0,38,97,0.16);
@@ -1414,14 +1816,82 @@
                     <div id="cn-slide-editor-body" class="ed-editor-body"></div>
                 </section>
 
-                <!-- 4. 슬라이드 사진 교체 -->
-                <section class="panel">
+                <!-- 4. 슬라이드 사진 교체 · 크기 · 위치 조절 -->
+                <section class="panel" id="cn-photo-panel">
                     <h2 class="panel-title">
                         <span class="material-symbols-outlined">photo_library</span>
-                        슬라이드 사진 1클릭 교체
+                        사진 교체 · 크기 · 위치 조절
                     </h2>
-                    <label class="field-label" for="cn-photo-slot-select">교체할 슬라이드 위치</label>
+                    <div class="ed-hint">
+                        오른쪽 카드의 사진을 <b>마우스·손가락으로 직접 끌어</b> 원하는 부분(예: 테이블)이 나오게 옮기거나, 아래 버튼으로 <b>전체 다 나오게 축소</b>·<b>새 사진 교체</b>를 할 수 있습니다.
+                    </div>
+                    <label class="field-label" for="cn-photo-slot-select">편집할 사진 위치</label>
                     <select id="cn-photo-slot-select" class="field-select"></select>
+
+                    <div class="photo-upload-row">
+                        <button type="button" id="cn-open-photo-modal-btn" class="photo-action-btn accent">
+                            <span class="material-symbols-outlined" style="font-size:16px;">crop_free</span>
+                            <span>크게 보고 위치·크기 조절</span>
+                        </button>
+                        <button type="button" id="cn-upload-photo-btn" class="photo-action-btn primary">
+                            <span class="material-symbols-outlined" style="font-size:16px;">upload</span>
+                            <span>내 사진 올리기</span>
+                        </button>
+                    </div>
+                    <input type="file" id="cn-photo-file-input" accept="image/*" multiple class="is-hidden" />
+
+                    <div class="photo-ctrl-box">
+                        <div class="photo-fit-row">
+                            <button type="button" id="cn-side-fit-cover" class="photo-fit-btn is-active">📐 프레임 꽉 채우기</button>
+                            <button type="button" id="cn-side-fit-contain" class="photo-fit-btn">🖼️ 전체 다 나오게</button>
+                        </div>
+                        <div class="photo-slider-row">
+                            <div class="photo-slider-head">
+                                <span>사진 크기 (확대 · 축소)</span>
+                                <span id="cn-side-zoom-val" class="val">100%</span>
+                            </div>
+                            <div class="photo-range-wrap">
+                                <button type="button" id="cn-side-zoom-out" class="photo-step-btn" title="축소">−</button>
+                                <input type="range" id="cn-side-zoom" min="50" max="250" step="2" value="100" />
+                                <button type="button" id="cn-side-zoom-in" class="photo-step-btn" title="확대">+</button>
+                            </div>
+                        </div>
+                        <div class="photo-slider-row">
+                            <div class="photo-slider-head">
+                                <span>세로 위치 (위쪽 덕트 ↔ 아래쪽 테이블)</span>
+                                <span id="cn-side-posy-val" class="val">50%</span>
+                            </div>
+                            <div class="photo-range-wrap">
+                                <input type="range" id="cn-side-posy" min="0" max="100" step="1" value="50" />
+                            </div>
+                        </div>
+                        <div class="photo-slider-row">
+                            <div class="photo-slider-head">
+                                <span>가로 위치 (왼쪽 ↔ 오른쪽)</span>
+                                <span id="cn-side-posx-val" class="val">50%</span>
+                            </div>
+                            <div class="photo-range-wrap">
+                                <input type="range" id="cn-side-posx" min="0" max="100" step="1" value="50" />
+                            </div>
+                        </div>
+                        <div class="photo-preset-row">
+                            <button type="button" class="photo-preset-btn" data-side-preset="top">⬆️ 위쪽</button>
+                            <button type="button" class="photo-preset-btn" data-side-preset="center">⏺️ 중앙</button>
+                            <button type="button" class="photo-preset-btn" data-side-preset="bottom">⬇️ 아래쪽</button>
+                            <button type="button" class="photo-preset-btn" data-side-preset="reset">🔄 초기화</button>
+                        </div>
+                        <div class="photo-bg-row">
+                            <span>여백 배경색 (전체보기 시)</span>
+                            <div class="photo-bg-swatches" id="cn-side-bg-swatches">
+                                <button type="button" class="photo-bg-swatch is-active" data-bg="#0B1B36" style="background:#0B1B36;" title="네이비"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#FFFFFF" style="background:#FFFFFF;" title="화이트"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#EEF2F8" style="background:#EEF2F8;" title="밝은 회색"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#0F172A" style="background:#0F172A;" title="블랙"></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="field-label" style="margin-top:10px;">사진 목록에서 1클릭 교체 (매물 사진 + 업로드 사진)</label>
                     <div id="cn-photo-gallery" class="photo-grid"></div>
                 </section>
 
@@ -1489,6 +1959,101 @@
         </main>
     </div>
 
+    <!-- Interactive Photo Framing & Replacement Modal -->
+    <div id="cn-photo-modal" class="cn-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="cn-modal-title-text">
+        <div class="cn-modal-card">
+            <div class="cn-modal-head">
+                <div class="cn-modal-title">
+                    <span class="material-symbols-outlined" style="color:#FBBF24;">photo_camera</span>
+                    <span id="cn-modal-title-text">사진 교체 · 크기 · 위치 조절</span>
+                </div>
+                <button type="button" id="cn-modal-close-btn" class="cn-modal-close" aria-label="닫기">×</button>
+            </div>
+            <div class="cn-modal-body">
+                <div>
+                    <div id="cn-modal-slot-tabs" class="cn-modal-slots"></div>
+                    <div class="cn-stage-wrap">
+                        <div class="cn-stage-hint">✋ 아래 사진을 마우스·손가락으로 끌어서 원하는 부분(예: 테이블)이 나오게 옮겨주세요</div>
+                        <div id="cn-modal-frame" class="cn-modal-frame">
+                            <img id="cn-modal-img" class="cn-photo-img" crossorigin="anonymous" src="" alt="편집 사진 미리보기" />
+                            <div class="cn-stage-grid"></div>
+                            <div id="cn-modal-stage-badge" class="cn-stage-badge">크기 100% · 가로 50% · 세로 50%</div>
+                        </div>
+                    </div>
+                    <div class="photo-ctrl-box" style="margin-top:12px;">
+                        <div class="photo-fit-row">
+                            <button type="button" id="cn-modal-fit-cover" class="photo-fit-btn is-active">📐 프레임 꽉 채우기</button>
+                            <button type="button" id="cn-modal-fit-contain" class="photo-fit-btn">🖼️ 전체 다 나오게 (축소)</button>
+                        </div>
+                        <div class="photo-slider-row">
+                            <div class="photo-slider-head">
+                                <span>크기 조절 (확대 · 축소 / 마우스 휠 가능)</span>
+                                <span id="cn-modal-zoom-val" class="val">100%</span>
+                            </div>
+                            <div class="photo-range-wrap">
+                                <button type="button" id="cn-modal-zoom-out" class="photo-step-btn" title="축소">−</button>
+                                <input type="range" id="cn-modal-zoom" min="50" max="250" step="2" value="100" />
+                                <button type="button" id="cn-modal-zoom-in" class="photo-step-btn" title="확대">+</button>
+                            </div>
+                        </div>
+                        <div class="field-2col">
+                            <div class="photo-slider-row">
+                                <div class="photo-slider-head">
+                                    <span>세로 위치 (위↔아래)</span>
+                                    <span id="cn-modal-posy-val" class="val">50%</span>
+                                </div>
+                                <input type="range" id="cn-modal-posy" min="0" max="100" step="1" value="50" />
+                            </div>
+                            <div class="photo-slider-row">
+                                <div class="photo-slider-head">
+                                    <span>가로 위치 (좌↔우)</span>
+                                    <span id="cn-modal-posx-val" class="val">50%</span>
+                                </div>
+                                <input type="range" id="cn-modal-posx" min="0" max="100" step="1" value="50" />
+                            </div>
+                        </div>
+                        <div class="photo-preset-row">
+                            <button type="button" class="photo-preset-btn" data-modal-preset="top">⬆️ 위쪽</button>
+                            <button type="button" class="photo-preset-btn" data-modal-preset="center">⏺️ 중앙</button>
+                            <button type="button" class="photo-preset-btn" data-modal-preset="bottom">⬇️ 아래쪽</button>
+                            <button type="button" class="photo-preset-btn" data-modal-preset="reset">🔄 초기화</button>
+                        </div>
+                        <div class="photo-bg-row">
+                            <span>여백 배경색 (전체 다 나오게 시)</span>
+                            <div class="photo-bg-swatches" id="cn-modal-bg-swatches">
+                                <button type="button" class="photo-bg-swatch is-active" data-bg="#0B1B36" style="background:#0B1B36;" title="네이비"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#FFFFFF" style="background:#FFFFFF;" title="화이트"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#EEF2F8" style="background:#EEF2F8;" title="밝은 회색"></button>
+                                <button type="button" class="photo-bg-swatch" data-bg="#0F172A" style="background:#0F172A;" title="블랙"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="panel-title" style="margin-bottom:8px;">
+                        <span class="material-symbols-outlined">swap_horiz</span>
+                        <span>기존 사진 바꾸기</span>
+                    </div>
+                    <button type="button" id="cn-modal-upload-btn" class="photo-action-btn primary" style="width:100%;padding:11px 12px;font-size:13px;">
+                        <span class="material-symbols-outlined" style="font-size:18px;">add_photo_alternate</span>
+                        <span>📁 PC · 스마트폰에서 새 사진 올리기</span>
+                    </button>
+                    <div class="search-row" style="margin-top:8px;">
+                        <input type="text" id="cn-modal-url-input" class="field-input" placeholder="또는 이미지 주소(https://...) 붙여넣기" />
+                        <button type="button" id="cn-modal-url-apply" class="load-btn" style="font-size:12px;padding:0 12px;">적용</button>
+                    </div>
+                    <label class="field-label" style="margin-top:12px;">등록 매물 사진 · 업로드 사진에서 1클릭 선택</label>
+                    <div id="cn-modal-gallery" class="cn-modal-gallery"></div>
+                </div>
+            </div>
+            <div class="cn-modal-foot">
+                <span class="cn-modal-foot-note">모든 변경 내용은 오른쪽 카드와 PNG 저장본에 즉시 반영됩니다.</span>
+                <button type="button" id="cn-modal-done-btn" class="cn-modal-done-btn">✅ 적용 완료</button>
+            </div>
+        </div>
+    </div>
+
     <div id="cn-export-stage" aria-hidden="true"></div>
     <div id="cn-toast" class="cn-toast" role="status" aria-live="polite"></div>
 
@@ -1526,7 +2091,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261206_v5')
+                        loadScript('cardnews-generator.js?v=20261208_v6')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();
