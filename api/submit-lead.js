@@ -93,6 +93,9 @@ export default async function handler(req, res) {
       const rawPhone = String(body.phone || body.customerPhone || '').trim().slice(0, 30);
       const phoneDigits = rawPhone.replace(/[^0-9]/g, '');
 
+      if (body.privacyAgreed === false || body.privacyAgreed === 'false') {
+        return res.status(400).json({ error: '개인정보 수집·이용 동의가 필요합니다.' });
+      }
       if (!isCallback && !isBriefingInput && !rawName && phoneDigits.length < 8) {
         return res.status(400).json({ error: '성함과 유효한 연락처를 입력해 주세요.' });
       }
