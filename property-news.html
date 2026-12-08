@@ -375,9 +375,10 @@ function formatRegionLabel(reg) {
         <div class="flex items-center gap-2">
             <label for="sort-select" class="sr-only">정렬 기준</label>
             <select id="sort-select" class="text-xs font-bold text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:ring-primary focus:border-primary cursor-pointer">
+                <option value="random">랜덤 추천순</option>
                 <option value="newest">최신 등록순</option>
-                <option value="rent_asc">월세 낮은순</option>
-                <option value="sale_asc">매매가 낮은순</option>
+                <option value="rent_asc">월세 낮은순 (임대만)</option>
+                <option value="sale_asc">매매가 낮은순 (매매만)</option>
                 <option value="area_desc">면적 넓은순</option>
             </select>
             <button id="smart-filter-reset-btn" type="button" class="text-xs text-muted hover:text-primary underline cursor-pointer border-0 bg-transparent hidden">초기화</button>
@@ -536,7 +537,7 @@ function formatRegionLabel(reg) {
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v285"></script>
+<script src="db.js?v=20261208_v286"></script>
 <script>
 let allPosts = [];
 let selectedCategory = 'ALL';
@@ -851,11 +852,19 @@ function evaluatePropertyFilters(post) {
 }
 
 let currentSmartFilter = 'all';
-let currentSortMode = 'newest';
+let currentSortMode = 'random';
+const listingRandomRankMap = new Map();
+function getListingRandomRank(id) {
+    const key = String(id || '');
+    if (!listingRandomRankMap.has(key)) {
+        listingRandomRankMap.set(key, Math.random());
+    }
+    return listingRandomRankMap.get(key);
+}
 
 function matchesListingSearchQuery(post, query) {
     if (!query) return true;
-    const meta = (post && post._meta) ? post._meta : {};
+    const meta = (typeof ensurePostMeta === 'function' ? ensurePostMeta(post) : (post && post._meta)) || {};
     const isPureDigits = /^\d+$/.test(query);
     if (isPureDigits) {
         if (meta.propNo && String(meta.propNo) === query) return true;
@@ -927,7 +936,7 @@ function renderSmartFilterChips() {
     }).join('');
 
     if (resetBtn) {
-        if (currentSmartFilter === 'all' && currentSortMode === 'newest') {
+        if (currentSmartFilter === 'all' && currentSortMode === 'random') {
             resetBtn.classList.add('hidden');
         } else {
             resetBtn.classList.remove('hidden');
@@ -940,6 +949,14 @@ window.setSmartFilter = function(filterId) {
         currentSmartFilter = 'all';
     } else {
         currentSmartFilter = filterId;
+    }
+    const sortEl = document.getElementById('sort-select');
+    if (currentSmartFilter === 'sale' && currentSortMode === 'rent_asc') {
+        currentSortMode = 'sale_asc';
+        if (sortEl) sortEl.value = 'sale_asc';
+    } else if (currentSmartFilter === 'floor1' && currentSortMode === 'sale_asc') {
+        currentSortMode = 'random';
+        if (sortEl) sortEl.value = 'random';
     }
     renderSmartFilterChips();
     renderList();
@@ -1190,8 +1207,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const sortSelect = document.getElementById('sort-select');
     if (sortSelect) {
+        sortSelect.value = currentSortMode;
         sortSelect.addEventListener('change', () => {
-            currentSortMode = sortSelect.value || 'newest';
+            currentSortMode = sortSelect.value || 'random';
+            if (currentSortMode === 'rent_asc' && currentSmartFilter === 'sale') {
+                currentSmartFilter = 'all';
+            } else if (currentSortMode === 'sale_asc' && currentSmartFilter === 'floor1') {
+                currentSmartFilter = 'all';
+            }
             renderSmartFilterChips();
             renderList();
         });
@@ -1200,8 +1223,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const smartFilterResetBtn = document.getElementById('smart-filter-reset-btn');
     if (smartFilterResetBtn) {
         smartFilterResetBtn.addEventListener('click', () => {
-            currentSortMode = 'newest';
-            if (sortSelect) sortSelect.value = 'newest';
+            currentSortMode = 'random';
+            if (sortSelect) sortSelect.value = 'random';
             window.setSmartFilter('all');
         });
     }
@@ -1293,6 +1316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed) && parsed.length > 0) {
                 allPosts = parsed.filter(p => !p.isPrivate);
+                if (typeof ensurePostMeta === 'function') allPosts.forEach(ensurePostMeta);
                 if (selectedCategory === '매물리스트') renderSmartFilterChips();
                 renderList();
             }
@@ -1304,6 +1328,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const rawPosts = await getPosts({ lite: true });
         if (rawPosts && Array.isArray(rawPosts) && rawPosts.length > 0) {
             allPosts = rawPosts.filter(p => !p.isPrivate);
+            if (typeof ensurePostMeta === 'function') allPosts.forEach(ensurePostMeta);
             if (selectedCategory === '매물리스트') renderSmartFilterChips();
             renderList();
         }
@@ -1507,26 +1532,39 @@ function renderSeoAllListingsDirectory(posts) {
 
 function sortListingArray(list, mode) {
     const arr = [...list];
+    const getMeta = (p) => (typeof ensurePostMeta === 'function' ? ensurePostMeta(p) : (p && p._meta)) || {};
+    if (mode === 'random') {
+        return arr.sort((a, b) => getListingRandomRank(a.id) - getListingRandomRank(b.id));
+    }
     if (mode === 'rent_asc') {
         return arr.sort((a, b) => {
-            const ar = (a._meta && !a._meta.isSale && a._meta.rentWon > 0) ? a._meta.rentWon : Number.POSITIVE_INFINITY;
-            const br = (b._meta && !b._meta.isSale && b._meta.rentWon > 0) ? b._meta.rentWon : Number.POSITIVE_INFINITY;
+            const am = getMeta(a);
+            const bm = getMeta(b);
+            const ar = (!am.isSale && am.rentWon > 0) ? am.rentWon : Number.POSITIVE_INFINITY;
+            const br = (!bm.isSale && bm.rentWon > 0) ? bm.rentWon : Number.POSITIVE_INFINITY;
             if (ar !== br) return ar - br;
+            const ad = am.depositWon > 0 ? am.depositWon : Number.POSITIVE_INFINITY;
+            const bd = bm.depositWon > 0 ? bm.depositWon : Number.POSITIVE_INFINITY;
+            if (ad !== bd) return ad - bd;
             return toPostSortTime(b) - toPostSortTime(a);
         });
     }
     if (mode === 'sale_asc') {
         return arr.sort((a, b) => {
-            const as = (a._meta && a._meta.isSale && a._meta.saleWon > 0) ? a._meta.saleWon : Number.POSITIVE_INFINITY;
-            const bs = (b._meta && b._meta.isSale && b._meta.saleWon > 0) ? b._meta.saleWon : Number.POSITIVE_INFINITY;
+            const am = getMeta(a);
+            const bm = getMeta(b);
+            const as = (am.isSale && am.saleWon > 0) ? am.saleWon : Number.POSITIVE_INFINITY;
+            const bs = (bm.isSale && bm.saleWon > 0) ? bm.saleWon : Number.POSITIVE_INFINITY;
             if (as !== bs) return as - bs;
             return toPostSortTime(b) - toPostSortTime(a);
         });
     }
     if (mode === 'area_desc') {
         return arr.sort((a, b) => {
-            const ap = (a._meta && a._meta.pyeong > 0) ? a._meta.pyeong : -1;
-            const bp = (b._meta && b._meta.pyeong > 0) ? b._meta.pyeong : -1;
+            const am = getMeta(a);
+            const bm = getMeta(b);
+            const ap = (am.pyeong > 0) ? am.pyeong : -1;
+            const bp = (bm.pyeong > 0) ? bm.pyeong : -1;
             if (ap !== bp) return bp - ap;
             return toPostSortTime(b) - toPostSortTime(a);
         });
@@ -1565,8 +1603,27 @@ function renderList() {
         });
     }
 
+    // Trade-type filter when sorting specifically by 월세 낮은순 (임대만) or 매매가 낮은순 (매매만)
+    if (selectedCategory === '매물리스트') {
+        const getMeta = (p) => (typeof ensurePostMeta === 'function' ? ensurePostMeta(p) : (p && p._meta)) || {};
+        if (currentSortMode === 'rent_asc') {
+            filtered = filtered.filter(post => {
+                const m = getMeta(post);
+                return !m.isSale && m.rentWon > 0;
+            });
+        } else if (currentSortMode === 'sale_asc') {
+            filtered = filtered.filter(post => {
+                const m = getMeta(post);
+                return m.isSale && m.saleWon > 0;
+            });
+        }
+    }
+
     if (countBadge) {
-        countBadge.textContent = `(${filtered.length}건)`;
+        const modeHint = selectedCategory === '매물리스트'
+            ? (currentSortMode === 'rent_asc' ? ' · 임대만' : (currentSortMode === 'sale_asc' ? ' · 매매만' : ''))
+            : '';
+        countBadge.textContent = `(${filtered.length}건${modeHint})`;
     }
 
     if (filtered.length === 0) {

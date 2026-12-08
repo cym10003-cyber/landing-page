@@ -234,6 +234,150 @@ function base64ToUtf8(b64Str) {
   }
 }
 
+function parseKoreanPriceToWonClient(rawVal) {
+  if (!rawVal) return 0;
+  const s = String(rawVal).replace(/,/g, '').trim();
+  if (/협의|문의|별도/.test(s) && !/\d/.test(s)) return 0;
+  if (!/[억천만]/.test(s) && /원/.test(s)) {
+    const mWon = s.match(/([0-9]+(?:\.[0-9]+)?)\s*원/);
+    if (mWon) return Math.round(parseFloat(mWon[1]));
+  }
+  let totalManwon = 0;
+  const eokMatch = s.match(/([0-9]+(?:\.[0-9]+)?)\s*억/);
+  let rest = s;
+  if (eokMatch) {
+    totalManwon += parseFloat(eokMatch[1]) * 10000;
+    rest = s.slice(s.indexOf(eokMatch[0]) + eokMatch[0].length);
+  }
+  const cheonMatch = rest.match(/([0-9]+(?:\.[0-9]+)?)\s*천/);
+  if (cheonMatch) {
+    totalManwon += parseFloat(cheonMatch[1]) * 1000;
+    rest = rest.slice(rest.indexOf(cheonMatch[0]) + cheonMatch[0].length);
+  }
+  const manMatch = rest.match(/([0-9]+(?:\.[0-9]+)?)\s*만/);
+  if (manMatch) {
+    totalManwon += parseFloat(manMatch[1]);
+  } else {
+    const pureNum = rest.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (pureNum) {
+      const n = parseFloat(pureNum[1]);
+      if (eokMatch && n > 0 && n < 10000) totalManwon += n;
+      else if (!eokMatch && !cheonMatch) totalManwon += n;
+    }
+  }
+  return Math.round(totalManwon * 10000);
+}
+
+function formatCompactPriceClient(v) {
+  return String(v || '')
+    .replace(/부가세\s*별도/gi, '')
+    .replace(/부가세\s*포함/gi, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/만원/g, '만')
+    .replace(/억원/g, '억')
+    .replace(/원/g, '')
+    .replace(/\b(\d+)0000만/g, '$1억')
+    .replace(/\b(\d)000만/g, '$1천')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function ensurePostMeta(post) {
+  if (!post || typeof post !== 'object') return {};
+  if (post._meta && post._meta._enriched) return post._meta;
+  if (post._meta && (post._meta.rentWon > 0 || post._meta.saleWon > 0 || post._meta.priceText)) {
+    return post._meta;
+  }
+  const rawContent = String(post.content || '').normalize('NFC').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const content = rawContent
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[ \t]+/g, ' ');
+  const specBlock = content.split(/주요\s*중개\s*이력|개업공인중개사/)[0] || content;
+  const title = String(post.title || '').normalize('NFC').trim();
+  const address = String(post.address || '').normalize('NFC').trim();
+  const fullHint = `${address} ${title} ${specBlock.slice(0, 350)}`;
+
+  const mDep = specBlock.match(/보증금\s*[:：]\s*([^\n]+)/);
+  const deposit = mDep ? mDep[1].trim() : '';
+  const mRent = specBlock.match(/월세\s*[:：]\s*([^\n]+)/);
+  const rent = mRent ? mRent[1].trim() : '';
+  const mSale = specBlock.match(/매매가(?:격)?\s*[:：]\s*([^\n]+)/);
+  const sale = mSale ? mSale[1].trim() : '';
+  const mMgmt = specBlock.match(/(?:공용)?관리비\s*[:：]\s*([^\n]+)/);
+  const mgmt = mMgmt ? mMgmt[1].trim() : '';
+  const mParking = specBlock.match(/주차\s*[:：]\s*([^\n]+)/);
+  const parking = mParking ? mParking[1].trim() : '';
+  const mFloor = specBlock.match(/해당\s*층수?\s*[:：]\s*([^\n]+)/);
+  const floor = mFloor ? mFloor[1].trim() : '';
+
+  const depositWon = parseKoreanPriceToWonClient(deposit);
+  const rentWon = parseKoreanPriceToWonClient(rent);
+  const saleWon = parseKoreanPriceToWonClient(sale);
+  const isSale = Boolean(saleWon > 0 || sale || /거래형태\s*[:：]\s*매매/.test(specBlock) || (/매매/.test(title) && !rentWon));
+  const isNoPremium = /무권리|권리금\s*(?:없음|0\b)/.test(`${title} ${specBlock}`);
+
+  let pyeong = 0;
+  const mArea = specBlock.match(/(?:전용면적|면적|평수|연면적|대지면적)\s*[:：]\s*([^\n]+)/);
+  if (mArea) {
+    const pm = mArea[1].match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+    const sm = mArea[1].match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)/i);
+    if (pm) pyeong = parseFloat(pm[1]) || 0;
+    else if (sm) pyeong = Math.round((parseFloat(sm[1]) / 3.30578) * 100) / 100;
+  }
+  if (!pyeong) {
+    const tpm = title.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+    if (tpm) pyeong = parseFloat(tpm[1]) || 0;
+  }
+
+  const mGu = fullHint.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|군위|칠곡)군|경산시?)/);
+  const gu = mGu ? (mGu[1] === '경산' ? '경산시' : mGu[1]) : '';
+  const mDong = fullHint.match(/([가-힣]+(?:동\d가|로\d가|동|읍|면))/);
+  const dong = mDong ? mDong[1] : '';
+
+  const compactDep = formatCompactPriceClient(deposit);
+  const compactRent = formatCompactPriceClient(rent);
+  const compactSale = formatCompactPriceClient(sale);
+  const priceParts = [];
+  if (deposit && !isSale) priceParts.push(compactDep === '0' ? '무보증(0원)' : `보증금 ${compactDep}`);
+  if (rent && !isSale) priceParts.push(`월 ${compactRent}`);
+  if (sale) priceParts.push(`매매가 ${compactSale}`);
+  const priceText = priceParts.join(' / ');
+
+  const specParts = [];
+  if (pyeong > 0) specParts.push(`약 ${Math.round(pyeong * 10) / 10}평`);
+  if (floor) specParts.push(floor.replace(/지상\s*/g, '').trim());
+  const specText = specParts.join(' · ');
+
+  const mNo = `${title}\n${specBlock}`.match(/매물\s*번호\s*[:：]?\s*(\d+)/);
+  const propNo = mNo ? mNo[1] : (typeof getPropertyDisplayNumber === 'function' ? String(getPropertyDisplayNumber(post)) : String(post.id || '').slice(-4));
+
+  const built = Object.assign({}, post._meta || {}, {
+    propNo,
+    gu,
+    dong,
+    deposit,
+    rent,
+    salePrice: sale,
+    mgmt,
+    depositWon,
+    rentWon,
+    saleWon,
+    pyeong,
+    floor,
+    isSale,
+    isNoPremium,
+    parking,
+    priceText,
+    specText,
+    _enriched: true
+  });
+  post._meta = built;
+  return built;
+}
+if (typeof window !== 'undefined') window.ensurePostMeta = ensurePostMeta;
+
 async function getPosts(options = {}) {
   const force = Boolean(options && options.force);
   const lite = Boolean(options && options.lite);
@@ -419,7 +563,11 @@ async function getPosts(options = {}) {
 
   _postsInFlight = runFetch();
   try {
-    return await _postsInFlight;
+    const result = await _postsInFlight;
+    if (lite && Array.isArray(result)) {
+      for (let i = 0; i < result.length; i++) ensurePostMeta(result[i]);
+    }
+    return result;
   } finally {
     _postsInFlight = null;
   }

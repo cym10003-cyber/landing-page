@@ -686,7 +686,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v285"></script>
+<script src="db.js?v=20261208_v286"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     // Image fallback is provided globally by db.js (window.handlePostImgError with 5-mirror + @commitSha support).
@@ -821,6 +821,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
     }
 
+    function getIndexRandomRank(id) {
+        if (!window.__choiIndexRandMap) window.__choiIndexRandMap = new Map();
+        const key = String(id || '');
+        if (!window.__choiIndexRandMap.has(key)) {
+            window.__choiIndexRandMap.set(key, Math.random());
+        }
+        return window.__choiIndexRandMap.get(key);
+    }
+
     function renderLatestBoardCards(posts) {
         const section = document.getElementById('latest-board-section');
         const container = document.getElementById('board-preview');
@@ -828,17 +837,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!section || !container) return;
         if (!Array.isArray(posts) || posts.length === 0) return;
 
-        // Deterministic newest-first ordering (no random shuffle flicker on cache -> network hydration)
+        // Per-page-load random ordering: fresh random picks on every visit/refresh, zero flicker on cache -> network hydration
         const maemulPosts = posts
             .filter(p => p && p.category === '매물리스트' && !p.isPrivate)
-            .slice()
-            .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+            .map(p => { if (typeof ensurePostMeta === 'function') ensurePostMeta(p); return p; })
+            .sort((a, b) => getIndexRandomRank(a.id) - getIndexRandomRank(b.id));
         if (maemulPosts.length === 0) return;
 
         const latest = maemulPosts.slice(0, 3);
         container.innerHTML = latest.map(post => buildIndexCardHtml(post)).join('');
 
-        // Hydrate "수성구 · 중대형 추천 실매물" section with real clickable listings (deduped from latest 3)
+        // Hydrate "수성구 · 중대형 추천 실매물" section with random clickable listings (deduped from top 3)
         if (featuredContainer) {
             const latestIds = new Set(latest.map(p => String(p.id)));
             const rest = maemulPosts.filter(p => !latestIds.has(String(p.id)));
