@@ -2481,10 +2481,10 @@ async function fetchBriefResearchContext(topic, sourceUrl) {
     })());
   }
 
-  if (sourceUrl && isSafePublicHttpUrl(sourceUrl)) {
+  if (sourceUrl && isSafePublicHttpUrl(sourceUrl) && !/news\.google\.com/i.test(sourceUrl)) {
     tasks.push((async () => {
       const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), 5000);
+      const tid = setTimeout(() => ctrl.abort(), 3500);
       try {
         // For YouTube links, use official oEmbed for reliable title/author without scraping
         if (/youtube\.com\/watch|youtu\.be\//i.test(sourceUrl)) {
@@ -2683,14 +2683,25 @@ async function handleContentFactory(req, res, body) {
 
   const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
   const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
-  const models = [...new Set([fallbackId, 'gemini-3.6-flash', 'gemini-3.8-flash', primaryId, 'gemini-3.1-flash-lite'])];
+  const models = [
+    { id: fallbackId, thinking: 'MINIMAL', timeout: 38000 },
+    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 18000 },
+    { id: 'gemini-3.6-flash', thinking: null, timeout: 18000 },
+    { id: primaryId, thinking: 'LOW', timeout: 22000 }
+  ].filter((m, idx, arr) => m.id && arr.findIndex(x => x.id === m.id) === idx);
 
   let lastErr = 'AI 콘텐츠 생성에 실패했습니다.';
-  for (const modelId of models) {
+  for (const m of models) {
+    const modelId = m.id;
     const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), 26000);
+    const tid = setTimeout(() => ctrl.abort(), m.timeout);
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const genCfg = {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 16384
+      };
+      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
       const gemRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2699,10 +2710,7 @@ async function handleContentFactory(req, res, body) {
             role: 'user',
             parts: [{ text: `${systemPrompt}\n\n---\n${contextBlock}` }]
           }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 16384
-          }
+          generationConfig: genCfg
         }),
         signal: ctrl.signal
       });
