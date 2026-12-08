@@ -1469,7 +1469,7 @@
                 localT,
                 lineIdx: li,
                 totalLines: headLines.length,
-                motionStyle: isAli && _rsMotionStyle === 'editorial_reveal' ? 'marker_sweep' : _rsMotionStyle
+                motionStyle: _rsMotionStyle
             });
             ctx.restore();
             hy += hStep;
@@ -1875,7 +1875,7 @@
                     localT,
                     lineIdx: li,
                     totalLines: headLines.length,
-                    motionStyle: _rsMotionStyle === 'editorial_reveal' ? 'kinetic_word' : _rsMotionStyle
+                    motionStyle: _rsMotionStyle
                 });
                 ctx.restore();
                 hy += headStep;
