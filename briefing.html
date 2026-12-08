@@ -759,6 +759,14 @@
                     <span class="material-symbols-outlined text-[15px] sm:text-[16px] shrink-0">domain_verification</span>
                     <span class="truncate">내부보고용 (최가네숨김)</span>
                 </button>
+                <button type="button" onclick="exportPreviewBriefingToPptx('branded', this)" class="px-2.5 sm:px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-white text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 shadow-xs transition cursor-pointer" title="최가네부동산 공식 디자인 + 법정 표기 포함 16:9 PowerPoint(.pptx) 다운로드">
+                    <span class="material-symbols-outlined text-[15px] sm:text-[16px] shrink-0">slideshow</span>
+                    <span class="truncate">공식 PPTX 저장</span>
+                </button>
+                <button type="button" onclick="exportPreviewBriefingToPptx('internal', this)" class="px-2.5 sm:px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 shadow-xs transition cursor-pointer" title="최가네부동산 상호·연락처를 숨긴 임원/내부 보고용 16:9 PowerPoint(.pptx) 다운로드">
+                    <span class="material-symbols-outlined text-[15px] sm:text-[16px] shrink-0">co_present</span>
+                    <span class="truncate">내부용 PPTX</span>
+                </button>
                 <button type="button" id="admin-toggle-internal-preview-btn" onclick="toggleInternalReportScreenMode()" class="col-span-2 sm:col-span-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer" title="화면에서도 최가네부동산 숨김 상태를 미리 확인합니다">
                     <span class="material-symbols-outlined text-[15px] shrink-0">visibility_off</span>
                     <span id="admin-toggle-internal-label">최가네 숨김 미리보기</span>
@@ -1248,9 +1256,24 @@
     </div>
 
     <script src="db.js?v=20261204_v278"></script>
+    <script src="briefing-pptx.js?v=20261207_v1"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
+        window.exportPreviewBriefingToPptx = function (mode, btn) {
+            if (!_briefing) {
+                alert('브리핑 데이터를 불러오는 중입니다. 잠시 후 다시 시도해주세요.');
+                return;
+            }
+            if (typeof window.exportBriefingObjectToPptx === 'function') {
+                return window.exportBriefingObjectToPptx(_briefing, {
+                    mode: mode === 'internal' ? 'internal' : 'branded',
+                    memos: _attachedMemos || [],
+                    triggerBtn: btn || null
+                });
+            }
+            alert('PPTX 생성 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');
+        };
         let _mapInstance = null;
         let _mapAllBounds = [];
         let _cardMapInstances = {};

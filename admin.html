@@ -758,6 +758,14 @@
                                 <span class="material-symbols-outlined text-[18px]">visibility</span>
                                 <span>손님화면 미리보기 / A4인쇄</span>
                             </button>
+                            <button type="button" onclick="exportCurrentBriefingToPptx('branded', this)" class="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm flex items-center gap-1 shadow-xs cursor-pointer" title="최가네부동산 공식 네이비·골드 양식(표시광고법 포함) .pptx 다운로드">
+                                <span class="material-symbols-outlined text-[18px]">slideshow</span>
+                                <span>공식 PPTX</span>
+                            </button>
+                            <button type="button" onclick="exportCurrentBriefingToPptx('internal', this)" class="px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center gap-1 shadow-xs cursor-pointer" title="최가네부동산 상호·연락처를 숨긴 기업 임원 내부보고용 .pptx 다운로드">
+                                <span class="material-symbols-outlined text-[18px]">domain_verification</span>
+                                <span>내부용 PPTX</span>
+                            </button>
                             <button type="button" id="bf-save-share-btn-top" onclick="saveCurrentBriefing(true, false, this)" class="px-4 py-2.5 rounded-xl bg-primary hover:bg-blue-mid text-white font-extrabold text-sm flex items-center gap-1 shadow-xs cursor-pointer">
                                 <span class="material-symbols-outlined text-[18px]">save</span>
                                 <span>저장 및 링크 생성</span>
@@ -1372,6 +1380,9 @@
                         <button type="button" id="bs-subtab-btn-research" onclick="switchBrokerSuiteSubTab('research')" class="px-3 py-3 rounded-xl bg-indigo-50/90 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>📈 상권·1점리뷰 리서치</span>
                         </button>
+                        <button type="button" id="bs-subtab-btn-reels" onclick="switchBrokerSuiteSubTab('reels')" class="px-3 py-3 rounded-xl bg-indigo-50/90 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                            <span>🎬 9:16 릴스·VoiceStudio</span>
+                        </button>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
@@ -1698,6 +1709,11 @@
             <div id="bs-subview-research" class="hidden overflow-x-hidden">
                 <div id="bs-research-mount"></div>
             </div>
+
+            <!-- NEW OSMU 3: 🎬 9:16 릴스·쇼츠 자동 영상 생성기 & VoiceStudio 연동 -->
+            <div id="bs-subview-reels" class="hidden overflow-x-hidden">
+                <div id="bs-reels-mount"></div>
+            </div>
         </div>
 
         <!-- Tab 6: AI Content Factory & Side-Hustle Studio -->
@@ -1988,11 +2004,13 @@
 <script src="db.js?v=20261206_v280"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
 <script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261207_v10"></script>
+<script src="broker-suite.js?v=20261207_v11"></script>
 <script src="broker-automation.js?v=20261206_v6"></script>
 <script src="ai-pro-suite.js?v=20261207_v6"></script>
 <script src="content-studio.js?v=20261207_v2"></script>
-<script src="osmu-studio.js?v=20261207_v2"></script>
+<script src="osmu-studio.js?v=20261207_v3"></script>
+<script src="reels-studio.js?v=20261207_v1"></script>
+<script src="briefing-pptx.js?v=20261207_v1"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -4441,6 +4459,12 @@ function renderSavedBriefingsList() {
                     </button>
                     <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
                         <span class="material-symbols-outlined text-[16px]">domain_verification</span> 내부보고용
+                    </button>
+                    <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'branded', this)" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer" title="최가네 공식 양식(표시광고법 포함) .pptx 다운로드">
+                        <span class="material-symbols-outlined text-[16px]">slideshow</span> PPTX
+                    </button>
+                    <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'internal', this)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="기업 임원 내부 보고용(상호 숨김) .pptx 다운로드">
+                        <span class="material-symbols-outlined text-[16px]">present_to_all</span> 내부PPTX
                     </button>
                     <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
                         <span class="material-symbols-outlined text-[16px]">content_copy</span> 복제
@@ -8646,6 +8670,53 @@ async function saveCustomMemoToWarehouse(title, plainText, category) {
     return true;
 }
 window.saveCustomMemoToWarehouse = saveCustomMemoToWarehouse;
+
+window.getCurrentBriefingForPptx = function () {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    const customerName = (document.getElementById('bf-customer-name')?.value || '').trim() || 'VIP 고객님';
+    const title = (document.getElementById('bf-title')?.value || '').trim() || `${customerName} 맞춤 매물 비교 브리핑`;
+    const generalNote = (document.getElementById('bf-general-note')?.value || '').trim();
+    const blindAddress = Boolean(document.getElementById('bf-blind-address')?.checked);
+    const includeVat = Boolean(document.getElementById('bf-include-vat')?.checked);
+    const includeMaintVat = Boolean(document.getElementById('bf-include-maint-vat')?.checked);
+    const showDistrictReport = document.getElementById('bf-show-district') ? document.getElementById('bf-show-district').checked : true;
+    const showRealTradeBrief = document.getElementById('bf-show-realtrade') ? document.getElementById('bf-show-realtrade').checked : true;
+    const showCommercialBrief = document.getElementById('bf-show-commercial') ? document.getElementById('bf-show-commercial').checked : true;
+    const expiresAt = (document.getElementById('bf-expires-at')?.value || '').trim();
+    const attachedIds = Array.from(document.querySelectorAll('input[name="bf-attach-memo"]:checked')).map(cb => cb.value);
+    const memos = (_briefingStore && Array.isArray(_briefingStore.memos) ? _briefingStore.memos : [])
+        .filter(m => attachedIds.includes(String(m.id)));
+    const now = new Date();
+    const createdAt = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')}`;
+    return {
+        briefing: {
+            id: (document.getElementById('bf-id')?.value || '').trim(),
+            customerName,
+            title,
+            createdAt,
+            expiresAt,
+            blindAddress,
+            includeVat,
+            includeMaintVat,
+            showDistrictReport,
+            showRealTradeBrief,
+            showCommercialBrief,
+            generalNote,
+            items: JSON.parse(JSON.stringify(_editingBriefingItems || []))
+        },
+        memos
+    };
+};
+
+window.getSavedBriefingForPptx = function (briefingId) {
+    const list = (_briefingStore && Array.isArray(_briefingStore.briefings)) ? _briefingStore.briefings : [];
+    const found = list.find(b => String(b.id) === String(briefingId));
+    if (!found) return null;
+    const attachedIds = Array.isArray(found.attachedMemoIds) ? found.attachedMemoIds.map(String) : [];
+    const memos = (_briefingStore && Array.isArray(_briefingStore.memos) ? _briefingStore.memos : [])
+        .filter(m => attachedIds.includes(String(m.id)));
+    return { briefing: found, memos };
+};
 
 </script>
 </body></html>

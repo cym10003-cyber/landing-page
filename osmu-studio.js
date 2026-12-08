@@ -1204,6 +1204,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-black text-rose-700">🎬 인스타 릴스 · 유튜브 쇼츠 30초 대본 & 자동 DM 캡션</span>
                         <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="window.osmuSendToReelsVideo()" class="px-3 py-1 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-[11px] font-black cursor-pointer">🎬 9:16 영상·VoiceStudio 제작 →</button>
                             <button type="button" onclick="window.osmuCopyReelsScript()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black cursor-pointer">📋 촬영 대본 복사</button>
                             <button type="button" onclick="window.osmuCopyReelsCaption()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer">📋 인스타 캡션 복사</button>
                         </div>
@@ -1392,6 +1393,22 @@
         const el = document.getElementById('osmu-out-reels-cap');
         const txt = el ? el.value : ((_osmuLastResult && _osmuLastResult.reels && _osmuLastResult.reels.caption) || '');
         osmuCopy(txt, '🎬 인스타그램 릴스 캡션(자동 DM 유도 포함)이 복사되었습니다!');
+    };
+    window.osmuSendToReelsVideo = function () {
+        if (!_osmuLastResult || !_osmuLastResult.reels) {
+            return osmuToast('먼저 5채널 생성을 실행해 주세요.');
+        }
+        if (typeof window.openReelsStudioFromOsmu !== 'function') {
+            return osmuToast('릴스 영상 스튜디오 모듈을 불러오는 중입니다.');
+        }
+        window.openReelsStudioFromOsmu({
+            mode: _osmuLastResult.mode || _osmuMode,
+            title: (_osmuLastResult.meta && _osmuLastResult.meta.title) || '',
+            postId: (_osmuLastResult.meta && _osmuLastResult.meta.postId) || '',
+            propNo: (_osmuLastResult.meta && _osmuLastResult.meta.propNo) || '',
+            hook: _osmuLastResult.reels.hook || '',
+            scenes: _osmuLastResult.reels.scenes || []
+        });
     };
 
     window.osmuCopySlide = function (idx) {

@@ -326,12 +326,13 @@
     let _bsFieldVoiceMounted = false;
     let _bsOsmuMounted = false;
     let _bsResearchMounted = false;
+    let _bsReelsMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
         const keys = [
             'realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice',
-            'osmu', 'research',
+            'osmu', 'research', 'reels',
             'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'
         ];
         keys.forEach(k => {
@@ -339,7 +340,7 @@
             const pane = document.getElementById(`bs-subview-${k}`);
             if (btn) {
                 const isNewPro = ['realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice'].includes(k);
-                const isOsmuPro = ['osmu', 'research'].includes(k);
+                const isOsmuPro = ['osmu', 'research', 'reels'].includes(k);
                 btn.className = (k === sub)
                     ? 'px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap'
                     : (isOsmuPro
@@ -378,6 +379,10 @@
         if (sub === 'research' && !_bsResearchMounted && typeof window.mountTrendResearchTool === 'function') {
             window.mountTrendResearchTool('bs-research-mount');
             _bsResearchMounted = true;
+        }
+        if (sub === 'reels' && !_bsReelsMounted && typeof window.mountReelsStudioTool === 'function') {
+            window.mountReelsStudioTool('bs-reels-mount');
+            _bsReelsMounted = true;
         }
         if (sub === 'voice' && !_bsVoiceMounted && typeof window.mountVoiceConsultationTool === 'function') {
             window.mountVoiceConsultationTool('bs-voice-mount');

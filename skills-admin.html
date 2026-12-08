@@ -382,6 +382,28 @@
         actionLabel: "🎨 카드뉴스 스튜디오 열기",
         actionUrl: "cardnews.html",
         prompt: "[역할] 최가네부동산 카드뉴스 제작·법정 검수 에이전트\n[대상] 매물번호 [XXXX]번\n[범위] cardnews-generator 스킬 규칙에 따라 ① 법정 18종 원문 100% 반영 ② 1P '밀어서 보기 →' ③ 7P 제목 '매물번호 XXXX 상세 정보' ④ 8P '최가네부동산로그' 적용 후 4:5(8장) + 1:1(8장) PNG 및 인스타 캡션 생성\n[결과] output/cardnews/[XXXX]/ (16장 PNG + caption.txt)\n[멈출 지점] 누락된 법정 항목 발견 시 즉시 경고\n[완료] 16장 PNG 렌더링 및 과태료 항목 0건 확인"
+      },
+      {
+        id: "rt-reels-voicestudio",
+        category: "realestate",
+        badge: "🎬 릴스 · VoiceStudio",
+        schedule: "추천 매물·공구템 홍보 시",
+        title: "9:16 릴스·쇼츠 영상 렌더링 + VoiceStudio 대표님 목소리 나레이션 합성",
+        desc: "매물 사진 또는 공구 사진으로 Pretendard 자막·Ken Burns 모션·법정 표기 씬까지 0원으로 9:16 영상 생성 후 VoiceStudio 로컬 음성 합성.",
+        actionLabel: "🎬 릴스·VoiceStudio 열기",
+        actionUrl: "admin.html?tab=suite&sub=reels",
+        prompt: "[역할] 숏폼 영상 PD & 나레이션 에이전트 (HyperFrames + VoiceStudio)\n[대상] 매물번호 [XXXX]번 또는 공구 상품\n[범위] 15~25초 5씬 구성(0~3초 훅 → 핵심 강점 2컷 → 댓글 DM 유도 → 부동산 모드 시 마지막 씬 표시광고법 18종·등록번호 표기) + VoiceStudio 클로닝 나레이션 대본 및 .srt 자막 생성\n[결과] 9:16 영상(.mp4/.webm) + .srt 자막 + VoiceStudio 대본\n[멈출 지점] 표시광고법 금지어·㎡/방향기준점 누락 시 경고\n[완료] 영상·음성 싱크 및 법정 표기 검증 완료"
+      },
+      {
+        id: "rt-briefing-pptx",
+        category: "realestate",
+        badge: "📊 브리핑 PPTX",
+        schedule: "법인·병의원·건물 미팅 전",
+        title: "최가네 공식 양식 매물 비교 브리핑 PPTX(.pptx) 원클릭 제작",
+        desc: "후보 매물 비교표·실사진·법정 제원·실거래/상권 분석·층별 임대현황까지 최가네 네이비/골드 공식 PPTX 또는 임원 내부보고용 PPTX 즉시 생성.",
+        actionLabel: "📊 브리핑 보드 열기",
+        actionUrl: "admin.html?tab=briefing",
+        prompt: "[역할] 상업용 부동산 VIP 브리핑 기획자\n[대상] 고객명 [OOO] / 후보 매물번호 목록\n[범위] 표지 → 종합 총평 & 후보 매물 비교표 → 매물별 사진·표시광고법 필수 제원(㎡·방향기준점·부가세) → 실거래·상권 분석 → 법정 표기/연락처 슬라이드 구성\n[결과] 최가네 공식 PPTX 또는 내부보고용 PPTX 파일\n[멈출 지점] 번지 비공개(blindAddress) 및 내부보고용(internal) 옵션 확인\n[완료] PPTX 다운로드 및 슬라이드 검수 완료"
       }
     ];
 
