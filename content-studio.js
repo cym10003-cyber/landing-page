@@ -292,18 +292,18 @@
                         <h2 class="text-lg sm:text-xl font-black tracking-tight">부동산 본업 유입 + 투잡 수익화 (블로그·애드센스·스레드·PDF·대행)</h2>
                         <p class="text-xs text-blue-100 mt-0.5">주제·트렌드 1개로 팩트시트와 4개 채널 글을 내 말투(voice.md)로 동시 생산하고, PDF 전자책·대행·스레드 자동발행까지 한 곳에서 돌립니다.</p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <select id="cs-global-voice-select" onchange="csOnGlobalVoiceChange(this.value)" class="rounded-xl bg-white text-slate-900 font-extrabold text-xs px-3 py-2.5 border-0 shadow-sm max-w-[230px]" title="현재 글을 쓸 브랜드와 말투(voice.md) 프로필 선택"></select>
+                    <div class="flex items-center gap-2 w-full sm:w-auto min-w-0 shrink-0">
+                        <select id="cs-global-voice-select" onchange="csOnGlobalVoiceChange(this.value)" class="w-full sm:w-auto max-w-full sm:max-w-[230px] rounded-xl bg-white text-slate-900 font-extrabold text-xs px-3 py-2.5 border-0 shadow-sm" title="현재 글을 쓸 브랜드와 말투(voice.md) 프로필 선택"></select>
                     </div>
                 </div>
             </div>
 
             <!-- 4 Sub-tabs -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <button type="button" id="cs-subbtn-factory" onclick="csSwitchSubTab('factory')" class="px-3 py-2.5 rounded-xl bg-[#0B2545] text-white font-black text-xs sm:text-sm cursor-pointer transition">🏭 4채널 원고 공장</button>
-                <button type="button" id="cs-subbtn-voices" onclick="csSwitchSubTab('voices')" class="px-3 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">🗣️ 말투·🤝 대행업체</button>
-                <button type="button" id="cs-subbtn-ebook" onclick="csSwitchSubTab('ebook')" class="px-3 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">📘 PDF 전자책·크몽</button>
-                <button type="button" id="cs-subbtn-automation" onclick="csSwitchSubTab('automation')" class="px-3 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">🧵 스레드·⏰ 아침7시</button>
+                <button type="button" id="cs-subbtn-factory" onclick="csSwitchSubTab('factory')" class="px-2.5 py-2.5 rounded-xl bg-[#0B2545] text-white font-black text-xs sm:text-sm cursor-pointer transition">🏭 4채널 원고 공장</button>
+                <button type="button" id="cs-subbtn-voices" onclick="csSwitchSubTab('voices')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">🗣️ 말투·🤝 대행업체</button>
+                <button type="button" id="cs-subbtn-ebook" onclick="csSwitchSubTab('ebook')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">📘 PDF 전자책·크몽</button>
+                <button type="button" id="cs-subbtn-automation" onclick="csSwitchSubTab('automation')" class="px-2.5 py-2.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm cursor-pointer transition">🧵 스레드·⏰ 아침7시</button>
             </div>
 
             <!-- SUB-TAB 1: 4-CHANNEL FACTORY -->
@@ -311,9 +311,9 @@
                 <!-- 07:00 AM Auto-Delivered Draft Banner -->
                 <div id="cs-morning-banner" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 sm:p-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
+                        <div class="min-w-0">
                             <div class="text-xs font-black text-amber-900 dark:text-amber-200" id="cs-morning-title">🌅 아침 7시 무인 콘텐츠 공장 배달함</div>
-                            <div class="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5" id="cs-morning-desc"></div>
+                            <div class="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 break-words" id="cs-morning-desc"></div>
                         </div>
                         <div class="flex flex-wrap gap-1.5 shrink-0">
                             <button type="button" onclick="csLoadMorningDraft('realestate')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer">📥 부동산 원고 열기</button>
@@ -335,9 +335,9 @@
                         <button type="button" data-niche="tax" onclick="csFetchTrends('tax')" class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-extrabold text-xs cursor-pointer">📊 사업자 세금·절세</button>
                         <button type="button" data-niche="ai" onclick="csFetchTrends('ai')" class="px-3 py-1.5 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-extrabold text-xs cursor-pointer">🤖 AI 부업·1인기업</button>
                     </div>
-                    <div class="flex gap-2">
-                        <input type="text" id="cs-trend-query" placeholder="직접 트렌드 검색어 입력 (예: 대구 무권리 창업, 2026 소상공인 배달비 지원, 쿠팡 부업)" class="flex-1 rounded-xl border-slate-300 text-xs sm:text-sm p-2.5 bg-slate-50 focus:bg-white" />
-                        <button type="button" onclick="csFetchTrends('custom')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer shrink-0">🔍 검색</button>
+                    <div class="flex gap-2 min-w-0">
+                        <input type="text" id="cs-trend-query" placeholder="직접 트렌드 검색어 입력 (예: 대구 무권리 창업, 소상공인 지원금)" class="flex-1 min-w-0 rounded-xl border-slate-300 text-xs sm:text-sm p-2.5 bg-slate-50 focus:bg-white" />
+                        <button type="button" onclick="csFetchTrends('custom')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer shrink-0">🔍 검색</button>
                     </div>
                     <div id="cs-trends-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1"></div>
                 </div>
