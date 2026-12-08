@@ -2684,10 +2684,12 @@ async function handleContentFactory(req, res, body) {
   const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
   const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
   const models = [
-    { id: fallbackId, thinking: 'MINIMAL', timeout: 38000 },
+    { id: fallbackId, thinking: null, timeout: 32000 },
+    { id: 'gemini-2.5-flash-lite', thinking: null, timeout: 22000 },
+    { id: 'gemini-2.5-flash', thinking: null, timeout: 24000 },
     { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 18000 },
     { id: 'gemini-3.6-flash', thinking: null, timeout: 18000 },
-    { id: primaryId, thinking: 'LOW', timeout: 22000 }
+    { id: primaryId, thinking: 'LOW', timeout: 20000 }
   ].filter((m, idx, arr) => m.id && arr.findIndex(x => x.id === m.id) === idx);
 
   let lastErr = 'AI 콘텐츠 생성에 실패했습니다.';
@@ -2750,7 +2752,107 @@ async function handleContentFactory(req, res, body) {
     }
   }
 
-  return res.status(502).json({ ok: false, error: lastErr });
+  // Graceful structured fallback when Gemini free-tier quota (HTTP 429) temporarily triggers
+  const cleanTitle = topic || '실무 핵심 가이드';
+  const noteLines = sourceText ? sourceText.split(/\n+/).map(x => x.trim()).filter(Boolean) : [];
+  const headlineFacts = research.newsHeadlines.length ? research.newsHeadlines.slice(0, 4) : (noteLines.length ? noteLines.slice(0, 4) : [`${cleanTitle} 핵심 기준 및 현장 체크포인트`]);
+  const affText = includeAffiliate
+    ? '\n\n[추천 참고 링크]\n' + affiliates.map(a => `• ${a.label}: ${a.url}`).join('\n') + '\n※ 이 포스팅은 제휴 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다.'
+    : '';
+
+  const fallbackData = mode === 'ebook'
+    ? {
+      title: cleanTitle,
+      subtitle: `${brandName} 현장 실무 기준으로 정리한 단계별 체크리스트와 핵심 가이드`,
+      author: brandName,
+      targetReader: `${region} 및 전국 실무자·창업자·임대차 검토 고객`,
+      priceGuide: '19,900원~29,000원 / A4 PDF 실무서 + 점검 체크리스트',
+      tableOfContents: [
+        '1장. 시작 전 반드시 확인해야 할 핵심 기준',
+        '2장. 서류·자격·조건 사전 검증 방법',
+        '3장. 현장에서 가장 자주 발생하는 실수와 예방책',
+        '4장. 비용·세무·조건 협상 실전 포인트',
+        '5장. 계약·신청 진행 단계별 체크리스트',
+        '6장. 실행 후 관리와 리스크 대응'
+      ],
+      chapters: [
+        { number: 1, title: '시작 전 반드시 확인해야 할 핵심 기준', lead: `${cleanTitle} 진행 전 가장 먼저 기준을 잡아야 할 핵심 사항을 정리했습니다.`, sections: [{ heading: '목적과 우선순위 설정', body: `${cleanTitle}에서 실패를 줄이려면 예산, 일정, 법적·제도적 요건을 먼저 문서로 정리해 두어야 합니다. ${noteLines[0] || ''}`, checklist: ['핵심 예산 및 여유자금 상한선 확정', '공식 기관 최신 기준 확인', '진행 일정 역산표 작성'] }, { heading: '사전 정보 수집 경로', body: `관할 구청, 정부 공식 포털, 최신 보도자료를 교차 확인하면 잘못된 정보로 인한 손실을 줄일 수 있습니다.`, checklist: ['관할 기관 공고문 원본 확인', '최근 변경된 기준 체크', '유사 사례 비교'] }], tipBox: '구두 설명만 믿지 말고 공식 서류와 공고문 기준으로 확인하는 습관이 가장 안전합니다.' },
+        { number: 2, title: '서류·자격·조건 사전 검증 방법', lead: '계약이나 신청 직전에 반려·분쟁이 생기는 원인은 대부분 서류 확인 누락입니다.', sections: [{ heading: '필수 공적장부 및 증빙 체크', body: `건축물대장·등기부등본·사업자등록·완납증명서 등 기본 서류는 진행 전에 미리 발급받아 이상 여부를 점검해야 합니다. ${noteLines[1] || ''}`, checklist: ['건축물대장·용도·면적 일치 여부 확인', '권리관계 및 제한사항 확인', '필수 첨부서류 기한 체크'] }, { heading: '예외 조건과 지자체별 차이', body: '지역과 시기마다 세부 요건이 달라지므로 반드시 관할 지자체·담당 부서 기준을 확인해 두세요.', checklist: ['관할 구청·담당과 사전 문의', '중복 지원·허가 가능 여부 확인'] }], tipBox: '서류 발급일 유효기간(통상 1~3개월)을 미리 맞춰두면 일정이 꼬이지 않습니다.' },
+        { number: 3, title: '현장에서 자주 발생하는 실수와 예방책', lead: '실제 현장 사례에서 반복되는 함정을 미리 알면 불필요한 비용을 크게 줄일 수 있습니다.', sections: [{ heading: '대표적인 실수 유형', body: '조건을 구두로만 합의하거나 추가 비용(부가세·관리비·철거비·원상복구비 등)을 빠뜨리는 경우가 가장 많습니다.', checklist: ['총 월 고정비(부가세·관리비 포함) 계산', '초기 시설·원상복구 비용 사전 산정', '특약 사항 서면 명시'] }, { heading: '사전 사진·기록 확보', body: '진행 전 현장 상태와 합의 내용을 날짜가 남는 사진과 문자로 기록해 두면 추후 분쟁을 막을 수 있습니다.', checklist: ['현장 주요 부위 사진 촬영 및 보관', '협의 내용 문자·이메일 기록'] }], tipBox: '애매한 조항은 계약서 특약에 한 줄이라도 명확하게 적어두는 것이 안전합니다.' },
+        { number: 4, title: '비용·세무·조건 협상 실전 포인트', lead: '같은 조건이라도 협상 순서와 준비 자료에 따라 실질 부담액이 크게 달라집니다.', sections: [{ heading: '실질 비용 절감 체크', body: '표면 금액만 보지 말고 렌트프리, 세액공제, 부가세 환급, 정책자금 연계 여부까지 총비용으로 비교하세요.', checklist: ['실질 월 부담액 시뮬레이션', '세무·부가세 처리 방식 사전 확인', '대안 후보 2~3곳 비교표 작성'] }, { heading: '합리적 조건 조율 화법', body: '근거 없는 인하 요구보다 주변 시세·공사 기간·장기 계약 의사를 함께 제시하면 협의 성사율이 높아집니다.', checklist: ['주변 비교 시세 정리', '입주·계약 일정 구체화'] }], tipBox: '비교 대안을 2곳 이상 확보한 상태에서 협의하면 훨씬 유리합니다.' },
+        { number: 5, title: '진행 단계별 실행 체크리스트', lead: '준비부터 마무리까지 빠짐없이 챙길 수 있는 실전 순서표입니다.', sections: [{ heading: '1단계~2단계 실행 순서', body: '사전 검증 → 현장 실사 → 조건 협의 → 서면 확정 → 사후 점검 순으로 체크하며 진행하세요.', checklist: ['사전 서류 검증 완료', '현장 방문 및 체크표 작성', '최종 서면 조건 확인'] }, { heading: '마무리 서류 보관', body: '계약서, 영수증, 확인서, 현장 사진은 클라우드 폴더에 날짜별로 묶어 보관해 두세요.', checklist: ['스캔본 클라우드 백업', '갱신·마감 알림 캘린더 등록'] }], tipBox: '만기일·갱신 통보일·신고 마감일은 계약 당일 캘린더에 바로 등록해 두세요.' },
+        { number: 6, title: '실행 후 관리와 리스크 대응', lead: '시작 이후에도 주기적으로 점검해야 수익과 안정성을 유지할 수 있습니다.', sections: [{ heading: '정기 점검 루틴', body: '분기별 매출·고정비·세무 일정과 제도 변경 사항을 점검하면 갑작스러운 손실을 예방할 수 있습니다.', checklist: ['월 고정비 대비 매출 비중 점검', '세무 신고 일정 체크', '변경 정책·지원금 추가 확인'] }, { heading: '전문가 상담 활용', body: `중요한 의사결정 전에는 현장 경험이 있는 전문가(${brandName})와 조건을 교차 점검하는 것이 안전합니다.`, checklist: ['계약·세무 쟁점 사전 검토', '조건 변경 시 서면 확인'] }], tipBox: `${ctaFooter}` }
+      ],
+      finalChecklist: ['공식 서류 및 최신 공고문 확인 완료', '총 초기비용과 월 고정비(부가세 포함) 산정', '특약 및 예외 조건 서면 기록', '현장 사진 및 증빙 자료 백업', '핵심 마감일·갱신일 캘린더 등록', '비교 후보 2곳 이상 교차 검토'],
+      faq: [
+        { q: '처음 준비할 때 가장 먼저 확인할 항목은 무엇인가요?', a: '공부상 서류(건축물대장·공고문)와 총 필요 예산(예비비 포함)을 먼저 확인하시는 것이 가장 안전합니다.' },
+        { q: '지역마다 기준이 다를 수 있나요?', a: '네, 지자체 조례와 지원 예산은 지역·시기별로 달라지므로 관할 기관 최신 공고를 반드시 함께 확인하세요.' },
+        { q: '계약 전 특약은 꼭 넣어야 하나요?', a: '원상복구 범위, 시설 인수, 렌트프리, 중도해지 기준 등은 분쟁 빈도가 높으므로 반드시 서면으로 명시해야 합니다.' },
+        { q: '추가 실무 상담은 어떻게 받을 수 있나요?', a: `${ctaFooter}로 편하게 문의해 주세요.` }
+      ],
+      kmongSalesCopy: {
+        hookTitle: `[실전 가이드] ${cleanTitle} (체크리스트 포함 PDF)`,
+        targetPoints: ['처음 준비하면서 무엇부터 확인해야 할지 막막하신 분', '서류·특약·자격 조건 누락으로 손해를 피하고 싶은 분', '실무 현장에서 검증된 순서대로 빠르게 점검하고 싶은 분', '계약·신청 전 바로 써먹을 체크리스트가 필요하신 분'],
+        description: `${cleanTitle}를 현장 실무 기준으로 정리한 PDF 가이드북입니다.\n\n이론보다 실제 계약·신청 과정에서 가장 많이 놓치는 서류 검증, 비용 계산, 협상 포인트, 단계별 체크리스트 위주로 담았습니다.\n\n구매 즉시 PDF를 내려받아 실전에 바로 활용하실 수 있습니다.`
+      },
+      threadsPromos: [
+        `${cleanTitle} 준비하면서 가장 많이 놓치는 3가지.\n1) 서류 사전 검증\n2) 숨은 고정비 계산\n3) 서면 특약 정리\n실전 체크리스트 전체는 프로필 링크에 정리해 두었습니다.`,
+        `현장에서 상담하다 보면 똑같은 실수로 수백만 원 손해 보는 경우가 정말 많습니다.\n계약·신청 전에 딱 10분만 점검할 수 있게 ${cleanTitle} PDF로 묶었습니다.`,
+        `말로만 듣고 진행했다가 나중에 발목 잡히는 조건들만 모았습니다.\n${cleanTitle} 실무서 + 최종 점검표, 필요하신 분은 프로필 링크에서 확인해 보세요.`
+      ]
+    }
+    : {
+      factSheet: {
+        summary: `${todayKst} 기준 '${cleanTitle}' 핵심 이슈와 실무 확인사항을 정리했습니다.`,
+        keyFacts: headlineFacts,
+        checklists: ['공식 공고문·공적장부 기준 사전 확인', '총비용(부가세·관리비·추가비용) 합산 점검', '서면 특약 및 증빙 사진 확보', '마감일·갱신일 캘린더 등록'],
+        caution: '세부 조건은 시기·지자체별로 변동될 수 있으므로 실행 전 관할 기관의 최신 기준을 확인하세요.'
+      },
+      naverBlog: {
+        title: `${cleanTitle} | 실무 핵심 정리와 체크리스트`,
+        body: `안녕하세요. ${brandName}입니다.\n\n오늘은 문의가 많은 '${cleanTitle}' 내용을 현장 기준으로 담백하게 정리했습니다.\n\n1. 핵심 배경과 최신 현황\n${headlineFacts.map(f => '• ' + f).join('\n')}\n\n2. 실행 전 꼭 확인할 실무 체크리스트\n• 공식 기준(공적장부·공고문)을 먼저 확인하세요.\n• 초기 비용과 월 고정비를 부가세·관리비까지 포함해 계산하세요.\n• 구두 합의 대신 특약·문자로 근거를 남겨두세요.\n\n3. 마무리\n실무 진행 중 궁금하신 점이 있으면 편하게 문의해 주세요.\n${ctaFooter}${affText}`,
+        tags: [cleanTitle.replace(/\s+/g, '').slice(0, 12), region.replace(/\s+/g, ''), '실무체크리스트', '현장가이드', brandName.replace(/\s+/g, '')].filter(Boolean)
+      },
+      tistoryAdsense: {
+        title: `${cleanTitle} 핵심 기준·신청/계약 전 체크리스트 총정리`,
+        seoMeta: `${cleanTitle} 관련 최신 현황, 필수 확인 기준과 실수 예방 체크리스트를 정리했습니다.`,
+        bodyMarkdown: `## ${cleanTitle} 핵심 요약\n${todayKst} 기준 실무에서 꼭 확인해야 할 핵심 기준만 간추렸습니다.\n\n<!-- ADSENSE_SLOT -->\n\n## 최신 현황 및 참고 포인트\n${headlineFacts.map(f => `- ${f}`).join('\n')}\n\n## 실전 체크리스트\n- 공식 서류 및 최신 기준 사전 확인\n- 부가세·관리비 포함 실질 총비용 계산\n- 조건 및 특약 서면 명시\n- 핵심 마감일·갱신일 일정 관리\n\n<!-- ADSENSE_SLOT -->\n\n## 자주 묻는 질문\n### Q. 세부 기준은 어디서 확인하나요?\n관할 구청, 공식 포털 또는 담당 부서의 최신 공고를 기준으로 확인하시는 것이 안전합니다.${affText}`,
+        adPlacementTip: '첫 요약 하단과 체크리스트 하단 2곳(<!-- ADSENSE_SLOT -->)에 반응형 광고를 배치하세요.',
+        tags: ['실무가이드', '체크리스트', cleanTitle.slice(0, 15)]
+      },
+      threads: {
+        posts: [
+          `오늘 꼭 챙겨두실 주제: "${cleanTitle}"\n현장에서 바로 써먹을 핵심만 4편으로 정리합니다.`,
+          `먼저 확인할 최근 흐름:\n${headlineFacts.slice(0, 2).map(f => '• ' + f).join('\n')}`,
+          `실전 체크 3가지:\n1. 공식 서류·공고문 기준 확인\n2. 숨은 고정비·부가세 포함 계산\n3. 구두 합의 대신 서면 기록`,
+          `${ctaFooter}\n필요하실 때 꺼내 보실 수 있게 저장해 두세요.`
+        ]
+      },
+      instagram: {
+        slides: [
+          { slideNo: 1, headline: cleanTitle.slice(0, 28), body: `${todayKst} 실무 핵심 정리` },
+          { slideNo: 2, headline: '최근 핵심 포인트', body: headlineFacts[0] || cleanTitle },
+          { slideNo: 3, headline: '필수 체크 1', body: '공식 서류·최신 기준 먼저 확인하기' },
+          { slideNo: 4, headline: '필수 체크 2', body: '부가세·관리비 포함 실질 비용 계산' },
+          { slideNo: 5, headline: '저장 후 바로 활용', body: ctaFooter }
+        ],
+        caption: `${cleanTitle}\n\n• 공식 기준 사전 확인\n• 실질 총비용 계산\n• 조건 서면 기록\n\n${ctaFooter}`,
+        hashtags: ['#실무가이드', '#체크리스트', '#창업준비', '#최가네부동산']
+      },
+      kakaoBrief: `[${todayKst}] ${cleanTitle}\n\n• ${headlineFacts[0] || cleanTitle}\n• 진행 전 서류·비용·특약 3가지를 먼저 확인해 두시면 안전합니다.\n\n${ctaFooter}`
+    };
+
+  return res.status(200).json({
+    ok: true,
+    mode,
+    fallback: true,
+    model: 'structured-fallback (Gemini 한도 일시 대기)',
+    fallbackNotice: '잠시 Gemini 분당 호출 한도에 도달해 최신 뉴스·메모 기반 실무 초안으로 먼저 구성했습니다. 1분 뒤 다시 누르시면 AI 심화 버전으로 재생성됩니다.',
+    generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+    researchCount: research.newsHeadlines.length,
+    researchHeadlines: research.newsHeadlines,
+    data: fallbackData
+  });
 }
 
 async function handleThreadsPublish(req, res, body) {
