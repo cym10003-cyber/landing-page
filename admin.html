@@ -214,8 +214,8 @@
         <!-- Tab 1: Posts Management (Upgraded: KPI Filters + Search + Sort + Bulk Actions + Pagination) -->
         <div id="tab-posts-content" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden">
             <!-- Posts Toolbar -->
-            <div class="p-4 sm:p-5 border-b border-hairline bg-slate-50/80 dark:bg-slate-900/40 space-y-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="p-4 sm:p-5 border-b border-hairline bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
+                <div class="flex flex-col gap-3">
                     <div id="posts-filter-chips" class="flex flex-wrap items-center gap-2">
                         <button type="button" data-filter="all" onclick="setPostsAdminFilter('all')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-extrabold bg-primary text-white cursor-pointer transition shadow-2xs">전체 <span id="cnt-posts-all">0</span></button>
                         <button type="button" data-filter="public" onclick="setPostsAdminFilter('public')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🌐 공개 <span id="cnt-posts-public">0</span></button>
@@ -225,12 +225,12 @@
                         <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 매물만 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
                         <button type="button" id="btn-normalize-all-addresses" onclick="handleBulkNormalizeAddresses(false, this)" class="hidden px-3.5 py-2 rounded-xl text-sm font-extrabold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition shadow-2xs">🔧 비표준 주소 일괄 교정</button>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        <div class="relative flex-1 sm:flex-initial min-w-[200px]">
-                            <span class="material-symbols-outlined text-[20px] text-slate-400 absolute left-3 top-2.5">search</span>
-                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full sm:w-64 pl-9 pr-3 py-2.5 rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold focus:ring-primary focus:border-primary" />
+                    <div class="flex flex-wrap items-center gap-2 w-full">
+                        <div class="relative flex-1 min-w-[220px] sm:max-w-xs">
+                            <span class="material-symbols-outlined text-[20px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                            <input type="text" id="posts-admin-search" oninput="onPostsAdminFilterChange()" placeholder="매물번호·제목·지역 검색..." class="w-full h-10 pl-9 pr-3 rounded-xl border-slate-300 bg-white text-sm font-bold focus:ring-primary focus:border-primary" />
                         </div>
-                        <select id="posts-admin-gu-filter" onchange="onPostsAdminFilterChange()" class="flex-1 sm:flex-initial rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold py-2.5 px-3 focus:ring-primary focus:border-primary" title="구·지역별 필터">
+                        <select id="posts-admin-gu-filter" onchange="onPostsAdminFilterChange()" class="h-10 rounded-xl border-slate-300 bg-white text-sm font-bold pl-3 pr-8 focus:ring-primary focus:border-primary cursor-pointer" title="구·지역별 필터">
                             <option value="">전체 지역</option>
                             <option value="수성구">수성구</option>
                             <option value="중구">중구</option>
@@ -243,14 +243,15 @@
                             <option value="경산시">경산시</option>
                             <option value="기타">기타 지역</option>
                         </select>
-                        <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="flex-1 sm:flex-initial rounded-xl border-slate-300 bg-white text-sm sm:text-[15px] font-bold py-2.5 px-3 focus:ring-primary focus:border-primary">
+                        <select id="posts-admin-sort" onchange="onPostsAdminFilterChange()" class="h-10 rounded-xl border-slate-300 bg-white text-sm font-bold pl-3 pr-8 focus:ring-primary focus:border-primary cursor-pointer">
                             <option value="newest">최신 등록순</option>
+                            <option value="updated_desc">최근 수정순</option>
                             <option value="propno_desc">매물번호 높은순</option>
                             <option value="views">조회수 높은순</option>
                             <option value="likes">♥ 찜 많은순</option>
                             <option value="oldest">오래된순</option>
                         </select>
-                        <button type="button" onclick="loadDashboardList(true)" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-sm font-bold flex items-center gap-1 cursor-pointer" title="실시간 목록 새로고침">
+                        <button type="button" onclick="loadDashboardList(true)" class="h-10 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-sm font-bold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0" title="실시간 목록 새로고침">
                             <span class="material-symbols-outlined text-[19px]">refresh</span>
                         </button>
                     </div>
@@ -274,16 +275,16 @@
 
             <!-- Desktop Table View for Posts (hidden md:block) -->
             <div class="hidden md:block overflow-x-auto bg-surface-container-lowest">
-                <table class="w-full text-left text-[15px] text-ink border-collapse table-fixed min-w-[1100px]">
+                <table class="w-full text-left text-[15px] text-ink border-collapse table-fixed min-w-[1140px]">
                     <thead class="bg-surface-container text-slate-700 border-b border-hairline font-bold text-sm">
                         <tr>
-                            <th class="px-2 py-4 w-11 text-center"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4.5 h-4.5 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
-                            <th class="px-2 py-4 w-20 text-center whitespace-nowrap">번호</th>
-                            <th class="px-2.5 py-4 w-28 whitespace-nowrap">상태/분류</th>
-                            <th class="px-3.5 py-4 w-auto">제목</th>
-                            <th class="px-2 py-4 w-24 text-center whitespace-nowrap">조회 / 찜</th>
-                            <th class="px-2 py-4 w-28 text-center whitespace-nowrap">작성일</th>
-                            <th class="px-2.5 py-4 w-[375px] text-center whitespace-nowrap">작업</th>
+                            <th class="px-2 py-3.5 w-11 text-center align-middle"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4.5 h-4.5 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
+                            <th class="px-2 py-3.5 w-20 text-center align-middle whitespace-nowrap">번호</th>
+                            <th class="px-2 py-3.5 w-28 text-center align-middle whitespace-nowrap">상태/분류</th>
+                            <th class="px-3.5 py-3.5 w-auto align-middle">제목</th>
+                            <th class="px-2 py-3.5 w-24 text-center align-middle whitespace-nowrap">조회 / 찜</th>
+                            <th class="px-2 py-3.5 w-28 text-center align-middle whitespace-nowrap">작성일</th>
+                            <th class="px-3 py-3.5 w-[392px] text-center align-middle whitespace-nowrap">작업</th>
                         </tr>
                     </thead>
                     <tbody id="posts-tbody" class="divide-y divide-hairline">
@@ -736,7 +737,7 @@
                         </button>
                     </div>
 
-                    <div id="saved-briefings-list" class="grid grid-cols-1 gap-3 max-h-[460px] overflow-y-auto pr-1">
+                    <div id="saved-briefings-list" class="grid grid-cols-1 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
                         <!-- Populated by JS -->
                     </div>
                 </div>
@@ -3097,12 +3098,14 @@ function renderDashboardPostsFromCache() {
         filtered.sort((a, b) => getNum(b) - getNum(a));
     } else if (sortMode === 'oldest') {
         filtered.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
-    } else {
+    } else if (sortMode === 'updated_desc') {
         filtered.sort((a, b) => {
             const ta = Number(a.updatedAt || a.id || 0);
             const tb = Number(b.updatedAt || b.id || 0);
             return tb - ta;
         });
+    } else {
+        filtered.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
     }
 
     if (filtered.length === 0) {
@@ -3228,8 +3231,8 @@ function renderDashboardPostsFromCache() {
             const checked = _selectedPostIds.has(pid);
             const issueBadgesHtml = renderIssueBadges(pid);
             const statusBadge = isPriv
-                ? `<span class="bg-gray-200 text-gray-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">lock</span> 비공개</span>`
-                : `<span class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">public</span> 공개</span>`;
+                ? `<span class="bg-gray-200 text-gray-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold inline-flex items-center justify-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">lock</span> 비공개</span>`
+                : `<span class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-md font-extrabold inline-flex items-center justify-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[14px]">public</span> 공개</span>`;
             const toggleBtnClass = isPriv
                 ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-200'
                 : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300';
@@ -3238,64 +3241,64 @@ function renderDashboardPostsFromCache() {
 
             return `
                 <tr class="hover:bg-surface-container-low transition-colors text-ink ${checked ? 'bg-blue-50/50' : ''}">
-                    <td class="px-2 py-3.5 text-center w-11">
+                    <td class="px-2 py-3.5 text-center align-middle w-11">
                         <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePostBulkSelect('${escAdminHtml(pid)}', this.checked)" class="w-4.5 h-4.5 rounded text-primary cursor-pointer" />
                     </td>
-                    <td class="px-2 py-3.5 text-center whitespace-nowrap w-20">
-                        <span class="px-2 py-1 rounded-md bg-slate-900 text-white text-sm font-black">#${escAdminHtml(propNo)}</span>
+                    <td class="px-2 py-3.5 text-center align-middle whitespace-nowrap w-20">
+                        <span class="inline-block px-2.5 py-1 rounded-md bg-slate-900 text-white text-sm font-black">#${escAdminHtml(propNo)}</span>
                     </td>
-                    <td class="px-2.5 py-3.5 font-bold text-sm text-slate-700 whitespace-nowrap w-28">
-                        <div class="flex flex-col gap-1.5 items-start">
+                    <td class="px-2 py-3.5 text-center align-middle font-bold text-sm text-slate-700 whitespace-nowrap w-28">
+                        <div class="flex flex-col gap-1.5 items-center justify-center">
                             <span>${escAdminHtml(post.category || '일반')}</span>
                             ${statusBadge}
                         </div>
                     </td>
-                    <td class="px-3.5 py-3.5 leading-snug break-words w-auto">
+                    <td class="px-3.5 py-3.5 align-middle leading-snug break-words w-auto">
                         <a href="/news-detail?id=${encodeURIComponent(pid)}" target="_blank" class="text-[15.5px] lg:text-base font-extrabold text-primary hover:underline leading-snug">
                             ${escAdminHtml(post.title || '')}
                         </a>
                         ${isPriv ? '<span class="ml-1.5 text-sm text-gray-500 font-semibold whitespace-nowrap">(비공개)</span>' : ''}
                         ${(post.address || issueBadgesHtml) ? `<div class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap font-medium"><span class="truncate">${escAdminHtml(post.address || '')}</span>${issueBadgesHtml}</div>` : ''}
                     </td>
-                    <td class="px-2 py-3.5 text-center font-bold text-sm whitespace-nowrap w-24">
-                        <div class="flex flex-col items-center gap-1">
+                    <td class="px-2 py-3.5 text-center align-middle font-bold text-sm whitespace-nowrap w-24">
+                        <div class="flex flex-col items-center justify-center gap-1">
                             <span class="text-primary font-extrabold">👁️ ${vCount}회</span>
                             <span class="text-rose-500 font-extrabold text-xs sm:text-sm">♥ ${lCount}회</span>
                         </div>
                     </td>
-                    <td class="px-2 py-3.5 text-slate-600 font-semibold text-sm whitespace-nowrap w-28 text-center">${escAdminHtml(post.date || '')}</td>
-                    <td class="px-2.5 py-3 text-center whitespace-nowrap w-[375px]">
-                        <div class="flex flex-col items-center justify-center gap-1.5">
-                            <div class="flex items-center justify-center gap-1.5 flex-nowrap">
-                                <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[13px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
+                    <td class="px-2 py-3.5 text-slate-600 font-semibold text-sm whitespace-nowrap w-28 text-center align-middle tabular-nums">${escAdminHtml(post.date || '')}</td>
+                    <td class="px-3 py-3 text-center align-middle whitespace-nowrap w-[392px]">
+                        <div class="flex flex-col gap-1.5 w-full">
+                            <div class="grid ${!isPriv ? 'grid-cols-[34px_34px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]' : 'grid-cols-[34px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]'} gap-1.5 w-full">
+                                <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="h-8 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold inline-flex items-center justify-center cursor-pointer" title="매물 링크 복사">
                                     <span class="material-symbols-outlined text-[16px]">link</span>
                                 </button>
-                                ${!isPriv ? `<button type="button" onclick="pingSinglePostIndexNow('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}', this)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1.5 rounded-lg text-[13px] font-bold flex items-center cursor-pointer shrink-0" title="이 매물 네이버·Bing 즉시 색인 요청"><span class="material-symbols-outlined text-[16px]">rocket_launch</span></button>` : ''}
-                                <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="네이버 블로그 원고 생성">
+                                ${!isPriv ? `<button type="button" onclick="pingSinglePostIndexNow('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}', this)" class="h-8 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold inline-flex items-center justify-center cursor-pointer" title="이 매물 네이버·Bing 즉시 색인 요청"><span class="material-symbols-outlined text-[16px]">rocket_launch</span></button>` : ''}
+                                <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="h-8 bg-[#e6f9ee] text-[#028a3d] hover:bg-[#d0f4e0] border border-[#03c75a]/40 px-2 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="네이버 블로그 원고 생성">
                                     <span class="material-symbols-outlined text-[15px]">article</span> 블로그
                                 </button>
-                                <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0" title="인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성">
+                                <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="h-8 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 px-2 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap" title="인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성">
                                     <span class="material-symbols-outlined text-[15px]">auto_awesome_mosaic</span> 카드뉴스
                                 </a>
-                                <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="손님 브리핑 보드에 담기">
+                                <button type="button" onclick="quickAddPostToBriefing('${escAdminHtml(pid)}')" class="h-8 bg-blue-50 text-[#003891] hover:bg-blue-100 border border-blue-200 px-2 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="손님 브리핑 보드에 담기">
                                     <span class="material-symbols-outlined text-[15px]">assignment_add</span> 브리핑
                                 </button>
                             </div>
-                            <div class="flex items-center justify-center gap-1.5 flex-nowrap">
-                                <button type="button" onclick="openPropertyInOsmuStudio('${escAdminHtml(pid)}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="블로그·스레드·릴스·카드뉴스·당근 5채널 동시 각색">
-                                    <span class="material-symbols-outlined text-[15px]">auto_awesome</span> OSMU
+                            <div class="grid grid-cols-5 gap-1.5 w-full">
+                                <button type="button" onclick="openPropertyInOsmuStudio('${escAdminHtml(pid)}')" class="h-8 bg-indigo-600 hover:bg-indigo-700 text-white px-1.5 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap" title="블로그·스레드·릴스·카드뉴스·당근 5채널 동시 각색">
+                                    <span class="material-symbols-outlined text-[14px]">auto_awesome</span> OSMU
                                 </button>
-                                <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0" title="이 매물을 복제해 유사 매물 빠르게 등록">
-                                    <span class="material-symbols-outlined text-[15px]">content_copy</span> 복제
+                                <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="h-8 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-1.5 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-0.5 whitespace-nowrap" title="이 매물을 복제해 유사 매물 빠르게 등록">
+                                    <span class="material-symbols-outlined text-[14px]">content_copy</span> 복제
                                 </a>
-                                <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="${toggleBtnClass} px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
-                                    <span class="material-symbols-outlined text-[15px]">${toggleIcon}</span> ${toggleLabel}
+                                <button type="button" onclick="handleTogglePrivate('${escAdminHtml(pid)}', this)" class="h-8 ${toggleBtnClass} px-1.5 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap">
+                                    <span class="material-symbols-outlined text-[14px]">${toggleIcon}</span> ${toggleLabel}
                                 </button>
-                                <a href="news-write.html?id=${encodeURIComponent(pid)}" class="bg-surface-container-high hover:bg-surface-dim text-slate-800 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0">
-                                    <span class="material-symbols-outlined text-[15px]">edit</span> 수정
+                                <a href="news-write.html?id=${encodeURIComponent(pid)}" class="h-8 bg-surface-container-high hover:bg-surface-dim text-slate-800 px-1.5 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-0.5 whitespace-nowrap">
+                                    <span class="material-symbols-outlined text-[14px]">edit</span> 수정
                                 </a>
-                                <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="bg-error-container hover:bg-error/20 text-error border border-rose-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="삭제">
-                                    <span class="material-symbols-outlined text-[15px]">delete</span> 삭제
+                                <button type="button" onclick="handleDelete('${escAdminHtml(pid)}', this)" class="h-8 bg-error-container hover:bg-error/20 text-error border border-rose-200 px-1.5 rounded-lg text-[12.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap" title="삭제">
+                                    <span class="material-symbols-outlined text-[14px]">delete</span> 삭제
                                 </button>
                             </div>
                         </div>
@@ -4356,26 +4359,26 @@ function renderSavedBriefingsList() {
 
         const lastViewMeta = [b.lastViewedAt, b.lastViewDevice].filter(Boolean).join(' · ');
         const viewBadgeHtml = vCnt > 0
-            ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-xs sm:text-sm" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
-            : `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs sm:text-sm" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
+            ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="손님이 브리핑 링크를 실제 열람한 누적 횟수 (관리자 미리보기 제외)">👀 열람 ${vCnt}회${lastViewMeta ? ` (${escAdminHtml(lastViewMeta)})` : ''}</span>`
+            : `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs sm:text-sm whitespace-nowrap" title="아직 고객 열람 기록이 없습니다">⏳ 미열람</span>`;
 
         const extraBadges = [];
         if (maxStay > 0) {
             const stayLabel = formatBriefingStayDuration(maxStay);
             const totalLabel = totalStay > maxStay ? ` / 누적 ${formatBriefingStayDuration(totalStay)}` : '';
-            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-xs sm:text-sm" title="고객 브리핑 체류 시간 (최대 ${stayLabel}${totalLabel})">⏱️ 체류 ${stayLabel}</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="고객 브리핑 체류 시간 (최대 ${stayLabel}${totalLabel})">⏱️ 체류 ${stayLabel}</span>`);
         }
         if (pdfCnt > 0) {
-            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-xs sm:text-sm" title="고객이 PDF 저장 또는 인쇄를 실행한 횟수">📄 PDF ${pdfCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="고객이 PDF 저장 또는 인쇄를 실행한 횟수">📄 PDF ${pdfCnt}회</span>`);
         }
         if (callCnt > 0) {
-            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-xs sm:text-sm" title="브리핑 내 전화 버튼 클릭 횟수">📞 전화 ${callCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="브리핑 내 전화 버튼 클릭 횟수">📞 전화 ${callCnt}회</span>`);
         }
         if (mapCnt > 0) {
-            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-xs sm:text-sm" title="네이버지도·카카오맵 위치 클릭 횟수">🗺️ 지도 ${mapCnt}회</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="네이버지도·카카오맵 위치 클릭 횟수">🗺️ 지도 ${mapCnt}회</span>`);
         }
         if (favCnt > 0) {
-            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-xs sm:text-sm" title="고객 관심 매물 찜 클릭 횟수">⭐ 찜 ${favCnt}건</span>`);
+            extraBadges.push(`<span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-xs sm:text-sm whitespace-nowrap" title="고객 관심 매물 찜 클릭 횟수">⭐ 찜 ${favCnt}건</span>`);
         }
 
         const historyHtml = history.length > 0 ? `
@@ -4420,21 +4423,21 @@ function renderSavedBriefingsList() {
         ) : '';
 
         return `
-            <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:border-slate-400 transition">
-                <div class="space-y-2 flex-1 min-w-0">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col gap-3 hover:border-slate-400 transition">
+                <div class="space-y-2 w-full min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-extrabold text-sm">
+                        <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-extrabold text-sm whitespace-nowrap">
                             ${escAdminHtml(b.customerName || 'VIP 고객')}
                         </span>
-                        <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 font-extrabold text-sm">
+                        <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#003891] border border-slate-200 font-extrabold text-sm whitespace-nowrap">
                             매물 ${itemCount}건
                         </span>
                         ${viewBadgeHtml}
                         ${extraBadges.join('')}
-                        ${b.expiresAt ? `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
-                        <span class="text-xs sm:text-sm text-slate-500 font-medium">${escAdminHtml(b.createdAt || '')}</span>
+                        ${b.expiresAt ? `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm whitespace-nowrap">만료: ${escAdminHtml(b.expiresAt)}</span>` : ''}
+                        <span class="text-xs sm:text-sm text-slate-500 font-semibold sm:ml-auto whitespace-nowrap tabular-nums">${escAdminHtml(b.createdAt || '')}</span>
                     </div>
-                    <div class="font-extrabold text-base sm:text-[17px] text-slate-900 dark:text-white truncate">
+                    <div class="font-extrabold text-base sm:text-[17px] text-slate-900 dark:text-white leading-snug break-words">
                         ${escAdminHtml(b.title || '맞춤 매물 브리핑')}
                     </div>
                     <div class="text-xs sm:text-sm text-slate-500 truncate">
@@ -4444,40 +4447,44 @@ function renderSavedBriefingsList() {
                     ${historyHtml}
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button type="button" onclick="openSmartReplyGenerator({ briefingId: '${escAdminHtml(b.id)}' })" class="px-3 py-2 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 font-black text-sm flex items-center gap-1 shadow-2xs cursor-pointer" title="열람 여부·매물 목록이 자동 채워진 6대 상황별 카톡·문자 답장 생성기 열기">
-                        <span>💬 맞춤 답장</span>
-                    </button>
-                    <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px]">link</span> 링크
-                    </button>
-                    <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px]">chat</span> 카톡 복사
-                    </button>
-                    <button type="button" onclick="openKakaoShareTemplatesModal('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="상황별 카톡 안내문 3종 (투어 후·사전 제안·임원 내부보고용)">
-                        <span class="material-symbols-outlined text-[16px]">forum</span> 카톡 3종
-                    </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="최가네부동산 명시 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[16px]">print</span> 최가네/인쇄
-                    </button>
-                    <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
-                        <span class="material-symbols-outlined text-[16px]">domain_verification</span> 내부보고용
-                    </button>
-                    <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'branded', this)" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer" title="최가네 공식 양식(표시광고법 포함) .pptx 다운로드">
-                        <span class="material-symbols-outlined text-[16px]">slideshow</span> PPTX
-                    </button>
-                    <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'internal', this)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="기업 임원 내부 보고용(상호 숨김) .pptx 다운로드">
-                        <span class="material-symbols-outlined text-[16px]">present_to_all</span> 내부PPTX
-                    </button>
-                    <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-sm flex items-center gap-1 cursor-pointer" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
-                        <span class="material-symbols-outlined text-[16px]">content_copy</span> 복제
-                    </button>
-                    <button type="button" onclick="loadBriefingIntoEditor('${escAdminHtml(b.id)}', true)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center gap-1 cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px]">edit</span> 수정
-                    </button>
-                    <button type="button" onclick="deleteBriefingById('${escAdminHtml(b.id)}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-sm flex items-center cursor-pointer" title="삭제">
-                        <span class="material-symbols-outlined text-[16px]">delete</span>
-                    </button>
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="openSmartReplyGenerator({ briefingId: '${escAdminHtml(b.id)}' })" class="h-9 px-3 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191600] border border-amber-300 font-black text-[13px] inline-flex items-center gap-1 shadow-2xs cursor-pointer whitespace-nowrap" title="열람 여부·매물 목록이 자동 채워진 6대 상황별 카톡·문자 답장 생성기 열기">
+                            <span>💬 맞춤 답장</span>
+                        </button>
+                        <button type="button" onclick="copyBriefingShareLink('${escAdminHtml(b.id)}')" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[16px]">link</span> 링크
+                        </button>
+                        <button type="button" onclick="copyBriefingKakaoMsg('${escAdminHtml(b.id)}')" class="h-9 px-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[16px]">chat</span> 카톡 복사
+                        </button>
+                        <button type="button" onclick="openKakaoShareTemplatesModal('${escAdminHtml(b.id)}')" class="h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="상황별 카톡 안내문 3종 (투어 후·사전 제안·임원 내부보고용)">
+                            <span class="material-symbols-outlined text-[16px]">forum</span> 카톡 3종
+                        </button>
+                        <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'branded')" class="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="최가네부동산 명시 브리핑 화면/인쇄">
+                            <span class="material-symbols-outlined text-[16px]">print</span> 최가네/인쇄
+                        </button>
+                        <button type="button" onclick="openSavedBriefingPreview('${escAdminHtml(b.id)}', 'internal')" class="h-9 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="최가네부동산을 숨긴 내부 보고용 브리핑 화면/인쇄">
+                            <span class="material-symbols-outlined text-[16px]">domain_verification</span> 내부보고용
+                        </button>
+                        <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'branded', this)" class="h-9 px-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="최가네 공식 양식(표시광고법 포함) .pptx 다운로드">
+                            <span class="material-symbols-outlined text-[16px]">slideshow</span> PPTX
+                        </button>
+                        <button type="button" onclick="exportSavedBriefingToPptx('${escAdminHtml(b.id)}', 'internal', this)" class="h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="기업 임원 내부 보고용(상호 숨김) .pptx 다운로드">
+                            <span class="material-symbols-outlined text-[16px]">present_to_all</span> 내부PPTX
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="duplicateBriefingById('${escAdminHtml(b.id)}')" class="h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="동일한 매물 구성으로 다른 손님용 브리핑 1초 복제">
+                            <span class="material-symbols-outlined text-[16px]">content_copy</span> 복제
+                        </button>
+                        <button type="button" onclick="loadBriefingIntoEditor('${escAdminHtml(b.id)}', true)" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-[13px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[16px]">edit</span> 수정
+                        </button>
+                        <button type="button" onclick="deleteBriefingById('${escAdminHtml(b.id)}')" class="h-9 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-[13px] inline-flex items-center justify-center cursor-pointer" title="삭제">
+                            <span class="material-symbols-outlined text-[16px]">delete</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
