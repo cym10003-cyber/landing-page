@@ -982,7 +982,9 @@ async function maybeSendResendEmail(subject, mdBody) {
         text: mdBody.slice(0, 18000)
       })
     }, 10000);
-    return { sent: res.ok, status: res.status };
+    if (res.ok) return { sent: true, status: res.status };
+    const errTxt = (await res.text().catch(() => '')).replace(/<[^>]+>/g, '').slice(0, 160);
+    return { sent: false, status: res.status, detail: errTxt };
   } catch (err) {
     return { sent: false, reason: err.message };
   }
@@ -1114,8 +1116,10 @@ async function main() {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `title=${issueTitle}\n`);
   }
 
-  await maybeSendResendEmail(issueTitle, mdBody);
+  const emailResult = await maybeSendResendEmail(issueTitle, mdBody);
   console.log(`✅ Generated v2 copyright-safe content factory draft: ${DRAFT_JSON_PATH}`);
+  console.log(`   Engine: ${engine}`);
+  console.log(`   Email (Resend -> ${ADMIN_NOTIFY_EMAIL}): ${emailResult.sent ? `✅ SENT (HTTP ${emailResult.status})` : `⚠️ NOT SENT (${emailResult.status || emailResult.reason || ''} ${emailResult.detail || ''})`}`);
   console.log(`   Real Estate (${reStats.segmentCount}/${reStats.totalPublicCount} listings): ${reTopic} [Score ${reAudit.originalityScore}]`);
   console.log(`   Side-Hustle (${shBlueprint.nicheLabel}): ${shTopic} [Score ${shAudit.originalityScore}]`);
 }
