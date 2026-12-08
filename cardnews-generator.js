@@ -1821,6 +1821,7 @@
             btn.addEventListener('click', () => {
                 state.activeEditSlide = Number(btn.dataset.edIdx);
                 renderSlideEditorForm();
+                applyPreviewViewMode();
             });
         });
 
@@ -2583,9 +2584,12 @@
                 ? `<button type="button" class="cn-mini-photo" data-open-photo-slide="${idx}" title="이 카드의 사진 교체 · 크기 축소 · 끌어서 위치 변경">사진 교체·위치</button>`
                 : '';
             return `
-            <div class="cn-card-shell" data-ratio="${ratio}">
+            <div class="cn-card-shell${idx === state.activeEditSlide ? ' is-focus' : ''}" data-ratio="${ratio}" data-slide-idx="${idx}">
                 <div class="cn-card-bar">
-                    <span class="cn-card-name">${esc(meta.label)} <small>${w}×${h}</small></span>
+                    <div class="cn-card-top">
+                        <span class="cn-card-name">${esc(meta.label)} <small>${w}×${h}</small></span>
+                        <button type="button" class="cn-mini-zoom" data-zoom-idx="${idx}" title="이 페이지만 크게 보면서 수정">🔍 크게 보기</button>
+                    </div>
                     <div class="cn-card-btns">
                         ${photoBtnHtml}
                         <button type="button" class="cn-mini-edit" data-jump-ed="${idx}">글자 수정</button>
@@ -2603,6 +2607,17 @@
         grid.querySelectorAll('.cn-mini-dl').forEach(btn => {
             btn.addEventListener('click', () => exportSinglePng(Number(btn.dataset.idx)));
         });
+        grid.querySelectorAll('[data-zoom-idx]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeEditSlide = Number(btn.dataset.zoomIdx);
+                state.previewMode = 'single';
+                try { localStorage.setItem('cn_preview_mode_v1', 'single'); } catch (_) {}
+                renderSlideEditorForm();
+                applyPreviewViewMode();
+                const bar = document.getElementById('cn-view-bar');
+                if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
         grid.querySelectorAll('[data-open-photo-slide]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const sIdx = Number(btn.dataset.openPhotoSlide);
@@ -2614,6 +2629,7 @@
             btn.addEventListener('click', () => {
                 state.activeEditSlide = Number(btn.dataset.jumpEd);
                 renderSlideEditorForm();
+                applyPreviewViewMode();
                 const panel = document.getElementById('cn-editor-panel');
                 if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
@@ -2661,6 +2677,86 @@
             });
         }
 
+        applyPreviewViewMode();
+    }
+
+    // ================= 미리보기 보기 방식: 8장 한눈에 / 한 장씩 크게 =================
+    function getPreviewMode() {
+        if (!state.previewMode) {
+            let saved = '';
+            try { saved = localStorage.getItem('cn_preview_mode_v1') || ''; } catch (_) {}
+            state.previewMode = saved === 'single' ? 'single' : 'grid';
+        }
+        return state.previewMode;
+    }
+
+    function setPreviewMode(mode) {
+        state.previewMode = mode === 'single' ? 'single' : 'grid';
+        try { localStorage.setItem('cn_preview_mode_v1', state.previewMode); } catch (_) {}
+        applyPreviewViewMode();
+    }
+
+    function gotoPreviewSlide(idx) {
+        const total = SLIDE_META.length;
+        state.activeEditSlide = ((Number(idx) % total) + total) % total;
+        renderSlideEditorForm();
+        applyPreviewViewMode();
+    }
+
+    function initPreviewViewBar() {
+        const bar = document.getElementById('cn-view-bar');
+        if (!bar || bar.dataset.bound === '1') return;
+        bar.dataset.bound = '1';
+        bar.addEventListener('click', (e) => {
+            const modeBtn = e.target.closest('[data-view-mode]');
+            if (modeBtn) { setPreviewMode(modeBtn.dataset.viewMode); return; }
+            const pageBtn = e.target.closest('[data-view-page]');
+            if (pageBtn) { gotoPreviewSlide(Number(pageBtn.dataset.viewPage)); return; }
+            const navBtn = e.target.closest('[data-view-nav]');
+            if (navBtn) gotoPreviewSlide(state.activeEditSlide + Number(navBtn.dataset.viewNav));
+        });
+        document.addEventListener('keydown', (e) => {
+            if (getPreviewMode() !== 'single' || state.photoModalOpen) return;
+            const t = e.target;
+            if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+            if (e.key === 'ArrowLeft') { e.preventDefault(); gotoPreviewSlide(state.activeEditSlide - 1); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); gotoPreviewSlide(state.activeEditSlide + 1); }
+        });
+    }
+
+    function applyPreviewViewMode() {
+        const grid = document.getElementById('cn-preview-grid');
+        const bar = document.getElementById('cn-view-bar');
+        if (!grid) return;
+        initPreviewViewBar();
+        const mode = getPreviewMode();
+        const single = mode === 'single';
+        const cur = state.activeEditSlide || 0;
+        grid.classList.toggle('is-single', single);
+        grid.querySelectorAll('.cn-card-shell').forEach(card => {
+            card.classList.toggle('is-focus', Number(card.dataset.slideIdx) === cur);
+        });
+        if (bar) {
+            bar.querySelectorAll('[data-view-mode]').forEach(b => {
+                const on = b.dataset.viewMode === mode;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            bar.classList.toggle('is-single', single);
+            const pages = bar.querySelector('#cn-view-pages');
+            if (pages) {
+                pages.innerHTML = SLIDE_META.map((m, i) =>
+                    `<button type="button" class="cn-view-page${i === cur ? ' is-active' : ''}" data-view-page="${i}" title="${esc(m.label)}">${i + 1}p</button>`
+                ).join('');
+                const act = pages.querySelector('.cn-view-page.is-active');
+                if (act && pages.scrollWidth > pages.clientWidth) {
+                    const rel = act.getBoundingClientRect().left - pages.getBoundingClientRect().left + pages.scrollLeft;
+                    pages.scrollLeft = Math.max(0, rel - (pages.clientWidth - act.offsetWidth) / 2);
+                }
+            }
+            const label = bar.querySelector('#cn-view-current');
+            if (label && SLIDE_META[cur]) label.textContent = `${SLIDE_META[cur].label} (${cur + 1} / ${SLIDE_META.length})`;
+        }
         fitSlideScales();
     }
 
@@ -3249,6 +3345,8 @@
     window.mountCardNewsStudio = mountCardNewsStudio;
     window.__cardNewsStudio = {
         getState: () => state,
+        setPreviewMode,
+        gotoPreviewSlide,
         renderSlideToBlob,
         exportZip,
         saveCurrentProject,
