@@ -21,10 +21,47 @@
     let _rsStatutoryLines = [];
     let _rsPropNo = '';
     let _rsQuality = 'hd'; // 'hd' (720x1280) | 'fhd' (1080x1920)
+    let _rsTheme = 'editorial'; // 'editorial' | 'glass_card' | 'minimal_white' | 'bold_shorts'
+    let _rsFontsReady = false;
     let _rsPlaying = false;
     let _rsRecording = false;
     let _rsRafId = null;
     let _rsPlayStartTs = 0;
+
+    const RS_FONT_STACK = '"Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    const RS_THEMES = [
+        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (추천)' },
+        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 글래스 카드 · 스펙 칩' },
+        { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임' },
+        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '강조 하이라이트 · 고클릭 릴스' }
+    ];
+
+    async function ensurePretendardCanvasFonts(extraText) {
+        if (!document.fonts || typeof document.fonts.load !== 'function') return;
+        const sceneTxt = _rsScenes.map(s => `${s.badge || ''} ${s.headline || ''} ${s.subtext || ''}`).join(' ');
+        const sample = (
+            '최가네부동산공인중개사사무소 대표 최이명 대구광역시 수성구 달서구 죽전동 범어동 전용면적 보증금 월세 매매가 권리금 관리비 주차 방향 주출입구 기준 0123456789평㎡억원만원·/|' +
+            sceneTxt + ' ' + (extraText || '')
+        ).slice(0, 600);
+        const weights = [400, 500, 600, 700, 800, 900];
+        try {
+            await Promise.all(weights.map(w =>
+                Promise.race([
+                    document.fonts.load(`${w} 44px "Pretendard"`, sample),
+                    new Promise(r => setTimeout(r, 2500))
+                ]).catch(() => {})
+            ));
+            await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2000))]);
+            _rsFontsReady = document.fonts.check('800 32px "Pretendard"', '최가네부동산');
+            const badgeEl = document.getElementById('rs-font-status');
+            if (badgeEl) {
+                badgeEl.textContent = _rsFontsReady ? 'Pretendard 적용됨' : '시스템 고딕 폴백';
+                badgeEl.className = _rsFontsReady
+                    ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold'
+                    : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold';
+            }
+        } catch (_) {}
+    }
 
     // VoiceStudio uploaded audio state
     let _rsAudioFile = null;
@@ -131,6 +168,7 @@
         }));
         _rsPhotos = loaded.filter(x => x.loaded);
         renderRsPhotoStrip();
+        await ensurePretendardCanvasFonts();
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
     }
 
@@ -192,6 +230,16 @@
         return out;
     }
 
+    function extractShortDistrict(addrRaw) {
+        const cleaned = String(addrRaw || '')
+            .replace(/^(대구광역시|경상북도|경상남도|부산광역시|서울특별시|대구시|대구)\s*/, '')
+            .trim();
+        const m = cleaned.match(/([가-힣]+(?:구|군|시))\s*([가-힣0-9]+(?:동|읍|면|가|로))?/);
+        if (m) return [m[1], m[2]].filter(Boolean).join(' ');
+        const tok = cleaned.split(/\s+/).slice(0, 2).join(' ');
+        return tok || '대구·경산 핵심 상권';
+    }
+
     function buildScenesFromListing(meta) {
         const { photos, statLines, featLines } = extractPostDetails(meta);
         const propNo = meta.propNo || String(meta.id || '').slice(-4);
@@ -199,8 +247,7 @@
         _rsStatutoryLines = statLines;
 
         const addr = meta.address || '대구·경산 핵심 상권';
-        const locM = addr.match(/([가-힣]+구|[가-힣]+군|[가-힣]+시)\s*([가-힣0-9]+동|[가-힣]+읍|[가-힣]+면)?/);
-        const shortLoc = locM ? [locM[1], locM[2]].filter(Boolean).join(' ') : addr;
+        const shortLoc = extractShortDistrict(addr);
         const pyeongVal = meta.primaryPyeong || 0;
         const sqmStr = pyeongVal > 0 ? ` (${(pyeongVal * 3.3058).toFixed(1)}㎡)` : '';
         const areaBadge = pyeongVal > 0 ? `전용 약 ${pyeongVal}평${sqmStr}` : '실속 공간';
@@ -230,8 +277,8 @@
                 type: 'photo',
                 photoIdx: 0,
                 duration: 3.5,
-                badge: `대구 실매물 · 매물번호 ${propNo}`,
-                headline: `${shortLoc} ${areaBadge}`,
+                badge: `대구 실매물 · NO.${propNo}`,
+                headline: `${shortLoc}\n${areaBadge}`,
                 subtext: priceTxt,
                 script: `${shortLoc}에서 ${areaBadge} 자리 찾으시는 대표님, 매물번호 ${propNo}번 조건 한 번 보세요.`
             },
@@ -332,6 +379,7 @@
         renderRsScenesList();
         updateRsCompliancePanel();
         renderPreviewFrame(0.8);
+        ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
     }
 
     // =========================================================================
@@ -449,6 +497,418 @@
         ctx.closePath();
     }
 
+    function setCanvasFont(ctx, weight, sizePx, trackingEm) {
+        ctx.font = `${weight} ${Math.round(sizePx)}px ${RS_FONT_STACK}`;
+        if ('letterSpacing' in ctx) {
+            const tr = trackingEm != null ? trackingEm : -0.022;
+            ctx.letterSpacing = `${(sizePx * tr).toFixed(2)}px`;
+        }
+    }
+
+    function easeOutCubic(x) {
+        const c = Math.max(0, Math.min(1, x));
+        return 1 - Math.pow(1 - c, 3);
+    }
+
+    function easeOutQuart(x) {
+        const c = Math.max(0, Math.min(1, x));
+        return 1 - Math.pow(1 - c, 4);
+    }
+
+    function drawCoverPhoto(ctx, img, boxX, boxY, boxW, boxH, zoom, panX, panY) {
+        if (!img || !img.width || !img.height) return;
+        const coverScale = Math.max(boxW / img.width, boxH / img.height) * zoom;
+        const dw = img.width * coverScale;
+        const dh = img.height * coverScale;
+        const dx = boxX + (boxW - dw) / 2 + panX;
+        const dy = boxY + (boxH - dh) / 2 + panY;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(boxX, boxY, boxW, boxH);
+        ctx.clip();
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+    }
+
+    function parseSpecChips(subtext) {
+        const raw = String(subtext || '').trim();
+        if (!raw || raw.includes('\n')) return null;
+        // Detect structured key/value real-estate spec lines separated by / or ·
+        const hasDelim = /\s*[/·|]\s*/.test(raw);
+        if (!hasDelim) return null;
+        const parts = raw.split(/\s*[/·|]\s*/).map(s => s.trim()).filter(Boolean);
+        if (parts.length < 2 || parts.length > 4) return null;
+        if (parts.some(p => p.length > 32)) return null;
+        return parts.map(p => {
+            const kv = p.match(/^([가-힣A-Za-z0-9\s]{2,10}?)\s*[:：]\s*(.+)$/)
+                || p.match(/^(보증금|월세|매매가|전세가|권리금|공용관리비|관리비|주차|전용|공급|해당층|총층)\s+(.+)$/);
+            return kv ? { key: kv[1].trim(), val: kv[2].trim() } : { key: '', val: p };
+        });
+    }
+
+    function measureChipsLayout(ctx, chips, maxW, scale, fontSize) {
+        const padX = 18 * scale;
+        const chipH = 44 * scale;
+        const gapX = 10 * scale;
+        const gapY = 10 * scale;
+        const rows = [];
+        let curRow = [];
+        let curW = 0;
+
+        chips.forEach(ch => {
+            let textW = 0;
+            if (ch.key) {
+                setCanvasFont(ctx, 600, fontSize * 0.88, -0.02);
+                const kw = ctx.measureText(ch.key).width;
+                setCanvasFont(ctx, 800, fontSize, -0.025);
+                const vw = ctx.measureText(ch.val).width;
+                textW = kw + 10 * scale + vw;
+            } else {
+                setCanvasFont(ctx, 700, fontSize, -0.02);
+                textW = ctx.measureText(ch.val).width;
+            }
+            const cw = Math.min(maxW, textW + padX * 2);
+            if (curRow.length > 0 && curW + gapX + cw > maxW) {
+                rows.push(curRow);
+                curRow = [{ chip: ch, w: cw }];
+                curW = cw;
+            } else {
+                curRow.push({ chip: ch, w: cw });
+                curW = curRow.length === 1 ? cw : curW + gapX + cw;
+            }
+        });
+        if (curRow.length) rows.push(curRow);
+        const totalH = rows.length * chipH + Math.max(0, rows.length - 1) * gapY;
+        return { rows, chipH, gapX, gapY, padX, totalH };
+    }
+
+    function drawChipsLayout(ctx, layout, startX, startY, scale, fontSize, palette) {
+        let ry = startY;
+        layout.rows.forEach(row => {
+            let rx = startX;
+            row.forEach(({ chip, w }) => {
+                ctx.fillStyle = palette.chipBg;
+                drawRoundRect(ctx, rx, ry, w, layout.chipH, 12 * scale);
+                ctx.fill();
+                if (palette.chipBorder) {
+                    ctx.strokeStyle = palette.chipBorder;
+                    ctx.lineWidth = 1.2 * scale;
+                    ctx.stroke();
+                }
+                const cy = ry + layout.chipH * 0.65;
+                ctx.textAlign = 'left';
+                if (chip.key) {
+                    setCanvasFont(ctx, 600, fontSize * 0.88, -0.02);
+                    ctx.fillStyle = palette.chipKey;
+                    ctx.fillText(chip.key, rx + layout.padX, cy);
+                    const kw = ctx.measureText(chip.key).width;
+                    setCanvasFont(ctx, 800, fontSize, -0.025);
+                    ctx.fillStyle = palette.chipVal;
+                    ctx.fillText(chip.val, rx + layout.padX + kw + 10 * scale, cy);
+                } else {
+                    setCanvasFont(ctx, 700, fontSize, -0.02);
+                    ctx.fillStyle = palette.chipVal;
+                    ctx.fillText(chip.val, rx + layout.padX, cy);
+                }
+                rx += w + layout.gapX;
+            });
+            ry += layout.chipH + layout.gapY;
+        });
+    }
+
+    function drawSegmentedProgressBar(ctx, W, scale, idx, progress, totalScenes, isLight) {
+        const padX = 28 * scale;
+        const gap = 7 * scale;
+        const barH = 4.5 * scale;
+        const barY = 26 * scale;
+        const count = Math.max(1, totalScenes);
+        const segW = (W - padX * 2 - gap * (count - 1)) / count;
+
+        for (let i = 0; i < count; i++) {
+            const sx = padX + i * (segW + gap);
+            ctx.fillStyle = isLight ? 'rgba(11,37,69,0.14)' : 'rgba(255,255,255,0.26)';
+            drawRoundRect(ctx, sx, barY, segW, barH, barH / 2);
+            ctx.fill();
+
+            let fillFrac = 0;
+            if (i < idx) fillFrac = 1;
+            else if (i === idx) fillFrac = Math.max(0.04, Math.min(1, progress));
+
+            if (fillFrac > 0) {
+                ctx.fillStyle = isLight ? '#0B2545' : '#FFFFFF';
+                drawRoundRect(ctx, sx, barY, Math.max(barH, segW * fillFrac), barH, barH / 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    function drawLegalSlide(ctx, W, H, scale, scene, easeOut) {
+        // Refined architectural deep-navy backdrop
+        const bgGrad = ctx.createLinearGradient(0, 0, W * 0.25, H);
+        bgGrad.addColorStop(0, '#071426');
+        bgGrad.addColorStop(0.55, '#0B203D');
+        bgGrad.addColorStop(1, '#061121');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft top-right ambient cobalt glow (subtle depth, zero clutter)
+        const glow = ctx.createRadialGradient(W * 0.85, H * 0.08, 10 * scale, W * 0.85, H * 0.08, 360 * scale);
+        glow.addColorStop(0, 'rgba(0, 77, 193, 0.28)');
+        glow.addColorStop(1, 'rgba(0, 77, 193, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, 420 * scale);
+
+        // Top editorial brand hairline (Cobalt -> Champagne Gold)
+        const topLine = ctx.createLinearGradient(0, 0, W, 0);
+        topLine.addColorStop(0, '#004DC1');
+        topLine.addColorStop(0.65, '#38BDF8');
+        topLine.addColorStop(1, '#E8C574');
+        ctx.fillStyle = topLine;
+        ctx.fillRect(0, 0, W, 6 * scale);
+
+        ctx.save();
+        ctx.globalAlpha = easeOut;
+        const slideY = (1 - easeOut) * 18 * scale;
+
+        // Editorial Masthead (left-aligned, luxury brokerage prospectus feel)
+        const padX = 40 * scale;
+        ctx.textAlign = 'left';
+        setCanvasFont(ctx, 700, 14.5 * scale, 0.12);
+        ctx.fillStyle = '#E8C574';
+        ctx.fillText('OFFICIAL LISTING SPECIFICATION', padX, 74 * scale + slideY * 0.4);
+
+        setCanvasFont(ctx, 800, 32 * scale, -0.03);
+        ctx.fillStyle = '#FFFFFF';
+        const titleTxt = scene.badge || `매물번호 ${_rsPropNo || '-'} 상세 정보`;
+        ctx.fillText(titleTxt, padX, 114 * scale + slideY * 0.4);
+
+        // Verification pill top-right
+        const verTxt = '표시·광고법 준수';
+        setCanvasFont(ctx, 700, 14.5 * scale, -0.015);
+        const verW = ctx.measureText(verTxt).width + 26 * scale;
+        ctx.fillStyle = 'rgba(232, 197, 116, 0.14)';
+        ctx.strokeStyle = 'rgba(232, 197, 116, 0.45)';
+        ctx.lineWidth = 1.2 * scale;
+        drawRoundRect(ctx, W - padX - verW, 84 * scale + slideY * 0.4, verW, 34 * scale, 17 * scale);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F5D68B';
+        ctx.textAlign = 'center';
+        ctx.fillText(verTxt, W - padX - verW / 2, 106 * scale + slideY * 0.4);
+
+        // Main Crisp White Spec Sheet Card
+        const cardX = 34 * scale;
+        const cardY = 144 * scale + slideY;
+        const cardW = W - cardX * 2;
+        const cardH = 796 * scale;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 28 * scale;
+        ctx.shadowOffsetY = 10 * scale;
+        ctx.fillStyle = '#FFFFFF';
+        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 22 * scale);
+        ctx.fill();
+        ctx.restore();
+
+        // Card sub-header
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#003891';
+        drawRoundRect(ctx, cardX + 24 * scale, cardY + 24 * scale, 5 * scale, 22 * scale, 2.5 * scale);
+        ctx.fill();
+        setCanvasFont(ctx, 800, 20 * scale, -0.025);
+        ctx.fillStyle = '#0B2545';
+        ctx.fillText('중개대상물 표시·광고 필수 기재사항', cardX + 38 * scale, cardY + 42 * scale);
+
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(cardX + 24 * scale, cardY + 58 * scale, cardW - 48 * scale, 1.5 * scale);
+
+        // Parse statutory lines cleanly into structured zebra rows (preserving ALL 18~19 fields!)
+        const rawLines = String(scene.subtext || '')
+            .split('\n')
+            .map(l => l.replace(/^✅\s*/, '').trim())
+            .filter(Boolean);
+
+        const maxRowsAreaH = cardH - 76 * scale;
+        const rowPadX = cardX + 24 * scale;
+        const innerW = cardW - 48 * scale;
+
+        // Wrap each raw line gently while keeping key:value clean
+        const dense = rawLines.length > 15;
+        const veryDense = rawLines.length > 20;
+        const fontSz = (veryDense ? 15.4 : (dense ? 17.0 : 19.2)) * scale;
+        setCanvasFont(ctx, 600, fontSz, -0.02);
+
+        const expanded = [];
+        rawLines.forEach(line => {
+            const wrapped = wrapCanvasLines(ctx, line, innerW - 20 * scale, 2);
+            wrapped.forEach((wl, wi) => expanded.push({ text: wl, isCont: wi > 0 }));
+        });
+
+        const footerNoteH = 44 * scale;
+        const availRowsH = cardH - 76 * scale - footerNoteH;
+        const maxVisible = Math.min(expanded.length, 26);
+        const rowH = Math.min(46 * scale, Math.max(26 * scale, availRowsH / Math.max(1, maxVisible)));
+        let ry = cardY + 68 * scale;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cardX + 16 * scale, cardY + 62 * scale, cardW - 32 * scale, availRowsH + 8 * scale);
+        ctx.clip();
+
+        for (let i = 0; i < maxVisible; i++) {
+            const item = expanded[i];
+            if (ry + rowH > cardY + 68 * scale + availRowsH + 4 * scale) break;
+
+            // Soft zebra stripe
+            if (i % 2 === 0) {
+                ctx.fillStyle = '#F8FAFC';
+                drawRoundRect(ctx, rowPadX - 6 * scale, ry, innerW + 12 * scale, rowH - 3 * scale, 8 * scale);
+                ctx.fill();
+            }
+
+            const textY = ry + rowH * 0.62;
+            const hasPairPipe = /\s\|\s/.test(item.text);
+            const kv = (!item.isCont && !hasPairPipe) ? item.text.match(/^([^:：|]{1,18})\s*[:：]\s*(.+)$/) : null;
+            if (kv) {
+                setCanvasFont(ctx, 800, fontSz, -0.02);
+                ctx.fillStyle = '#003891';
+                const keyLbl = kv[1].trim();
+                ctx.fillText(keyLbl, rowPadX + 6 * scale, textY);
+                const kw = Math.min(144 * scale, Math.max(106 * scale, ctx.measureText(keyLbl).width + 16 * scale));
+
+                setCanvasFont(ctx, 600, fontSz, -0.02);
+                ctx.fillStyle = '#0F172A';
+                ctx.fillText(kv[2].trim(), rowPadX + 6 * scale + kw, textY, Math.max(120 * scale, innerW - kw - 12 * scale));
+            } else {
+                // Paired row (e.g., 보증금 : ... | 월세 : ...) — style BOTH keys in cobalt, values in slate-900
+                const segs = item.text.split(/\s*\|\s*/);
+                let cx = rowPadX + 6 * scale;
+                const maxRight = rowPadX + innerW - 6 * scale;
+                segs.forEach((seg, si) => {
+                    if (cx >= maxRight) return;
+                    if (si > 0) {
+                        setCanvasFont(ctx, 500, fontSz * 0.9, 0);
+                        ctx.fillStyle = '#CBD5E1';
+                        ctx.fillText('  |  ', cx, textY);
+                        cx += ctx.measureText('  |  ').width;
+                    }
+                    const skv = seg.match(/^([^:：]{1,16})\s*[:：]\s*(.+)$/);
+                    if (skv) {
+                        setCanvasFont(ctx, 800, fontSz, -0.02);
+                        ctx.fillStyle = '#003891';
+                        const kTxt = skv[1].trim();
+                        ctx.fillText(kTxt, cx, textY);
+                        cx += ctx.measureText(kTxt).width + 10 * scale;
+                        setCanvasFont(ctx, 600, fontSz, -0.02);
+                        ctx.fillStyle = '#0F172A';
+                        const remW = Math.max(40 * scale, maxRight - cx);
+                        const vTxt = skv[2].trim();
+                        ctx.fillText(vTxt, cx, textY, remW);
+                        cx += Math.min(remW, ctx.measureText(vTxt).width);
+                    } else {
+                        setCanvasFont(ctx, 600, fontSz, -0.02);
+                        ctx.fillStyle = '#1E293B';
+                        const remW = Math.max(40 * scale, maxRight - cx);
+                        ctx.fillText(seg, cx, textY, remW);
+                        cx += Math.min(remW, ctx.measureText(seg).width);
+                    }
+                });
+            }
+            ry += rowH;
+        }
+        ctx.restore();
+
+        // Subtle verification note anchored cleanly at bottom of white spec card
+        const noteY = cardY + cardH - 36 * scale;
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(cardX + 24 * scale, noteY - 14 * scale, cardW - 48 * scale, 1 * scale);
+        ctx.textAlign = 'center';
+        setCanvasFont(ctx, 600, 14.5 * scale, -0.015);
+        ctx.fillStyle = '#64748B';
+        ctx.fillText('현장 직접 방문 · 건축물대장 확인 완료 실매물  ·  choi114.com', cardX + cardW / 2, noteY + 8 * scale);
+
+        // Bottom Luxury Office Credential Card (Statutory 5 Elements — 100% preserved)
+        const offY = 964 * scale + slideY;
+        const offH = 266 * scale;
+        const offGrad = ctx.createLinearGradient(cardX, offY, cardX + cardW, offY + offH);
+        offGrad.addColorStop(0, '#0C254B');
+        offGrad.addColorStop(1, '#081832');
+        ctx.fillStyle = offGrad;
+        ctx.strokeStyle = 'rgba(232, 197, 116, 0.35)';
+        ctx.lineWidth = 1.4 * scale;
+        drawRoundRect(ctx, cardX, offY, cardW, offH, 22 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Champagne-gold left vertical accent bar
+        ctx.fillStyle = '#E8C574';
+        drawRoundRect(ctx, cardX + 24 * scale, offY + 26 * scale, 4.5 * scale, 30 * scale, 2.5 * scale);
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        setCanvasFont(ctx, 800, 22 * scale, -0.025);
+        ctx.fillStyle = '#F5D68B';
+        ctx.fillText('최가네부동산공인중개사사무소', cardX + 38 * scale, offY + 49 * scale);
+
+        const officeRows = [
+            ['대표', '최이명 (개업공인중개사)'],
+            ['소재지', '대구광역시 수성구 수성동1가 72-3번지'],
+            ['등록번호', '제27260-2024-00085호 (매수대리 12-25-21)'],
+            ['상담문의', '010-3548-4000  ·  053-746-7114'],
+            ['공식채널', 'choi114.com  ·  최가네부동산로그']
+        ];
+        let oy = offY + 90 * scale;
+        officeRows.forEach(([k, v]) => {
+            setCanvasFont(ctx, 700, 17 * scale, -0.02);
+            ctx.fillStyle = 'rgba(232, 197, 116, 0.85)';
+            ctx.fillText(k, cardX + 26 * scale, oy);
+
+            setCanvasFont(ctx, 600, 17.5 * scale, -0.02);
+            ctx.fillStyle = '#F8FAFC';
+            ctx.fillText(v, cardX + 114 * scale, oy);
+            oy += 33 * scale;
+        });
+
+        ctx.restore();
+    }
+
+    function drawBoldHighlightLine(ctx, line, x, y, fontSize, scale) {
+        // Highlight key numbers/area/price/quoted token cleanly in bold_shorts theme
+        const tokenRe = /("[^"]+"|\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|%|배|대|층|일|회))/;
+        const m = line.match(tokenRe);
+        if (!m) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(line, x, y);
+            return;
+        }
+        const before = line.slice(0, m.index);
+        const hit = m[0];
+        const after = line.slice(m.index + hit.length);
+
+        let cx = x;
+        if (before) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(before, cx, y);
+            cx += ctx.measureText(before).width + 6 * scale;
+        }
+        const hw = ctx.measureText(hit).width;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#004DC1';
+        drawRoundRect(ctx, cx - 9 * scale, y - fontSize * 0.86, hw + 18 * scale, fontSize * 1.12, 10 * scale);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = '#FFFBEB';
+        ctx.fillText(hit, cx, y);
+        cx += hw + 12 * scale;
+
+        if (after) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(after.trimStart(), cx, y);
+        }
+    }
+
     function renderPreviewFrame(globalTimeSec) {
         const canvas = document.getElementById('rs-canvas');
         if (!canvas || _rsScenes.length === 0) return;
@@ -467,185 +927,493 @@
 
         const { scene, idx, localT, dur } = info;
         const progress = Math.min(1, localT / Math.max(0.1, dur));
-        const enterEase = Math.min(1, localT / 0.45);
-        const easeOut = 1 - Math.pow(1 - enterEase, 3);
+        const easeOut = easeOutQuart(localT / 0.52);
+        const subEase = easeOutCubic((localT - 0.14) / 0.45);
+        const isLightTheme = (_rsTheme === 'minimal_white' && scene.type !== 'legal');
 
-        // Background
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, '#0B2545');
-        bgGrad.addColorStop(1, '#061529');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
+        // Reset canvas state cleanly each frame
+        ctx.textBaseline = 'alphabetic';
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 
         if (scene.type === 'legal') {
-            // Mandatory Statutory Info Card (공인중개사법 표시광고 의무 슬라이드)
-            ctx.fillStyle = '#003891';
-            ctx.fillRect(0, 0, W, Math.round(14 * scale));
+            drawLegalSlide(ctx, W, H, scale, scene, easeOut);
+            drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
+            const timeLabel = document.getElementById('rs-time-label');
+            if (timeLabel) {
+                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length})`;
+            }
+            return;
+        }
 
-            // Top pill
-            ctx.fillStyle = '#F59E0B';
-            drawRoundRect(ctx, 48 * scale, 78 * scale, 624 * scale, 56 * scale, 28 * scale);
-            ctx.fill();
-            ctx.fillStyle = '#0B2545';
-            ctx.font = `900 ${Math.round(24 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(scene.badge || `매물번호 ${_rsPropNo || '-'} 상세 정보`, W / 2, 114 * scale);
+        const photoObj = _rsPhotos.length > 0
+            ? _rsPhotos[(scene.photoIdx >= 0 ? scene.photoIdx : idx) % _rsPhotos.length]
+            : null;
+        const prevScene = idx > 0 ? _rsScenes[idx - 1] : null;
+        const prevPhotoObj = (prevScene && prevScene.type !== 'legal' && _rsPhotos.length > 0)
+            ? _rsPhotos[(prevScene.photoIdx >= 0 ? prevScene.photoIdx : idx - 1) % _rsPhotos.length]
+            : null;
 
-            // Legal spec card
-            ctx.fillStyle = 'rgba(255,255,255,0.96)';
-            drawRoundRect(ctx, 40 * scale, 160 * scale, 640 * scale, 760 * scale, 24 * scale);
-            ctx.fill();
+        // Smooth alternating Ken Burns motion (zoom-in / subtle drift)
+        const kbEase = 0.5 - 0.5 * Math.cos(Math.PI * progress);
+        const kbZoom = (idx % 2 === 0) ? (1.02 + kbEase * 0.085) : (1.10 - kbEase * 0.075);
+        const kbPanX = (idx % 2 === 0 ? 1 : -1) * (kbEase - 0.5) * 24 * scale;
+        const kbPanY = ((idx % 3 === 1) ? -1 : 1) * (kbEase - 0.5) * 14 * scale;
+        const crossAlpha = (idx > 0 && localT < 0.28) ? (1 - easeOutCubic(localT / 0.28)) : 0;
 
+        const badgeText = scene.badge || (_rsMode === 'realestate' ? '최가네부동산 실매물' : '핵심 포인트');
+        const sceneNumLabel = `${String(idx + 1).padStart(2, '0')} / ${String(_rsScenes.length).padStart(2, '0')}`;
+        const padX = 46 * scale;
+        const contentW = W - padX * 2;
+        const parsedChips = parseSpecChips(scene.subtext);
+
+        // =====================================================================
+        // THEME 3: GALLERY WHITE ARCHITECTURAL MAGAZINE FRAME
+        // =====================================================================
+        if (_rsTheme === 'minimal_white') {
+            ctx.fillStyle = '#F8FAFC';
+            ctx.fillRect(0, 0, W, H);
+
+            // Top editorial header
             ctx.textAlign = 'left';
+            setCanvasFont(ctx, 800, 17 * scale, -0.02);
             ctx.fillStyle = '#0B2545';
-            ctx.font = `800 ${Math.round(22 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            ctx.fillText('중개대상물 표시·광고 필수 기재사항', 68 * scale, 212 * scale);
+            ctx.fillText(_rsMode === 'realestate' ? 'CHOI REAL ESTATE' : 'CURATED PICK', 34 * scale, 68 * scale);
 
-            ctx.fillStyle = '#E2E8F0';
-            ctx.fillRect(68 * scale, 228 * scale, 584 * scale, 2 * scale);
+            ctx.textAlign = 'right';
+            setCanvasFont(ctx, 600, 16 * scale, 0.04);
+            ctx.fillStyle = '#64748B';
+            ctx.fillText(sceneNumLabel, W - 34 * scale, 68 * scale);
 
-            ctx.fillStyle = '#1E293B';
-            ctx.font = `600 ${Math.round(18.5 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            let statLines = wrapCanvasLines(ctx, scene.subtext || '', 584 * scale, 24);
-            const dense = statLines.length > 17;
-            if (dense) {
-                ctx.font = `600 ${Math.round(16.5 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-                statLines = wrapCanvasLines(ctx, scene.subtext || '', 588 * scale, 25);
-            }
-            const lineStep = (dense ? 26.5 : 32.5) * scale;
-            let sy = 260 * scale;
-            statLines.forEach(line => {
-                if (sy <= 905 * scale) ctx.fillText(line, 66 * scale, sy);
-                sy += lineStep;
-            });
-
-            // Office Statutory 5 Elements Box
-            ctx.fillStyle = '#003891';
-            drawRoundRect(ctx, 40 * scale, 950 * scale, 640 * scale, 255 * scale, 24 * scale);
-            ctx.fill();
-
-            ctx.fillStyle = '#FCD34D';
-            ctx.font = `900 ${Math.round(22 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            ctx.fillText('최가네부동산공인중개사사무소', 68 * scale, 998 * scale);
-
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = `700 ${Math.round(18.5 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            const officeRows = [
-                '대표 개업공인중개사 : 최이명',
-                '소재지 : 대구광역시 수성구 수성동1가 72-3번지',
-                '개설등록번호 : 제27260-2024-00085호 (매수대리 12-25-21)',
-                '상담문의 : 010-3548-4000 / 053-746-7114',
-                '홈페이지 : choi114.com  |  블로그 : 최가네부동산로그'
-            ];
-            let oy = 1038 * scale;
-            officeRows.forEach(row => {
-                ctx.fillText(row, 68 * scale, oy);
-                oy += 31 * scale;
-            });
-        } else {
-            // Photo + Ken Burns Smooth Zoom/Pan Motion
-            const photoObj = _rsPhotos.length > 0
-                ? _rsPhotos[(scene.photoIdx >= 0 ? scene.photoIdx : idx) % _rsPhotos.length]
-                : null;
-
-            if (photoObj && photoObj.img) {
-                const img = photoObj.img;
-                const zoom = 1.03 + progress * 0.09; // gentle Ken Burns zoom-in
-                const panX = (idx % 2 === 0 ? 1 : -1) * (progress - 0.5) * 28 * scale;
-                const coverScale = Math.max(W / img.width, H / img.height) * zoom;
-                const dw = img.width * coverScale;
-                const dh = img.height * coverScale;
-                const dx = (W - dw) / 2 + panX;
-                const dy = (H - dh) / 2;
-                ctx.save();
-                ctx.drawImage(img, dx, dy, dw, dh);
-                ctx.restore();
-            } else {
-                // Clean luxury navy geometric backdrop when no photo uploaded yet
-                const g2 = ctx.createRadialGradient(W * 0.5, H * 0.35, 40 * scale, W * 0.5, H * 0.5, W * 0.9);
-                g2.addColorStop(0, '#003891');
-                g2.addColorStop(1, '#0B2545');
-                ctx.fillStyle = g2;
-                ctx.fillRect(0, 0, W, H);
-            }
-
-            // Top & bottom cinema scrims for effortless subtitle legibility
-            const topGrad = ctx.createLinearGradient(0, 0, 0, 320 * scale);
-            topGrad.addColorStop(0, 'rgba(11,37,69,0.82)');
-            topGrad.addColorStop(1, 'rgba(11,37,69,0)');
-            ctx.fillStyle = topGrad;
-            ctx.fillRect(0, 0, W, 320 * scale);
-
-            const botGrad = ctx.createLinearGradient(0, H * 0.48, 0, H);
-            botGrad.addColorStop(0, 'rgba(11,37,69,0)');
-            botGrad.addColorStop(0.45, 'rgba(11,37,69,0.78)');
-            botGrad.addColorStop(1, 'rgba(7,21,41,0.96)');
-            ctx.fillStyle = botGrad;
-            ctx.fillRect(0, H * 0.48, W, H * 0.52);
-
-            // Top Brand Bar + Scene Badge
-            const yOffset = (1 - easeOut) * 24 * scale;
+            // Rounded architectural photo frame with realistic elevation shadow
+            const fX = 32 * scale;
+            const fY = 86 * scale;
+            const fW = W - 64 * scale;
+            const fH = 754 * scale;
             ctx.save();
+            ctx.shadowColor = 'rgba(11, 37, 69, 0.16)';
+            ctx.shadowBlur = 32 * scale;
+            ctx.shadowOffsetY = 12 * scale;
+            ctx.fillStyle = '#0B2545';
+            drawRoundRect(ctx, fX, fY, fW, fH, 24 * scale);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            drawRoundRect(ctx, fX, fY, fW, fH, 24 * scale);
+            ctx.clip();
+            if (photoObj && photoObj.img) {
+                drawCoverPhoto(ctx, photoObj.img, fX, fY, fW, fH, kbZoom, kbPanX, kbPanY);
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.globalAlpha = crossAlpha;
+                    drawCoverPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.05, 0, 0);
+                    ctx.globalAlpha = 1;
+                }
+            } else {
+                const ng = ctx.createLinearGradient(fX, fY, fX + fW, fY + fH);
+                ng.addColorStop(0, '#0B2545');
+                ng.addColorStop(1, '#003891');
+                ctx.fillStyle = ng;
+                ctx.fillRect(fX, fY, fW, fH);
+            }
+            // Subtle bottom photo scrim inside frame
+            const fScrim = ctx.createLinearGradient(0, fY + fH - 130 * scale, 0, fY + fH);
+            fScrim.addColorStop(0, 'rgba(6, 14, 28, 0)');
+            fScrim.addColorStop(1, 'rgba(6, 14, 28, 0.45)');
+            ctx.fillStyle = fScrim;
+            ctx.fillRect(fX, fY + fH - 130 * scale, fW, 130 * scale);
+            ctx.restore();
+
+            // Lower editorial typography block on clean white surface
+            ctx.save();
+            const slideY = (1 - easeOut) * 20 * scale;
             ctx.globalAlpha = easeOut;
 
-            // Top gold badge pill
-            const badgeText = scene.badge || (_rsMode === 'realestate' ? '최가네부동산 실매물' : '핵심 포인트');
-            ctx.font = `900 ${Math.round(23 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            const bw = Math.min(620 * scale, ctx.measureText(badgeText).width + 52 * scale);
-            ctx.fillStyle = '#F59E0B';
-            drawRoundRect(ctx, (W - bw) / 2, (92 * scale) + yOffset * 0.5, bw, 52 * scale, 26 * scale);
+            // Cobalt tag
+            const ty = 884 * scale + slideY;
+            setCanvasFont(ctx, 800, 18 * scale, -0.015);
+            const tagW = Math.min(contentW, ctx.measureText(badgeText).width + 34 * scale);
+            ctx.fillStyle = 'rgba(0, 56, 145, 0.09)';
+            drawRoundRect(ctx, padX, ty - 25 * scale, tagW, 36 * scale, 18 * scale);
             ctx.fill();
-            ctx.fillStyle = '#0B2545';
-            ctx.textAlign = 'center';
-            ctx.fillText(badgeText, W / 2, (126 * scale) + yOffset * 0.5);
+            ctx.fillStyle = '#003891';
+            ctx.textAlign = 'left';
+            ctx.fillText(badgeText, padX + 17 * scale, ty - 1 * scale);
 
-            // Bottom animated headline & subtext card
-            ctx.fillStyle = 'rgba(11,37,69,0.72)';
-            ctx.strokeStyle = 'rgba(245,158,11,0.75)';
-            ctx.lineWidth = 2.5 * scale;
-            drawRoundRect(ctx, 44 * scale, (780 * scale) + yOffset, 632 * scale, 350 * scale, 28 * scale);
+            // Deep navy Pretendard headline
+            let hSize = 42 * scale;
+            setCanvasFont(ctx, 800, hSize, -0.032);
+            let headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
+            if (headLines.length >= 3) {
+                hSize = 37 * scale;
+                setCanvasFont(ctx, 800, hSize, -0.03);
+                headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
+            }
+            const hStep = hSize * 1.24;
+            let hy = ty + 52 * scale;
+            ctx.fillStyle = '#0B2545';
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                ctx.fillText(line, padX, hy + (1 - lEase) * 16 * scale);
+                ctx.restore();
+                hy += hStep;
+            });
+
+            // Hairline divider
+            const divY = hy + 6 * scale;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillRect(padX, divY, contentW, 1.5 * scale);
+            ctx.fillStyle = '#C89B3C';
+            ctx.fillRect(padX, divY, 56 * scale * easeOut, 2.5 * scale);
+
+            // Structured spec chips or clean subtext
+            ctx.save();
+            ctx.globalAlpha = subEase;
+            if (parsedChips) {
+                const chipFont = 20 * scale;
+                const lay = measureChipsLayout(ctx, parsedChips, contentW, scale, chipFont);
+                drawChipsLayout(ctx, lay, padX, divY + 20 * scale, scale, chipFont, {
+                    chipBg: '#FFFFFF',
+                    chipBorder: '#CBD5E1',
+                    chipKey: '#003891',
+                    chipVal: '#0F172A'
+                });
+            } else {
+                setCanvasFont(ctx, 600, 22 * scale, -0.02);
+                ctx.fillStyle = '#334155';
+                const subLines = wrapCanvasLines(ctx, scene.subtext || '', contentW, 3);
+                let sy = divY + 42 * scale;
+                subLines.forEach(line => {
+                    ctx.fillText(line, padX, sy);
+                    sy += 33 * scale;
+                });
+            }
+            ctx.restore();
+
+            // Clean editorial footer
+            ctx.fillStyle = '#CBD5E1';
+            ctx.fillRect(padX, 1196 * scale, contentW, 1 * scale);
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 600, 15.5 * scale, -0.015);
+            ctx.fillStyle = '#475569';
+            ctx.fillText(
+                _rsMode === 'realestate' ? '최가네부동산공인중개사사무소 · 제27260-2024-00085호' : '밀어서 보기 → · 댓글로 링크 받기',
+                padX, 1228 * scale
+            );
+            if (_rsMode === 'realestate') {
+                ctx.textAlign = 'right';
+                setCanvasFont(ctx, 800, 16 * scale, -0.01);
+                ctx.fillStyle = '#003891';
+                ctx.fillText('010-3548-4000', W - padX, 1228 * scale);
+            }
+            ctx.restore();
+
+            drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
+            const timeLabel = document.getElementById('rs-time-label');
+            if (timeLabel) timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length})`;
+            return;
+        }
+
+        // =====================================================================
+        // FULL-BLEED CINEMA PHOTO BACKDROP (Themes: editorial / glass_card / bold_shorts)
+        // =====================================================================
+        if (photoObj && photoObj.img) {
+            drawCoverPhoto(ctx, photoObj.img, 0, 0, W, H, kbZoom, kbPanX, kbPanY);
+            if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                ctx.save();
+                ctx.globalAlpha = crossAlpha;
+                drawCoverPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.06, 0, 0);
+                ctx.restore();
+            }
+        } else {
+            const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+            bg.addColorStop(0, '#0C254A');
+            bg.addColorStop(0.55, '#071730');
+            bg.addColorStop(1, '#040C1A');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        // Silky multi-stop cinema vignette (keeps upper photo bright, clear & breathing)
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 240 * scale);
+        topGrad.addColorStop(0, 'rgba(5, 11, 22, 0.62)');
+        topGrad.addColorStop(0.6, 'rgba(5, 11, 22, 0.22)');
+        topGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, W, 240 * scale);
+
+        const scrimTop = _rsTheme === 'bold_shorts' ? H * 0.36 : H * 0.44;
+        const botGrad = ctx.createLinearGradient(0, scrimTop, 0, H);
+        botGrad.addColorStop(0, 'rgba(5, 11, 22, 0)');
+        botGrad.addColorStop(0.35, _rsTheme === 'glass_card' ? 'rgba(5, 11, 22, 0.32)' : 'rgba(5, 11, 22, 0.56)');
+        botGrad.addColorStop(0.72, 'rgba(5, 11, 22, 0.88)');
+        botGrad.addColorStop(1, 'rgba(4, 9, 18, 0.97)');
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, scrimTop, W, H - scrimTop);
+
+        // Top Minimal Masthead Bar (Frosted glass pill left + Scene index right)
+        ctx.save();
+        ctx.globalAlpha = easeOut;
+        const topY = 56 * scale + (1 - easeOut) * 10 * scale;
+
+        setCanvasFont(ctx, 700, 18.5 * scale, -0.018);
+        const capTextW = ctx.measureText(badgeText).width;
+        const capW = Math.min(520 * scale, capTextW + 52 * scale);
+        const capH = 42 * scale;
+
+        if (_rsTheme === 'glass_card') {
+            ctx.fillStyle = 'rgba(0, 56, 145, 0.88)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        } else {
+            ctx.fillStyle = 'rgba(8, 17, 34, 0.58)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        }
+        ctx.lineWidth = 1.2 * scale;
+        drawRoundRect(ctx, padX, topY, capW, capH, 21 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle champagne-gold status dot inside top capsule
+        ctx.fillStyle = '#E8C574';
+        ctx.beginPath();
+        ctx.arc(padX + 20 * scale, topY + capH / 2, 4.2 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(badgeText, padX + 34 * scale, topY + 27.5 * scale);
+
+        // Minimalist scene counter top-right
+        ctx.textAlign = 'right';
+        setCanvasFont(ctx, 600, 17 * scale, 0.05);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.fillText(sceneNumLabel, W - padX, topY + 27 * scale);
+        ctx.restore();
+
+        // Pre-measure bottom headline & subtext dynamically so there is ZERO dead empty space!
+        const innerPadX = _rsTheme === 'glass_card' ? 74 * scale : padX;
+        const innerMaxW = W - innerPadX * 2;
+        let headFontSz = (_rsTheme === 'bold_shorts' ? 50 : (_rsTheme === 'glass_card' ? 42 : 47)) * scale;
+        const headWeight = _rsTheme === 'bold_shorts' ? 900 : 800;
+        setCanvasFont(ctx, headWeight, headFontSz, -0.035);
+        let headLines = wrapCanvasLines(ctx, scene.headline || '', innerMaxW, 3);
+        if (headLines.length >= 3) {
+            headFontSz *= 0.86;
+            setCanvasFont(ctx, headWeight, headFontSz, -0.032);
+            headLines = wrapCanvasLines(ctx, scene.headline || '', innerMaxW, 3);
+        }
+        const headStep = headFontSz * 1.24;
+        const headBlockH = headLines.length * headStep;
+
+        const chipFontSz = 20.5 * scale;
+        const chipLayout = parsedChips ? measureChipsLayout(ctx, parsedChips, innerMaxW, scale, chipFontSz) : null;
+        let subLines = [];
+        let subBlockH = 0;
+        if (chipLayout) {
+            subBlockH = chipLayout.totalH;
+        } else {
+            setCanvasFont(ctx, 500, 23 * scale, -0.02);
+            subLines = wrapCanvasLines(ctx, scene.subtext || '', innerMaxW - 18 * scale, 3);
+            subBlockH = subLines.length * (34 * scale);
+        }
+
+        const footerDivY = 1192 * scale;
+        const bottomGap = _rsTheme === 'glass_card' ? 32 * scale : 36 * scale;
+        const eyebrowH = 26 * scale;
+        const gapEyeToHead = 16 * scale;
+        const gapHeadToSub = 22 * scale;
+        const totalContentH = eyebrowH + gapEyeToHead + headBlockH + (subBlockH > 0 ? gapHeadToSub + subBlockH : 0);
+        const ySlide = (1 - easeOut) * 26 * scale;
+
+        // =====================================================================
+        // THEME 2: FROSTED GLASS SHEET (Auto-fitted compact dark glass card, NO yellow outline)
+        // =====================================================================
+        if (_rsTheme === 'glass_card') {
+            const cPadY = 30 * scale;
+            const cPadX = 32 * scale;
+            const cardH = totalContentH + cPadY * 2;
+            const cardY = footerDivY - bottomGap - cardH + ySlide;
+            const cardX = padX - 8 * scale;
+            const cardW = W - cardX * 2;
+
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            // Deep navy frosted translucent card
+            const gCard = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+            gCard.addColorStop(0, 'rgba(11, 27, 52, 0.80)');
+            gCard.addColorStop(1, 'rgba(6, 16, 33, 0.90)');
+            ctx.fillStyle = gCard;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = 1.2 * scale;
+            drawRoundRect(ctx, cardX, cardY, cardW, cardH, 24 * scale);
             ctx.fill();
             ctx.stroke();
 
-            ctx.textAlign = 'center';
+            // Subtle top specular highlight line
+            const specGrad = ctx.createLinearGradient(cardX + 30 * scale, 0, cardX + cardW - 30 * scale, 0);
+            specGrad.addColorStop(0, 'rgba(255,255,255,0)');
+            specGrad.addColorStop(0.5, 'rgba(255,255,255,0.32)');
+            specGrad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = specGrad;
+            ctx.fillRect(cardX + 24 * scale, cardY + 1 * scale, cardW - 48 * scale, 1.5 * scale);
+            ctx.restore();
+
+            const blockTopY = cardY + cPadY;
+            // Eyebrow line
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            ctx.fillStyle = '#38BDF8';
+            drawRoundRect(ctx, cardX + cPadX, blockTopY + 5 * scale, 28 * scale * easeOut, 3.5 * scale, 2 * scale);
+            ctx.fill();
+            setCanvasFont(ctx, 700, 16 * scale, 0.08);
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#93C5FD';
+            ctx.fillText(_rsMode === 'realestate' ? 'PREMIUM BRIEFING' : 'KEY POINT', cardX + cPadX + 38 * scale, blockTopY + 12 * scale);
+
+            // Headline
+            setCanvasFont(ctx, headWeight, headFontSz, -0.032);
             ctx.fillStyle = '#FFFFFF';
-            ctx.font = `900 ${Math.round(40 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            const headLines = wrapCanvasLines(ctx, scene.headline || '', 570 * scale, 3);
-            let hy = (862 * scale) + yOffset;
-            headLines.forEach(line => {
-                ctx.fillText(line, W / 2, hy);
-                hy += 54 * scale;
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.78;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.07) / 0.45);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                ctx.fillText(line, cardX + cPadX, hy + (1 - lEase) * 16 * scale);
+                ctx.restore();
+                hy += headStep;
             });
 
-            ctx.fillStyle = '#FDE68A';
-            ctx.font = `700 ${Math.round(25 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            const subLines = wrapCanvasLines(ctx, scene.subtext || '', 570 * scale, 3);
-            let subY = Math.max(hy + 12 * scale, (995 * scale) + yOffset);
-            subLines.forEach(line => {
-                ctx.fillText(line, W / 2, subY);
-                subY += 38 * scale;
+            // Subtext / Spec chips
+            ctx.globalAlpha = subEase;
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            if (chipLayout) {
+                drawChipsLayout(ctx, chipLayout, cardX + cPadX, subTopY, scale, chipFontSz, {
+                    chipBg: 'rgba(255, 255, 255, 0.10)',
+                    chipBorder: 'rgba(255, 255, 255, 0.16)',
+                    chipKey: '#93C5FD',
+                    chipVal: '#FFFFFF'
+                });
+            } else if (subLines.length) {
+                setCanvasFont(ctx, 500, 22.5 * scale, -0.02);
+                ctx.fillStyle = 'rgba(226, 236, 248, 0.92)';
+                let sy = subTopY + 22 * scale;
+                subLines.forEach(line => {
+                    ctx.fillText(line, cardX + cPadX, sy);
+                    sy += 34 * scale;
+                });
+            }
+            ctx.restore();
+        } else {
+            // =====================================================================
+            // THEME 1 (EDITORIAL · DEFAULT) & THEME 4 (BOLD SHORTS)
+            // No heavy box — open editorial typography anchored cleanly above footer
+            // =====================================================================
+            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
+
+            // Animated Champagne-Gold Accent Line + Editorial Eyebrow
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            const barW = 42 * scale * easeOut;
+            ctx.fillStyle = '#E8C574';
+            drawRoundRect(ctx, padX, blockTopY + 6 * scale, Math.max(4 * scale, barW), 3.5 * scale, 2 * scale);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 700, 16 * scale, 0.09);
+            ctx.fillStyle = '#E8C574';
+            const eyeLabel = _rsMode === 'realestate'
+                ? `CHOI REAL ESTATE${_rsPropNo ? ' · NO.' + _rsPropNo : ''}`
+                : 'RECOMMENDED PICK';
+            ctx.fillText(eyeLabel, padX + 54 * scale, blockTopY + 13 * scale);
+            ctx.restore();
+
+            // Hero Pretendard Headline with Per-Line Clipped Reveal
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.80;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.075) / 0.46);
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(padX - 14 * scale, hy - headFontSz * 1.05, contentW + 28 * scale, headStep * 1.15);
+                ctx.clip();
+
+                ctx.globalAlpha = lEase;
+                setCanvasFont(ctx, headWeight, headFontSz, -0.036);
+                ctx.textAlign = 'left';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+                ctx.shadowBlur = 18 * scale;
+                ctx.shadowOffsetY = 4 * scale;
+                const drawY = hy + (1 - lEase) * headStep * 0.72;
+
+                if (_rsTheme === 'bold_shorts') {
+                    drawBoldHighlightLine(ctx, line, padX, drawY, headFontSz, scale);
+                } else {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillText(line, padX, drawY);
+                }
+                ctx.restore();
+                hy += headStep;
             });
 
-            // Footer watermark
-            ctx.fillStyle = 'rgba(255,255,255,0.85)';
-            ctx.font = `700 ${Math.round(18 * scale)}px "Pretendard", "Malgun Gothic", sans-serif`;
-            const wm = _rsMode === 'realestate'
-                ? '최가네부동산공인중개사사무소 | 제27260-2024-00085호 | 010-3548-4000'
-                : '밀어서 보기 →  ·  댓글로 키워드 남기고 링크 받기';
-            ctx.fillText(wm, W / 2, 1212 * scale);
+            // Structured Spec Pills OR Left-Accented Editorial Subtext
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            ctx.save();
+            ctx.globalAlpha = subEase;
+            const subShift = (1 - subEase) * 14 * scale;
+            if (chipLayout) {
+                drawChipsLayout(ctx, chipLayout, padX, subTopY + subShift, scale, chipFontSz, {
+                    chipBg: 'rgba(255, 255, 255, 0.11)',
+                    chipBorder: 'rgba(255, 255, 255, 0.22)',
+                    chipKey: '#E8C574',
+                    chipVal: '#FFFFFF'
+                });
+            } else if (subLines.length) {
+                // Thin vertical champagne-gold accent bar beside editorial description
+                ctx.fillStyle = 'rgba(232, 197, 116, 0.85)';
+                drawRoundRect(ctx, padX, subTopY + 4 * scale + subShift, 3.5 * scale, Math.max(24 * scale, subBlockH - 8 * scale), 2 * scale);
+                ctx.fill();
 
+                setCanvasFont(ctx, 500, 23 * scale, -0.02);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = 'rgba(235, 242, 252, 0.94)';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                ctx.shadowBlur = 10 * scale;
+                let sy = subTopY + 24 * scale + subShift;
+                subLines.forEach(line => {
+                    ctx.fillText(line, padX + 18 * scale, sy);
+                    sy += 34 * scale;
+                });
+            }
             ctx.restore();
         }
 
-        // Top Story-style Progress Bar
-        const barPad = 24 * scale;
-        const barW = W - barPad * 2;
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        drawRoundRect(ctx, barPad, 28 * scale, barW, 8 * scale, 4 * scale);
-        ctx.fill();
-        ctx.fillStyle = '#F59E0B';
-        drawRoundRect(ctx, barPad, 28 * scale, Math.max(8 * scale, barW * (t / totalDur)), 8 * scale, 4 * scale);
-        ctx.fill();
+        // Ultra-Clean Minimalist Legal Footer Line
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(padX, footerDivY, contentW, 1 * scale);
+
+        ctx.textAlign = 'left';
+        setCanvasFont(ctx, 500, 15.5 * scale, -0.015);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        const wmLeft = _rsMode === 'realestate'
+            ? '최가네부동산공인중개사사무소 · 제27260-2024-00085호'
+            : '밀어서 보기 → · 댓글로 키워드 남기고 링크 받기';
+        ctx.fillText(wmLeft, padX, 1226 * scale);
+
+        if (_rsMode === 'realestate') {
+            ctx.textAlign = 'right';
+            setCanvasFont(ctx, 700, 16 * scale, -0.01);
+            ctx.fillStyle = '#E8C574';
+            ctx.fillText('010-3548-4000', W - padX, 1226 * scale);
+        }
+        ctx.restore();
+
+        // Top Instagram-native Segmented Story Progress Bar
+        drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
 
         const timeLabel = document.getElementById('rs-time-label');
         if (timeLabel) {
@@ -723,6 +1491,7 @@
         let audioCtx = null;
         let audioSourceNode = null;
         try {
+            await ensurePretendardCanvasFonts();
             renderPreviewFrame(0);
             const canvasStream = canvas.captureStream(30);
             const tracks = [...canvasStream.getVideoTracks()];
@@ -928,9 +1697,10 @@
             format: '9:16',
             fps: 30,
             resolution: _rsQuality === 'fhd' ? '1080x1920' : '720x1280',
+            theme: _rsTheme,
             brand: _rsMode === 'realestate' ? '최가네부동산공인중개사사무소 (제27260-2024-00085호)' : '이커머스·SNS 공구',
             font: 'Pretendard',
-            palette: { navy: '#0B2545', primary: '#003891', gold: '#F59E0B' },
+            palette: { navy: '#0B2545', primary: '#003891', champagneGold: '#E8C574' },
             scenes: _rsScenes
         };
         rsCopy(JSON.stringify(spec, null, 2), '🎬 HyperFrames CLI용 씬 설계 JSON이 복사되었습니다!');
@@ -944,21 +1714,31 @@
         if (!root) return;
         await ensureRsPostsLoaded();
 
+        const themeButtonsHtml = RS_THEMES.map(th => {
+            const active = th.id === _rsTheme;
+            return `<button type="button" id="rs-theme-${th.id}" onclick="window.rsSetTheme('${th.id}')" title="${rsEsc(th.desc)}" class="px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}">
+                <div class="text-[11px] font-black truncate">${rsEsc(th.label)}</div>
+            </button>`;
+        }).join('');
+
         root.innerHTML = `
-            <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-5">
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-5 overflow-x-hidden">
                 <!-- Header -->
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-                    <div>
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black mb-1">
-                            <span>🎬 HyperFrames 모션 엔진 + 🎙️ VoiceStudio 나레이션 합성</span>
-                            <span>·</span>
-                            <span>API 비용 0원</span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black">
+                                <span>🎬 HyperFrames 모션 엔진 + 🎙️ VoiceStudio 나레이션 합성</span>
+                                <span>·</span>
+                                <span>API 비용 0원</span>
+                            </span>
+                            <span id="rs-font-status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">Pretendard 로딩 중...</span>
                         </div>
                         <h3 class="font-black text-base sm:text-lg text-[#0B2545] dark:text-white">
                             매물 · 공구 9:16 릴스/쇼츠 자동 영상 생성기 &amp; VoiceStudio 스튜디오
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            매물 사진이나 공구 사진에 최가네 Pretendard 자막·Ken Burns 모션·표시광고법 필수 씬·VoiceStudio 대표님 목소리 나레이션을 입혀 9:16 영상 파일을 1클릭으로 생성합니다.
+                            매물 사진이나 공구 사진에 Pretendard 매거진 자막·4종 럭셔리 테마·부드러운 켄번즈 모션·표시광고법 필수 씬·VoiceStudio 나레이션을 입혀 9:16 영상을 1클릭으로 생성합니다.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -972,11 +1752,11 @@
 
                 <!-- Mode Selector -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button type="button" id="rs-mode-realestate" onclick="window.rsSetMode('realestate')" class="p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition">
+                    <button type="button" id="rs-mode-realestate" onclick="window.rsSetMode('realestate')" class="p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition min-w-0">
                         <div class="font-black text-xs sm:text-sm">🏢 최가네 매물 9:16 릴스 (표시광고법 자동 준수)</div>
                         <div class="text-[11px] opacity-85 mt-0.5">매물 DB 사진·스펙 1초 불러오기 + 마지막 씬 법정 18종·등록번호 자동 삽입</div>
                     </button>
-                    <button type="button" id="rs-mode-commerce" onclick="window.rsSetMode('commerce')" class="p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition">
+                    <button type="button" id="rs-mode-commerce" onclick="window.rsSetMode('commerce')" class="p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0">
                         <div class="font-black text-xs sm:text-sm">🛒 이커머스 · SNS 공구 9:16 릴스 (사진 업로드)</div>
                         <div class="text-[11px] text-slate-500 mt-0.5">제품 사진 업로드 + 1점 리뷰 훅 + 댓글 "링크" 자동 DM 유도 릴스 제작</div>
                     </button>
@@ -1022,7 +1802,7 @@
                         <!-- VoiceStudio Integration Card -->
                         <div class="bg-gradient-to-br from-slate-900 to-[#0B2545] text-white p-4 rounded-2xl border border-slate-700 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
+                                <div class="min-w-0">
                                     <div class="text-[11px] font-black text-amber-300">🎙️ VoiceStudio (오픈소스 로컬 AI 음성 클로닝) 연동</div>
                                     <div class="text-sm font-black">대표님 목소리 나레이션 대본 내보내기 &amp; 음성 파일 합성</div>
                                 </div>
@@ -1066,15 +1846,26 @@
                         </div>
                     </div>
 
-                    <!-- Right: 9:16 Live Preview & Render Controls (5 cols) -->
-                    <div class="lg:col-span-5 flex flex-col items-center space-y-3 lg:sticky lg:top-20">
+                    <!-- Right: 9:16 Live Preview, Theme Switcher & Render Controls (5 cols) -->
+                    <div class="lg:col-span-5 flex flex-col items-center space-y-3 lg:sticky lg:top-20 min-w-0">
+                        <!-- 4-Theme Luxury Reels Style Switcher -->
+                        <div class="w-full max-w-[360px] space-y-1.5">
+                            <div class="flex items-center justify-between px-0.5">
+                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200">🎨 릴스 디자인 테마 (Pretendard 전용)</span>
+                                <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">시네마 그라데이션 · 샴페인 골드</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                ${themeButtonsHtml}
+                            </div>
+                        </div>
+
                         <div class="w-full max-w-[330px] bg-slate-950 rounded-[28px] p-2.5 shadow-2xl border-4 border-slate-800">
                             <canvas id="rs-canvas" width="720" height="1280" class="w-full aspect-[9/16] rounded-[20px] bg-[#0B2545] block"></canvas>
                         </div>
                         <div id="rs-time-label" class="text-xs font-black text-slate-600">0.0초 / 0.0초</div>
                         <div class="w-full max-w-[360px] grid grid-cols-2 gap-2">
                             <button type="button" id="rs-play-btn" onclick="window.rsTogglePreviewPlay()" class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm cursor-pointer shadow-xs">▶ 미리보기 재생</button>
-                            <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 9:16 영상 생성</button>
+                            <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-[#003891] to-[#0B2545] hover:from-[#004dc1] hover:to-[#071933] text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 9:16 영상 생성</button>
                         </div>
                         <p class="text-[11px] text-slate-500 text-center max-w-[340px] leading-relaxed">
                             브라우저 내에서 30fps로 실시간 녹화해 <strong>.mp4 / .webm</strong> 파일로 즉시 내려받습니다. (서버·AI 비용 0원)
@@ -1101,8 +1892,24 @@
         } else {
             buildCommerceDefaultScenes();
         }
+        ensurePretendardCanvasFonts().then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8));
     }
     window.mountReelsStudioTool = mountReelsStudioTool;
+
+    window.rsSetTheme = function (themeId) {
+        const found = RS_THEMES.find(th => th.id === themeId);
+        if (!found) return;
+        _rsTheme = found.id;
+        RS_THEMES.forEach(th => {
+            const btn = document.getElementById(`rs-theme-${th.id}`);
+            if (!btn) return;
+            const active = th.id === _rsTheme;
+            btn.className = `px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}`;
+        });
+        const descEl = document.getElementById('rs-theme-desc');
+        if (descEl) descEl.textContent = found.desc;
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+    };
 
     function populateRsPostDropdown() {
         const sel = document.getElementById('rs-post-select');
@@ -1127,6 +1934,8 @@
         const found = _rsAllPosts.find(m => String(m.id) === String(postId));
         if (!found) return;
         _rsSelectedPost = found;
+        const sel = document.getElementById('rs-post-select');
+        if (sel && sel.value !== String(found.id)) sel.value = String(found.id);
         buildScenesFromListing(found);
         rsToast(`🏢 매물번호 #${found.propNo} 사진·법정정보로 9:16 릴스를 구성했습니다!`);
     };
@@ -1137,11 +1946,11 @@
             const btn = document.getElementById(`rs-mode-${m}`);
             if (!btn) return;
             if (m === mode) {
-                btn.className = 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs';
+                btn.className = 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs min-w-0';
                 const sub = btn.querySelector('div:last-child');
                 if (sub) sub.className = 'text-[11px] opacity-85 mt-0.5';
             } else {
-                btn.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition';
+                btn.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0';
                 const sub = btn.querySelector('div:last-child');
                 if (sub) sub.className = 'text-[11px] text-slate-500 mt-0.5';
             }
@@ -1221,11 +2030,9 @@
                         ${_rsScenes.length > 2 && sc.type !== 'legal' ? `<button type="button" onclick="event.stopPropagation(); window.rsRemoveScene(${idx})" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-[11px] font-bold cursor-pointer">삭제</button>` : ''}
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <input type="text" value="${rsEsc(sc.badge)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'badge', this.value)" placeholder="상단 배지" class="rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold p-1.5" />
-                    <input type="text" value="${rsEsc(sc.headline)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'headline', this.value)" placeholder="큰 메인 자막" class="rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-extrabold p-1.5" />
-                </div>
-                <textarea rows="${sc.type === 'legal' ? 3 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="보조 자막" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
+                <input type="text" value="${rsEsc(sc.badge)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'badge', this.value)" placeholder="상단 배지" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold p-1.5" />
+                <textarea rows="2" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'headline', this.value)" placeholder="큰 메인 자막 (줄바꿈 Enter 가능)" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-extrabold p-1.5 leading-snug">${rsEsc(sc.headline)}</textarea>
+                <textarea rows="${sc.type === 'legal' ? 3 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="보조 자막 (/ 또는 · 로 구분하면 세련된 스펙 칩으로 자동 표시됩니다)" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
                 <input type="text" value="${rsEsc(sc.script)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'script', this.value)" placeholder="🎙️ VoiceStudio 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs p-1.5" />
             </div>
         `).join('');
@@ -1237,12 +2044,19 @@
         renderPreviewFrame(getSceneStartTime(idx) + 0.8);
     };
 
+    let _rsFontReloadTimer = null;
     window.rsEditScene = function (idx, field, val) {
         if (!_rsScenes[idx]) return;
         _rsScenes[idx][field] = val;
         _rsActiveSceneIdx = idx;
         updateRsCompliancePanel();
         renderPreviewFrame(getSceneStartTime(idx) + 0.8);
+        if (typeof val === 'string' && val.trim()) {
+            clearTimeout(_rsFontReloadTimer);
+            _rsFontReloadTimer = setTimeout(() => {
+                ensurePretendardCanvasFonts(val).then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8));
+            }, 250);
+        }
     };
 
     window.rsAddScene = function () {
@@ -1280,8 +2094,8 @@
         ['realestate', 'commerce'].forEach(m => {
             const btn = document.getElementById(`rs-mode-${m}`);
             if (btn) btn.className = (m === _rsMode)
-                ? 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs'
-                : 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition';
+                ? 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs min-w-0'
+                : 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0';
         });
         const rePicker = document.getElementById('rs-re-picker');
         if (rePicker) rePicker.classList.toggle('hidden', !isRe);
@@ -1326,6 +2140,7 @@
             renderRsScenesList();
             updateRsCompliancePanel();
             renderPreviewFrame(0.8);
+            ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
         }
         rsToast('🎬 OSMU 릴스 대본이 9:16 영상 생성기에 자동 탑재되었습니다!');
     }
