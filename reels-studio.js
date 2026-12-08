@@ -1092,40 +1092,78 @@
         ctx.restore();
     }
 
-    function drawBoldHighlightLine(ctx, line, x, y, fontSize, scale) {
-        const tokenRe = /("[^"]+"|\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|%|배|대|층|일|회))/;
-        const m = line.match(tokenRe);
+    function drawBoldHighlightLine(ctx, line, x, y, fontSize, scale, maxW) {
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const rawLine = String(line || '');
+        const tokenRe = /("[^"]+"|\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|m²|%|배|대|층|일|회))/;
+        const m = rawLine.match(tokenRe);
         if (!m) {
+            if (maxW && maxW > 0) {
+                const tw = ctx.measureText(rawLine).width;
+                if (tw > maxW) {
+                    const fitRatio = Math.max(0.70, maxW / tw);
+                    setCanvasFont(ctx, 900, fontSize * fitRatio, -0.036);
+                }
+            }
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(line, x, y);
+            ctx.fillText(rawLine, x, y);
+            ctx.restore();
             return;
         }
-        const before = line.slice(0, m.index);
-        const hit = m[0];
-        const after = line.slice(m.index + hit.length);
+        const before = rawLine.slice(0, m.index).trimEnd();
+        const hit = m[0].trim();
+        const after = rawLine.slice(m.index + m[0].length).trimStart();
+
+        const basePadH = 10 * scale;
+        const baseGap = 16 * scale;
+        const measureTotal = (ratio) => {
+            const bw = before ? ctx.measureText(before).width : 0;
+            const hw = ctx.measureText(hit).width;
+            const aw = after ? ctx.measureText(after).width : 0;
+            const leadPad = before ? 0 : basePadH * ratio;
+            const trailPad = after ? 0 : basePadH * ratio;
+            return leadPad + bw + (before ? baseGap * ratio : 0) + hw + (after ? baseGap * ratio : 0) + aw + trailPad;
+        };
+
+        let drawFontSz = fontSize;
+        const totalW = measureTotal(1);
+        if (maxW && maxW > 0 && totalW > maxW) {
+            const fitRatio = Math.max(0.68, maxW / totalW);
+            drawFontSz = fontSize * fitRatio;
+            setCanvasFont(ctx, 900, drawFontSz, -0.036);
+        }
+
+        const r = drawFontSz / Math.max(1, fontSize);
+        const padH = basePadH * r;
+        const gap = baseGap * r;
 
         let cx = x;
         if (before) {
             ctx.fillStyle = '#FFFFFF';
             ctx.fillText(before, cx, y);
-            cx += ctx.measureText(before).width + 6 * scale;
+            cx += ctx.measureText(before).width + gap;
+        } else {
+            cx += padH;
         }
         const hw = ctx.measureText(hit).width;
         ctx.save();
         ctx.shadowColor = 'transparent';
         ctx.fillStyle = '#004DC1';
-        drawRoundRect(ctx, cx - 9 * scale, y - fontSize * 0.86, hw + 18 * scale, fontSize * 1.12, 10 * scale);
+        drawRoundRect(ctx, cx - padH, y - drawFontSz * 0.86, hw + padH * 2, drawFontSz * 1.12, 10 * scale * r);
         ctx.fill();
         ctx.restore();
 
         ctx.fillStyle = '#FFFBEB';
         ctx.fillText(hit, cx, y);
-        cx += hw + 12 * scale;
+        cx += hw + gap;
 
         if (after) {
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(after.trimStart(), cx, y);
+            ctx.fillText(after, cx, y);
         }
+        ctx.restore();
     }
 
     function drawMotionHeadlineLine(ctx, line, x, y, fontSize, scale, opts) {
@@ -1139,11 +1177,12 @@
             lineIdx = 0,
             totalLines = 1,
             motionStyle = _rsMotionStyle,
-            boldNumberBox = false
+            boldNumberBox = false,
+            maxW = 0
         } = opts || {};
 
         if (boldNumberBox) {
-            drawBoldHighlightLine(ctx, line, x, y, fontSize, scale);
+            drawBoldHighlightLine(ctx, line, x, y, fontSize, scale, maxW);
             return;
         }
 
@@ -1346,6 +1385,7 @@
         }
 
         // Top editorial header (editable via _rsTexts.brandTop)
+        ctx.save();
         const brandTop = String(_rsTexts.brandTop || '').trim();
         if (brandTop) {
             ctx.textAlign = 'left';
@@ -1358,6 +1398,7 @@
         setCanvasFont(ctx, 600, 16 * scale, 0.04);
         ctx.fillStyle = pal.headerNum;
         ctx.fillText(sceneNumLabel, W - 34 * scale, 68 * scale);
+        ctx.restore();
 
         // Rounded architectural photo frame (adapts cleanly to horizontal photos without nested box!)
         const fX = (isClean ? 28 : 32) * scale;
@@ -1503,6 +1544,7 @@
         // Spec chips / Subtext / Vrew Replace Mode
         ctx.save();
         ctx.globalAlpha = subEase;
+        ctx.textAlign = 'left';
         if (activeCue && _rsSrtDisplayMode === 'replace_sub') {
             setCanvasFont(ctx, 700, 22 * scale, -0.02);
             ctx.fillStyle = pal.headline;
@@ -1581,6 +1623,7 @@
         const activeCue = getActiveSrtCue(t);
 
         // Reset canvas state cleanly each frame
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.shadowColor = 'transparent';
         ctx.shadowBlur = 0;
@@ -2071,6 +2114,7 @@
                 });
             } else if (subLines.length) {
                 setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22.5 * scale, -0.02);
+                ctx.textAlign = 'left';
                 ctx.fillStyle = showReplaceSub ? '#FDE68A' : 'rgba(226, 236, 248, 0.92)';
                 let sy = subTopY + 22 * scale;
                 subLines.forEach(line => {
@@ -2239,7 +2283,7 @@
                 const lEase = easeOutQuart((localT - li * 0.075) / 0.46);
                 ctx.save();
                 ctx.beginPath();
-                ctx.rect(padX - 14 * scale, hy - headFontSz * 1.05, contentW + 28 * scale, headStep * 1.15);
+                ctx.rect(padX - 16 * scale, hy - headFontSz * 1.05, contentW + 32 * scale, headStep * 1.15);
                 ctx.clip();
 
                 ctx.globalAlpha = lEase;
@@ -2257,7 +2301,8 @@
                     localT,
                     lineIdx: li,
                     totalLines: headLines.length,
-                    boldNumberBox: _rsTheme === 'bold_shorts'
+                    boldNumberBox: _rsTheme === 'bold_shorts',
+                    maxW: contentW
                 });
                 ctx.restore();
                 hy += headStep;

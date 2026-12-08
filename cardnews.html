@@ -146,16 +146,24 @@
         }
 
         /* ================= STUDIO HEADER ================= */
+        #cn-protected-app {
+            width: 100%;
+            overflow-x: clip;
+        }
         .studio-header {
             position: sticky;
             top: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
             z-index: 40;
-            background: rgba(255, 255, 255, 0.96);
-            backdrop-filter: blur(8px);
+            background: #FFFFFF;
             border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         }
         .studio-header-inner {
             max-width: 1600px;
+            width: 100%;
             margin: 0 auto;
             padding: 0 20px;
             height: 64px;
@@ -169,6 +177,7 @@
             align-items: center;
             gap: 10px;
             min-width: 0;
+            flex: 0 1 auto;
         }
         .brand-link {
             display: inline-flex;
@@ -196,6 +205,7 @@
             gap: 8px;
             flex-shrink: 0;
         }
+        .cn-hide-mobile { display: inline; }
         .nav-btn {
             display: inline-flex;
             align-items: center;
@@ -223,15 +233,16 @@
         /* ================= WORKSPACE LAYOUT ================= */
         .studio-body {
             max-width: 1600px;
+            width: 100%;
             margin: 0 auto;
             padding: 18px 20px 44px;
             display: grid;
-            grid-template-columns: 380px 1fr;
+            grid-template-columns: 380px minmax(0, 1fr);
             gap: 20px;
             align-items: start;
         }
         @media (max-width: 1080px) {
-            .studio-body { grid-template-columns: 1fr; padding: 14px 12px 36px; gap: 14px; }
+            .studio-body { grid-template-columns: minmax(0, 1fr); padding: 14px 12px 36px; gap: 14px; }
         }
 
         .panel {
@@ -240,6 +251,8 @@
             border-radius: 18px;
             padding: 16px;
             box-shadow: 0 6px 20px rgba(0, 27, 71, 0.04);
+            min-width: 0;
+            max-width: 100%;
         }
         .sidebar {
             display: flex;
@@ -249,6 +262,8 @@
             top: 80px;
             max-height: calc(100vh - 96px);
             overflow-y: auto;
+            min-width: 0;
+            max-width: 100%;
         }
         @media (max-width: 1080px) {
             .sidebar { position: static; max-height: none; overflow-y: visible; }
@@ -363,6 +378,8 @@
             border-radius: 11px;
             background: #FFFFFF;
             transition: border-color .15s, background .15s;
+            min-width: 0;
+            max-width: 100%;
         }
         .lib-item.is-active {
             border-color: var(--blue);
@@ -420,9 +437,12 @@
         .search-row {
             display: flex;
             gap: 8px;
+            min-width: 0;
         }
         .field-input, .field-select, .field-textarea {
             width: 100%;
+            min-width: 0;
+            max-width: 100%;
             padding: 9px 11px;
             border: 1.5px solid #CBD5E1;
             border-radius: 10px;
@@ -1254,16 +1274,25 @@
 
         /* Mobile polish */
         @media (max-width: 768px) {
-            .studio-header-inner { padding: 0 12px; height: 56px; gap: 8px; }
-            .brand-sep, .page-heading { display: none; }
-            .brand-link { font-size: max(calc(15.5px * var(--uf, 1)), var(--ufloor, 0px)); }
-            .nav-btn { padding: 7px 10px; font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px)); }
+            .studio-header-inner { padding: 0 10px; height: 56px; gap: 6px; }
+            .brand-sep, .page-heading, .cn-hide-mobile { display: none; }
+            .brand-link { font-size: max(calc(14.5px * var(--uf, 1)), var(--ufloor, 0px)); gap: 5px; }
+            .header-nav { gap: 5px; }
+            .nav-btn { padding: 6px 9px; gap: 4px; font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px)); }
             .action-bar { padding: 14px; }
             .ratio-tabs { width: 100%; }
             .ratio-tab { flex: 1; text-align: center; font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px)); padding: 8px 6px; }
             .export-btns { width: 100%; }
             .exp-btn { flex: 1 1 46%; justify-content: center; padding: 9px 10px; font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px)); }
             .exp-btn.cta { flex: 1 1 100%; }
+        }
+        @media (max-width: 430px) {
+            .studio-header-inner { padding: 0 10px; gap: 5px; }
+            .brand-link { font-size: max(calc(14px * var(--uf, 1)), var(--ufloor, 0px)); gap: 4px; }
+            .brand-link .material-symbols-outlined { font-size: 18px; }
+            .header-nav { gap: 4px; }
+            .nav-btn { padding: 6px 8px; font-size: max(calc(11.5px * var(--uf, 1)), var(--ufloor, 0px)); }
+            .nav-btn .material-symbols-outlined { display: none; }
         }
 
         /* Hidden 1:1 pixel export stage */
@@ -1281,12 +1310,15 @@
             bottom: 24px;
             left: 50%;
             transform: translateX(-50%) translateY(16px);
+            max-width: calc(100vw - 32px);
             background: var(--navy-deep);
             color: #FFFFFF;
-            padding: 12px 22px;
-            border-radius: 999px;
+            padding: 11px 18px;
+            border-radius: 14px;
             font-size: max(calc(13px * var(--uf, 1)), var(--ufloor, 0px));
             font-weight: 800;
+            line-height: 1.4;
+            text-align: center;
             box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
             opacity: 0;
             pointer-events: none;
@@ -2857,11 +2889,11 @@
                 <nav class="header-nav">
                     <button type="button" id="cn-open-reels-btn" class="nav-btn" title="현재 매물로 9:16 릴스·쇼츠 영상 바로 제작" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;">
                         <span class="material-symbols-outlined" style="font-size:max(calc(16px * var(--uf, 1)), var(--ufloor, 0px));">movie_edit</span>
-                        <span>이 매물로 릴스 제작</span>
+                        <span><span class="cn-hide-mobile">이 매물로 </span>릴스<span class="cn-hide-mobile"> 제작</span></span>
                     </button>
                     <a href="/admin" class="nav-btn primary">
                         <span class="material-symbols-outlined" style="font-size:max(calc(16px * var(--uf, 1)), var(--ufloor, 0px));">dashboard</span>
-                        <span>관리자 센터</span>
+                        <span>관리자<span class="cn-hide-mobile"> 센터</span></span>
                     </a>
                     <button type="button" id="cn-logout-btn" class="nav-btn">
                         <span class="material-symbols-outlined" style="font-size:max(calc(16px * var(--uf, 1)), var(--ufloor, 0px));">logout</span>
@@ -3240,7 +3272,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261208_v11')
+                        loadScript('cardnews-generator.js?v=20261208_v12')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

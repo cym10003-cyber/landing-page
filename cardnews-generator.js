@@ -266,7 +266,8 @@
     const DAEGU_ROADS = [
         '달구벌대로변', '달구벌대로', '동대구로', '범어로', '수성로', '들안로', '청수로',
         '국채보상로', '중앙대로', '태평로', '신천대로', '화랑로', '동촌로', '월배로',
-        '성서로', '달서대로', '앞산순환로', '명덕로', '대명로', '공평로', '경산로',
+        '와룡로', '구마로', '성서로', '달서대로', '서대구로', '신암로', '비슬로',
+        '앞산순환로', '명덕로', '대명로', '공평로', '경산로',
         '대학로', '팔달로', '칠곡중앙대로', '호국로', '유니버시아드로'
     ];
 
@@ -1252,6 +1253,66 @@
     }
 
     // ================= PERSISTENT CARD NEWS LIBRARY (GitHub + localStorage) =================
+    function sanitizeLegacySavedProjectData(item) {
+        if (!item || !item.data) return;
+        const d = item.data;
+        const badRe = /대구광역(?!시)/;
+        const hasBad = (v) => typeof v === 'string' && badRe.test(v);
+        const needsFix = hasBad(d.s1 && d.s1.subTags)
+            || (Array.isArray(d.s2 && d.s2.cards) && d.s2.cards.some(c => hasBad(c && c.value)))
+            || hasBad(d.s3 && d.s3.titleTop)
+            || (Array.isArray(d.s3 && d.s3.points) && d.s3.points.some(p => hasBad(p && p.title) || hasBad(p && p.desc)));
+        if (!needsFix) return;
+
+        let anchor = '';
+        try {
+            const matchedPost = (state.posts || []).find(p =>
+                (item.postId && String(p.id) === String(item.postId))
+                || (item.listingNo && extractListingNo(p) === String(item.listingNo))
+            );
+            if (matchedPost) {
+                const { mainBody } = stripPostBoilerplate(matchedPost.content || '');
+                const loc = (d.specs || []).find(s => s && /위치|소재지/.test(s.key || ''));
+                const anc = extractLocationAnchors(matchedPost.title || '', mainBody, (loc && loc.value) || matchedPost.address || '');
+                anchor = anc.stationTag || anc.landmarkName || '';
+            }
+        } catch (_) {}
+
+        const repairSubTags = (str) => {
+            if (!str || !/대구광역(?!시)/.test(str)) return str;
+            const parts = String(str).split(/\s*·\s*/).map(p => {
+                if (!/대구광역(?!시)/.test(p)) return p;
+                return anchor || p.replace(/대구광역(?!시)/g, '').trim();
+            }).filter(Boolean);
+            return [...new Set(parts)].join(' · ');
+        };
+        const repairText = (str) => {
+            if (!str || !/대구광역(?!시)/.test(str)) return str;
+            return String(str)
+                .replace(/\(\s*대구광역(?!시)\s*\)/g, anchor ? `(${anchor})` : '(핵심 상권 입지)')
+                .replace(/대구광역(?!시)/g, anchor || '대구');
+        };
+
+        if (d.s1 && typeof d.s1.subTags === 'string') {
+            d.s1.subTags = repairSubTags(d.s1.subTags);
+        }
+        if (d.s2 && Array.isArray(d.s2.cards)) {
+            d.s2.cards.forEach(c => {
+                if (c && typeof c.value === 'string') c.value = repairText(c.value);
+            });
+        }
+        if (d.s3) {
+            if (typeof d.s3.titleTop === 'string') d.s3.titleTop = repairText(d.s3.titleTop);
+            if (Array.isArray(d.s3.points)) {
+                d.s3.points.forEach(p => {
+                    if (!p) return;
+                    if (typeof p.title === 'string') p.title = repairText(p.title);
+                    if (typeof p.desc === 'string') p.desc = repairText(p.desc);
+                });
+            }
+        }
+    }
+
     async function loadLibrary() {
         let remoteItems = null;
         try {
@@ -1389,6 +1450,7 @@
     function openProjectFromLibrary(projectId) {
         const item = state.library.find(x => x.projectId === projectId);
         if (!item || !item.data) return;
+        sanitizeLegacySavedProjectData(item);
         state.activeProjectId = item.projectId;
         state.data = deepClone(item.data);
         state.theme = normalizeThemeId(state.data.theme || item.theme || 'classic');
