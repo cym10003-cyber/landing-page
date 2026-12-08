@@ -14,7 +14,7 @@
     .glass-card { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); }
     #toast-box { transition: opacity 0.25s ease, transform 0.25s ease; }
   </style>
-  <script src="/ui-scale.js?v=20261208_v1"></script>
+  <script src="/ui-scale.js?v=20261208_v2"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -275,7 +275,7 @@
     </div>
   </div>
 
-  <script src="db.js?v=20261208_v283"></script>
+  <script src="db.js?v=20261208_v284"></script>
   <script>
     const CUSTOM_SKILLS_KEY = 'choi_custom_skills_v2';
     const CUSTOM_ROUTINES_KEY = 'choi_routine_presets_v1';
@@ -887,8 +887,8 @@ ${raw}
           btn.disabled = true;
           btn.textContent = '인증 확인 중...';
           try {
-            const ok = typeof authenticateAdmin === 'function' ? await authenticateAdmin(pw) : false;
-            if (!ok) throw new Error('비밀번호가 일치하지 않습니다.');
+            const res = typeof authenticateAdmin === 'function' ? await authenticateAdmin(pw) : null;
+            if (!res || !res.ok) throw new Error((res && res.error) || '비밀번호가 일치하지 않습니다.');
             await unlockSkillsHub();
           } catch (err) {
             errEl.textContent = err.message || '관리자 인증에 실패했습니다.';

@@ -652,9 +652,9 @@
                         <!-- Real Estate DB Picker -->
                         <div id="osmu-re-picker-box" class="space-y-2">
                             <label class="block text-xs font-black text-[#003891]">1. 최가네 매물 검색·선택 (매물번호 / 동네 / 제목)</label>
-                            <div class="flex gap-1.5">
-                                <input type="text" id="osmu-post-search" oninput="window.osmuFilterPostDropdown()" placeholder="예: 1847, 범어동, 두산동, 병의원..." class="flex-1 rounded-lg border-slate-300 text-xs font-bold p-2 bg-white" />
-                                <button type="button" onclick="window.osmuReloadPosts()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold cursor-pointer" title="매물 목록 새로고침">↻</button>
+                            <div class="flex gap-1.5 min-w-0">
+                                <input type="text" id="osmu-post-search" oninput="window.osmuFilterPostDropdown()" placeholder="예: 1847, 범어동, 두산동, 병의원..." class="flex-1 min-w-0 rounded-lg border-slate-300 text-xs font-bold p-2 bg-white" />
+                                <button type="button" onclick="window.osmuReloadPosts()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold cursor-pointer shrink-0" title="매물 목록 새로고침">↻</button>
                             </div>
                             <select id="osmu-post-select" onchange="window.osmuSelectPostById(this.value)" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2.5 bg-white"></select>
                             <div id="osmu-compliance-banner" class="hidden text-[11px] p-2.5 rounded-lg border"></div>

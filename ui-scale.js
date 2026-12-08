@@ -66,9 +66,9 @@
     css += 'html[data-ui-boost] body{word-break:keep-all;overflow-wrap:break-word}';
     if (boost) root.setAttribute('data-ui-boost', '');
 
-    // ---------- 위젯 스타일 (배율 영향 없음: 고정 px) ----------
+    // ---------- 위젯 스타일 (배율 영향 없음: 고정 px · 모달/드로어 z-50+ 아래인 z-45 유지) ----------
     css += [
-        '#ui-fs-widget{position:fixed;left:14px;bottom:var(--ui-fs-bottom,16px);z-index:9990;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-0.02em}',
+        '#ui-fs-widget{position:fixed;left:14px;bottom:var(--ui-fs-bottom,16px);z-index:45;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-0.02em}',
         '#ui-fs-toggle{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 12px;border-radius:999px;border:1.5px solid #C7D3E6;background:#FFFFFF;color:#002661;font-size:15px;font-weight:800;box-shadow:0 6px 18px rgba(0,27,71,.18);cursor:pointer}',
         '#ui-fs-toggle .ga{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#002661;color:#FFFFFF;font-size:15px;font-weight:900}',
         '#ui-fs-panel{position:absolute;left:0;bottom:52px;width:248px;padding:12px;border-radius:16px;background:#FFFFFF;border:1.5px solid #C7D3E6;box-shadow:0 14px 34px rgba(0,27,71,.24)}',
@@ -109,28 +109,31 @@
     }
     apply(getLevelId(), false);
 
+    window.getUiFontLevel = getLevelId;
     window.setUiFontLevel = function (id) {
         try { localStorage.setItem(KEY, id); } catch (e) {}
         apply(id, true);
     };
 
-    // 하단 고정 메뉴(모바일 내비게이션)를 피해서 버튼 위치 잡기
+    // 하단 고정 메뉴(모바일 내비게이션, map.html의 flex 하단 바 포함)를 피해서 버튼 위치 잡기
     // + 상단 고정 헤더/하단 고정 메뉴는 원래 크기 유지(아주크게에서도 줄바꿈·잘림 방지)
     function updateBottomOffset() {
         var w = document.getElementById('ui-fs-widget');
         if (!w) return;
         var vh = window.innerHeight, vw = window.innerWidth, offset = 0;
-        var cands = document.querySelectorAll('nav, header, footer, [class*="fixed"], [class*="bottom-0"], [class*="sticky"]');
+        var cands = document.querySelectorAll('nav, header, footer, [class*="fixed"], [class*="bottom-0"], [class*="sticky"], [data-ui-fs-bottom-bar], #mobile-bottom-bar');
         for (var i = 0; i < cands.length; i++) {
             var el = cands[i];
             if (el.id === 'ui-fs-widget' || w.contains(el) || el.tagName === 'THEAD') continue;
             var cs = getComputedStyle(el);
-            if ((cs.position !== 'fixed' && cs.position !== 'sticky') || cs.display === 'none' || cs.visibility === 'hidden') continue;
+            if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+            var isExplicitBottomBar = el.hasAttribute('data-ui-fs-bottom-bar') || el.id === 'mobile-bottom-bar';
+            if (!isExplicitBottomBar && cs.position !== 'fixed' && cs.position !== 'sticky') continue;
             var r = el.getBoundingClientRect();
             if (r.width < vw * 0.6 || r.height <= 0 || r.height > vh * 0.4) continue;
-            if (r.top <= 2 && r.top >= -2) {
+            if (!isExplicitBottomBar && r.top <= 2 && r.top >= -2) {
                 el.setAttribute('data-ui-fs-skip', '');
-            } else if (cs.position === 'fixed' && r.bottom >= vh - 2) {
+            } else if ((isExplicitBottomBar || cs.position === 'fixed') && r.bottom >= vh - 3) {
                 el.setAttribute('data-ui-fs-skip', '');
                 offset = Math.max(offset, vh - r.top);
             }

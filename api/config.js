@@ -3597,7 +3597,7 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
 
-  const expectedPw = (process.env.ADMIN_PASSWORD || 'choi!!@@').trim();
+  const expectedPw = String(process.env.ADMIN_PASSWORD || '').trim();
   const githubToken = (process.env.GITHUB_TOKEN || '').trim();
 
   if (req.method === 'GET') {
@@ -3609,6 +3609,13 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
+    if (!expectedPw) {
+      return res.status(503).json({
+        ok: false,
+        authenticated: false,
+        error: '서버 관리자 비밀번호(ADMIN_PASSWORD)가 설정되지 않았습니다.'
+      });
+    }
     let body = req.body;
     if (typeof body === 'string') {
       try { body = JSON.parse(body); } catch (_) { body = {}; }

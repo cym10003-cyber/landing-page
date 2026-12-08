@@ -23,7 +23,7 @@
             box-shadow: 0 8px 24px rgba(11, 37, 69, 0.06);
         }
     </style>
-<script src="/ui-scale.js?v=20261208_v1"></script></head>
+<script src="/ui-scale.js?v=20261208_v2"></script></head>
 <body class="min-h-screen flex flex-col antialiased">
     <!-- Unauthenticated State: Generic Admin Password Gate (Zero feature hints exposed) -->
     <div id="bf-login-view" class="hidden flex-1 flex items-center justify-center p-4">
@@ -56,7 +56,7 @@
 
     <!-- Authenticated App Shell (Mounted dynamically ONLY after server-verified admin auth) -->
     <div id="bf-protected-app" class="hidden min-h-screen flex flex-col">
-        <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-40">
+        <header class="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-40">
             <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <a href="/admin" class="flex items-center gap-2 text-[#003891] hover:opacity-85 transition shrink-0">
@@ -94,7 +94,7 @@
         </footer>
     </div>
 
-    <script src="db.js?v=20261208_v283"></script>
+    <script src="db.js?v=20261208_v284"></script>
     <script>
         (function () {
             'use strict';
@@ -139,7 +139,7 @@
                 }
 
                 const script = document.createElement('script');
-                script.src = 'building-finder.js?v=20261206_v3';
+                script.src = 'building-finder.js?v=20261208_v4';
                 script.onload = function () {
                     if (typeof window.mountBuildingFinder === 'function') {
                         window.mountBuildingFinder('bf-standalone-root', {

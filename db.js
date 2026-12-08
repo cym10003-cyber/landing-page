@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261208_v283");
+console.log("Antigravity db.js version: 20261208_v284");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261208_v283";
+const APP_VERSION = "20261208_v284";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -9,6 +9,7 @@ if (localStorage.getItem('app_version') !== APP_VERSION) {
     localStorage.removeItem('posts_cache');
     localStorage.removeItem('posts_lite_cache');
     localStorage.removeItem('choi_briefings_cache');
+    localStorage.removeItem('isAdmin');
     localStorage.setItem('app_version', APP_VERSION);
   } catch (e) {}
 }
@@ -68,7 +69,7 @@ async function authenticateAdmin(password) {
         sessionStorage.setItem('isAdmin', 'true');
         sessionStorage.setItem(ADMIN_SESSION_PW_KEY, cleanPw);
         if (tok) sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, tok);
-        localStorage.setItem('isAdmin', 'true');
+        localStorage.removeItem('isAdmin');
       } catch (e) {}
       _config = {
         github_token: tok,
@@ -133,8 +134,82 @@ async function loadConfig() {
 }
 
 function isAdmin() {
-  return hasVerifiedAdminSession() || localStorage.getItem('isAdmin') === 'true';
+  return hasVerifiedAdminSession();
 }
+
+// Shared helper: close mobile drawer cleanly whenever a modal (Calculator / Lead Form) opens from inside the drawer
+function closePublicMobileDrawer() {
+  try {
+    const drawer = document.getElementById('mobile-drawer');
+    if (drawer) drawer.classList.add('hidden');
+    document.body.style.overflow = '';
+  } catch (_) {}
+}
+window.closePublicMobileDrawer = closePublicMobileDrawer;
+
+// Shared CORS-safe image DataURL loader (direct CORS first -> automatic /api/briefing?action=img_proxy fallback)
+// Reused by briefing-pptx.js, reels-studio.js, and cardnews-generator.js with 0 extra serverless functions.
+async function fetchCorsSafeImageDataUrl(url, maxPx = 1280) {
+  const cleanUrl = String(url || '').trim();
+  if (!cleanUrl) return null;
+  if (/^data:image\//i.test(cleanUrl)) return cleanUrl;
+
+  const tryFetchBlobAsDataUrl = async (targetUrl) => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const resp = await fetch(targetUrl, { mode: 'cors', cache: 'force-cache', signal: ctrl.signal });
+      if (!resp.ok) return null;
+      const blob = await resp.blob();
+      if (!blob || !blob.size) return null;
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      if (!dataUrl || !maxPx) return dataUrl;
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const ratio = Math.min(1, maxPx / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+            if (ratio >= 1 && /^data:image\/(jpeg|jpg|png|webp)/i.test(dataUrl)) {
+              resolve(dataUrl);
+              return;
+            }
+            const cw = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+            const ch = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+            const cv = document.createElement('canvas');
+            cv.width = cw;
+            cv.height = ch;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            resolve(cv.toDataURL('image/jpeg', 0.88));
+          } catch (_) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(tid);
+    }
+  };
+
+  const direct = await tryFetchBlobAsDataUrl(cleanUrl);
+  if (direct) return direct;
+  if (/^https?:\/\//i.test(cleanUrl)) {
+    return await tryFetchBlobAsDataUrl(`/api/briefing?action=img_proxy&url=${encodeURIComponent(cleanUrl)}`);
+  }
+  return null;
+}
+window.fetchCorsSafeImageDataUrl = fetchCorsSafeImageDataUrl;
 
 function requireAdmin() {
   if (!hasVerifiedAdminSession()) {
@@ -2303,6 +2378,7 @@ function formatManwonKorean(manwon) {
 }
 
 function openCommercialCalculatorModal(preset = {}) {
+    closePublicMobileDrawer();
     let modal = document.getElementById('fee-calculator-modal');
     if (!modal) {
         modal = document.createElement('div');
@@ -2375,7 +2451,7 @@ function openCommercialCalculatorModal(preset = {}) {
 
                 <!-- TAB 2: Converted Deposit (상가임대차보호법) -->
                 <div id="calc-panel-2" class="hidden space-y-3">
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div>
                             <label class="block font-bold mb-1">지역 기준</label>
                             <select id="cc-law-region" onchange="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
@@ -2646,7 +2722,8 @@ function runFeeCalc() {
 function runPyeongCalc() { runCommercialCalcAll(); }
 function runConvCalc() { runCommercialCalcAll(); }
 
-function showLeadForm(type = 'buyer') {
+function showLeadForm(type = 'buyer', prefill = null) {
+    closePublicMobileDrawer();
     let modal = document.getElementById('client-lead-modal');
     if (!modal) {
         modal = document.createElement('div');
@@ -2758,6 +2835,19 @@ function showLeadForm(type = 'buyer') {
         document.body.appendChild(modal);
     }
     switchLeadTab(type);
+    if (prefill && typeof prefill === 'object') {
+        const locEl = document.getElementById('lead-location');
+        const indEl = document.getElementById('lead-industry');
+        const notesEl = document.getElementById('lead-notes');
+        const catEl = document.getElementById('lead-category');
+        if (prefill.location && locEl) locEl.value = String(prefill.location).slice(0, 120);
+        if (prefill.industry && indEl) indEl.value = String(prefill.industry).slice(0, 60);
+        if (prefill.notes && notesEl) notesEl.value = String(prefill.notes).slice(0, 500);
+        if (prefill.category && catEl) {
+            const matchOpt = Array.from(catEl.options).find(o => o.value === prefill.category);
+            if (matchOpt) catEl.value = prefill.category;
+        }
+    }
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
 }

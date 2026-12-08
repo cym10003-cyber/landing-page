@@ -2893,19 +2893,30 @@
     async function urlToDataUri(url) {
         if (!url || url.startsWith('data:')) return { dataUrl: url, inlined: true };
         if (state.dataUriCache.has(url)) return { dataUrl: state.dataUriCache.get(url), inlined: true };
-        try {
-            const resp = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        const fetchAsDataUrl = async (targetUrl) => {
+            const resp = await fetch(targetUrl, { mode: 'cors', credentials: 'omit' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const blob = await resp.blob();
-            const dataUrl = await new Promise((resolve, reject) => {
+            return await new Promise((resolve, reject) => {
                 const fr = new FileReader();
                 fr.onload = () => resolve(fr.result);
                 fr.onerror = reject;
                 fr.readAsDataURL(blob);
             });
+        };
+        try {
+            const dataUrl = await fetchAsDataUrl(url);
             state.dataUriCache.set(url, dataUrl);
             return { dataUrl, inlined: true };
         } catch (err) {
+            if (/^https?:\/\//i.test(url)) {
+                try {
+                    const proxied = `/api/briefing?action=img_proxy&url=${encodeURIComponent(url)}`;
+                    const dataUrl = await fetchAsDataUrl(proxied);
+                    state.dataUriCache.set(url, dataUrl);
+                    return { dataUrl, inlined: true };
+                } catch (_) {}
+            }
             console.warn('[cardnews] image dataURI fallback (CORS/network):', url, err);
             return { dataUrl: url, inlined: false };
         }
@@ -3409,18 +3420,51 @@
                 showToast('🧹 캡션에서 AI 말투와 과장 표현을 정리했습니다.');
             });
         }
+        const safeCopyCardText = async (text, okMsg) => {
+            const str = String(text || '');
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(str);
+                } else {
+                    throw new Error('no clipboard api');
+                }
+                showToast(okMsg);
+            } catch (_) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = str;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast(okMsg);
+                } catch (e2) {
+                    showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
+                }
+            }
+        };
         const copyCapBtn = document.getElementById('cn-copy-caption');
         if (copyCapBtn) {
-            copyCapBtn.addEventListener('click', async () => {
-                await navigator.clipboard.writeText(document.getElementById('cn-caption-text').value);
-                showToast('✅ 인스타그램 캡션을 복사했습니다.');
+            copyCapBtn.addEventListener('click', () => {
+                safeCopyCardText(document.getElementById('cn-caption-text').value, '✅ 인스타그램 캡션을 복사했습니다.');
             });
         }
         const copyBlogBtn = document.getElementById('cn-copy-blog-title');
         if (copyBlogBtn) {
-            copyBlogBtn.addEventListener('click', async () => {
-                await navigator.clipboard.writeText(document.getElementById('cn-blog-title').value);
-                showToast('✅ 네이버 블로그 추천 제목을 복사했습니다.');
+            copyBlogBtn.addEventListener('click', () => {
+                safeCopyCardText(document.getElementById('cn-blog-title').value, '✅ 네이버 블로그 추천 제목을 복사했습니다.');
+            });
+        }
+        const openReelsBtn = document.getElementById('cn-open-reels-btn');
+        if (openReelsBtn) {
+            openReelsBtn.addEventListener('click', () => {
+                const propNo = (state.parsed && state.parsed.propNo) || (document.getElementById('cn-listing-search')?.value || '').replace(/[^0-9]/g, '');
+                const url = propNo
+                    ? `admin.html?tab=suite&sub=reels&no=${encodeURIComponent(propNo)}`
+                    : 'admin.html?tab=suite&sub=reels';
+                window.open(url, '_blank', 'noopener,noreferrer');
             });
         }
     }

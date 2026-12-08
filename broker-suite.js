@@ -1174,17 +1174,23 @@
             `🏢매물정보🏢`,
             ``,
             `✅ 위치 : ${a.address || '[확인 필요]'}`,
-            `✅ 전용면적 : ${firstArea ? `약 ${firstArea.py}평 (${firstArea.m2}㎡)` : '[확인 필요]'}`,
-            ...(secondArea ? [`✅ ${secondArea.label} : 약 ${secondArea.py}평 (${secondArea.m2}㎡)`] : []),
+            `✅ 거래형태 : [임대(월세) / 매매 입력 필요]`,
+            `✅ 보증금 / 월세(또는 매매가) : [입력 필요]`,
+            `✅ 공용관리비 : [입력 필요]`,
+            `✅ 개별관리비 : 전기·수도·가스 실사용 별도 (확인 필요)`,
+            `✅ 권리금 : [무권리 / 협의]`,
+            `✅ 전용면적 : ${firstArea ? `약 ${firstArea.py}평 (${firstArea.m2}㎡)` : '[확인 필요 (㎡ 병기)]'}`,
+            ...(secondArea ? [`✅ ${secondArea.label} : 약 ${secondArea.py}평 (${secondArea.m2}㎡)`] : [`✅ 공급면적 : [확인 필요 (㎡ 병기)]`]),
             `✅ 건축물용도 : ${a.usage || '[건축물대장 확인 필요]'}`,
             `✅ 사용승인일 : ${a.approvalDate || '[확인 필요]'}`,
             `✅ 총층수 / 해당층수 : [확인 필요]`,
-            `✅ 방향 : [확인 필요]`,
+            `✅ 방향 : [예: 남향 (주출입구 기준) — 기준점 필수]`,
+            `✅ 방 수 / 욕실 수 : [해당사항없음 / 화장실 1개(외부 남녀구분) 등 확인]`,
             `✅ 주차 : ${a.parking || '[확인 필요]'}`,
             `✅ 엘리베이터 : ${a.elevator || '[확인 필요]'}`,
-            `✅ 거래형태 / 보증금 / 월세 / 관리비 : [입력 필요]`
+            `✅ 입주가능일 : 즉시 입주 (협의 가능)`
         ].join('\n');
-        bsCopyText(lines, '📌 매물등록용 기본 항목 초안이 복사되었습니다! [확인 필요] 항목을 채워주세요.');
+        bsCopyText(lines, '📌 매물등록용 법정 18종 항목 초안이 복사되었습니다! [확인 필요] 항목을 채워주세요.');
     }
     window.copyBrokerDocTo18Items = copyBrokerDocTo18Items;
 
@@ -1597,10 +1603,10 @@
                             : '<div class="text-slate-400">선택된 특약사항이 없습니다. 왼쪽에서 특약을 체크해 주세요.</div>'}
                     </div>
                 </div>
-                <div class="grid grid-cols-3 gap-2 pt-2 text-[11px]">
+                <div class="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-2 pt-2 text-[11px]">
                     <div class="border border-slate-300 rounded p-2.5"><div class="font-black text-slate-600">${partyALabel}</div><div class="mt-1 font-bold">${bsEsc(d.landlordName)} (인)</div></div>
                     <div class="border border-slate-300 rounded p-2.5"><div class="font-black text-slate-600">${partyBLabel}</div><div class="mt-1 font-bold">${bsEsc(d.tenantName)} (인)</div></div>
-                    <div class="border border-slate-300 rounded p-2.5 bg-blue-50/40"><div class="font-black text-[#0B2545]">개업공인중개사</div><div class="mt-0.5 font-bold">최가네부동산공인중개사사무소</div><div class="text-[10px] text-slate-600">대표 최이명 · 제27260-2024-00085호</div></div>
+                    <div class="border border-slate-300 rounded p-2.5 bg-blue-50/40"><div class="font-black text-[#0B2545]">개업공인중개사</div><div class="mt-0.5 font-bold">최가네부동산공인중개사사무소</div><div class="text-[10px] text-slate-600">대표 최이명 · 등록번호 제27260-2024-00085호</div><div class="text-[10px] text-slate-600">대구광역시 수성구 수성동1가 72-3 · 010-3548-4000</div></div>
                 </div>
                 <div class="text-[10px] text-slate-500 pt-1">※ 본 초안은 상담·사전 검토용이며, 정식 계약 체결 시 등기부등본·건축물대장·법정 표준계약서와 숫자를 최종 대조하시기 바랍니다.</div>
             </div>

@@ -206,12 +206,12 @@ function getPropertyDisplayNumber(p) {
         scrollbar-width: none !important;  /* Firefox */
     }
 </style>
-<script src="/ui-scale.js?v=20261208_v1"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
+<script src="/ui-scale.js?v=20261208_v2"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
 <!-- TopNavBar Shared Component -->
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
-<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto gap-2">
+<div class="flex justify-between items-center px-4 lg:px-lg py-md max-w-7xl mx-auto gap-1.5 lg:gap-2">
 <div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center whitespace-nowrap shrink-0"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-2 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
+<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/about">최가네부동산 소개</a>
 <a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news?category=매물리스트">매물리스트</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/map">매물지도</a>
@@ -396,7 +396,7 @@ function formatRegionLabel(reg) {
         <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
     </a>
 </div>
-<div id="news-list" class="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+<div id="news-list" class="grid grid-cols-1 lg:grid-cols-2 gap-lg items-stretch">
     <article class="bg-surface-container-lowest p-4 rounded-xl border border-hairline shadow-xs"><div class="text-xs font-bold text-primary mb-1">매물리스트 · 수성구 시지동</div><h2 class="text-base font-bold text-ink"><a href="/news-detail?id=1795674625976" class="hover:text-primary no-underline text-ink">대구상가임대 사옥 통건물 달구벌대로 수성구 시지동 고산역 초역세권 주차 8대 시설완비 대구사무실임대 매물번호:1820</a></h2></article>
     <article class="bg-surface-container-lowest p-4 rounded-xl border border-hairline shadow-xs"><div class="text-xs font-bold text-primary mb-1">매물리스트 · 수성구 시지동</div><h2 class="text-base font-bold text-ink"><a href="/news-detail?id=1795671919816" class="hover:text-primary no-underline text-ink">대구상가건물매매 수성구 시지동 달구벌대로 고산역 초역세권 사옥 추천 명도가능 브랜드매장 매물번호:5563</a></h2></article>
     <article class="bg-surface-container-lowest p-4 rounded-xl border border-hairline shadow-xs"><div class="text-xs font-bold text-primary mb-1">매물리스트 · 동구 신천동</div><h2 class="text-base font-bold text-ink"><a href="/news-detail?id=1795669069737" class="hover:text-primary no-underline text-ink">대구사무실임대 동구 신천동 동대구역 바로 앞 센텀스퀘어 무권리 대형평수 고정주차10대 상가임대 매물번호:1811</a></h2></article>
@@ -435,10 +435,20 @@ function formatRegionLabel(reg) {
     </summary>
     <nav aria-label="전체 공개 매물 빠른 목록" id="seo-all-listings-links" class="mt-3 pt-3 border-t border-hairline grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs"></nav>
 </details>
-<div id="empty-state" class="hidden py-xxl text-center">
-    <span class="material-symbols-outlined text-5xl text-muted mb-md">feed</span>
-    <h3 class="font-bold text-ink text-lg mb-xs">등록된 게시글이 없습니다.</h3>
-    <p class="text-muted text-sm">검색어나 필터 조건을 변경해 다시 확인해 보세요.</p>
+<div id="empty-state" class="hidden py-xxl px-4 text-center bg-surface-container-lowest rounded-2xl border border-hairline shadow-sm">
+    <span class="material-symbols-outlined text-5xl text-primary/60 mb-sm">search_off</span>
+    <h3 class="font-bold text-ink text-lg mb-xs">조건에 맞는 공개 매물이 아직 없습니다.</h3>
+    <p class="text-muted text-sm max-w-md mx-auto leading-relaxed">홈페이지에 공개되지 않은 <strong>비공개·신규 접수 매물</strong> 중 원하시는 조건에 맞는 자리를 대표소장이 직접 찾아 추천해 드립니다.</p>
+    <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        <button type="button" onclick="(function(){ var q = (document.getElementById('search-input') && document.getElementById('search-input').value || '').trim(); if (typeof showLeadForm === 'function') showLeadForm('buyer', { location: q || (typeof selectedRegion !== 'undefined' && selectedRegion ? selectedRegion : ''), notes: q ? ('매물리스트 검색어: ' + q + ' — 조건 맞는 비공개 매물 추천 요청') : '조건에 맞는 비공개 매물 추천 요청' }); })()" class="inline-flex items-center justify-center gap-1.5 bg-[#003891] hover:bg-blue-800 text-white px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95">
+            <span class="material-symbols-outlined text-[18px] text-amber-300">edit_note</span>
+            <span>비공개 매물 우선 추천 신청</span>
+        </button>
+        <a href="tel:010-3548-4000" class="inline-flex items-center justify-center gap-1.5 bg-soft-blue hover:bg-blue-100 text-[#003891] border border-blue-200 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition-all">
+            <span class="material-symbols-outlined text-[18px]">call</span>
+            <span>010-3548-4000 바로 문의</span>
+        </a>
+    </div>
 </div>
 </div>
 </main>
@@ -526,7 +536,7 @@ function formatRegionLabel(reg) {
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v283"></script>
+<script src="db.js?v=20261208_v284"></script>
 <script>
 let allPosts = [];
 let selectedCategory = 'ALL';
@@ -1422,7 +1432,7 @@ function renderCurrentBatch() {
                     <div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-sm py-xs rounded pointer-events-none">
                         ${safeCat}
                     </div>
-                    <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${safeId}')" class="fav-btn-${safeId} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기" aria-label="관심 매물 찜하기">
+                    <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${safeId}')" class="fav-btn-${safeId} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기" aria-label="관심 매물 찜하기">
                         <span class="material-symbols-outlined text-[19px] ${isFav ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${isFav ? 1 : 0};">favorite</span>
                     </button>
                 </div>
@@ -1447,7 +1457,7 @@ function renderCurrentBatch() {
                         <h2 class="font-subsection-h3 text-lg text-ink group-hover:text-primary-container transition-colors line-clamp-2 min-h-[3.25rem]"><a href="${detailHref}" class="text-inherit no-underline hover:text-primary-container">${safeTitle}</a></h2>
                     </div>
                     <p class="font-body text-body text-muted line-clamp-2 min-h-[2.75rem]">${safeSummary}</p>
-                    <div class="pt-2.5 border-t border-hairline flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mt-auto" onclick="event.stopPropagation()">
+                    <div class="pt-2.5 border-t border-hairline flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mt-auto" onclick="event.stopPropagation()">
                         <span class="text-xs font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap">
                             <span class="material-symbols-outlined text-[14px]">tag</span> 매물번호: ${propNo}
                         </span>

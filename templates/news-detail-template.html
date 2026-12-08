@@ -283,11 +283,11 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
     }
 }
 </style>
-<script src="/ui-scale.js?v=20261208_v1"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
+<script src="/ui-scale.js?v=20261208_v2"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
-<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto gap-2">
+<div class="flex justify-between items-center px-4 lg:px-lg py-md max-w-7xl mx-auto gap-1.5 lg:gap-2">
 <div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center whitespace-nowrap shrink-0"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-2 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
+<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/about">최가네부동산 소개</a>
 <a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news?category=매물리스트">매물리스트</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/map">매물지도</a>
@@ -427,16 +427,16 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
                     <h3 class="font-extrabold text-ink text-sm sm:text-base leading-snug break-keep">이 매물에 대해 더 궁금한 점이 있으신가요?</h3>
                     <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed break-keep">보증금/월세 협의, 권리금 현황, 현장 임장 예약까지 편하게 물어보세요.</p>
                 </div>
-                <div class="flex flex-row flex-nowrap gap-1.5 sm:gap-2 w-full justify-between items-center">
-                    <button type="button" onclick="copyKakaoBriefing()" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 bg-white dark:bg-slate-700 hover:bg-slate-50 text-ink border border-slate-300 dark:border-slate-600 px-1.5 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:shadow transition-all cursor-pointer whitespace-nowrap shrink-0">
+                <div class="flex flex-row flex-wrap sm:flex-nowrap md:flex-wrap lg:flex-nowrap gap-1.5 sm:gap-2 w-full justify-between items-center">
+                    <button type="button" onclick="copyKakaoBriefing()" class="flex-1 min-w-[104px] inline-flex items-center justify-center gap-1 bg-white dark:bg-slate-700 hover:bg-slate-50 text-ink border border-slate-300 dark:border-slate-600 px-2 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:shadow transition-all cursor-pointer whitespace-nowrap">
                         <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-amber-600">content_copy</span>
                         <span>브리핑 복사</span>
                     </button>
-                    <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="prepareKakaoConsultation(event)" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 bg-[#fee500] hover:bg-[#fdd835] text-[#191600] px-1.5 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0">
+                    <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="prepareKakaoConsultation(event)" class="flex-1 min-w-[116px] inline-flex items-center justify-center gap-1 bg-[#fee500] hover:bg-[#fdd835] text-[#191600] px-2 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 whitespace-nowrap">
                         <span class="material-symbols-outlined text-[16px] sm:text-[18px]">chat</span>
                         <span>카톡 1:1 상담</span>
                     </a>
-                    <a href="tel:010-3548-4000" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 bg-[#003891] hover:bg-blue-800 text-white px-1.5 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0">
+                    <a href="tel:010-3548-4000" class="flex-1 min-w-[104px] inline-flex items-center justify-center gap-1 bg-[#003891] hover:bg-blue-800 text-white px-2 sm:px-2.5 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 whitespace-nowrap">
                         <span class="material-symbols-outlined text-[16px] sm:text-[18px]">call</span>
                         <span>전화 문의</span>
                     </a>
@@ -588,7 +588,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
   </div>
 </div>
 <script>window.__SKIP_AUTO_PAGEVIEW__ = true;</script>
-<script src="db.js?v=20261208_v283"></script>
+<script src="db.js?v=20261208_v284"></script>
 <script>
 let currentLoadedPost = null;
 
@@ -1615,8 +1615,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const splitResult = splitContentByImages(post.content);
         const postImagesEl = document.getElementById('post-images');
         if (splitResult.imagesMarkdown.trim()) {
-            const propNoStr = getPropertyDisplayNumber(post);
-            const cleanBaseTitle = escDetailHtml(post.title || '최가네부동산 매물');
+            const propNoStr = String(getPropertyDisplayNumber(post) || '');
+            const cleanBaseTitle = String(post.title || '최가네부동산 매물');
             const parsedImgs = [];
             const imgRegex = /!\[(.*?)\]\((.*?)\)/g;
             let mImg;
@@ -1640,8 +1640,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const resolvedUrl = (typeof resolveCachedPostImgUrl === 'function') ? resolveCachedPostImgUrl(url) : url;
                 const cleanedHumanAlt = rawAlt.replace(/\s*-\s*복사본\s*$/, '').trim();
                 const seoAlt = isRawImageAlt(cleanedHumanAlt)
-                    ? `${cleanBaseTitle} 현장사진 ${parsedImgs.length + 1} (매물번호 ${escDetailHtml(propNoStr)})`
-                    : escDetailHtml(cleanedHumanAlt);
+                    ? `${cleanBaseTitle} 현장사진 ${parsedImgs.length + 1} (매물번호 ${propNoStr})`
+                    : cleanedHumanAlt;
                 parsedImgs.push({ url: resolvedUrl, rawUrl: url, alt: seoAlt });
             }
 
@@ -1655,7 +1655,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const heroHtml = `
                     <div class="relative rounded-xl overflow-hidden shadow-card-soft bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(0)">
-                        <img data-gallery-idx="0" src="${escDetailHtml(hero.url)}" alt="${hero.alt}" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                        <img data-gallery-idx="0" src="${escDetailHtml(hero.url)}" alt="${escDetailHtml(hero.alt)}" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         <div class="absolute top-3 right-3 bg-slate-900/75 backdrop-blur-sm text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md no-print">
                             <span class="material-symbols-outlined text-[15px]">photo_library</span>
                             <span>사진 총 ${total}장 · 클릭해 크게 보기</span>
@@ -1670,7 +1670,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             const isLastPreviewWithMore = (i === previewGrid.length - 1) && extraGrid.length > 0;
                             return `
                                 <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${idx})">
-                                    <img data-gallery-idx="${idx}" src="${escDetailHtml(img.url)}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                    <img data-gallery-idx="${idx}" src="${escDetailHtml(img.url)}" alt="${escDetailHtml(img.alt)}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                                     ${isLastPreviewWithMore ? `
                                         <div class="absolute inset-0 bg-slate-900/55 flex flex-col items-center justify-center text-white font-black text-sm sm:text-base no-print">
                                             <span>+${extraGrid.length}장 더보기</span>
@@ -1687,7 +1687,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div id="detail-extra-photos" class="hidden grid-cols-2 gap-2.5 mt-2.5">
                         ${extraGrid.map((img, i) => `
                             <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${i + 5})">
-                                <img data-gallery-idx="${i + 5}" src="${escDetailHtml(img.url)}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                <img data-gallery-idx="${i + 5}" src="${escDetailHtml(img.url)}" alt="${escDetailHtml(img.alt)}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             </div>
                         `).join('')}
                     </div>
@@ -2141,7 +2141,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     document.getElementById('share-btn')?.addEventListener('click', handleShare);
-    document.getElementById('mobile-share-btn')?.addEventListener('click', handleShare);
 });
 
 function toggleFavoriteDetailPost() {

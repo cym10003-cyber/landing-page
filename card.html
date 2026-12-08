@@ -71,11 +71,11 @@
             border-radius: 4px;
         }
     </style>
-<script src="/ui-scale.js?v=20261208_v1"></script></head>
+<script src="/ui-scale.js?v=20261208_v2"></script></head>
 <body class="bg-slate-100 flex justify-center min-h-screen text-slate-800 antialiased selection:bg-brand-blue selection:text-white">
 
     <!-- Mobile Card Outer Frame (Max-w-md for perfect mobile profile) -->
-    <main class="w-full max-w-md bg-white min-h-screen shadow-xl flex flex-col relative pb-10">
+    <main class="w-full max-w-md bg-white min-h-screen shadow-xl flex flex-col relative pb-20">
 
         <!-- Top Header Banner (Brand Gradient) -->
         <header class="relative bg-gradient-to-br from-brand-navy via-brand-blue to-brand-light pt-8 pb-14 px-5 text-white text-center rounded-b-[2.5rem] shadow-md">
@@ -391,7 +391,7 @@
     </main>
 
     <!-- QR Share Modal -->
-    <div id="card-qr-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeQrShareModal()">
+    <div id="card-qr-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeQrShareModal()">
         <div class="w-full max-w-xs bg-white rounded-3xl shadow-2xl p-6 text-center relative">
             <button type="button" onclick="closeQrShareModal()" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer" aria-label="닫기">
                 <span class="material-symbols-outlined text-[18px]">close</span>

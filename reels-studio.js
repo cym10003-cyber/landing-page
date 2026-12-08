@@ -188,16 +188,25 @@
     function rsCopy(text, okMsg) {
         const str = String(text || '').trim();
         if (!str) return rsToast('복사할 내용이 없습니다.');
+        const legacyCopy = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = str;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                rsToast(okMsg || '복사되었습니다!');
+            } catch (_) {
+                rsToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
+            }
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(str).then(() => rsToast(okMsg || '복사되었습니다!'));
+            navigator.clipboard.writeText(str).then(() => rsToast(okMsg || '복사되었습니다!')).catch(legacyCopy);
         } else {
-            const ta = document.createElement('textarea');
-            ta.value = str;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            rsToast(okMsg || '복사되었습니다!');
+            legacyCopy();
         }
     }
 
@@ -251,18 +260,27 @@
         return _rsAllPosts;
     }
 
-    function loadCorsImage(url) {
+    function loadSingleCorsImage(targetUrl) {
         return new Promise((resolve) => {
-            if (!url) return resolve(null);
+            if (!targetUrl) return resolve(null);
             const img = new Image();
-            if (!url.startsWith('data:') && !url.startsWith('blob:')) {
+            if (!targetUrl.startsWith('data:') && !targetUrl.startsWith('blob:')) {
                 img.crossOrigin = 'anonymous';
             }
             const timer = setTimeout(() => resolve(null), 6000);
             img.onload = () => { clearTimeout(timer); resolve(img); };
             img.onerror = () => { clearTimeout(timer); resolve(null); };
-            img.src = url;
+            img.src = targetUrl;
         });
+    }
+
+    async function loadCorsImage(url) {
+        const direct = await loadSingleCorsImage(url);
+        if (direct) return direct;
+        if (url && /^https?:\/\//i.test(url)) {
+            return await loadSingleCorsImage(`/api/briefing?action=img_proxy&url=${encodeURIComponent(url)}`);
+        }
+        return null;
     }
 
     async function loadPhotosPool(urls) {
@@ -2832,22 +2850,34 @@
 
             recorder.start(200);
 
-            const startTs = performance.now();
-            await new Promise((resolve) => {
-                const tick = (now) => {
-                    const elapsed = (now - startTs) / 1000;
-                    const pct = Math.min(100, Math.round((elapsed / totalDur) * 100));
-                    if (recBtn) recBtn.innerHTML = `<span>🔴 고화질 렌더링 ${pct}% (${elapsed.toFixed(1)}s / ${totalDur.toFixed(1)}s)</span>`;
-                    if (elapsed >= totalDur) {
-                        renderPreviewFrame(totalDur);
-                        resolve();
-                        return;
-                    }
-                    renderPreviewFrame(elapsed);
+            let tabHiddenWarned = false;
+            const onVisibility = () => {
+                if (document.hidden && !tabHiddenWarned) {
+                    tabHiddenWarned = true;
+                    rsToast('⚠️ 영상 렌더링 중에는 이 탭을 열어두셔야 프레임이 끊기지 않습니다.');
+                }
+            };
+            document.addEventListener('visibilitychange', onVisibility);
+            try {
+                const startTs = performance.now();
+                await new Promise((resolve) => {
+                    const tick = (now) => {
+                        const elapsed = (now - startTs) / 1000;
+                        const pct = Math.min(100, Math.round((elapsed / totalDur) * 100));
+                        if (recBtn) recBtn.innerHTML = `<span>🔴 고화질 렌더링 ${pct}% (${elapsed.toFixed(1)}s / ${totalDur.toFixed(1)}s)</span>`;
+                        if (elapsed >= totalDur) {
+                            renderPreviewFrame(totalDur);
+                            resolve();
+                            return;
+                        }
+                        renderPreviewFrame(elapsed);
+                        requestAnimationFrame(tick);
+                    };
                     requestAnimationFrame(tick);
-                };
-                requestAnimationFrame(tick);
-            });
+                });
+            } finally {
+                document.removeEventListener('visibilitychange', onVisibility);
+            }
 
             try { if (mixHandles && mixHandles.voiceSrc) mixHandles.voiceSrc.stop(); } catch (_) {}
             try { if (mixHandles && mixHandles.bgmSrc) mixHandles.bgmSrc.stop(); } catch (_) {}
@@ -2863,8 +2893,13 @@
             const qTag = _rsQuality === 'qhd' ? '2K' : (_rsQuality === 'fhd' ? '1080p' : '720p');
             a.href = url;
             a.download = `최가네_9x16_${tag}_${qTag}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+            a.style.display = 'none';
+            document.body.appendChild(a);
             a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 15000);
+            setTimeout(() => {
+                if (a.parentNode) a.parentNode.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 15000);
 
             const mixSummary = [];
             if (_rsAudioFile) mixSummary.push('나레이션');
@@ -3414,6 +3449,9 @@
 
     window.rsResetStyleSystem = function () {
         try { localStorage.removeItem(RS_STYLE_STORAGE_KEY); } catch (_) {}
+        if (typeof stopBgmAudition === 'function') {
+            try { stopBgmAudition(); } catch (_) {}
+        }
         _rsTheme = 'editorial';
         _rsMotionStyle = 'editorial_reveal';
         _rsQuality = 'fhd';
@@ -3422,11 +3460,14 @@
         _rsVoiceVol = 1.0;
         _rsBgmVol = 0.18;
         _rsBgmAutoDuck = true;
+        _rsSrtDisplayMode = 'overlay';
         refreshAutoRsTexts(true);
         const qSel = document.getElementById('rs-quality-select'); if (qSel) qSel.value = _rsQuality;
         const pfSel = document.getElementById('rs-photofit-select'); if (pfSel) pfSel.value = _rsPhotoFit;
         const mSel = document.getElementById('rs-motion-select'); if (mSel) mSel.value = _rsMotionStyle;
         const bgmSel = document.getElementById('rs-bgm-preset-select'); if (bgmSel) bgmSel.value = _rsBgmPreset;
+        const duckChk = document.getElementById('rs-autoduck-chk'); if (duckChk) duckChk.checked = true;
+        const srtSel = document.getElementById('rs-srt-mode-select'); if (srtSel) srtSel.value = 'overlay';
         const vv = document.getElementById('rs-voice-vol'); if (vv) vv.value = '100';
         const vvl = document.getElementById('rs-voice-vol-val'); if (vvl) vvl.textContent = '100%';
         const bv = document.getElementById('rs-bgm-vol'); if (bv) bv.value = '18';
@@ -3807,6 +3848,21 @@
             applyOsmuPayloadToReels(p);
             return;
         }
+        const pendingNo = String(window._rsPendingPropNo || new URLSearchParams(window.location.search).get('no') || '').replace(/[^0-9]/g, '');
+        if (pendingNo && _rsAllPosts.length > 0) {
+            window._rsPendingPropNo = '';
+            const matchedByNo = _rsAllPosts.find(m => String(m.propNo || '') === pendingNo);
+            if (matchedByNo) {
+                _rsMode = 'realestate';
+                _rsSelectedPost = matchedByNo;
+                const sel = document.getElementById('rs-post-select');
+                if (sel) sel.value = String(matchedByNo.id);
+                buildScenesFromListing(matchedByNo);
+                ensurePretendardCanvasFonts().then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85));
+                rsToast(`🎬 매물번호 #${matchedByNo.propNo} 릴스 프로젝트가 자동으로 불러와졌습니다!`);
+                return;
+            }
+        }
         if (_rsMode === 'realestate' && _rsAllPosts.length > 0) {
             _rsSelectedPost = _rsSelectedPost || _rsAllPosts[0];
             const sel = document.getElementById('rs-post-select');
@@ -4042,9 +4098,15 @@
         _rsMode = isRe ? 'realestate' : 'commerce';
         ['realestate', 'commerce'].forEach(m => {
             const btn = document.getElementById(`rs-mode-${m}`);
-            if (btn) btn.className = (m === _rsMode)
-                ? 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs min-w-0'
-                : 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0';
+            if (!btn) return;
+            const sub = btn.querySelector('div:last-child');
+            if (m === _rsMode) {
+                btn.className = 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs min-w-0';
+                if (sub) sub.className = 'text-[11px] opacity-85 mt-0.5';
+            } else {
+                btn.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0';
+                if (sub) sub.className = 'text-[11px] text-slate-500 mt-0.5';
+            }
         });
         const rePicker = document.getElementById('rs-re-picker');
         if (rePicker) rePicker.classList.toggle('hidden', !isRe);
@@ -4108,6 +4170,21 @@
             const p = _rsPendingOsmuPayload;
             _rsPendingOsmuPayload = null;
             applyOsmuPayloadToReels(p);
+        }
+    };
+
+    window.openReelsStudioWithPropNo = function (propNo) {
+        const cleanNo = String(propNo || '').replace(/[^0-9]/g, '');
+        if (!cleanNo) return;
+        window._rsPendingPropNo = cleanNo;
+        if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('reels');
+        if (_rsMounted && _rsAllPosts.length > 0) {
+            const matched = _rsAllPosts.find(m => String(m.propNo || '') === cleanNo);
+            if (matched) {
+                window._rsPendingPropNo = '';
+                window.rsSelectPost(matched.id);
+            }
         }
     };
 })();

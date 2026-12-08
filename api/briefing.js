@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 function isAuthorizedAdmin(req, bodyData = null) {
-  const expectedPw = (process.env.ADMIN_PASSWORD || 'choi!!@@').trim();
+  const expectedPw = String(process.env.ADMIN_PASSWORD || '').trim();
   const provided = String(
     (req.headers && (req.headers['x-admin-password'] || req.headers['X-Admin-Password'])) ||
     (bodyData && bodyData.password) ||

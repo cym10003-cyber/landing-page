@@ -130,71 +130,48 @@
     const _rpcCache = new Map();
     const _instances = new Map();
 
-    // Shared font-scale stylesheet & state (synced with building-finder.js)
+    // Shared font-scale bridge: delegate cleanly to global ui-scale.js when present (no conflicting CSS overrides or duplicate toolbars)
     function ensureSuiteFontScaleCss() {
+        if (window.__uiScaleLoaded) return;
         if (document.getElementById('choi-suite-font-scale-css')) return;
         const st = document.createElement('style');
         st.id = 'choi-suite-font-scale-css';
         st.textContent = `
-            /* 보통 (기본보다 읽기 편하게 13~15px 기준) */
-            .choi-scalable.scale-md .text-\\[10px\\] { font-size: 11.5px !important; line-height: 1.4 !important; }
-            .choi-scalable.scale-md .text-\\[11px\\] { font-size: 12.5px !important; line-height: 1.45 !important; }
             .choi-scalable.scale-md .text-xs { font-size: 13.5px !important; line-height: 1.55 !important; }
-            .choi-scalable.scale-md .text-\\[13px\\] { font-size: 14.5px !important; line-height: 1.6 !important; }
             .choi-scalable.scale-md .text-sm { font-size: 15px !important; line-height: 1.6 !important; }
-            .choi-scalable.scale-md .text-base { font-size: 16.5px !important; line-height: 1.5 !important; }
-            .choi-scalable.scale-md pre { font-size: 12.5px !important; }
-
-            /* 크게 (기본값 — 데스크톱/모바일에서 또렷하게 읽기 좋음) */
-            .choi-scalable.scale-lg .text-\\[10px\\] { font-size: 12.5px !important; line-height: 1.45 !important; }
-            .choi-scalable.scale-lg .text-\\[11px\\] { font-size: 14px !important; line-height: 1.5 !important; }
             .choi-scalable.scale-lg .text-xs { font-size: 15px !important; line-height: 1.65 !important; }
-            .choi-scalable.scale-lg .text-\\[13px\\] { font-size: 16px !important; line-height: 1.7 !important; }
             .choi-scalable.scale-lg .text-sm { font-size: 16.5px !important; line-height: 1.7 !important; }
-            .choi-scalable.scale-lg .text-base { font-size: 18.5px !important; line-height: 1.55 !important; }
-            .choi-scalable.scale-lg .text-lg { font-size: 20px !important; line-height: 1.45 !important; }
-            .choi-scalable.scale-lg input, .choi-scalable.scale-lg select { font-size: 16px !important; }
-            .choi-scalable.scale-lg pre { font-size: 13.5px !important; line-height: 1.5 !important; }
-
-            /* 아주 크게 (큰 글씨 모드) */
-            .choi-scalable.scale-xl .text-\\[10px\\] { font-size: 14px !important; line-height: 1.45 !important; }
-            .choi-scalable.scale-xl .text-\\[11px\\] { font-size: 15.5px !important; line-height: 1.55 !important; }
             .choi-scalable.scale-xl .text-xs { font-size: 17px !important; line-height: 1.7 !important; }
-            .choi-scalable.scale-xl .text-\\[13px\\] { font-size: 18px !important; line-height: 1.75 !important; }
             .choi-scalable.scale-xl .text-sm { font-size: 19px !important; line-height: 1.75 !important; }
-            .choi-scalable.scale-xl .text-base { font-size: 21px !important; line-height: 1.55 !important; }
-            .choi-scalable.scale-xl .text-lg { font-size: 23px !important; line-height: 1.45 !important; }
-            .choi-scalable.scale-xl input, .choi-scalable.scale-xl select { font-size: 18px !important; }
-            .choi-scalable.scale-xl pre { font-size: 15px !important; line-height: 1.55 !important; }
         `;
         document.head.appendChild(st);
     }
 
     function getSavedFontScale() {
+        if (typeof window.getUiFontLevel === 'function') return window.getUiFontLevel();
         try {
             const v = localStorage.getItem(FONT_SCALE_STORAGE_KEY);
             if (v === 'md' || v === 'lg' || v === 'xl') return v;
         } catch (_) {}
-        return 'lg'; // Default to 크게 for comfortable legibility
+        return 'lg';
     }
 
     function applyGlobalSuiteFontScale(scale) {
-        const clean = (scale === 'md' || scale === 'lg' || scale === 'xl') ? scale : 'lg';
+        const clean = (scale === 'sm' || scale === 'md' || scale === 'lg' || scale === 'xl') ? scale : 'md';
+        if (typeof window.setUiFontLevel === 'function') {
+            window.setUiFontLevel(clean);
+            return;
+        }
         try { localStorage.setItem(FONT_SCALE_STORAGE_KEY, clean); } catch (_) {}
         document.querySelectorAll('.choi-scalable').forEach(el => {
             el.classList.remove('scale-md', 'scale-lg', 'scale-xl');
             el.classList.add(`scale-${clean}`);
         });
-        document.querySelectorAll('.choi-font-scale-btn').forEach(btn => {
-            const active = btn.dataset.scale === clean;
-            btn.className = active
-                ? 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-[#0B2545] text-white font-black text-xs whitespace-nowrap cursor-pointer transition'
-                : 'choi-font-scale-btn px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs whitespace-nowrap cursor-pointer transition';
-        });
     }
     window.applyGlobalSuiteFontScale = applyGlobalSuiteFontScale;
 
     function renderFontScaleToolbar() {
+        if (window.__uiScaleLoaded) return '';
         const cur = getSavedFontScale();
         const mk = (sc, lbl) => {
             const cls = sc === cur

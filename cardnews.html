@@ -2822,7 +2822,7 @@
         }
         .cn-slide.theme-cinema_lower .s8-rep { border-bottom-color: rgba(147, 197, 253, 0.36); }
     </style>
-<script src="/ui-scale.js?v=20261208_v1"></script></head>
+<script src="/ui-scale.js?v=20261208_v2"></script></head>
 <body>
     <!-- Unauthenticated Admin Gate -->
     <div id="cn-login-view" class="login-wrap is-hidden">
@@ -2855,6 +2855,10 @@
                     <span class="page-heading">카드뉴스 · PNG 자동 생성기 (Pretendard · 18종 법정 표기 · 한도 0)</span>
                 </div>
                 <nav class="header-nav">
+                    <button type="button" id="cn-open-reels-btn" class="nav-btn" title="현재 매물로 9:16 릴스·쇼츠 영상 바로 제작" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;">
+                        <span class="material-symbols-outlined" style="font-size:max(calc(16px * var(--uf, 1)), var(--ufloor, 0px));">movie_edit</span>
+                        <span>이 매물로 릴스 제작</span>
+                    </button>
                     <a href="/admin" class="nav-btn primary">
                         <span class="material-symbols-outlined" style="font-size:max(calc(16px * var(--uf, 1)), var(--ufloor, 0px));">dashboard</span>
                         <span>관리자 센터</span>
@@ -3202,7 +3206,7 @@
     <div id="cn-export-stage" aria-hidden="true"></div>
     <div id="cn-toast" class="cn-toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=20261208_v283"></script>
+    <script src="db.js?v=20261208_v284"></script>
     <script>
         (function () {
             'use strict';
@@ -3236,7 +3240,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261208_v10')
+                        loadScript('cardnews-generator.js?v=20261208_v11')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

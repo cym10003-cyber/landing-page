@@ -131,7 +131,14 @@
         if (!src) return null;
         if (src.startsWith('data:image/')) return src;
 
-        return new Promise((resolve) => {
+        if (typeof window.fetchCorsSafeImageDataUrl === 'function') {
+            try {
+                const safeDataUrl = await window.fetchCorsSafeImageDataUrl(src, Math.max(maxW, maxH));
+                if (safeDataUrl) return safeDataUrl;
+            } catch (_) {}
+        }
+
+        const tryLoad = (targetUrl) => new Promise((resolve) => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
             const timer = setTimeout(() => resolve(null), 6500);
@@ -160,8 +167,15 @@
                 clearTimeout(timer);
                 resolve(null);
             };
-            img.src = src;
+            img.src = targetUrl;
         });
+
+        const direct = await tryLoad(src);
+        if (direct) return direct;
+        if (/^https?:\/\//i.test(src)) {
+            return await tryLoad(`/api/briefing?action=img_proxy&url=${encodeURIComponent(src)}`);
+        }
+        return null;
     }
 
     function getItemFirstPhoto(item, matchedPost) {
@@ -289,7 +303,10 @@
                     : (Number(item.premium) > 0 ? `${fmtManwon(item.premium)}` : (statMap['권리금(시설비)'] || statMap['권리금'] || '무권리 / 협의'));
 
                 const floorStr = item.floor || (item.currentFloor && item.totalFloor ? `${item.currentFloor} / 총 ${item.totalFloor}` : (statMap['해당층수'] ? `${statMap['해당층수']} (총 ${statMap['총층수'] || '-'})` : '-'));
-                const directionRaw = bs.direction || statMap['방향'] || '현장 확인 (주출입구 기준)';
+                const rawDirVal = String(bs.direction || statMap['방향'] || '').trim();
+                const directionRaw = !rawDirVal
+                    ? '현장 확인 (주출입구 기준)'
+                    : (/기준/.test(rawDirVal) ? rawDirVal : `${rawDirVal} (주출입구 기준)`);
                 const usageRaw = bs.mainUseStructure || statMap['중개대상물종류'] || statMap['건축물용도'] || '근린생활시설 (건축물대장 기준)';
                 const approvalRaw = bs.approvalDate || statMap['사용승인일'] || '건축물대장 확인';
                 const parkingRaw = bs.parkingInfo || statMap['주차'] || '현장 확인';
@@ -456,13 +473,14 @@
                     ];
                 });
 
+                const safeRowH = (tableY > 2.0 && slice.length >= 5) ? 0.56 : 0.62;
                 sComp.addTable([headerRow, ...bodyRows], {
                     x: 0.5, y: tableY, w: 12.33,
                     colW: [0.55, 2.75, 2.05, 1.75, 2.05, 1.65, 1.53],
                     border: { type: 'solid', pt: 0.5, color: COLORS.border },
                     fontFace: FONT_FACE,
-                    fontSize: 9.2,
-                    rowH: 0.68
+                    fontSize: 9.0,
+                    rowH: safeRowH
                 });
             }
 

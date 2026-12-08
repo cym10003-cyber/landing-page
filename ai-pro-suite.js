@@ -262,7 +262,7 @@
                     ? `🚨 공공데이터포털 API 인증키 활용기간(${info.dateStr})이 만료되었습니다. 지금 바로 연장신청을 해주세요!`
                     : `⏰ 공공데이터포털 API 인증키 만료(${info.dateStr})까지 <b>${info.daysLeft}일</b> 남았습니다! 만료 전에 연장신청을 해두세요.`}
             </div>
-            <a href="https://www.data.go.kr/iim/api/selectAPIAcountView.do" target="_blank" class="px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm shrink-0 text-center">
+            <a href="https://www.data.go.kr/iim/api/selectAPIAcountView.do" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm shrink-0 text-center">
                 🔄 공공데이터포털 연장신청 바로가기 →
             </a>
         `;
@@ -326,7 +326,7 @@
         const mFloor = text.match(/(지하\s*\d+층|지상\s*\d+층|\d+층\s*\/\s*\d+층|\d+층)/);
         const mPark = text.match(/주차\s*[:：]?\s*([^\n,·]{2,25})/);
         const mAppr = text.match(/사용승인(?:일)?\s*[:：]?\s*([0-9.\-\/년월일\s]{4,16})/);
-        const mDir = text.match(/(남향|동향|서향|북향|남동향|남서향|북동향|북서향)/);
+        const mDir = text.match(/((?:남동향|남서향|북동향|북서향|남향|동향|서향|북향)(?:\s*\([^)]{2,30}\))?)/);
 
         let deposit = Number(p.deposit) || 0;
         let rent = Number(p.rent) || 0;
@@ -436,7 +436,7 @@
                         <span class="px-2.5 py-1 rounded-full border text-xs sm:text-sm font-extrabold ${expBadgeCls}">${expBadgeText}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        ${(exp.isExpired || exp.isExpiringSoon) ? `<a href="https://www.data.go.kr/iim/api/selectAPIAcountView.do" target="_blank" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black">🔄 연장신청 바로가기</a>` : ''}
+                        ${(exp.isExpired || exp.isExpiringSoon) ? `<a href="https://www.data.go.kr/iim/api/selectAPIAcountView.do" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black">🔄 연장신청 바로가기</a>` : ''}
                         <button type="button" onclick="window._aiProToggleKeyPanel('${prefix}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs sm:text-sm font-extrabold text-slate-800 cursor-pointer">
                             ⚙️ 인증키 · 만료일 설정
                         </button>
