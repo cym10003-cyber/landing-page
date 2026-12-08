@@ -149,7 +149,7 @@ export default async function handler(req, res) {
         return fetch(url, Object.assign({}, init, { signal: ctrl.signal })).finally(() => clearTimeout(tid));
       };
 
-      // Send Email Notification (Resend primary; FormSubmit fallback only if Resend is unconfigured or fails) + Telegram
+      // Send Email Notification (Resend primary; FormSubmit fallback only if Resend is unconfigured or fails)
       let emailSent = false;
       try {
         const targetEmail = process.env.ADMIN_NOTIFY_EMAIL || 'cym10003@naver.com';
@@ -268,50 +268,6 @@ export default async function handler(req, res) {
             })
           }, 6000).catch(() => null);
           if (fsRes && fsRes.ok) emailSent = true;
-        }
-
-        // 3. Telegram Notification (if configured)
-        const text = isCallback
-          ? `📲 [최가네부동산] 10초 콜백 요청 접수!\n\n` +
-            `• 매물번호: ${propNo ? `#${propNo}` : '-'}\n` +
-            `• 관심매물: ${leadObj.location}\n` +
-            `• 연락처: ${leadObj.phone}\n` +
-            `• 희망시간/방식: ${leadObj.budget}\n` +
-            `• 메모: ${leadObj.notes || '-'}\n` +
-            (postId ? `🔗 매물보기: https://www.choi114.com/news-detail?id=${encodeURIComponent(postId)}\n` : '') +
-            `📞 바로 전화걸기: ${leadObj.phone}\n` +
-            `🌐 대시보드: https://www.choi114.com/admin.html`
-          : (isBriefing
-            ? `🔥 [최가네부동산] VIP 브리핑 1순위 픽 접수!\n\n` +
-              `• 고객명: ${leadObj.name}\n` +
-              `• 연락처: ${leadObj.phone}\n` +
-              `• 요청구분: ${leadObj.budget}\n` +
-              `• 선택매물: ${leadObj.location}\n` +
-              `• 남기실 말씀:\n${leadObj.notes || '-'}\n\n` +
-              `📞 바로 전화걸기: ${leadObj.phone}\n` +
-              `🌐 관리자 대시보드: https://www.choi114.com/admin.html`
-            : `🔔 [최가네부동산] 실시간 매물 의뢰 접수!\n\n` +
-              `• 구분: ${leadTypeStr}\n` +
-              `• 성함/상호: ${leadObj.name}\n` +
-              `• 연락처: ${leadObj.phone}\n` +
-              `• 매물종류/업종: ${leadObj.category}\n` +
-              `• 위치/소재지: ${leadObj.location}\n` +
-              `• 층수: ${leadObj.floor || '전체층'}\n` +
-              `• 평수: ${leadObj.pyeong}\n` +
-              `• 조건/권리금: ${leadObj.budget}\n` +
-              `• 요청사항: ${leadObj.notes || '-'}\n\n` +
-              `📞 바로 전화걸기: ${leadObj.phone}\n` +
-              `🌐 대시보드: https://www.choi114.com/admin.html`);
-
-        const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-        const chatId = (process.env.TELEGRAM_CHAT_ID || '8970218844').trim();
-
-        if (botToken && chatId) {
-          await fetchWithTimeout(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chat_id: chatId, text })
-          }, 5000).catch(() => {});
         }
       } catch(e) {}
 
