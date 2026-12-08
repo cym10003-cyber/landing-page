@@ -23,12 +23,14 @@
     let _rsQuality = 'fhd'; // 'fhd' (1080x1920 default) | 'qhd' (1440x2560) | 'hd' (720x1280)
     let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'cover' (always crop full-bleed)
     let _rsTheme = 'editorial';
+    let _rsMotionStyle = 'editorial_reveal'; // 'editorial_reveal' | 'kinetic_word' | 'marker_sweep'
     let _rsFontsReady = false;
     let _rsPlaying = false;
     let _rsRecording = false;
     let _rsRafId = null;
     let _rsPlayStartTs = 0;
 
+    const RS_STYLE_STORAGE_KEY = 'choi_reels_style_system_v1';
     const RS_FONT_STACK = '"Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
     const RS_QUALITIES = {
         fhd: { w: 1080, h: 1920, bps: 12000000, label: '1080×1920 (Full HD 고화질 · 권장)', short: '1080×1920 FHD · 12Mbps' },
@@ -36,14 +38,23 @@
         hd: { w: 720, h: 1280, bps: 6500000, label: '720×1280 (가벼운 HD)', short: '720×1280 HD · 6.5Mbps' }
     };
 
+    const RS_MOTION_STYLES = [
+        { id: 'editorial_reveal', label: '✨ 에디토리얼 리빌 (기본)' },
+        { id: 'kinetic_word', label: '⚡ DOAC 단어별 포커스' },
+        { id: 'marker_sweep', label: '🖍️ Ali 형광펜 스윕' }
+    ];
+
     const RS_THEMES = [
         { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (추천)', dot: '#E8C574' },
+        { id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: 'The Diary Of A CEO · 매트 옵시디언 · 크림·골드', dot: '#E8C574', defaultMotion: 'kinetic_word' },
+        { id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: 'Ali Abdaal · 도트 페이퍼 · 파스텔 형광펜 스윕', dot: '#FDE68A', defaultMotion: 'marker_sweep' },
+        { id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: 'Dr. Arthur Brooks · 딥슬레이트 · 스카이 코발트', dot: '#60A5FA', defaultMotion: 'editorial_reveal' },
         { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 반투명 글래스 카드', dot: '#38BDF8' },
         { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임', dot: '#CBD5E1' },
         { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '핵심 숫자 코발트 하이라이트', dot: '#004DC1' },
         { id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리', dot: '#D6C4A1' },
         { id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 와이드 사진 · 군더더기 제로', dot: '#0F172A' },
-        { id: 'midnight_gold', label: '🖤 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임', dot: '#D4AF37' },
+        { id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임', dot: '#D4AF37' },
         { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막', dot: '#60A5FA' }
     ];
 
@@ -1099,6 +1110,102 @@
         }
     }
 
+    function drawMotionHeadlineLine(ctx, line, x, y, fontSize, scale, opts) {
+        const {
+            align = 'left',
+            baseColor = '#FFFFFF',
+            accentColor = '#E8C574',
+            markerColor = 'rgba(253, 230, 138, 0.72)',
+            markerTextColor = null,
+            localT = 1.0,
+            lineIdx = 0,
+            totalLines = 1,
+            motionStyle = _rsMotionStyle,
+            boldNumberBox = false
+        } = opts || {};
+
+        if (boldNumberBox) {
+            drawBoldHighlightLine(ctx, line, x, y, fontSize, scale);
+            return;
+        }
+
+        const words = String(line || '').split(/\s+/).filter(Boolean);
+        if (motionStyle === 'editorial_reveal' || words.length <= 1) {
+            // Optional subtle marker sweep on single-word numeric highlight if marker_sweep is chosen
+            if (motionStyle === 'marker_sweep' && words.length === 1) {
+                const tw = ctx.measureText(line).width;
+                const sx = align === 'center' ? (x - tw / 2) : x;
+                const mkP = easeOutCubic((localT - lineIdx * 0.14 - 0.08) / 0.36);
+                if (mkP > 0.01) {
+                    ctx.save();
+                    ctx.shadowColor = 'transparent';
+                    ctx.fillStyle = markerColor;
+                    drawRoundRect(ctx, sx - 6 * scale, y - fontSize * 0.36, (tw + 12 * scale) * mkP, fontSize * 0.44, 6 * scale);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+            ctx.textAlign = align;
+            ctx.fillStyle = baseColor;
+            ctx.fillText(line, x, y);
+            return;
+        }
+
+        // Measure token positions for kinetic_word / marker_sweep
+        const spaceW = ctx.measureText(' ').width;
+        const widths = words.map(w => ctx.measureText(w).width);
+        const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
+        let curX = align === 'center' ? (x - totalW / 2) : x;
+
+        const keyRe = /(\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|층|%|배|분|초|호|년)?|초역세권|수익률|공실|핵심|특가|독점|신축|대로변|추천)/;
+        const activeWordIdx = Math.min(words.length - 1, Math.floor(Math.max(0, (localT - lineIdx * 0.24)) / 0.26));
+
+        ctx.textAlign = 'left';
+        words.forEach((w, wi) => {
+            const ww = widths[wi];
+            const isKey = keyRe.test(w) || (wi === words.length - 1 && lineIdx === totalLines - 1 && !words.some(t => keyRe.test(t)));
+
+            if (motionStyle === 'marker_sweep') {
+                const wEase = easeOutCubic((localT - lineIdx * 0.12 - wi * 0.045) / 0.28);
+                ctx.save();
+                ctx.globalAlpha *= Math.max(0.12, wEase);
+                if (isKey) {
+                    const mkP = easeOutCubic((localT - lineIdx * 0.14 - wi * 0.06 - 0.08) / 0.34);
+                    if (mkP > 0.01) {
+                        ctx.save();
+                        ctx.shadowColor = 'transparent';
+                        ctx.fillStyle = markerColor;
+                        drawRoundRect(ctx, curX - 6 * scale, y - fontSize * 0.34, (ww + 12 * scale) * mkP, fontSize * 0.42, 6 * scale);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    ctx.fillStyle = markerTextColor || baseColor;
+                } else {
+                    ctx.fillStyle = baseColor;
+                }
+                ctx.fillText(w, curX, y);
+                ctx.restore();
+            } else {
+                // kinetic_word (The Diary Of A CEO sequential word focus + accent emphasis)
+                const wDelay = lineIdx * 0.22 + wi * 0.095;
+                const wEase = easeOutCubic((localT - wDelay) / 0.24);
+                const isActive = (wi === activeWordIdx) || (localT >= lineIdx * 0.22 + words.length * 0.095 && isKey);
+                ctx.save();
+                ctx.globalAlpha *= (0.34 + 0.66 * wEase);
+                const liftY = (1 - wEase) * 8 * scale;
+                ctx.fillStyle = (isActive || isKey) ? accentColor : baseColor;
+                ctx.fillText(w, curX, y + liftY);
+                if (isKey && wEase > 0.4) {
+                    ctx.shadowColor = 'transparent';
+                    ctx.fillStyle = accentColor;
+                    ctx.fillRect(curX, y + 6 * scale, ww * Math.min(1, (wEase - 0.35) / 0.65), 2.5 * scale);
+                }
+                ctx.restore();
+            }
+            curX += ww + spaceW;
+        });
+    }
+
     function renderLightFrameTheme(ctx, W, H, scale, opts) {
         const {
             themeId, scene, idx, localT, progress, easeOut, subEase,
@@ -1108,8 +1215,33 @@
 
         const isIvory = themeId === 'warm_ivory';
         const isClean = themeId === 'clean_frame';
+        const isAli = themeId === 'ali_paper';
 
-        const pal = isIvory ? {
+        const pal = isAli ? {
+            bg: '#F7F4EC',
+            dotGrid: true,
+            headerBrand: '#1C1917',
+            headerNum: '#78716C',
+            frameBorder: 'rgba(28, 25, 23, 0.14)',
+            frameShadow: 'rgba(28, 25, 23, 0.13)',
+            tagBg: '#EFEAE0',
+            tagText: '#78716C',
+            tagDot: '#C89B3C',
+            headline: '#1C1917',
+            accent: '#C89B3C',
+            marker: 'rgba(253, 230, 138, 0.88)',
+            divBase: '#E5DFD0',
+            divAccent: '#C89B3C',
+            chipBg: '#FFFFFF',
+            chipBorder: '#E5DFD0',
+            chipKey: '#A16207',
+            chipVal: '#1C1917',
+            subText: '#44403C',
+            footLine: '#E5DFD0',
+            footLeft: '#78716C',
+            footRight: '#1C1917',
+            frameH: 742
+        } : isIvory ? {
             bg: '#F6F2EA',
             headerBrand: '#3B2F1E',
             headerNum: '#8C7A62',
@@ -1118,6 +1250,8 @@
             tagBg: '#ECE3D2',
             tagText: '#7A5B1F',
             headline: '#1C1917',
+            accent: '#B89146',
+            marker: 'rgba(253, 230, 138, 0.78)',
             divBase: '#E5DCCB',
             divAccent: '#B89146',
             chipBg: '#FFFDF9',
@@ -1138,6 +1272,8 @@
             tagBg: 'transparent',
             tagText: '#003891',
             headline: '#0F172A',
+            accent: '#003891',
+            marker: 'rgba(191, 219, 254, 0.72)',
             divBase: '#E2E8F0',
             divAccent: '#0F172A',
             chipBg: '#F8FAFC',
@@ -1158,6 +1294,8 @@
             tagBg: 'rgba(0, 56, 145, 0.09)',
             tagText: '#003891',
             headline: '#0B2545',
+            accent: '#003891',
+            marker: 'rgba(253, 230, 138, 0.72)',
             divBase: '#E2E8F0',
             divAccent: '#C89B3C',
             chipBg: '#FFFFFF',
@@ -1173,6 +1311,21 @@
 
         ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, W, H);
+
+        // Ali Abdaal Warm Paper stationery dot-grid texture
+        if (pal.dotGrid) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(28, 25, 23, 0.08)';
+            const step = 30 * scale;
+            for (let gx = step; gx < W; gx += step) {
+                for (let gy = step; gy < H; gy += step) {
+                    ctx.beginPath();
+                    ctx.arc(gx, gy, 1.0 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
 
         // Top editorial header (editable via _rsTexts.brandTop)
         const brandTop = String(_rsTexts.brandTop || '').trim();
@@ -1264,6 +1417,21 @@
                 ctx.textAlign = 'left';
                 ctx.fillStyle = pal.tagText;
                 ctx.fillText(badgeText, padX + 18 * scale, ty - 1 * scale);
+            } else if (isAli) {
+                const tagW = Math.min(contentW, ctx.measureText(badgeText).width + 48 * scale);
+                ctx.fillStyle = pal.tagBg;
+                ctx.strokeStyle = pal.divBase;
+                ctx.lineWidth = 1.2 * scale;
+                drawRoundRect(ctx, padX, ty - 25 * scale, tagW, 36 * scale, 18 * scale);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = pal.tagDot;
+                ctx.beginPath();
+                ctx.arc(padX + 18 * scale, ty - 7 * scale, 4 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = pal.tagText;
+                ctx.textAlign = 'left';
+                ctx.fillText(badgeText, padX + 30 * scale, ty - 1 * scale);
             } else {
                 const tagW = Math.min(contentW, ctx.measureText(badgeText).width + 34 * scale);
                 ctx.fillStyle = pal.tagBg;
@@ -1277,7 +1445,7 @@
             ty -= 28 * scale;
         }
 
-        // Headline
+        // Headline (supports editorial_reveal, kinetic_word, and Ali Abdaal marker_sweep!)
         let hSize = (isClean ? 40 : 42) * scale;
         setCanvasFont(ctx, 800, hSize, -0.032);
         let headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
@@ -1288,12 +1456,21 @@
         }
         const hStep = hSize * 1.24;
         let hy = ty + 48 * scale;
-        ctx.fillStyle = pal.headline;
         headLines.forEach((line, li) => {
             const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
             ctx.save();
             ctx.globalAlpha = lEase;
-            ctx.fillText(line, padX, hy + (1 - lEase) * 14 * scale);
+            drawMotionHeadlineLine(ctx, line, padX, hy + (1 - lEase) * 14 * scale, hSize, scale, {
+                align: 'left',
+                baseColor: pal.headline,
+                accentColor: pal.accent,
+                markerColor: pal.marker,
+                markerTextColor: pal.headline,
+                localT,
+                lineIdx: li,
+                totalLines: headLines.length,
+                motionStyle: isAli && _rsMotionStyle === 'editorial_reveal' ? 'marker_sweep' : _rsMotionStyle
+            });
             ctx.restore();
             hy += hStep;
         });
@@ -1427,9 +1604,9 @@
         const parsedChips = parseSpecChips(scene.subtext);
 
         // =====================================================================
-        // LIGHT ARCHITECTURAL FRAME THEMES (minimal_white / warm_ivory / clean_frame)
+        // LIGHT ARCHITECTURAL FRAME THEMES (minimal_white / warm_ivory / clean_frame / ali_paper)
         // =====================================================================
-        if (_rsTheme === 'minimal_white' || _rsTheme === 'warm_ivory' || _rsTheme === 'clean_frame') {
+        if (_rsTheme === 'minimal_white' || _rsTheme === 'warm_ivory' || _rsTheme === 'clean_frame' || _rsTheme === 'ali_paper') {
             renderLightFrameTheme(ctx, W, H, scale, {
                 themeId: _rsTheme, scene, idx, localT, progress, easeOut, subEase,
                 photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
@@ -1444,16 +1621,19 @@
 
         // =====================================================================
         // FULL-BLEED CINEMA PHOTO BACKDROP
-        // (editorial / glass_card / bold_shorts / midnight_gold / cinema_lower)
+        // (editorial / doac_noir / arthur_editorial / glass_card / bold_shorts / midnight_gold / cinema_lower)
         // =====================================================================
+        const isDoac = _rsTheme === 'doac_noir';
+        const isArthur = _rsTheme === 'arthur_editorial';
         const smartHoriz = Boolean(photoObj && photoObj.img && shouldUseSmartHorizontalFrame(photoObj.img, W, H));
         const photoShowcaseOpts = {
-            padX: _rsTheme === 'midnight_gold' ? 38 : 26,
+            padX: (_rsTheme === 'midnight_gold' || isDoac) ? 34 : 26,
             maxH: 520,
             minH: 370,
             centerY: 424 * scale,
-            radius: 20,
-            borderColor: _rsTheme === 'midnight_gold' ? 'rgba(232, 197, 116, 0.52)' : 'rgba(255, 255, 255, 0.24)'
+            radius: isArthur ? 16 : 20,
+            borderColor: (_rsTheme === 'midnight_gold' || isDoac) ? 'rgba(232, 197, 116, 0.44)'
+                : (isArthur ? 'rgba(96, 165, 250, 0.34)' : 'rgba(255, 255, 255, 0.24)')
         };
 
         if (photoObj && photoObj.img) {
@@ -1476,30 +1656,41 @@
             }
         } else {
             const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
-            bg.addColorStop(0, '#0C254A');
-            bg.addColorStop(0.55, '#071730');
-            bg.addColorStop(1, '#040C1A');
+            if (isDoac) {
+                bg.addColorStop(0, '#14151B');
+                bg.addColorStop(0.55, '#0A0B0E');
+                bg.addColorStop(1, '#050608');
+            } else if (isArthur) {
+                bg.addColorStop(0, '#111E36');
+                bg.addColorStop(0.55, '#0A1324');
+                bg.addColorStop(1, '#060B16');
+            } else {
+                bg.addColorStop(0, '#0C254A');
+                bg.addColorStop(0.55, '#071730');
+                bg.addColorStop(1, '#040C1A');
+            }
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, W, H);
         }
 
         // Top vignette
+        const scrimRgb = isDoac ? '7, 8, 11' : (isArthur ? '9, 15, 28' : '5, 11, 22');
         const topGrad = ctx.createLinearGradient(0, 0, 0, 230 * scale);
-        topGrad.addColorStop(0, _rsTheme === 'cinema_lower' ? 'rgba(5, 11, 22, 0.48)' : 'rgba(5, 11, 22, 0.62)');
-        topGrad.addColorStop(0.6, 'rgba(5, 11, 22, 0.18)');
-        topGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
+        topGrad.addColorStop(0, _rsTheme === 'cinema_lower' ? `rgba(${scrimRgb}, 0.48)` : `rgba(${scrimRgb}, 0.68)`);
+        topGrad.addColorStop(0.6, `rgba(${scrimRgb}, 0.22)`);
+        topGrad.addColorStop(1, `rgba(${scrimRgb}, 0)`);
         ctx.fillStyle = topGrad;
         ctx.fillRect(0, 0, W, 230 * scale);
 
         // Bottom scrim
-        const scrimTop = _rsTheme === 'bold_shorts' ? H * 0.36
+        const scrimTop = (_rsTheme === 'bold_shorts' || isDoac) ? H * 0.36
             : (_rsTheme === 'cinema_lower' ? H * 0.58 : H * 0.44);
         const botGrad = ctx.createLinearGradient(0, scrimTop, 0, H);
-        botGrad.addColorStop(0, 'rgba(5, 11, 22, 0)');
-        botGrad.addColorStop(0.35, _rsTheme === 'glass_card' ? 'rgba(5, 11, 22, 0.30)'
-            : (_rsTheme === 'cinema_lower' ? 'rgba(5, 11, 22, 0.42)' : 'rgba(5, 11, 22, 0.56)'));
-        botGrad.addColorStop(0.72, 'rgba(5, 11, 22, 0.88)');
-        botGrad.addColorStop(1, 'rgba(4, 9, 18, 0.96)');
+        botGrad.addColorStop(0, `rgba(${scrimRgb}, 0)`);
+        botGrad.addColorStop(0.35, _rsTheme === 'glass_card' ? `rgba(${scrimRgb}, 0.30)`
+            : (_rsTheme === 'cinema_lower' ? `rgba(${scrimRgb}, 0.42)` : `rgba(${scrimRgb}, 0.62)`));
+        botGrad.addColorStop(0.72, `rgba(${scrimRgb}, 0.92)`);
+        botGrad.addColorStop(1, `rgba(${scrimRgb}, 0.98)`);
         ctx.fillStyle = botGrad;
         ctx.fillRect(0, scrimTop, W, H - scrimTop);
 
@@ -1518,7 +1709,7 @@
             ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
             ctx.shadowBlur = 34 * scale;
             ctx.shadowOffsetY = 12 * scale;
-            ctx.fillStyle = '#060E1C';
+            ctx.fillStyle = isDoac ? '#08090C' : '#060E1C';
             drawRoundRect(ctx, pX, cY, cW, cH, rad);
             ctx.fill();
             ctx.restore();
@@ -1536,7 +1727,7 @@
 
             ctx.save();
             ctx.strokeStyle = photoShowcaseOpts.borderColor;
-            ctx.lineWidth = 1.5 * scale;
+            ctx.lineWidth = 1.4 * scale;
             drawRoundRect(ctx, pX, cY, cW, cH, rad);
             ctx.stroke();
             ctx.restore();
@@ -1566,9 +1757,12 @@
             if (_rsTheme === 'glass_card') {
                 ctx.fillStyle = 'rgba(0, 56, 145, 0.88)';
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-            } else if (_rsTheme === 'midnight_gold') {
-                ctx.fillStyle = 'rgba(8, 15, 28, 0.72)';
-                ctx.strokeStyle = 'rgba(232, 197, 116, 0.55)';
+            } else if (_rsTheme === 'midnight_gold' || isDoac) {
+                ctx.fillStyle = 'rgba(10, 11, 15, 0.78)';
+                ctx.strokeStyle = 'rgba(232, 197, 116, 0.46)';
+            } else if (isArthur) {
+                ctx.fillStyle = 'rgba(11, 18, 34, 0.76)';
+                ctx.strokeStyle = 'rgba(96, 165, 250, 0.42)';
             } else {
                 ctx.fillStyle = 'rgba(8, 17, 34, 0.58)';
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
@@ -1578,30 +1772,30 @@
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = _rsTheme === 'cinema_lower' ? '#60A5FA' : '#E8C574';
+            ctx.fillStyle = (_rsTheme === 'cinema_lower' || isArthur) ? '#60A5FA' : '#E8C574';
             ctx.beginPath();
             ctx.arc(padX + 20 * scale, topY + capH / 2, 4.2 * scale, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = isDoac ? '#F5F0E6' : '#FFFFFF';
             ctx.fillText(badgeText, padX + 34 * scale, topY + 27.5 * scale);
         }
 
         ctx.textAlign = 'right';
         setCanvasFont(ctx, 600, 17 * scale, 0.05);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.fillStyle = isDoac ? 'rgba(245, 240, 230, 0.72)' : 'rgba(255, 255, 255, 0.78)';
         ctx.fillText(sceneNumLabel, W - padX, topY + 27 * scale);
         ctx.restore();
 
         // Pre-measure bottom headline & subtext dynamically
         const innerPadX = _rsTheme === 'glass_card' ? 74 * scale
-            : (_rsTheme === 'cinema_lower' ? padX + 24 * scale : padX);
-        const innerMaxW = W - innerPadX * 2 + (_rsTheme === 'cinema_lower' ? 24 * scale : 0);
+            : ((_rsTheme === 'cinema_lower' || isArthur) ? padX + 24 * scale : padX);
+        const innerMaxW = W - innerPadX * 2 + ((_rsTheme === 'cinema_lower' || isArthur) ? 24 * scale : 0);
         let headFontSz = (_rsTheme === 'bold_shorts' ? 50
             : (_rsTheme === 'glass_card' ? 42
-            : (_rsTheme === 'cinema_lower' ? 43
-            : (_rsTheme === 'midnight_gold' ? 45 : 47)))) * scale;
+            : (_rsTheme === 'cinema_lower' || isArthur ? 43
+            : (_rsTheme === 'midnight_gold' || isDoac ? 46 : 47)))) * scale;
         const headWeight = _rsTheme === 'bold_shorts' ? 900 : 800;
         setCanvasFont(ctx, headWeight, headFontSz, -0.035);
         let headLines = wrapCanvasLines(ctx, scene.headline || '', innerMaxW, 3);
@@ -1641,9 +1835,153 @@
         let contentTopAnchorY = footerDivY - bottomGap - totalContentH;
 
         // =====================================================================
+        // THEME: DOAC NOIR (The Diary Of A CEO: Matte Obsidian + Cream + Gold Focus)
+        // =====================================================================
+        if (isDoac) {
+            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
+            contentTopAnchorY = blockTopY;
+
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            if (eyebrowText) {
+                ctx.textAlign = 'center';
+                setCanvasFont(ctx, 700, 15 * scale, 0.16);
+                ctx.fillStyle = '#E8C574';
+                ctx.fillText(eyebrowText, W / 2, blockTopY + 11 * scale);
+
+                const lineW = 64 * scale * easeOut;
+                const lg = ctx.createLinearGradient(W / 2 - lineW, 0, W / 2 + lineW, 0);
+                lg.addColorStop(0, 'rgba(232,197,116,0)');
+                lg.addColorStop(0.5, 'rgba(232,197,116,0.85)');
+                lg.addColorStop(1, 'rgba(232,197,116,0)');
+                ctx.fillStyle = lg;
+                ctx.fillRect(W / 2 - lineW, blockTopY + 23 * scale, lineW * 2, 1.5 * scale);
+            }
+
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.82;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.075) / 0.44);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                setCanvasFont(ctx, 800, headFontSz, -0.032);
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+                ctx.shadowBlur = 18 * scale;
+                drawMotionHeadlineLine(ctx, line, W / 2, hy + (1 - lEase) * 14 * scale, headFontSz, scale, {
+                    align: 'center',
+                    baseColor: '#F5F0E6',
+                    accentColor: '#E8C574',
+                    markerColor: 'rgba(232, 197, 116, 0.28)',
+                    markerTextColor: '#E8C574',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length,
+                    motionStyle: _rsMotionStyle === 'editorial_reveal' ? 'kinetic_word' : _rsMotionStyle
+                });
+                ctx.restore();
+                hy += headStep;
+            });
+
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            ctx.globalAlpha = subEase;
+            if (chipLayout) {
+                let ry = subTopY;
+                chipLayout.rows.forEach(row => {
+                    const rowW = row.reduce((s, r) => s + r.w, 0) + Math.max(0, row.length - 1) * chipLayout.gapX;
+                    const singleRowLay = { ...chipLayout, rows: [row] };
+                    drawChipsLayout(ctx, singleRowLay, (W - rowW) / 2, ry, scale, chipFontSz, {
+                        chipBg: 'rgba(18, 20, 27, 0.86)',
+                        chipBorder: 'rgba(232, 197, 116, 0.34)',
+                        chipKey: '#E8C574',
+                        chipVal: '#F5F0E6'
+                    });
+                    ry += chipLayout.chipH + chipLayout.gapY;
+                });
+            } else if (subLines.length) {
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22.5 * scale, -0.02);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = showReplaceSub ? '#E8C574' : 'rgba(245, 240, 230, 0.86)';
+                let sy = subTopY + 22 * scale;
+                subLines.forEach(line => { ctx.fillText(line, W / 2, sy); sy += 34 * scale; });
+            }
+            ctx.restore();
+
+        // =====================================================================
+        // THEME: ARTHUR BROOKS ACADEMIC EDITORIAL (Deep Slate + Sky-Cobalt Rule)
+        // =====================================================================
+        } else if (isArthur) {
+            const cPadY = 26 * scale;
+            const cPadX = 28 * scale;
+            const cardH = totalContentH + cPadY * 2;
+            const cardY = footerDivY - bottomGap - cardH + ySlide;
+            contentTopAnchorY = cardY;
+            const cardX = padX - 4 * scale;
+            const cardW = W - cardX * 2;
+
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            ctx.fillStyle = 'rgba(11, 18, 32, 0.84)';
+            ctx.strokeStyle = 'rgba(96, 165, 250, 0.28)';
+            ctx.lineWidth = 1.2 * scale;
+            drawRoundRect(ctx, cardX, cardY, cardW, cardH, 18 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            // Signature Dr. Arthur Brooks left sky-cobalt hairline rule
+            ctx.fillStyle = '#60A5FA';
+            drawRoundRect(ctx, cardX + 2 * scale, cardY + 18 * scale, 4.5 * scale, Math.max(40 * scale, cardH - 36 * scale) * easeOut, 2.5 * scale);
+            ctx.fill();
+
+            const tx = cardX + cPadX;
+            const blockTopY = cardY + cPadY;
+            if (eyebrowText) {
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 700, 15.5 * scale, 0.10);
+                ctx.fillStyle = '#93C5FD';
+                ctx.fillText(eyebrowText, tx, blockTopY + 12 * scale);
+            }
+
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.80;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                setCanvasFont(ctx, 800, headFontSz, -0.032);
+                drawMotionHeadlineLine(ctx, line, tx, hy + (1 - lEase) * 14 * scale, headFontSz, scale, {
+                    align: 'left',
+                    baseColor: '#F8FAFC',
+                    accentColor: '#60A5FA',
+                    markerColor: 'rgba(96, 165, 250, 0.28)',
+                    markerTextColor: '#FFFFFF',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length
+                });
+                ctx.restore();
+                hy += headStep;
+            });
+
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            ctx.globalAlpha = subEase;
+            if (chipLayout) {
+                drawChipsLayout(ctx, chipLayout, tx, subTopY, scale, chipFontSz, {
+                    chipBg: 'rgba(15, 25, 45, 0.78)',
+                    chipBorder: 'rgba(96, 165, 250, 0.26)',
+                    chipKey: '#93C5FD',
+                    chipVal: '#F8FAFC'
+                });
+            } else if (subLines.length) {
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22 * scale, -0.02);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = showReplaceSub ? '#93C5FD' : 'rgba(226, 232, 240, 0.92)';
+                let sy = subTopY + 22 * scale;
+                subLines.forEach(line => { ctx.fillText(line, tx, sy); sy += 34 * scale; });
+            }
+            ctx.restore();
+
+        // =====================================================================
         // THEME: FROSTED GLASS CARD
         // =====================================================================
-        if (_rsTheme === 'glass_card') {
+        } else if (_rsTheme === 'glass_card') {
             const cPadY = 30 * scale;
             const cPadX = 32 * scale;
             const cardH = totalContentH + cPadY * 2;
@@ -1686,13 +2024,20 @@
             }
 
             setCanvasFont(ctx, headWeight, headFontSz, -0.032);
-            ctx.fillStyle = '#FFFFFF';
             let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.78;
             headLines.forEach((line, li) => {
                 const lEase = easeOutQuart((localT - li * 0.07) / 0.45);
                 ctx.save();
                 ctx.globalAlpha = lEase;
-                ctx.fillText(line, cardX + cPadX, hy + (1 - lEase) * 16 * scale);
+                drawMotionHeadlineLine(ctx, line, cardX + cPadX, hy + (1 - lEase) * 16 * scale, headFontSz, scale, {
+                    align: 'left',
+                    baseColor: '#FFFFFF',
+                    accentColor: '#38BDF8',
+                    markerColor: 'rgba(56, 189, 248, 0.28)',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length
+                });
                 ctx.restore();
                 hy += headStep;
             });
@@ -1744,11 +2089,17 @@
                 ctx.save();
                 ctx.globalAlpha = lEase;
                 setCanvasFont(ctx, 800, headFontSz, -0.032);
-                ctx.textAlign = 'center';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
                 ctx.shadowBlur = 16 * scale;
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(line, W / 2, hy + (1 - lEase) * 16 * scale);
+                drawMotionHeadlineLine(ctx, line, W / 2, hy + (1 - lEase) * 16 * scale, headFontSz, scale, {
+                    align: 'center',
+                    baseColor: '#FFFFFF',
+                    accentColor: '#E8C574',
+                    markerColor: 'rgba(232, 197, 116, 0.28)',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length
+                });
                 ctx.restore();
                 hy += headStep;
             });
@@ -1810,11 +2161,17 @@
                 ctx.save();
                 ctx.globalAlpha = lEase;
                 setCanvasFont(ctx, 800, headFontSz, -0.035);
-                ctx.textAlign = 'left';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
                 ctx.shadowBlur = 16 * scale;
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(line, tx, hy + (1 - lEase) * 14 * scale);
+                drawMotionHeadlineLine(ctx, line, tx, hy + (1 - lEase) * 14 * scale, headFontSz, scale, {
+                    align: 'left',
+                    baseColor: '#FFFFFF',
+                    accentColor: '#60A5FA',
+                    markerColor: 'rgba(96, 165, 250, 0.28)',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length
+                });
                 ctx.restore();
                 hy += headStep;
             });
@@ -1869,18 +2226,21 @@
 
                 ctx.globalAlpha = lEase;
                 setCanvasFont(ctx, headWeight, headFontSz, -0.036);
-                ctx.textAlign = 'left';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
                 ctx.shadowBlur = 18 * scale;
                 ctx.shadowOffsetY = 4 * scale;
                 const drawY = hy + (1 - lEase) * headStep * 0.72;
 
-                if (_rsTheme === 'bold_shorts') {
-                    drawBoldHighlightLine(ctx, line, padX, drawY, headFontSz, scale);
-                } else {
-                    ctx.fillStyle = '#FFFFFF';
-                    ctx.fillText(line, padX, drawY);
-                }
+                drawMotionHeadlineLine(ctx, line, padX, drawY, headFontSz, scale, {
+                    align: 'left',
+                    baseColor: '#FFFFFF',
+                    accentColor: '#E8C574',
+                    markerColor: 'rgba(232, 197, 116, 0.30)',
+                    localT,
+                    lineIdx: li,
+                    totalLines: headLines.length,
+                    boldNumberBox: _rsTheme === 'bold_shorts'
+                });
                 ctx.restore();
                 hy += headStep;
             });
@@ -2976,6 +3336,7 @@
             resolution: `${qCfg.w}x${qCfg.h}`,
             videoBitrate: qCfg.bps,
             theme: _rsTheme,
+            motionStyle: _rsMotionStyle,
             bgm: _rsBgmCustomName || _rsBgmPreset,
             volumes: { voice: Math.round(_rsVoiceVol * 100) + '%', bgm: Math.round(_rsBgmVol * 100) + '%' },
             texts: _rsTexts,
@@ -2987,11 +3348,113 @@
     };
 
     // =========================================================================
+    // VISUAL IDENTITY & STYLE SYSTEM PERSISTENCE (Wbrye-4mEuE: Reuse Across Videos)
+    // =========================================================================
+    function loadSavedRsStyleSystem() {
+        try {
+            const raw = localStorage.getItem(RS_STYLE_STORAGE_KEY);
+            if (!raw) return false;
+            const saved = JSON.parse(raw);
+            if (!saved || typeof saved !== 'object') return false;
+            if (saved.theme && RS_THEMES.some(t => t.id === saved.theme)) _rsTheme = saved.theme;
+            if (saved.motionStyle && RS_MOTION_STYLES.some(m => m.id === saved.motionStyle)) _rsMotionStyle = saved.motionStyle;
+            if (saved.quality && RS_QUALITIES[saved.quality]) _rsQuality = saved.quality;
+            if (saved.photoFit === 'smart' || saved.photoFit === 'cover') _rsPhotoFit = saved.photoFit;
+            if (saved.bgmPreset && RS_BGM_PRESETS.some(b => b.id === saved.bgmPreset)) _rsBgmPreset = saved.bgmPreset;
+            if (typeof saved.voiceVol === 'number' && isFinite(saved.voiceVol)) _rsVoiceVol = Math.max(0, Math.min(1.5, saved.voiceVol));
+            if (typeof saved.bgmVol === 'number' && isFinite(saved.bgmVol)) _rsBgmVol = Math.max(0, Math.min(1.0, saved.bgmVol));
+            if (typeof saved.bgmAutoDuck === 'boolean') _rsBgmAutoDuck = saved.bgmAutoDuck;
+            if (saved.srtDisplayMode && ['overlay', 'replace_sub', 'off'].includes(saved.srtDisplayMode)) _rsSrtDisplayMode = saved.srtDisplayMode;
+            if (saved.customTexts && typeof saved.customTexts === 'object') {
+                Object.keys(saved.customTexts).forEach(k => {
+                    if (Object.prototype.hasOwnProperty.call(_rsTexts, k)) {
+                        _rsTexts[k] = String(saved.customTexts[k] == null ? '' : saved.customTexts[k]);
+                        _rsTextsDirty[k] = true;
+                    }
+                });
+            }
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    window.rsSaveStyleSystem = function () {
+        const customTexts = {};
+        Object.keys(_rsTextsDirty).forEach(k => {
+            if (_rsTextsDirty[k] && Object.prototype.hasOwnProperty.call(_rsTexts, k)) {
+                customTexts[k] = _rsTexts[k];
+            }
+        });
+        const payload = {
+            theme: _rsTheme,
+            motionStyle: _rsMotionStyle,
+            quality: _rsQuality,
+            photoFit: _rsPhotoFit,
+            bgmPreset: _rsBgmPreset,
+            voiceVol: _rsVoiceVol,
+            bgmVol: _rsBgmVol,
+            bgmAutoDuck: _rsBgmAutoDuck,
+            srtDisplayMode: _rsSrtDisplayMode,
+            customTexts,
+            savedAt: new Date().toISOString()
+        };
+        try {
+            localStorage.setItem(RS_STYLE_STORAGE_KEY, JSON.stringify(payload));
+            const stEl = document.getElementById('rs-style-saved-pill');
+            if (stEl) {
+                stEl.textContent = '✓ 스타일 시스템 저장됨';
+                stEl.className = 'text-[10.5px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full';
+            }
+            rsToast('💾 내 스타일 시스템이 저장되었습니다! 다음 매물 제작 시에도 자동 적용됩니다.');
+        } catch (_) {
+            rsToast('브라우저 저장 공간이 부족하여 스타일을 저장할 수 없습니다.');
+        }
+    };
+
+    window.rsResetStyleSystem = function () {
+        try { localStorage.removeItem(RS_STYLE_STORAGE_KEY); } catch (_) {}
+        _rsTheme = 'editorial';
+        _rsMotionStyle = 'editorial_reveal';
+        _rsQuality = 'fhd';
+        _rsPhotoFit = 'smart';
+        _rsBgmPreset = 'lofi_lounge';
+        _rsVoiceVol = 1.0;
+        _rsBgmVol = 0.18;
+        _rsBgmAutoDuck = true;
+        refreshAutoRsTexts(true);
+        const qSel = document.getElementById('rs-quality-select'); if (qSel) qSel.value = _rsQuality;
+        const pfSel = document.getElementById('rs-photofit-select'); if (pfSel) pfSel.value = _rsPhotoFit;
+        const mSel = document.getElementById('rs-motion-select'); if (mSel) mSel.value = _rsMotionStyle;
+        const bgmSel = document.getElementById('rs-bgm-preset-select'); if (bgmSel) bgmSel.value = _rsBgmPreset;
+        const vv = document.getElementById('rs-voice-vol'); if (vv) vv.value = '100';
+        const vvl = document.getElementById('rs-voice-vol-val'); if (vvl) vvl.textContent = '100%';
+        const bv = document.getElementById('rs-bgm-vol'); if (bv) bv.value = '18';
+        const bvl = document.getElementById('rs-bgm-vol-val'); if (bvl) bvl.textContent = '18%';
+        const stEl = document.getElementById('rs-style-saved-pill');
+        if (stEl) {
+            stEl.textContent = '기본 프리셋';
+            stEl.className = 'text-[10.5px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full';
+        }
+        window.rsSetTheme('editorial');
+        rsToast('↺ 스타일 시스템을 기본값으로 초기화했습니다.');
+    };
+
+    window.rsSetMotionStyle = function (motionId) {
+        if (!RS_MOTION_STYLES.some(m => m.id === motionId)) return;
+        _rsMotionStyle = motionId;
+        const mSel = document.getElementById('rs-motion-select');
+        if (mSel && mSel.value !== motionId) mSel.value = motionId;
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85);
+    };
+
+    // =========================================================================
     // UI MOUNTING & SCENE EDITOR
     // =========================================================================
     async function mountReelsStudioTool(containerId) {
         const root = document.getElementById(containerId);
         if (!root) return;
+        const hasSavedStyle = loadSavedRsStyleSystem();
         await ensureRsPostsLoaded();
 
         const themeButtonsHtml = RS_THEMES.map(th => {
@@ -3001,6 +3464,12 @@
                 <span class="text-[11px] font-black truncate">${rsEsc(th.label)}</span>
             </button>`;
         }).join('');
+
+        const activeThemeObj = RS_THEMES.find(th => th.id === _rsTheme) || RS_THEMES[0];
+
+        const motionOptionsHtml = RS_MOTION_STYLES.map(m =>
+            `<option value="${rsEsc(m.id)}" ${m.id === _rsMotionStyle ? 'selected' : ''}>${rsEsc(m.label)}</option>`
+        ).join('');
 
         const bgmOptionsHtml = RS_BGM_PRESETS.map(p =>
             `<option value="${rsEsc(p.id)}" ${p.id === _rsBgmPreset ? 'selected' : ''}>${rsEsc(p.label)}</option>`
@@ -3024,10 +3493,10 @@
                             <span id="rs-font-status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">Pretendard 로딩 중...</span>
                         </div>
                         <h3 class="font-black text-base sm:text-lg text-[#0B2545] dark:text-white">
-                            매물 · 공구 9:16 고화질 릴스/쇼츠 스튜디오 (브루 · BGM · 전체 문구 편집)
+                            매물 · 공구 9:16 고화질 릴스/쇼츠 스튜디오 (스타일 시스템 · 브루 · BGM · 전체 편집)
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            1080×1920 Full HD(2K 지원) 고화질 · 가로사진 깨짐 방지 스마트 액자 · 8종 깔끔한 Pretendard 테마 · 영상 내 모든 글자 수정 · 브루(Vrew) AI 목소리/자막 자동 싱크 · 무료 BGM &amp; 볼륨 믹싱까지 1클릭으로 완성합니다.
+                            1080×1920 Full HD(2K 지원) · 11종 글로벌 레퍼런스 Pretendard 테마(DOAC·Ali·Arthur 포함) · 키네틱/형광펜 자막 모션 · 내 스타일 시스템 자동 재사용 · 브루 AI 목소리/자막 싱크 · BGM 믹싱까지 1클릭 완성!
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -3219,9 +3688,9 @@
                                     <label class="text-xs font-extrabold text-amber-200">📝 2) 브루(Vrew) 자막 파일 올리기 (.srt / .vtt · 실시간 싱크)</label>
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <select id="rs-srt-mode-select" onchange="window.rsSetSrtDisplayMode(this.value)" class="rounded-lg bg-slate-800 border border-slate-600 text-white text-[11px] font-bold px-2 py-1">
-                                            <option value="overlay" selected>실시간 자막 오버레이 (추천)</option>
-                                            <option value="replace_sub">보조자막 대신 브루 자막 표시</option>
-                                            <option value="off">자막 숨김 (씬 시간만 동기화)</option>
+                                            <option value="overlay" ${_rsSrtDisplayMode === 'overlay' ? 'selected' : ''}>실시간 자막 오버레이 (추천)</option>
+                                            <option value="replace_sub" ${_rsSrtDisplayMode === 'replace_sub' ? 'selected' : ''}>보조자막 대신 브루 자막 표시</option>
+                                            <option value="off" ${_rsSrtDisplayMode === 'off' ? 'selected' : ''}>자막 숨김 (씬 시간만 동기화)</option>
                                         </select>
                                         <button type="button" onclick="window.rsClearSrtSubtitles()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/40 text-white text-[11px] font-bold cursor-pointer">해제</button>
                                     </div>
@@ -3266,7 +3735,7 @@
                                     </div>
                                 </div>
                                 <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-                                    <input type="checkbox" id="rs-autoduck-chk" checked onchange="window.rsSetBgmAutoDuck(this.checked)" class="rounded border-slate-500 text-emerald-400" />
+                                    <input type="checkbox" id="rs-autoduck-chk" ${_rsBgmAutoDuck ? 'checked' : ''} onchange="window.rsSetBgmAutoDuck(this.checked)" class="rounded border-slate-500 text-emerald-400" />
                                     <span>✨ 나레이션이 있을 때 배경음악을 자동으로 살짝 낮추기 (자동 덕킹 · 권장)</span>
                                 </label>
                             </div>
@@ -3283,16 +3752,33 @@
                         </div>
                     </div>
 
-                    <!-- Right: 9:16 Live Preview, 8-Theme Switcher & High-Res Export Controls (5 cols) -->
+                    <!-- Right: 9:16 Live Preview, 11-Theme Style System & High-Res Export Controls (5 cols) -->
                     <div class="lg:col-span-5 flex flex-col items-center space-y-3 lg:sticky lg:top-20 min-w-0">
-                        <!-- 8-Theme Clean Luxury Switcher -->
-                        <div class="w-full max-w-[380px] space-y-1.5">
+                        <!-- 11-Theme Visual Identity & Style Component Library Switcher -->
+                        <div class="w-full max-w-[380px] space-y-2">
                             <div class="flex items-center justify-between gap-2 px-0.5">
-                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (8종)</span>
-                                <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">시네마 그라데이션 · 샴페인 골드 (추천)</span>
+                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (11종)</span>
+                                <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">${rsEsc(activeThemeObj.desc)}</span>
                             </div>
                             <div class="grid grid-cols-2 gap-1.5">
                                 ${themeButtonsHtml}
+                            </div>
+
+                            <!-- Kinetic Caption Motion + Reusable Style System Bar -->
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="rs-motion-select" class="text-[11px] font-black text-[#0B2545] shrink-0">⚡ 자막 모션</label>
+                                    <select id="rs-motion-select" onchange="window.rsSetMotionStyle(this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-[11px] font-extrabold py-1 px-2">
+                                        ${motionOptionsHtml}
+                                    </select>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
+                                    <span id="rs-style-saved-pill" class="${hasSavedStyle ? 'text-[10.5px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full' : 'text-[10.5px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full'}">${hasSavedStyle ? '✓ 저장된 스타일 적용됨' : '기본 프리셋'}</span>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" id="rs-save-style-btn" onclick="window.rsSaveStyleSystem()" class="px-2.5 py-1 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">💾 내 스타일 저장</button>
+                                        <button type="button" id="rs-reset-style-btn" onclick="window.rsResetStyleSystem()" class="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 text-[10.5px] font-bold cursor-pointer">↺</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -3329,7 +3815,7 @@
         } else {
             buildCommerceDefaultScenes();
         }
-        ensurePretendardCanvasFonts().then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8));
+        ensurePretendardCanvasFonts().then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85));
     }
     window.mountReelsStudioTool = mountReelsStudioTool;
 
@@ -3337,6 +3823,11 @@
         const found = RS_THEMES.find(th => th.id === themeId);
         if (!found) return;
         _rsTheme = found.id;
+        if (found.defaultMotion) {
+            _rsMotionStyle = found.defaultMotion;
+            const mSel = document.getElementById('rs-motion-select');
+            if (mSel) mSel.value = _rsMotionStyle;
+        }
         RS_THEMES.forEach(th => {
             const btn = document.getElementById(`rs-theme-${th.id}`);
             if (!btn) return;
@@ -3345,7 +3836,7 @@
         });
         const descEl = document.getElementById('rs-theme-desc');
         if (descEl) descEl.textContent = found.desc;
-        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85);
     };
 
     function populateRsPostDropdown() {
