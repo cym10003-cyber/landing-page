@@ -8,8 +8,109 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
+  const mode = (req.query?.mode || '').trim().toLowerCase();
+  const niche = (req.query?.niche || 'realestate').trim().toLowerCase();
   const category = (req.query?.category || 'all').trim();
   const customQuery = (req.query?.q || '').trim();
+
+  if (mode === 'trends') {
+    const NICHE_CONFIGS = {
+      realestate: {
+        label: '대구 부동산·상권·임대차',
+        angle: '대구 상가·사무실·빌딩 실무 관점 (공실·임대료·세무·입지)',
+        query: '("대구 상권" OR "상가 공실" OR "꼬마빌딩" OR "상가임대차" OR "수성구" 부동산 OR "기준금리" 부동산) when:7d'
+      },
+      grant: {
+        label: '소상공인 지원금·정책자금',
+        angle: '신청 자격·마감일·금액·신청방법 정리 (고단가 애드센스·블로그 유입)',
+        query: '("소상공인 지원금" OR "소상공인 정책자금" OR "자영업자 지원" OR "정부 지원금 신청" OR "창업 지원금" OR "배달비 지원") when:7d'
+      },
+      startup: {
+        label: '자영업·창업·매장 운영',
+        angle: '초기 창업비 절감·폐업률·업종 트렌드·프랜차이즈 실전 팁',
+        query: '("자영업" 창업 OR "소상공인" 매출 OR "프랜차이즈" 창업 OR "무인매장" OR "카페 창업" OR "배달앱 수수료") when:7d'
+      },
+      tax: {
+        label: '사업자 세금·절세·금융',
+        angle: '부가세·종소세·경비처리·임대사업자 절세 체크리스트',
+        query: '("개인사업자 세금" OR "부가가치세" 신고 OR "종합소득세" 절세 OR "상가 세금" OR "취득세" OR "법인 절세") when:10d'
+      },
+      ai: {
+        label: 'AI 부업·1인 기업·자동화',
+        angle: '실전 수익화 사례·무료 AI 도구·스레드/블로그 자동화 팁',
+        query: '("AI 부업" OR "AI 자동화" OR "1인 기업" AI OR "블로그 수익화" OR "스레드" 마케팅 OR "챗GPT" 활용) when:10d'
+      }
+    };
+
+    const cfg = NICHE_CONFIGS[niche] || NICHE_CONFIGS.realestate;
+    const rawQ = (niche === 'custom' && customQuery)
+      ? `${customQuery} when:14d`
+      : (customQuery ? `${customQuery} when:10d` : cfg.query);
+
+    const decodeEnt = (str) => String(str || '')
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    try {
+      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(rawQ)}&hl=ko&gl=KR&ceid=KR:ko`;
+      const r = await fetch(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ChoiRealEstateBot/1.0)' } });
+      if (!r.ok) return res.status(200).json({ ok: true, mode: 'trends', niche, label: cfg.label, items: [] });
+      const xml = await r.text();
+      const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+      const seen = new Set();
+      const items = [];
+      let m;
+      while ((m = itemRegex.exec(xml)) !== null) {
+        const block = m[1];
+        const rawTitle = decodeEnt((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '');
+        const rawLink = ((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '').trim();
+        const rawPub = ((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '').trim();
+        const rawSrc = decodeEnt((block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || '');
+        if (!rawTitle) continue;
+        let cleanTitle = rawTitle;
+        let sourceName = rawSrc || '언론보도';
+        const dashIdx = rawTitle.lastIndexOf(' - ');
+        if (dashIdx > 8) {
+          cleanTitle = rawTitle.slice(0, dashIdx).trim();
+          if (!rawSrc) sourceName = rawTitle.slice(dashIdx + 3).trim();
+        }
+        if (/프로야구|연예|드라마|예능|부고|인사발령|화보|포토뉴스/i.test(cleanTitle)) continue;
+        const dedupeKey = cleanTitle.replace(/[^가-힣a-zA-Z0-9]/g, '').slice(0, 18);
+        if (!dedupeKey || seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        const ts = rawPub ? Date.parse(rawPub) : Date.now();
+        const safeTs = Number.isNaN(ts) ? Date.now() : ts;
+        const dateStr = new Date(safeTs).toLocaleString('ko-KR', {
+          timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+        items.push({
+          id: 'tr_' + items.length + '_' + safeTs,
+          niche: niche === 'custom' ? 'custom' : (NICHE_CONFIGS[niche] ? niche : 'realestate'),
+          nicheLabel: niche === 'custom' && customQuery ? `직접 검색: ${customQuery}` : cfg.label,
+          title: cleanTitle,
+          publisher: sourceName,
+          link: rawLink,
+          dateStr,
+          pubTimestamp: safeTs,
+          suggestedAngle: cfg.angle
+        });
+        if (items.length >= 14) break;
+      }
+      items.sort((a, b) => b.pubTimestamp - a.pubTimestamp);
+      return res.status(200).json({
+        ok: true,
+        mode: 'trends',
+        niche,
+        label: niche === 'custom' && customQuery ? `직접 검색: ${customQuery}` : cfg.label,
+        updatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+        items
+      });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message, items: [] });
+    }
+  }
 
   const CATEGORY_CONFIGS = {
     daegu: {

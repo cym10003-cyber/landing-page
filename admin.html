@@ -152,6 +152,9 @@
                 <p class="text-muted text-sm sm:text-base mt-xs">등록된 매물 관리 · 검색엔진 즉시 색인 · 손님 방문/검색어 실시간 데이터 분석</p>
             </div>
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-sm w-full sm:w-auto">
+                <button type="button" onclick="window.showAdminTab('content');" class="flex-1 sm:flex-initial bg-gradient-to-r from-emerald-700 to-[#003891] hover:from-emerald-800 hover:to-blue-800 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px] text-amber-300">auto_awesome</span> 💰 콘텐츠·투잡 공장
+                </button>
                 <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[19px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
@@ -172,26 +175,30 @@
         </div>
 
         <!-- Dashboard Navigation Tabs -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 gap-1.5 text-center">
+        <div class="grid grid-cols-2 sm:grid-cols-6 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 gap-1.5 text-center">
             <button id="tab-posts-btn" class="py-3 px-2 font-extrabold text-sm sm:text-base rounded-lg bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px]">article</span>
                 <span>게시글<span class="hidden sm:inline"> 관리</span></span>
             </button>
             <button id="tab-briefing-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px] text-amber-500">inventory_2</span>
-                <span>메모창고/브리핑</span>
+                <span>메모/브리핑</span>
                 <span id="briefing-count-badge" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">1</span>
             </button>
             <button id="tab-suite-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px] text-[#003891]">smart_toy</span>
                 <span>AI 실무 센터</span>
-                <span class="bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-full font-black">NEW</span>
+            </button>
+            <button id="tab-content-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                <span class="material-symbols-outlined text-[20px] text-emerald-600">auto_awesome</span>
+                <span>콘텐츠·투잡</span>
+                <span class="bg-emerald-600 text-white text-xs px-1.5 py-0.5 rounded-full font-black">NEW</span>
             </button>
             <button id="tab-analytics-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px]">analytics</span>
-                <span>방문/검색어<span class="hidden sm:inline"> 분석</span></span>
+                <span>방문/검색어</span>
             </button>
-            <button id="tab-leads-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all col-span-2 sm:col-span-1">
+            <button id="tab-leads-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px]">mark_email_unread</span>
                 <span>손님 의뢰</span>
                 <span id="leads-count-badge" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">0</span>
@@ -1670,6 +1677,11 @@
                 <div id="bs-fieldvoice-mount"></div>
             </div>
         </div>
+
+        <!-- Tab 6: AI Content Factory & Side-Hustle Studio -->
+        <div id="tab-content-content" class="hidden space-y-5">
+            <div id="cs-studio-root"></div>
+        </div>
     </div>
 </main>
 
@@ -1957,6 +1969,7 @@
 <script src="broker-suite.js?v=20261207_v9"></script>
 <script src="broker-automation.js?v=20261206_v6"></script>
 <script src="ai-pro-suite.js?v=20261207_v6"></script>
+<script src="content-studio.js?v=20261207_v1"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -1978,12 +1991,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tabPostsBtn = document.getElementById('tab-posts-btn');
         const tabBriefingBtn = document.getElementById('tab-briefing-btn');
         const tabSuiteBtn = document.getElementById('tab-suite-btn');
+        const tabContentBtn = document.getElementById('tab-content-btn');
         const tabAnalyticsBtn = document.getElementById('tab-analytics-btn');
         const tabLeadsBtn = document.getElementById('tab-leads-btn');
 
         const tabPostsContent = document.getElementById('tab-posts-content');
         const tabBriefingContent = document.getElementById('tab-briefing-content');
         const tabSuiteContent = document.getElementById('tab-suite-content');
+        const tabContentContent = document.getElementById('tab-content-content');
         const tabAnalyticsContent = document.getElementById('tab-analytics-content');
         const tabLeadsContent = document.getElementById('tab-leads-content');
 
@@ -1994,17 +2009,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (tabPostsBtn) tabPostsBtn.className = target === 'posts' ? activeTabClass : inactiveTabClass;
             if (tabBriefingBtn) tabBriefingBtn.className = target === 'briefing' ? activeTabClass : inactiveTabClass;
             if (tabSuiteBtn) tabSuiteBtn.className = target === 'suite' ? activeTabClass : inactiveTabClass;
+            if (tabContentBtn) tabContentBtn.className = target === 'content' ? activeTabClass : inactiveTabClass;
             if (tabAnalyticsBtn) tabAnalyticsBtn.className = target === 'analytics' ? activeTabClass : inactiveTabClass;
-            if (tabLeadsBtn) tabLeadsBtn.className = (target === 'leads' ? activeTabClass : inactiveTabClass) + ' col-span-2 sm:col-span-1';
+            if (tabLeadsBtn) tabLeadsBtn.className = target === 'leads' ? activeTabClass : inactiveTabClass;
 
             if (tabPostsContent) tabPostsContent.classList.toggle('hidden', target !== 'posts');
             if (tabBriefingContent) tabBriefingContent.classList.toggle('hidden', target !== 'briefing');
             if (tabSuiteContent) tabSuiteContent.classList.toggle('hidden', target !== 'suite');
+            if (tabContentContent) tabContentContent.classList.toggle('hidden', target !== 'content');
             if (tabAnalyticsContent) tabAnalyticsContent.classList.toggle('hidden', target !== 'analytics');
             if (tabLeadsContent) tabLeadsContent.classList.toggle('hidden', target !== 'leads');
 
             if (target === 'briefing') initBriefingAndMemoTab();
             if (target === 'suite' && typeof window.initBrokerSuiteTab === 'function') window.initBrokerSuiteTab();
+            if (target === 'content' && typeof window.initContentStudioTab === 'function') window.initContentStudioTab();
             if (target === 'analytics') renderAnalyticsView();
             if (target === 'leads') renderClientLeadsTab();
         }
@@ -2013,6 +2031,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (tabPostsBtn) tabPostsBtn.addEventListener('click', () => showTab('posts'));
         if (tabBriefingBtn) tabBriefingBtn.addEventListener('click', () => showTab('briefing'));
         if (tabSuiteBtn) tabSuiteBtn.addEventListener('click', () => showTab('suite'));
+        if (tabContentBtn) tabContentBtn.addEventListener('click', () => showTab('content'));
         if (tabAnalyticsBtn) tabAnalyticsBtn.addEventListener('click', () => showTab('analytics'));
         if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => showTab('leads'));
 

@@ -2432,6 +2432,416 @@ ${linkedBlock}
   return res.status(200).json({ ok: true, mode: 'local-fallback' });
 }
 
+function isSafePublicHttpUrl(urlStr) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = (u.hostname || '').toLowerCase();
+    if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1\]?|\[?fe80:|\[?fc|\[?fd)/i.test(host)) return false;
+    if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function fetchBriefResearchContext(topic, sourceUrl) {
+  const results = { newsHeadlines: [], urlExcerpt: '' };
+  const tasks = [];
+
+  if (topic) {
+    tasks.push((async () => {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(topic + ' when:14d')}&hl=ko&gl=KR&ceid=KR:ko`;
+        const r = await fetch(rssUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ChoiRealEstateBot/1.0)' },
+          signal: ctrl.signal
+        });
+        if (!r.ok) return;
+        const xml = await r.text();
+        const itemRe = /<item>([\s\S]*?)<\/item>/g;
+        let m;
+        while ((m = itemRe.exec(xml)) !== null && results.newsHeadlines.length < 6) {
+          const block = m[1];
+          const rawT = ((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '')
+            .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+            .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+            .replace(/\s+/g, ' ').trim();
+          const rawPub = ((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '').trim();
+          const dStr = rawPub ? new Date(rawPub).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '';
+          if (rawT) results.newsHeadlines.push(dStr ? `[${dStr}] ${rawT}` : rawT);
+        }
+      } catch (_) {
+      } finally {
+        clearTimeout(tid);
+      }
+    })());
+  }
+
+  if (sourceUrl && isSafePublicHttpUrl(sourceUrl)) {
+    tasks.push((async () => {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        // For YouTube links, use official oEmbed for reliable title/author without scraping
+        if (/youtube\.com\/watch|youtu\.be\//i.test(sourceUrl)) {
+          const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(sourceUrl)}&format=json`, { signal: ctrl.signal });
+          if (oe.ok) {
+            const j = await oe.json();
+            results.urlExcerpt = `유튜브 영상 제목: ${j.title || ''} / 채널: ${j.author_name || ''}`;
+            return;
+          }
+        }
+        const r = await fetch(sourceUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ChoiRealEstateBot/1.0)' },
+          signal: ctrl.signal
+        });
+        if (!r.ok) return;
+        const html = (await r.text()).slice(0, 60000);
+        const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim();
+        const desc = ((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '').trim();
+        const bodyText = html
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 1200);
+        results.urlExcerpt = [title ? `제목: ${title}` : '', desc ? `요약: ${desc}` : '', bodyText ? `본문 발췌: ${bodyText}` : '']
+          .filter(Boolean).join('\n');
+      } catch (_) {
+      } finally {
+        clearTimeout(tid);
+      }
+    })());
+  }
+
+  await Promise.all(tasks);
+  return results;
+}
+
+function parseJsonSafelyFromGemini(rawText) {
+  const s = String(rawText || '').trim();
+  if (!s) return null;
+  const cleaned = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {
+    const m = cleaned.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      return JSON.parse(m[0]);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+async function handleContentFactory(req, res, body) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({
+      ok: false,
+      needsApiKey: true,
+      error: 'AI 콘텐츠 공장 실행에는 Vercel 환경변수 GEMINI_API_KEY 설정이 필요합니다.'
+    });
+  }
+
+  const mode = String((body && body.mode) || 'osmu').trim().toLowerCase();
+  const topic = String((body && body.topic) || '').trim().slice(0, 220);
+  const niche = String((body && body.niche) || 'realestate').trim().toLowerCase();
+  const sourceText = String((body && body.sourceText) || '').trim().slice(0, 6000);
+  const sourceUrl = String((body && body.sourceUrl) || '').trim().slice(0, 500);
+  const voice = (body && typeof body.voiceProfile === 'object' && body.voiceProfile) ? body.voiceProfile : {};
+  const affiliates = Array.isArray(body && body.affiliateLinks) ? body.affiliateLinks.slice(0, 5) : [];
+  const includeAffiliate = Boolean(body && body.includeAffiliate && affiliates.length > 0);
+  const adsenseFocus = Boolean(body && body.adsenseFocus);
+
+  if (!topic && !sourceText && !sourceUrl) {
+    return res.status(400).json({ ok: false, error: '주제, 참고 메모, 또는 URL 중 하나 이상 입력해 주세요.' });
+  }
+
+  const research = await fetchBriefResearchContext(topic || sourceText.slice(0, 60), sourceUrl);
+  const todayKst = new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' });
+
+  const brandName = String(voice.brandName || '최가네부동산').trim();
+  const industry = String(voice.industry || '대구 상가·사무실·빌딩 중개').trim();
+  const region = String(voice.region || '대구광역시').trim();
+  const phone = String(voice.phone || '010-3548-4000').trim();
+  const website = String(voice.website || 'www.choi114.com').trim();
+  const toneRules = String(voice.toneRules || '현장 전문가가 실무자에게 설명하듯 담백하고 자연스러운 합니다/습니다 체. 과장·감탄사·느낌표 남발 금지.').trim();
+  const forbidden = String(voice.forbiddenWords || '엄선한, 살펴보겠습니다, 압도적, 완벽한, 최적화되어 있습니다, 물론입니다!, 늘 든든한, 책임 협상').trim();
+  const ctaFooter = String(voice.ctaFooter || `${brandName} (${phone}${website ? ' / ' + website : ''})`).trim();
+
+  const affiliateBlock = includeAffiliate
+    ? `\n[수익화 제휴 링크 목록 — 글 흐름상 자연스러운 위치에 추천 박스/문구로 배치하고, 하단에 "이 포스팅은 제휴 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다." 공정위 고지 포함]\n` +
+      affiliates.map((a, i) => `${i + 1}. ${String(a.label || '').trim()} : ${String(a.url || '').trim()}${a.note ? ` (${String(a.note).trim()})` : ''}`).join('\n')
+    : '';
+
+  const contextBlock = [
+    `작성 기준일: ${todayKst}`,
+    `주제: ${topic || '(참고자료 기반 자동 주제 선정)'}`,
+    `분야(Niche): ${niche}`,
+    `브랜드/작성자: ${brandName} (${industry} / ${region})`,
+    `연락처/웹: ${ctaFooter}`,
+    `말투 지침(voice.md): ${toneRules}`,
+    `절대 금지 표현: ${forbidden}`,
+    research.newsHeadlines.length ? `[최신 뉴스 리서치 헤드라인]\n${research.newsHeadlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}` : '',
+    research.urlExcerpt ? `[URL 참고 내용]\n${research.urlExcerpt}` : '',
+    sourceText ? `[사용자 제공 메모/자료]\n${sourceText}` : '',
+    affiliateBlock
+  ].filter(Boolean).join('\n\n');
+
+  let systemPrompt = '';
+  if (mode === 'ebook') {
+    systemPrompt = [
+      '당신은 한국 실무 전자책(PDF 가이드북) 전문 편집자입니다.',
+      '아래 참고자료와 브랜드 프로필을 바탕으로, 크몽·탈잉·스마트스토어에서 19,000~39,000원에 실제 판매할 수 있을 만큼 실전적이고 밀도 높은 PDF 전자책 구조 JSON을 작성하세요.',
+      '규칙:',
+      '1. 근거 없는 법 조항 번호나 허위 통계를 지어내지 말고, 지자체·시기별 변동 사항은 공식 기관(관할 구청, 소상공인시장진흥공단, 국세청 등) 사전 확인을 명시하세요.',
+      '2. AI 상투어("살펴보겠습니다", "엄선한", "완벽한", "압도적", "최적의")를 절대 쓰지 말고 담백한 실무체로 작성하세요.',
+      '3. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요(마크다운 코드블록 금지):',
+      '{',
+      '  "title": "전자책 메인 제목",',
+      '  "subtitle": "부제목(독자가 얻는 구체적 이득)",',
+      '  "author": "저자/브랜드명",',
+      '  "targetReader": "추천 독자층 1줄",',
+      '  "priceGuide": "권장 판매가 및 구성(예: 19,900원 / PDF 실무서 + 체크리스트)",',
+      '  "tableOfContents": ["1장. ...", "2장. ...", "3장. ...", "4장. ...", "5장. ...", "6장. ..."],',
+      '  "chapters": [',
+      '    {',
+      '      "number": 1,',
+      '      "title": "챕터 제목",',
+      '      "lead": "이 장의 핵심 요약 2문장",',
+      '      "sections": [',
+      '        { "heading": "소제목", "body": "구체적인 실무 설명 4~6문장", "checklist": ["체크항목 1", "체크항목 2", "체크항목 3"] }',
+      '      ],',
+      '      "tipBox": "현장 실무 팁 2~3문장"',
+      '    }',
+      '  ],',
+      '  "finalChecklist": ["실전 최종 점검표 항목 8~10개"],',
+      '  "faq": [{ "q": "자주 묻는 질문", "a": "실무 답변" }],',
+      '  "kmongSalesCopy": {',
+      '    "hookTitle": "크몽·스토어 판매용 제목",',
+      '    "targetPoints": ["이런 분께 필요합니다 4개"],',
+      '    "description": "판매 상세페이지 설득 카피 3~4문단"',
+      '  },',
+      '  "threadsPromos": ["전자책 홍보용 스레드 글 1 (300자 내외)", "홍보 스레드 글 2", "홍보 스레드 글 3"]',
+      '}',
+      'chapters는 정확히 6개, 각 챕터의 sections는 2개 이상, faq는 4개 작성하세요.'
+    ].join('\n');
+  } else {
+    systemPrompt = [
+      '당신은 한국 1인 기업·부동산·수익형 콘텐츠 전문 실무 에디터입니다.',
+      '아래 자료와 voice.md 말투 지침을 바탕으로 ① 팩트시트, ② 네이버 블로그(SEO), ③ 티스토리/워드프레스(구글 애드센스 수익형), ④ 스레드 4연타 글, ⑤ 인스타 카드뉴스/캡션, ⑥ 카톡 안내문을 한 번에 JSON으로 작성하세요.',
+      adsenseFocus ? '특히 티스토리/워드프레스 글은 구글 애드센스 고단가(CPC) 검색 유입에 맞게 명확한 H2/H3 소제목, 비교표/핵심요약, FAQ, 광고 삽입 권장 지점(<!-- ADSENSE_SLOT -->)을 포함하세요.' : '',
+      '규칙:',
+      '1. 사실 기반 팩트시트를 먼저 정리하고, 지어낸 통계나 확인 안 된 법조문은 절대 쓰지 마세요.',
+      '2. 절대 금지 표현(AI 상투어)과 느낌표 남발을 피하고, voice.md 지침에 맞춰 사람이 직접 쓴 것처럼 담백하고 자연스럽게 작성하세요.',
+      '3. 스레드 각 글은 반드시 420자 이내로 작성하고, 1번 글은 스크롤을 멈추는 현실적 훅으로 시작하세요.',
+      '4. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요:',
+      '{',
+      '  "factSheet": {',
+      '    "summary": "핵심 배경 요약 2~3문장",',
+      '    "keyFacts": ["확인된 핵심 사실·기준 4~5개"],',
+      '    "checklists": ["독자가 바로 실행할 체크포인트 4~5개"],',
+      '    "caution": "주의사항 및 공식 확인 안내 1~2문장"',
+      '  },',
+      '  "naverBlog": {',
+      '    "title": "네이버 검색 최적화 제목(38자 내외)",',
+      '    "body": "도입-본론(소제목 3~4개)-실무체크-마무리 CTA까지 완성된 네이버 블로그 본문(1200~1800자, 가독성 줄바꿈 포함)",',
+      '    "tags": ["태그1", "태그2", "태그3", "태그4", "태그5", "태그6", "태그7", "태그8"]',
+      '  },',
+      '  "tistoryAdsense": {',
+      '    "title": "구글 SEO/애드센스 클릭 유도 제목",',
+      '    "seoMeta": "메타 디스크립션 110자 내외",',
+      '    "bodyMarkdown": "H2(##), H3(###), 불릿, 요약표, <!-- ADSENSE_SLOT --> 2곳, FAQ 2개가 포함된 완성형 수익형 마크다운 본문(1400~2000자)",',
+      '    "adPlacementTip": "이 글의 추천 고단가 키워드 및 애드센스·제휴 배치 팁 2줄",',
+      '    "tags": ["키워드1", "키워드2", "키워드3", "키워드4", "키워드5"]',
+      '  },',
+      '  "threads": {',
+      '    "posts": ["1/4 훅 글 (350자 이내)", "2/4 핵심 팩트/경험 (380자 이내)", "3/4 실전 체크리스트 (380자 이내)", "4/4 마무리 + 댓글/링크 유도 (320자 이내)"]',
+      '  },',
+      '  "instagram": {',
+      '    "slides": [',
+      '      { "slideNo": 1, "headline": "표지 큰 제목", "body": "부제 1줄" },',
+      '      { "slideNo": 2, "headline": "핵심 포인트 1", "body": "2줄 설명" },',
+      '      { "slideNo": 3, "headline": "핵심 포인트 2", "body": "2줄 설명" },',
+      '      { "slideNo": 4, "headline": "실무 체크", "body": "체크항목 3개" },',
+      '      { "slideNo": 5, "headline": "저장·문의 안내", "body": "CTA 문구" }',
+      '    ],',
+      '    "caption": "인스타 캡션(줄바꿈 포함, 담백한 말투)",',
+      '    "hashtags": ["#태그1", "#태그2", "#태그3", "#태그4", "#태그5", "#태그6"]',
+      '  },',
+      '  "kakaoBrief": "단골 고객·지인에게 보내기 좋은 5~7줄 카톡 요약 안내문"',
+      '}'
+    ].filter(Boolean).join('\n');
+  }
+
+  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
+  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
+  const models = [...new Set([fallbackId, 'gemini-3.6-flash', 'gemini-3.8-flash', primaryId, 'gemini-3.1-flash-lite'])];
+
+  let lastErr = 'AI 콘텐츠 생성에 실패했습니다.';
+  for (const modelId of models) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 26000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const gemRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            role: 'user',
+            parts: [{ text: `${systemPrompt}\n\n---\n${contextBlock}` }]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            maxOutputTokens: 16384
+          }
+        }),
+        signal: ctrl.signal
+      });
+
+      if (!gemRes.ok) {
+        const errTxt = await gemRes.text().catch(() => '');
+        lastErr = `AI 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 140)}`;
+        continue;
+      }
+
+      const gemJson = await gemRes.json();
+      const parts = (gemJson && gemJson.candidates && gemJson.candidates[0] && gemJson.candidates[0].content && Array.isArray(gemJson.candidates[0].content.parts))
+        ? gemJson.candidates[0].content.parts
+        : [];
+      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (!parsed || typeof parsed !== 'object') {
+        lastErr = `AI 응답 JSON 파싱 실패(${modelId}). 다시 시도해 주세요.`;
+        continue;
+      }
+
+      return res.status(200).json({
+        ok: true,
+        mode,
+        model: modelId,
+        generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+        researchCount: research.newsHeadlines.length,
+        researchHeadlines: research.newsHeadlines,
+        data: parsed
+      });
+    } catch (err) {
+      lastErr = err && err.name === 'AbortError'
+        ? 'AI 생성 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.'
+        : `AI 콘텐츠 생성 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+
+  return res.status(502).json({ ok: false, error: lastErr });
+}
+
+async function handleThreadsPublish(req, res, body) {
+  const subAction = String((body && body.subAction) || 'status').trim().toLowerCase();
+  const envUserId = (process.env.THREADS_USER_ID || '').trim();
+  const envToken = (process.env.THREADS_ACCESS_TOKEN || '').trim();
+
+  if (subAction === 'status') {
+    return res.status(200).json({
+      ok: true,
+      configured: Boolean(envUserId && envToken),
+      hasEnvUserId: Boolean(envUserId),
+      hasEnvToken: Boolean(envToken)
+    });
+  }
+
+  const userId = String((body && body.userId) || envUserId).trim();
+  const accessToken = String((body && body.accessToken) || envToken).trim();
+  const rawPosts = Array.isArray(body && body.posts)
+    ? body.posts
+    : (body && body.text ? [body.text] : []);
+  const posts = rawPosts.map(t => String(t || '').trim().slice(0, 500)).filter(Boolean).slice(0, 5);
+
+  if (!userId || !accessToken) {
+    return res.status(200).json({
+      ok: false,
+      needsThreadsConfig: true,
+      error: 'Threads 공식 API 설정(THREADS_USER_ID, THREADS_ACCESS_TOKEN)이 아직 등록되지 않았습니다. 아래 [스레드 앱 바로 열기] 버튼으로 1클릭 발행하시거나 Meta Threads 토큰을 입력해 주세요.'
+    });
+  }
+  if (!/^\d{5,30}$/.test(userId)) {
+    return res.status(400).json({ ok: false, error: 'Threads User ID는 숫자 형식이어야 합니다.' });
+  }
+  if (posts.length === 0) {
+    return res.status(400).json({ ok: false, error: '발행할 스레드 글 내용이 비어 있습니다.' });
+  }
+
+  const publishedIds = [];
+  let replyToId = '';
+
+  try {
+    for (let i = 0; i < posts.length; i++) {
+      const createParams = new URLSearchParams({
+        media_type: 'TEXT',
+        text: posts[i],
+        access_token: accessToken
+      });
+      if (replyToId) createParams.set('reply_to_id', replyToId);
+
+      const createRes = await fetch(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: createParams.toString()
+      });
+      const createData = await createRes.json().catch(() => ({}));
+      if (!createRes.ok || !createData.id) {
+        const errMsg = (createData && createData.error && createData.error.message) || `컨테이너 생성 실패 (HTTP ${createRes.status})`;
+        return res.status(200).json({ ok: false, error: `Threads API 오류 (${i + 1}번 글): ${errMsg}`, publishedIds });
+      }
+
+      // Meta recommends short pause before publishing text container
+      await new Promise(r => setTimeout(r, 1200));
+
+      const pubParams = new URLSearchParams({
+        creation_id: createData.id,
+        access_token: accessToken
+      });
+      const pubRes = await fetch(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads_publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: pubParams.toString()
+      });
+      const pubData = await pubRes.json().catch(() => ({}));
+      if (!pubRes.ok || !pubData.id) {
+        const errMsg = (pubData && pubData.error && pubData.error.message) || `발행 실패 (HTTP ${pubRes.status})`;
+        return res.status(200).json({ ok: false, error: `Threads 발행 오류 (${i + 1}번 글): ${errMsg}`, publishedIds });
+      }
+
+      publishedIds.push(pubData.id);
+      replyToId = pubData.id;
+    }
+
+    return res.status(200).json({
+      ok: true,
+      count: publishedIds.length,
+      publishedIds,
+      message: publishedIds.length > 1
+        ? `스레드 ${publishedIds.length}연타 글이 공식 API로 발행되었습니다.`
+        : '스레드 글이 공식 API로 발행되었습니다.'
+    });
+  } catch (err) {
+    return res.status(502).json({
+      ok: false,
+      error: `Threads API 통신 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`,
+      publishedIds
+    });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -2477,7 +2887,9 @@ export default async function handler(req, res) {
         reqUrl.includes('action=commercial-area') ? 'commercial-area' :
         reqUrl.includes('action=ai-field-note') ? 'ai-field-note' :
         reqUrl.includes('action=blog-draft') ? 'blog-draft' :
-        reqUrl.includes('action=transcribe-audio') ? 'transcribe-audio' : '');
+        reqUrl.includes('action=transcribe-audio') ? 'transcribe-audio' :
+        reqUrl.includes('action=content-factory') ? 'content-factory' :
+        reqUrl.includes('action=threads-publish') ? 'threads-publish' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -2500,12 +2912,19 @@ export default async function handler(req, res) {
     if (action === 'transcribe-audio') {
       return await handleTranscribeAudio(req, res, body);
     }
+    if (action === 'content-factory') {
+      return await handleContentFactory(req, res, body);
+    }
+    if (action === 'threads-publish') {
+      return await handleThreadsPublish(req, res, body);
+    }
 
     return res.status(200).json({
       authenticated: true,
       github_token: githubToken,
       gemini_configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-      data_go_kr_configured: Boolean((process.env.DATA_GO_KR_API_KEY || '').trim())
+      data_go_kr_configured: Boolean((process.env.DATA_GO_KR_API_KEY || '').trim()),
+      threads_configured: Boolean((process.env.THREADS_USER_ID || '').trim() && (process.env.THREADS_ACCESS_TOKEN || '').trim())
     });
   }
 

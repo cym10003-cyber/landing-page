@@ -1,0 +1,114 @@
+name: Daily 7AM AI Content & Side-Hustle Factory (07:00 KST)
+
+on:
+  schedule:
+    # 평일(월~금) 07:00 KST = 일~목 22:00 UTC
+    - cron: '0 22 * * 0-4'
+  workflow_dispatch:
+    inputs:
+      custom_topic:
+        description: '직접 지정할 글 주제 (비워두면 오늘의 실시간 트렌드 자동 선택)'
+        required: false
+        default: ''
+        type: string
+      publish_threads:
+        description: 'Threads 공식 API 자동 발행 여부 (Secrets 등록 시)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  daily-content-factory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate 07:00 KST Real Estate + Side-Hustle 4-Channel Drafts
+        id: factory
+        env:
+          REPORT_PATH: /tmp/daily-content-report.md
+          CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          THREADS_AUTO_PUBLISH: ${{ inputs.publish_threads || secrets.THREADS_AUTO_PUBLISH || 'false' }}
+          ADMIN_NOTIFY_EMAIL: ${{ secrets.ADMIN_NOTIFY_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: node scripts/daily-content-factory.mjs
+
+      - name: Save latest draft JSON to repo for instant admin dashboard inbox
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet data/daily-content-draft.json; then
+            git add data/daily-content-draft.json
+            git commit -m "chore(data): update daily 7AM content factory draft [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          else
+            echo "No changes in daily-content-draft.json"
+          fi
+
+      - name: Deliver daily 4-channel drafts via GitHub Issue
+        uses: actions/github-script@v7
+        env:
+          ISSUE_TITLE: ${{ steps.factory.outputs.title }}
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '/tmp/daily-content-report.md';
+            const body = fs.existsSync(reportPath)
+              ? fs.readFileSync(reportPath, 'utf8')
+              : '⚠️ 아침 7시 콘텐츠 공장 리포트 생성에 실패했습니다.';
+            const title = process.env.ISSUE_TITLE || '[아침 7시 콘텐츠 공장] 오늘의 4채널 원고 배달';
+            const { owner, repo } = context.repo;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'daily-content',
+                color: '059669',
+                description: '평일 아침 07:00(KST) 자동 부동산·투잡 4채널 원고 배달'
+              });
+            } catch (_) {}
+
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['daily-content']
+            });
+            core.info(`Created daily content issue #${created.data.number}: ${created.data.html_url}`);
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'daily-content',
+              per_page: 20
+            });
+            for (const iss of openIssues.data) {
+              if (iss.number === created.data.number) continue;
+              if (!iss.title.startsWith('[아침 7시 콘텐츠 공장]')) continue;
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: iss.number,
+                state: 'closed'
+              });
+            }
