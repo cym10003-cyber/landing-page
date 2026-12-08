@@ -3098,7 +3098,7 @@ function openPrivacyModal() {
                     <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
                         <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 5. 개인정보 파기 및 정보주체의 권리·권익침해 구제
                     </h4>
-                    <p>보유기간이 경과하거나 삭제 요청이 접수된 개인정보는 복구 불가능한 방법으로 지체 없이 파기합니다. 열람·정정·삭제·처리정지 요구는 대표전화(010-3548-4000) 또는 이메일(cym10003@naver.com)로 언제든지 요청하실 수 있습니다.</p>
+                    <p>보유기간이 경과하거나 삭제 요청이 접수된 개인정보는 복구 불가능한 방법으로 지체 없이 파기합니다. 열람·정정·삭제·처리정지 요구는 대표전화(010-3548-4000) 또는 이메일(cym10003@gmail.com)로 언제든지 요청하실 수 있습니다.</p>
                     <p class="mt-1 text-slate-600 dark:text-slate-400">개인정보 침해 관련 상담은 개인정보침해신고센터(국번없이 118, privacy.kisa.or.kr) 또는 개인정보분쟁조정위원회(1833-6972)를 통해 안내받으실 수 있습니다.</p>
                 </div>
 
@@ -3108,7 +3108,7 @@ function openPrivacyModal() {
                     <p>• <b>대표소장 / 보호책임자</b>: 최이명 (공인중개사)</p>
                     <p>• <b>연락처</b>: 010-3548-4000 / 053-746-7114</p>
                     <p>• <b>소재지</b>: 대구광역시 수성구 수성동1가 72-3번지 (대구은행역 2번 출구)</p>
-                    <p>• <b>이메일</b>: cym10003@naver.com</p>
+                    <p>• <b>이메일</b>: cym10003@gmail.com</p>
                     <p>• <b>등록번호</b>: 제27260-2024-00085호</p>
                     <p>• <b>시행일자</b>: 2026년 12월 8일</p>
                 </div>
