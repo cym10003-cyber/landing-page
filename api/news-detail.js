@@ -707,6 +707,51 @@ async function fetchPostsFast(postsPath) {
   return { data: null, metaMap: new Map(), fetchedAt: 0 };
 }
 
+async function fetchPostsRealtime() {
+  const token = (process.env.GITHUB_TOKEN || '').trim();
+  const now = Date.now();
+  let posts = null;
+
+  // Prefer GitHub REST API raw media type (zero CDN lag immediately after a new post commit)
+  if (token) {
+    try {
+      const apiRes = await fetchWithTimeout(`https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json`, {
+        headers: {
+          'Accept': 'application/vnd.github.raw',
+          'Authorization': `Bearer ${token}`,
+          'User-Agent': 'Vercel-Serverless-Function'
+        },
+        cache: 'no-store'
+      }, 6000);
+      if (apiRes.ok) {
+        posts = await apiRes.json();
+      }
+    } catch (e) {}
+  }
+
+  if (!posts) {
+    try {
+      const rawRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${now}`, {
+        headers: { 'User-Agent': 'Vercel-Serverless-Function' },
+        cache: 'no-store'
+      }, 6000);
+      if (rawRes.ok) {
+        posts = await rawRes.json();
+      }
+    } catch (e) {}
+  }
+
+  if (Array.isArray(posts)) {
+    const metaMap = new Map();
+    for (const p of posts) {
+      if (p && p.id) metaMap.set(String(p.id), buildQuickSummary(p));
+    }
+    _postsCache = { data: posts, metaMap, fetchedAt: now };
+    return _postsCache;
+  }
+  return null;
+}
+
 function findPostByIdOrNumber(posts, id) {
   const idStr = String(id).trim();
   // 1. Exact ID match
@@ -784,11 +829,13 @@ function compactPostForList(p, cachedMeta) {
 export default async function handler(req, res) {
   let mode = req.query?.mode;
   let id = req.query?.id;
-  if ((!id || !mode) && req.url) {
+  let cacheBust = req.query?.t;
+  if ((!id || !mode || !cacheBust) && req.url) {
     try {
       const parsedUrl = new URL(req.url, BASE_URL);
       if (!mode) mode = parsedUrl.searchParams.get('mode');
       if (!id) id = parsedUrl.searchParams.get('id');
+      if (!cacheBust) cacheBust = parsedUrl.searchParams.get('t');
     } catch (e) {}
   }
 
@@ -827,13 +874,29 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { data: posts, metaMap } = await fetchPostsFast(postsPath);
+    let fetched = cacheBust ? (await fetchPostsRealtime()) : null;
+    if (!fetched || !Array.isArray(fetched.data)) {
+      fetched = await fetchPostsFast(postsPath);
+    }
+    let posts = fetched.data;
+    let metaMap = fetched.metaMap;
 
     if (posts && Array.isArray(posts)) {
-      const post = findPostByIdOrNumber(posts, id);
+      let post = findPostByIdOrNumber(posts, id);
+
+      // If not found in cached/CDN posts.json, retry once against real-time GitHub API (handles freshly created posts)
+      if (!post && !cacheBust) {
+        const fresh = await fetchPostsRealtime();
+        if (fresh && Array.isArray(fresh.data)) {
+          posts = fresh.data;
+          metaMap = fresh.metaMap;
+          post = findPostByIdOrNumber(posts, id);
+        }
+      }
 
       if (!post) {
         // Real HTTP 404 + noindex to eliminate Soft 404 errors in Google Search Console & Naver
+        // Keep text-center strictly on an inner wrapper so client hydration never inherits text-center onto #post-text-content
         const notFoundHtml = html
           .replace(/<title>.*?<\/title>/i, () => '<title>매물을 찾을 수 없습니다 - 최가네부동산공인중개사사무소</title>')
           .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => '<meta name="description" content="요청하신 매물이 거래 완료되었거나 삭제되었습니다. 최가네부동산에서 대구 전 지역 최신 상가·사무실 실매물을 확인해 보세요." />')
@@ -844,9 +907,11 @@ export default async function handler(req, res) {
           )
           .replace(
             '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-8 text-center">
-              <p class="mb-4 text-muted">요청하신 매물은 현재 거래가 완료되었거나 삭제된 상태입니다.</p>
-              <a href="/property-news?category=${encodeURIComponent('매물리스트')}" class="inline-flex items-center gap-1 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">최신 매물리스트 보기 →</a>
+            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base text-left">
+              <div class="py-8 text-center">
+                <p class="mb-4 text-muted">요청하신 매물은 현재 거래가 완료되었거나 삭제된 상태입니다.</p>
+                <a href="/property-news?category=${encodeURIComponent('매물리스트')}" class="inline-flex items-center gap-1 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">최신 매물리스트 보기 →</a>
+              </div>
             </div>`
           );
 
@@ -871,13 +936,15 @@ export default async function handler(req, res) {
         const regionLabel = guStr || '대구';
         const privateTitle = `비공개(거래완료/보류) 매물 안내 (#${propNo}) - 최가네부동산`;
         const privateDesc = '요청하신 매물은 현재 거래 완료 또는 비공개 전환된 상태입니다. 최가네부동산에서 동급 대체 실매물을 안내받으실 수 있습니다.';
-        const privateNotice = `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-10 text-center">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-600 mb-4"><span class="material-symbols-outlined text-3xl">lock</span></div>
-          <p class="text-lg font-bold text-ink mb-2">현재 비공개(거래완료 또는 조건 보류) 처리된 매물입니다.</p>
-          <p class="text-sm text-muted mb-6">매물번호 #${escHtml(propNo)}번과 유사한 ${escHtml(regionLabel)} 인근 대체 실매물을 바로 확인하거나 전화로 문의해 주세요.</p>
-          <div class="flex flex-wrap justify-center gap-3">
-            <a href="/property-news?category=${encodeURIComponent('매물리스트')}${regionQuery}" class="inline-flex items-center gap-1.5 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">${escHtml(regionLabel)} 추천 실매물 보기 →</a>
-            <a href="tel:010-3548-4000" class="inline-flex items-center gap-1.5 bg-slate-900 text-white px-5 py-2.5 rounded-lg font-bold no-underline">📞 유사 매물 전화 문의</a>
+        const privateNotice = `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base text-left">
+          <div class="py-10 text-center">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-600 mb-4"><span class="material-symbols-outlined text-3xl">lock</span></div>
+            <p class="text-lg font-bold text-ink mb-2">현재 비공개(거래완료 또는 조건 보류) 처리된 매물입니다.</p>
+            <p class="text-sm text-muted mb-6">매물번호 #${escHtml(propNo)}번과 유사한 ${escHtml(regionLabel)} 인근 대체 실매물을 바로 확인하거나 전화로 문의해 주세요.</p>
+            <div class="flex flex-wrap justify-center gap-3">
+              <a href="/property-news?category=${encodeURIComponent('매물리스트')}${regionQuery}" class="inline-flex items-center gap-1.5 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">${escHtml(regionLabel)} 추천 실매물 보기 →</a>
+              <a href="tel:010-3548-4000" class="inline-flex items-center gap-1.5 bg-slate-900 text-white px-5 py-2.5 rounded-lg font-bold no-underline">📞 유사 매물 전화 문의</a>
+            </div>
           </div>
         </div>`;
         const privateHtml = html
@@ -996,14 +1063,14 @@ export default async function handler(req, res) {
       if (preText.length > 0) {
         html = html.replace(
           '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-          () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${preText.join('\n')}\n        </div>`
+          () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base text-left">\n${preText.join('\n')}\n        </div>`
         );
       } else if (isHtmlPost) {
         const htmlBodyWithoutMdImgs = (post.content || '').replace(/!\[.*?\]\(.*?\)/g, '').trim();
         if (htmlBodyWithoutMdImgs) {
           html = html.replace(
             '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${htmlBodyWithoutMdImgs}\n        </div>`
+            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base text-left">\n${htmlBodyWithoutMdImgs}\n        </div>`
           );
         }
       }
@@ -1157,7 +1224,7 @@ export default async function handler(req, res) {
       }
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', cacheBust ? 'no-cache, no-store, must-revalidate' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       return res.status(200).send(html);
     }
   } catch (err) {

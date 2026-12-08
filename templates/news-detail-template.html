@@ -1712,7 +1712,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else {
             postImagesEl.classList.add('hidden');
         }
-        document.getElementById('post-text-content').innerHTML = renderMarkdown(splitResult.textMarkdown);
+        const postTextEl = document.getElementById('post-text-content');
+        if (postTextEl) {
+            postTextEl.className = 'text-ink leading-relaxed prose prose-blue max-w-none text-base text-left';
+            postTextEl.innerHTML = renderMarkdown(splitResult.textMarkdown);
+        }
 
         window.toggleDetailExtraPhotos = function() {
             const extraEl = document.getElementById('detail-extra-photos');
