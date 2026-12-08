@@ -508,7 +508,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
-      <button type="button" onclick="openCommercialCalculatorModal()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 비용·중개보수 계산기</button>
+      <button type="button" onclick="openCommercialCalculatorModal()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 임대료·수익률 계산기</button>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
     </nav>
@@ -566,7 +566,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 
 <!-- Load Database and Page Logic -->
-<script src="db.js?v=20261208_v282"></script>
+<script src="db.js?v=20261208_v283"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Setup Mobile Menu Drawer
@@ -1161,7 +1161,7 @@ ${conditionBlock}
         const hash = key.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
         const fallbacks = (typeof DB_FALLBACK_IMAGES !== 'undefined' && Array.isArray(DB_FALLBACK_IMAGES) && DB_FALLBACK_IMAGES.length > 0)
             ? DB_FALLBACK_IMAGES
-            : ["/og_home.jpg"];
+            : ["https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw"];
         return fallbacks[hash % fallbacks.length];
     }
 
@@ -1835,7 +1835,7 @@ ${conditionBlock}
                 const safeDesc = escMapHtml(item.description || '');
                 const safePrice = escMapHtml(item.price || '');
                 const safeArea = escMapHtml(item.area || '');
-                const safeImg = escMapHtml(item.image || '/og_home.jpg');
+                const safeImg = escMapHtml(item.image || getFallbackImage(item.id));
                 return `
                     <div onclick="handleCardClick('${safeId}')" title="${safeTitle}" class="bg-surface-container-lowest rounded-xl border border-hairline shadow-card-soft overflow-hidden hover:shadow-strong-elevated cursor-pointer transition-all duration-300 flex flex-row group relative">
                         <div class="p-sm flex items-center justify-center shrink-0">

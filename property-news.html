@@ -458,7 +458,7 @@ function formatRegionLabel(reg) {
 <h3 class="font-nav text-nav text-surface-container-lowest mb-md">Quick Links</h3>
 <nav class="flex flex-col gap-2 font-body text-label-sm">
 <a class="text-faint hover:text-surface-bright transition-colors" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
-<button type="button" onclick="openCommercialCalculatorModal()" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">calculate</span> 상가 비용·중개보수 계산기</button>
+<button type="button" onclick="openCommercialCalculatorModal()" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">calculate</span> 상가 임대료·수익률 계산기</button>
 <button onclick="showLeadForm('buyer')" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button>
 <button type="button" onclick="openPrivacyModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">개인정보 처리방침</button>
 <button type="button" onclick="openTermsModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">이용약관</button>
@@ -516,7 +516,7 @@ function formatRegionLabel(reg) {
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
       <a id="mobile-nav-news" class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
-      <button type="button" onclick="openCommercialCalculatorModal()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 비용·중개보수 계산기</button>
+      <button type="button" onclick="openCommercialCalculatorModal()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 임대료·수익률 계산기</button>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
     </nav>
@@ -526,7 +526,7 @@ function formatRegionLabel(reg) {
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v282"></script>
+<script src="db.js?v=20261208_v283"></script>
 <script>
 let allPosts = [];
 let selectedCategory = 'ALL';
@@ -1008,7 +1008,11 @@ window.prepareKakaoConsultationFromList = function(postId) {
     window._listKakaoToastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
 };
 
-const fallbackImages = ["/og_home.jpg"];
+const fallbackImages = [
+    "https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw",
+    "https://lh3.googleusercontent.com/aida-public/AB6AXuATgBAX931r9TNjhbVXOFT6UkZ2GzDa4ViYonOWp0V7SrueREqFDts-i_ubiGTjGwI8cSAaLzZCBVVCe7dtTN4kBhNJvjL19RStLX7rSAUNLI63oclXB-LLHPVzXQQ_c-oHmYeqoxH2ef-03Vu92-0BF43r3tU7FVfqnQ69MuM3YRbnv4oeyvwX_-ALP6vlA6eKW4rVpESlpG6BXQY88gijMIdQqreHK1JOVX2UKOMb2tsSSOA578wynqTiyO5rVVVzBZ03vIl3h3s",
+    "https://lh3.googleusercontent.com/aida-public/AB6AXuC5Oy_UgGWGV80lCeLeOZp1osj4UoSxuKWLuDqmnHrgNmOFU_EPLzeVHpsskEmM9629Kn6GHD5FZ_77Sm0XykCXarmK3TqZpvVgyJkaBRRvAB-89oQubHAY9cZ6nsQJz0aVqWB8-2l4nmhpCQfuP2kMZaqVf4XvC9YttBiJTDhAXBUvXHSDxyhfacqB-r06jcwkc8DLgunTxfCYKqC8bLmvqk8lsGf7GnGP1vFJVtz9hz7Z9URHwWaID69CUecXVLIHlAtK529fFz4"
+];
 
 function getFirstImage(markdown) {
     if (!markdown) return null;

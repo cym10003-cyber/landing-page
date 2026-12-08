@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261208_v282");
+console.log("Antigravity db.js version: 20261208_v283");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261208_v282";
+const APP_VERSION = "20261208_v283";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -2315,18 +2315,17 @@ function openCommercialCalculatorModal(preset = {}) {
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="material-symbols-outlined text-amber-300 text-[22px]">calculate</span>
                     <div class="min-w-0">
-                        <h3 class="text-sm sm:text-base font-extrabold truncate">상가·사무실 실전 금융·법정 계산기</h3>
-                        <p id="calc-preset-subtitle" class="text-[11px] text-blue-100 truncate">대구·경산 임대료·환산보증금·중개보수·매매수익률</p>
+                        <h3 class="text-sm sm:text-base font-extrabold truncate">상가·사무실 실전 금융 계산기</h3>
+                        <p id="calc-preset-subtitle" class="text-[11px] text-blue-100 truncate">대구·경산 월 고정비·환산보증금·매매수익률</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeFeeCalculator()" class="text-white/80 hover:text-white text-xl font-bold px-1.5 cursor-pointer" aria-label="계산기 닫기">&times;</button>
             </div>
 
-            <div class="grid grid-cols-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#07102b] text-[11px] sm:text-xs font-bold">
+            <div class="grid grid-cols-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#07102b] text-[11px] sm:text-xs font-bold">
                 <button id="calc-tab-1" type="button" onclick="switchCalcTab(1)" class="py-2.5 px-1 border-b-2 border-[#003891] text-[#003891] dark:text-blue-300 bg-white dark:bg-[#0d1b3e] cursor-pointer">월 고정비</button>
                 <button id="calc-tab-2" type="button" onclick="switchCalcTab(2)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">환산보증금</button>
-                <button id="calc-tab-3" type="button" onclick="switchCalcTab(3)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">중개보수</button>
-                <button id="calc-tab-4" type="button" onclick="switchCalcTab(4)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">매매수익률</button>
+                <button id="calc-tab-3" type="button" onclick="switchCalcTab(3)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">매매수익률</button>
             </div>
 
             <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
@@ -2405,56 +2404,8 @@ function openCommercialCalculatorModal(preset = {}) {
                     </div>
                 </div>
 
-                <!-- TAB 3: Statutory Brokerage Fee -->
+                <!-- TAB 3: Building / Commercial Sale Yield -->
                 <div id="calc-panel-3" class="hidden space-y-3">
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="block font-bold mb-1">물건 유형</label>
-                            <select id="calc-prop-kind" onchange="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
-                                <option value="commercial" selected>상가·사무실·토지·건물 (0.9%)</option>
-                                <option value="officetel">주거용 오피스텔 (85㎡↓)</option>
-                                <option value="house">주택 (아파트·빌라·다가구)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold mb-1">거래 유형</label>
-                            <select id="calc-trade-type" onchange="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
-                                <option value="rent" selected>임대차 (보증금/월세)</option>
-                                <option value="sale">매매</option>
-                            </select>
-                        </div>
-                        <div id="calc-deposit-group">
-                            <label class="block font-bold mb-1">보증금 (만원)</label>
-                            <input type="number" id="calc-deposit" value="3000" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
-                        </div>
-                        <div id="calc-rent-group">
-                            <label class="block font-bold mb-1">월세 (만원)</label>
-                            <input type="number" id="calc-rent" value="200" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
-                        </div>
-                        <div id="calc-price-group" class="col-span-2 hidden">
-                            <label class="block font-bold mb-1">매매가 (만원 · 예: 15억 = 150000)</label>
-                            <input type="number" id="calc-price" value="150000" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
-                        </div>
-                    </div>
-                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2">
-                        <div class="flex justify-between items-center text-xs">
-                            <span class="text-slate-500 dark:text-slate-400">산정 거래금액 / 적용 상한요율</span>
-                            <span id="res-calc-trade-val" class="font-bold text-slate-800 dark:text-slate-200">-</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="font-bold text-slate-700 dark:text-slate-200">법정 중개보수 상한 (VAT 별도)</span>
-                            <span id="res-calc-fee" class="text-base sm:text-lg font-black text-[#003891] dark:text-blue-300">-</span>
-                        </div>
-                        <div class="flex justify-between items-center text-xs">
-                            <span class="text-slate-500 dark:text-slate-400">부가세 10% 포함 시 (일반과세 기준)</span>
-                            <span id="res-calc-fee-vat" class="font-bold text-slate-700 dark:text-slate-300">-</span>
-                        </div>
-                        <p class="text-[11px] text-slate-500">※ 상가·비주거용 중개보수는 법정 상한 0.9% 이내에서 의뢰인과 개업공인중개사가 협의하여 결정합니다.</p>
-                    </div>
-                </div>
-
-                <!-- TAB 4: Building / Commercial Sale Yield -->
-                <div id="calc-panel-4" class="hidden space-y-3">
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="block font-bold mb-1">매매가 (만원)</label>
@@ -2490,7 +2441,7 @@ function openCommercialCalculatorModal(preset = {}) {
                             <span class="text-slate-600 dark:text-slate-300">월 대출이자 / 월 순현금흐름</span>
                             <span id="cc-res-net-month" class="font-bold text-slate-800 dark:text-slate-200">-</span>
                         </div>
-                        <p class="text-[11px] text-slate-500">※ 취득세(상가 4.6%)·중개보수·공실률·재산세는 제외한 단순 시뮬레이션입니다.</p>
+                        <p class="text-[11px] text-slate-500">※ 취득세(상가 4.6%)·부대비용·공실률·재산세는 제외한 단순 시뮬레이션입니다.</p>
                     </div>
                 </div>
             </div>
@@ -2508,34 +2459,41 @@ function openCommercialCalculatorModal(preset = {}) {
     // Apply optional listing preset values (in manwon / pyeong)
     const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null && !Number.isNaN(Number(v))) el.value = Math.round(Number(v) * 10) / 10; };
     const sub = document.getElementById('calc-preset-subtitle');
-    if (sub) sub.textContent = preset.label ? String(preset.label) : '대구·경산 임대료·환산보증금·중개보수·매매수익률';
+    if (sub) sub.textContent = preset.label ? String(preset.label) : '대구·경산 월 고정비·환산보증금·매매수익률';
 
-    if (preset.depositManwon > 0) {
-        setVal('cc-dep', preset.depositManwon);
-        setVal('cc-law-dep', preset.depositManwon);
-        setVal('calc-deposit', preset.depositManwon);
+    const depVal = preset.depositManwon ?? preset.depositMan;
+    const rentVal = preset.rentManwon ?? preset.rentMan;
+    const mgmtVal = preset.mgmtManwon ?? preset.mgmtMan;
+    const saleVal = preset.saleManwon ?? preset.saleMan;
+
+    if (depVal > 0) {
+        setVal('cc-dep', depVal);
+        setVal('cc-law-dep', depVal);
     }
-    if (preset.rentManwon > 0) {
-        setVal('cc-rent', preset.rentManwon);
-        setVal('cc-law-rent', preset.rentManwon);
-        setVal('calc-rent', preset.rentManwon);
+    if (rentVal > 0) {
+        setVal('cc-rent', rentVal);
+        setVal('cc-law-rent', rentVal);
+    }
+    if (mgmtVal >= 0 && mgmtVal !== undefined && mgmtVal !== null) {
+        setVal('cc-mgmt', mgmtVal);
     }
     if (preset.pyeong > 0) setVal('cc-pyeong', preset.pyeong);
-    if (preset.saleManwon > 0) {
-        setVal('cc-sale-price', preset.saleManwon);
-        setVal('calc-price', preset.saleManwon);
-        const tt = document.getElementById('calc-trade-type');
-        if (tt) tt.value = 'sale';
+    if (saleVal > 0) {
+        setVal('cc-sale-price', saleVal);
     }
-    if (preset.region && /경산/.test(String(preset.region))) {
+    if (preset.region && /경산|gyeongsan/i.test(String(preset.region))) {
         const rg = document.getElementById('cc-law-region');
         if (rg) rg.value = '37000';
     }
 
-    const startTab = Number(preset.tab) || (preset.saleManwon > 0 && !(preset.rentManwon > 0) ? 4 : 1);
-    switchCalcTab(startTab);
+    const resolveTab = (t) => {
+        if (t === 'yield' || t === 4 || t === '4' || t === 3 || t === '3') return 3;
+        if (t === 'converted' || t === 'law' || t === 2 || t === '2') return 2;
+        if (t === 'monthly' || t === 1 || t === '1') return 1;
+        return (saleVal > 0 && !(rentVal > 0)) ? 3 : 1;
+    };
+    switchCalcTab(resolveTab(preset.tab));
     runCommercialCalcAll();
-    runFeeCalc();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 }
@@ -2553,11 +2511,12 @@ function closeFeeCalculator() {
 }
 
 function switchCalcTab(idx) {
-    for (let i = 1; i <= 4; i++) {
+    const target = (idx === 4) ? 3 : (idx >= 1 && idx <= 3 ? idx : 1);
+    for (let i = 1; i <= 3; i++) {
         const btn = document.getElementById('calc-tab-' + i);
         const panel = document.getElementById('calc-panel-' + i);
         if (!btn || !panel) continue;
-        if (i === idx) {
+        if (i === target) {
             btn.className = 'py-2.5 px-1 border-b-2 border-[#003891] text-[#003891] dark:text-blue-300 bg-white dark:bg-[#0d1b3e] font-black cursor-pointer';
             panel.classList.remove('hidden');
         } else {
