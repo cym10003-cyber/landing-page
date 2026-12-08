@@ -2,8 +2,8 @@ name: Weekly SEO · AEO · GEO Auto-Audit
 
 on:
   schedule:
-    # 매주 일요일 00:00 UTC = 한국시간(KST) 매주 일요일 오전 09:00
-    - cron: '0 0 * * 0'
+    # 매주 토요일 22:19 UTC = 한국시간(KST) 매주 일요일 오전 07:19 (정시 00:00 UTC 혼잡 회피)
+    - cron: '19 22 * * 6'
   workflow_dispatch:
     inputs:
       skip_indexnow:

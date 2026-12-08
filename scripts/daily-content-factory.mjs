@@ -25,6 +25,7 @@ const CUSTOM_TOPIC = (process.env.CUSTOM_TOPIC || '').trim();
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
 const ADMIN_NOTIFY_EMAIL = (process.env.ADMIN_NOTIFY_EMAIL || 'cym10003@naver.com').trim();
 const SKIP_EMAIL = String(process.env.SKIP_EMAIL || 'false').toLowerCase() === 'true';
+const GITHUB_EVENT_NAME = (process.env.GITHUB_EVENT_NAME || '').trim();
 
 const ADVERTORIAL_OR_SPAM_RE = /위기브|고향사랑기부|수강생\s*모집|특강\s*모집|세미나\s*모집|무료\s*상담\s*이벤트|할인\s*쿠폰|프로모션|오픈\s*기념|출시\s*기념|선착순\s*모집|브랜드\s*대상|어워즈|국민배우|연예인|아이돌|가수|방송인|인플루언서|프로야구|연예|드라마|예능|부고|인사발령|화보|포토뉴스|MOU\s*체결|장관상\s*수상|표창\s*수상|봉사활동|기부금|나눔\s*행사|^\[(?:패트롤|동정|인사|부고|포토|사진|영상|알림|단신|게시판|모집|AD|광고|PR)\]/i;
 const SPAM_PUBLISHER_RE = /위기브|와디즈|텀블벅|PR뉴스와이어|뉴스와이어|보도자료/i;
@@ -1071,6 +1072,25 @@ async function maybeSendResendEmail(subject, mdBody, htmlBody) {
 async function main() {
   const kst = getKstNow();
 
+  // Same-day deduplication guard for scheduled runs (dual off-peak cron backup + delayed GitHub schedule protection)
+  if (GITHUB_EVENT_NAME === 'schedule' && !CUSTOM_TOPIC && fs.existsSync(DRAFT_JSON_PATH)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(DRAFT_JSON_PATH, 'utf8'));
+      const alreadyDelivered = Boolean(
+        prev &&
+        prev.dateIso === kst.dateIso &&
+        (prev.emailSent === true || SKIP_EMAIL || !RESEND_API_KEY)
+      );
+      if (alreadyDelivered) {
+        console.log(`⏭️ Skip scheduled run: ${kst.dateIso} draft & email already delivered (${prev.generatedAt || 'today'}).`);
+        if (process.env.GITHUB_OUTPUT) {
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `skipped=true\n`);
+        }
+        return;
+      }
+    } catch (_) {}
+  }
+
   const [listings, reMarketSignals] = await Promise.all([
     loadOwnPublicListings(),
     fetchFilteredTrends('("대구 상권" OR "대구 상가" OR "상가임대차" OR "수성구 부동산") when:7d', true, 4)
@@ -1114,11 +1134,57 @@ async function main() {
   const reTopic = CUSTOM_TOPIC || reStats.focus.topic;
   const shTopic = shBlueprint.topic;
 
+  const issueTitle = `[아침 7시 콘텐츠 공장] ${kst.dateKst} 자체 데이터 기반 부동산·투잡 오리지널 원고`;
+  const buildMdBody = (emailBadge) => [
+    `# 🌅 ${issueTitle}`,
+    '',
+    `- **생성 시각**: ${kst.generatedAt}`,
+    `- **생성 방식**: ${engine}`,
+    `- **이메일 발송**: ${emailBadge}`,
+    `- **🛡️ 저작권·품질 검증**: 본업 **${reAudit.originalityScore}점**(${reAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'}) / 투잡 **${shAudit.originalityScore}점**(${shAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'})`,
+    `- **관리자 바로 열기**: https://www.choi114.com/admin (💰 콘텐츠·투잡 공장 탭에서 1클릭 AI 심화·복사·스레드 발행)`,
+    `- **스레드 발행**: ${threadsResult.published ? `✅ 완료 (${threadsResult.publishedIds.length}연타)` : '검수 대기 (관리자 화면에서 1클릭 발행)'}`,
+    '',
+    '> 💡 **저작권 안전 원칙**: 외부 언론사 기사 제목·본문을 퍼오지 않고, **최가네부동산 자체 실매물 DB 통계**와 **공식 기관(국세청·소진공·국가법령정보센터) 기준 자체 실무 가이드**로만 생성합니다.',
+    '',
+    '---',
+    `## 1. 🏠 본업 트랙 (자체 실매물 ${reStats.totalPublicCount}건 집계): ${reTopic}`,
+    '',
+    '### 📝 네이버 블로그 원고',
+    `**제목**: ${reOsmu?.naverBlog?.title || reTopic}`,
+    '',
+    reOsmu?.naverBlog?.body || '',
+    '',
+    '### 🧵 스레드 4연타',
+    ...((reOsmu?.threads?.posts || []).map((p, i) => `**${i + 1}번 글**\n${p}\n`)),
+    '',
+    '---',
+    `## 2. 💰 투잡 수익형 트랙 (${shBlueprint.nicheLabel}): ${shTopic}`,
+    '',
+    '### 💰 티스토리·워드프레스 (구글 애드센스 수익형)',
+    `**제목**: ${shOsmu?.tistoryAdsense?.title || shTopic}`,
+    '',
+    shOsmu?.tistoryAdsense?.bodyMarkdown || '',
+    '',
+    '### 🧵 스레드 4연타',
+    ...((shOsmu?.threads?.posts || []).map((p, i) => `**${i + 1}번 글**\n${p}\n`))
+  ].join('\n');
+
+  const emailHtml = buildDailyFactoryEmailHtml({
+    kst, engine, reStats, reTopic, reOsmu, reAudit, shBlueprint, shTopic, shOsmu, shAudit, threadsResult
+  });
+  const emailResult = await maybeSendResendEmail(issueTitle, buildMdBody('Resend 발송 진행'), emailHtml);
+  const emailBadge = emailResult.sent
+    ? '✅ 관리자 알림 메일 자동 발송 완료 (Resend)'
+    : `⚠️ 메일 미발송 (${emailResult.status || emailResult.reason || 'unknown'})`;
+
   const draftPayload = {
     version: 2,
     dateIso: kst.dateIso,
     dateKst: kst.dateKst,
     generatedAt: kst.generatedAt,
+    emailSent: Boolean(emailResult.sent),
+    emailChannel: emailResult.sent ? 'resend' : (emailResult.reason || String(emailResult.status || 'none')),
     engine,
     aiExpanded: isAiGenerated,
     copyrightPolicy: '100% 자체 실매물 데이터 및 자체 집필 실무 가이드 기반 (외부 기사 본문·제목 무단 복제 0%)',
@@ -1153,51 +1219,13 @@ async function main() {
   fs.mkdirSync(path.dirname(DRAFT_JSON_PATH), { recursive: true });
   fs.writeFileSync(DRAFT_JSON_PATH, JSON.stringify(draftPayload, null, 2) + '\n', 'utf8');
 
-  const issueTitle = `[아침 7시 콘텐츠 공장] ${kst.dateKst} 자체 데이터 기반 부동산·투잡 오리지널 원고`;
-  const mdLines = [
-    `# 🌅 ${issueTitle}`,
-    '',
-    `- **생성 시각**: ${kst.generatedAt}`,
-    `- **생성 방식**: ${engine}`,
-    `- **🛡️ 저작권·품질 검증**: 본업 **${reAudit.originalityScore}점**(${reAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'}) / 투잡 **${shAudit.originalityScore}점**(${shAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'})`,
-    `- **관리자 바로 열기**: https://www.choi114.com/admin (💰 콘텐츠·투잡 공장 탭에서 1클릭 AI 심화·복사·스레드 발행)`,
-    `- **스레드 발행**: ${threadsResult.published ? `✅ 완료 (${threadsResult.publishedIds.length}연타)` : '검수 대기 (관리자 화면에서 1클릭 발행)'}`,
-    '',
-    '> 💡 **저작권 안전 원칙**: 외부 언론사 기사 제목·본문을 퍼오지 않고, **최가네부동산 자체 실매물 DB 통계**와 **공식 기관(국세청·소진공·국가법령정보센터) 기준 자체 실무 가이드**로만 생성합니다.',
-    '',
-    '---',
-    `## 1. 🏠 본업 트랙 (자체 실매물 ${reStats.totalPublicCount}건 집계): ${reTopic}`,
-    '',
-    '### 📝 네이버 블로그 원고',
-    `**제목**: ${reOsmu?.naverBlog?.title || reTopic}`,
-    '',
-    reOsmu?.naverBlog?.body || '',
-    '',
-    '### 🧵 스레드 4연타',
-    ...((reOsmu?.threads?.posts || []).map((p, i) => `**${i + 1}번 글**\n${p}\n`)),
-    '',
-    '---',
-    `## 2. 💰 투잡 수익형 트랙 (${shBlueprint.nicheLabel}): ${shTopic}`,
-    '',
-    '### 💰 티스토리·워드프레스 (구글 애드센스 수익형)',
-    `**제목**: ${shOsmu?.tistoryAdsense?.title || shTopic}`,
-    '',
-    shOsmu?.tistoryAdsense?.bodyMarkdown || '',
-    '',
-    '### 🧵 스레드 4연타',
-    ...((shOsmu?.threads?.posts || []).map((p, i) => `**${i + 1}번 글**\n${p}\n`))
-  ];
-  const mdBody = mdLines.join('\n');
+  const mdBody = buildMdBody(emailBadge);
   fs.writeFileSync(REPORT_MD_PATH, mdBody, 'utf8');
 
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `title=${issueTitle}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `skipped=false\ntitle=${issueTitle}\n`);
   }
 
-  const emailHtml = buildDailyFactoryEmailHtml({
-    kst, engine, reStats, reTopic, reOsmu, reAudit, shBlueprint, shTopic, shOsmu, shAudit, threadsResult
-  });
-  const emailResult = await maybeSendResendEmail(issueTitle, mdBody, emailHtml);
   console.log(`✅ Generated v2 copyright-safe content factory draft: ${DRAFT_JSON_PATH}`);
   console.log(`   Engine: ${engine}`);
   console.log(`   Email (Resend -> ${ADMIN_NOTIFY_EMAIL}): ${emailResult.sent ? `✅ SENT (HTTP ${emailResult.status})` : `⚠️ NOT SENT (${emailResult.status || emailResult.reason || ''} ${emailResult.detail || ''})`}`);

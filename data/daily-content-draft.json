@@ -3,6 +3,8 @@
   "dateIso": "2026-12-09",
   "dateKst": "2026.12.09(수)",
   "generatedAt": "2026-12-09 08:43 KST",
+  "emailSent": true,
+  "emailChannel": "resend",
   "engine": "자체 실데이터 + Gemini AI (Gemini 4 Hydrogen)",
   "aiExpanded": true,
   "copyrightPolicy": "100% 자체 실매물 데이터 및 자체 집필 실무 가이드 기반 (외부 기사 본문·제목 무단 복제 0%)",

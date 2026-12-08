@@ -2,8 +2,10 @@ name: Daily Morning Briefing & Inquiry Report (08:30 KST)
 
 on:
   schedule:
-    # 매일 23:30 UTC = 한국시간(KST) 매일 아침 08:30
-    - cron: '30 23 * * *'
+    # 매일 1차 실행: 06:13 KST (전일 21:13 UTC) — 정시(:00/:30) 글로벌 혼잡 회피 + 지연 시에도 아침 8:30 전 도착
+    - cron: '13 21 * * *'
+    # 매일 백업 실행: 07:37 KST (전일 22:37 UTC) — 1차 누락·실패 시 자동 보완 (당일 이미 발송 시 즉시 스킵)
+    - cron: '37 22 * * *'
   workflow_dispatch:
     inputs:
       skip_email:
@@ -19,19 +21,51 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: daily-briefing-report
+  cancel-in-progress: false
+
 jobs:
   daily-report:
     runs-on: ubuntu-latest
     steps:
+      - name: Check if today's scheduled report was already delivered
+        id: dedup
+        if: github.event_name == 'schedule'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const kstYmd = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+            const { owner, repo } = context.repo;
+            const issues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'all',
+              labels: 'daily-report',
+              per_page: 10
+            });
+            const already = issues.data.some(iss =>
+              iss.title && iss.title.includes(kstYmd) && !(iss.body || '').includes('이메일 발송 실패')
+            );
+            if (already) {
+              core.info(`⏭️ Skip scheduled briefing report: ${kstYmd} already delivered today.`);
+              core.setOutput('skip', 'true');
+            } else {
+              core.setOutput('skip', 'false');
+            }
+
       - name: Checkout repository
+        if: steps.dedup.outputs.skip != 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
+        if: steps.dedup.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Generate daily briefing & inquiry report + send email
+        if: steps.dedup.outputs.skip != 'true'
         id: report
         env:
           REPORT_PATH: /tmp/daily-briefing-report.md
@@ -41,6 +75,7 @@ jobs:
         run: node scripts/daily-briefing-report.mjs
 
       - name: Publish daily report as GitHub Issue (masked PII)
+        if: steps.dedup.outputs.skip != 'true'
         uses: actions/github-script@v7
         env:
           ISSUE_TITLE: ${{ steps.report.outputs.title }}
