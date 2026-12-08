@@ -1055,6 +1055,107 @@
         }
         .cn-mini-dl:hover { background: var(--blue); color: #FFFFFF; border-color: var(--blue); }
 
+        /* ================= DESIGN THEME SWITCHER (Pretendard 8종 테마) ================= */
+        .cn-theme-bar {
+            background: #FFFFFF;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px 14px;
+            box-shadow: 0 6px 18px rgba(0, 27, 71, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            min-width: 0;
+        }
+        .cn-theme-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px 12px;
+            min-width: 0;
+        }
+        .cn-theme-title {
+            font-size: max(calc(13.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 900;
+            color: var(--navy);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .cn-theme-desc {
+            font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 700;
+            color: var(--muted);
+            min-width: 0;
+        }
+        .cn-theme-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .cn-theme-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 11px;
+            border-radius: 12px;
+            border: 1.5px solid var(--border);
+            background: #FFFFFF;
+            color: #334155;
+            font-size: max(calc(12.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            cursor: pointer;
+            text-align: left;
+            transition: all .15s;
+            min-width: 0;
+        }
+        .cn-theme-btn:hover {
+            background: #F8FAFC;
+            border-color: var(--blue);
+            color: var(--navy);
+        }
+        .cn-theme-btn.is-active {
+            background: #0B2545;
+            border-color: #003891;
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(11, 37, 69, 0.22);
+        }
+        .cn-theme-swatches {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .cn-theme-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(255, 255, 255, 0.92);
+            margin-left: -4px;
+            box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.16);
+        }
+        .cn-theme-dot:first-child { margin-left: 0; }
+        .cn-theme-btn.is-active .cn-theme-dot {
+            border-color: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+        }
+        .cn-theme-label {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 1.25;
+        }
+        @media (max-width: 960px) {
+            .cn-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 480px) {
+            .cn-theme-bar { padding: 10px; gap: 8px; }
+            .cn-theme-grid { gap: 6px; }
+            .cn-theme-btn { padding: 8px 8px; gap: 6px; }
+            .cn-theme-dot { width: 10px; height: 10px; }
+        }
+
         /* 보기 방식 바: 8장 한눈에 / 한 장씩 크게 */
         .cn-view-bar {
             display: flex;
@@ -1811,10 +1912,482 @@
         .ratio-1x1 .s8-legal { height: 118px; padding: 16px 48px; gap: 24px; }
         .s8-legal-icon { width: 66px; height: 66px; color: var(--gold-bright); flex-shrink: 0; }
         .ratio-1x1 .s8-legal-icon { width: 52px; height: 52px; }
-        .s8-legal-lines { border-left: 2px solid rgba(251,191,36,0.45); padding-left: 26px; font-size: 21px; font-weight: 600; line-height: 1.5; }
+        .s8-legal-lines { border-left: 2px solid var(--cn-accent-line, rgba(251,191,36,0.45)); padding-left: 26px; font-size: 21px; font-weight: 600; line-height: 1.5; }
         .ratio-1x1 .s8-legal-lines { font-size: 18px; line-height: 1.42; padding-left: 20px; }
         .s8-legal-lines .strong { font-size: 23px; font-weight: 800; color: #FFFFFF; }
         .ratio-1x1 .s8-legal-lines .strong { font-size: 20px; }
+
+        /* =================================================================
+           8 CLEAN EDITORIAL CARD NEWS DESIGN THEMES (Pretendard Native)
+           ================================================================= */
+
+        /* 1. ✨ 매거진 에디토리얼 (editorial — 릴스 연동: 시네마 그라데이션 · 샴페인 골드) */
+        .cn-slide.theme-editorial {
+            --navy: #0B1628;
+            --navy-deep: #070F1D;
+            --blue: #1B365D;
+            --gold: #C89B3C;
+            --gold-bright: #E8C574;
+            --ice: #FAF8F4;
+            --border: #E5DFD3;
+            --ink: #111827;
+            --cn-accent-line: rgba(232, 197, 116, 0.48);
+        }
+        .cn-slide.theme-editorial.slide-1 { background: #060C18; }
+        .cn-slide.theme-editorial .s1-grad {
+            background: linear-gradient(180deg, rgba(6,12,24,0.42) 0%, rgba(6,12,24,0.06) 30%, rgba(6,12,24,0.68) 54%, rgba(6,12,24,0.94) 76%, #060C18 100%);
+        }
+        .cn-slide.theme-editorial .s1-top-ribbon {
+            top: 44px; left: 56px; clip-path: none; border-radius: 999px;
+            padding: 14px 32px; background: rgba(8, 17, 34, 0.72);
+            border: 1.5px solid rgba(232, 197, 116, 0.56);
+        }
+        .cn-slide.theme-editorial.ratio-1x1 .s1-top-ribbon { top: 34px; left: 48px; padding: 11px 26px; }
+        .cn-slide.theme-editorial .s1-top-ribbon span { font-size: 22px; color: #E8C574; }
+        .cn-slide.theme-editorial .s1-price-box {
+            background: rgba(11, 22, 40, 0.66);
+            border: 1.5px solid rgba(232, 197, 116, 0.72);
+            border-radius: 16px;
+        }
+        .cn-slide.theme-editorial .s2-tag {
+            top: 30px; left: 40px; clip-path: none; border-radius: 12px;
+            padding: 14px 28px; border: 1.5px solid rgba(232, 197, 116, 0.45);
+        }
+        .cn-slide.theme-editorial .s2-foot { background: #F3EFE7; }
+        .cn-slide.theme-editorial .s4-num-block { clip-path: none; width: 204px; border-right: 4px solid #E8C574; }
+        .cn-slide.theme-editorial.ratio-1x1 .s4-num-block { width: 170px; }
+        .cn-slide.theme-editorial .s5-rec-lbl { border-right-color: rgba(232, 197, 116, 0.45); }
+        .cn-slide.theme-editorial .s6-quote {
+            background: rgba(16, 31, 56, 0.74);
+            border: 1.5px solid rgba(232, 197, 116, 0.64);
+        }
+        .cn-slide.theme-editorial .s6-kpi {
+            border: 1.5px solid rgba(232, 197, 116, 0.40);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cn-slide.theme-editorial .s8-rep { border-bottom-color: rgba(232, 197, 116, 0.45); }
+
+        /* 2. 💎 프로스트 글래스 (glass_card — 릴스 연동: 모던 네이비 글래스 카드 · 스카이 블루) */
+        .cn-slide.theme-glass_card {
+            --navy: #0B2545;
+            --navy-deep: #061329;
+            --blue: #0284C7;
+            --gold: #0EA5E9;
+            --gold-bright: #7DD3FC;
+            --ice: #F0F7FF;
+            --border: #CBE2FA;
+            --ink: #0F172A;
+            --cn-accent-line: rgba(125, 211, 252, 0.45);
+        }
+        .cn-slide.theme-glass_card.slide-1 { background: #061329; }
+        .cn-slide.theme-glass_card .s1-grad {
+            background: linear-gradient(180deg, rgba(5,12,26,0.42) 0%, rgba(5,12,26,0.06) 28%, rgba(5,12,26,0.34) 58%, rgba(5,12,26,0.84) 100%);
+        }
+        .cn-slide.theme-glass_card .s1-top-ribbon {
+            top: 44px; left: 48px; clip-path: none; border-radius: 999px;
+            padding: 14px 30px; background: rgba(0, 56, 145, 0.88);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+        }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-top-ribbon { top: 32px; left: 42px; padding: 11px 24px; }
+        .cn-slide.theme-glass_card .s1-top-ribbon span { font-size: 22px; color: #FFFFFF; }
+        .cn-slide.theme-glass_card .s1-top-ribbon .sep { background: rgba(125, 211, 252, 0.55); }
+        .cn-slide.theme-glass_card .s1-content {
+            left: 44px; right: 44px; bottom: 44px;
+            padding: 36px 42px; border-radius: 28px;
+            background: linear-gradient(180deg, rgba(11, 27, 52, 0.84) 0%, rgba(6, 16, 33, 0.93) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.28), 0 24px 56px rgba(0, 0, 0, 0.42);
+            backdrop-filter: blur(10px);
+        }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-content {
+            left: 38px; right: 38px; bottom: 30px; padding: 26px 32px; border-radius: 24px;
+        }
+        .cn-slide.theme-glass_card .s1-h1-1,
+        .cn-slide.theme-glass_card .s1-h1-2 { font-size: 64px; }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-h1-1,
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-h1-2 { font-size: 52px; }
+        .cn-slide.theme-glass_card .s1-sub { margin-top: 16px; font-size: 25px; color: #BAE6FD; }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-sub { margin-top: 10px; font-size: 21px; }
+        .cn-slide.theme-glass_card .s1-price-box {
+            margin-top: 22px; padding: 20px 26px; border-radius: 16px;
+            background: rgba(255, 255, 255, 0.10);
+            border: 1.5px solid rgba(125, 211, 252, 0.45);
+            font-size: 29px;
+        }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-price-box { margin-top: 14px; padding: 15px 20px; font-size: 24px; }
+        .cn-slide.theme-glass_card .s1-footer { margin-top: 24px; font-size: 23px; }
+        .cn-slide.theme-glass_card.ratio-1x1 .s1-footer { margin-top: 16px; font-size: 20px; }
+        .cn-slide.theme-glass_card .s2-tag {
+            top: 28px; left: 36px; clip-path: none; border-radius: 999px;
+            padding: 13px 28px; background: rgba(11, 37, 69, 0.88);
+            border: 1.5px solid rgba(125, 211, 252, 0.42);
+        }
+        .cn-slide.theme-glass_card .s2-foot { background: #E0F2FE; }
+        .cn-slide.theme-glass_card .s4-num-block { clip-path: none; width: 204px; border-radius: 0 22px 22px 0; }
+        .cn-slide.theme-glass_card.ratio-1x1 .s4-num-block { width: 170px; }
+        .cn-slide.theme-glass_card .s5-rec-lbl { border-right-color: rgba(125, 211, 252, 0.45); }
+        .cn-slide.theme-glass_card .s6-quote {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(125, 211, 252, 0.48);
+            border-radius: 22px;
+        }
+        .cn-slide.theme-glass_card .s6-kpi {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1.5px solid rgba(255, 255, 255, 0.20);
+            border-radius: 20px;
+        }
+        .cn-slide.theme-glass_card .s8-contact-card {
+            background: linear-gradient(160deg, #0B2545 0%, #061329 100%);
+            border: 2.5px solid rgba(125, 211, 252, 0.62);
+            border-radius: 24px;
+        }
+        .cn-slide.theme-glass_card .s8-rep { border-bottom-color: rgba(125, 211, 252, 0.42); }
+
+        /* 3. 🖼️ 갤러리 화이트 (minimal_white — 릴스 연동: 건축 매거진 화이트 프레임 · 초깔끔) */
+        .cn-slide.theme-minimal_white {
+            --navy: #0B2545;
+            --navy-deep: #0F172A;
+            --blue: #003891;
+            --gold: #C89B3C;
+            --gold-bright: #C89B3C;
+            --ice: #FFFFFF;
+            --border: #E2E8F0;
+            --ink: #0F172A;
+            --cn-accent-line: #CBD5E1;
+            background: #F8FAFC;
+        }
+        .cn-slide.theme-minimal_white.slide-1 { background: #F8FAFC; color: #0B2545; }
+        .cn-slide.theme-minimal_white .s1-grad { display: none; }
+        .cn-slide.theme-minimal_white .s1-top-ribbon {
+            top: 30px; left: 48px; right: 48px; clip-path: none;
+            background: transparent; border: none; border-bottom: 1.5px solid #E2E8F0;
+            padding: 0 0 14px 0; justify-content: space-between;
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-top-ribbon { top: 22px; left: 44px; right: 44px; padding-bottom: 10px; }
+        .cn-slide.theme-minimal_white .s1-top-ribbon span { font-size: 22px; font-weight: 800; color: #0B2545; }
+        .cn-slide.theme-minimal_white .s1-top-ribbon span:last-child { color: #003891; }
+        .cn-slide.theme-minimal_white .s1-top-ribbon .sep { display: none; }
+        .cn-slide.theme-minimal_white .s1-bg-frame {
+            top: 100px; left: 48px; right: 48px; bottom: auto; width: auto; height: 635px;
+            border-radius: 26px; border: 1px solid #E2E8F0;
+            box-shadow: 0 20px 44px rgba(11, 37, 69, 0.14);
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-bg-frame {
+            top: 80px; left: 44px; right: 44px; height: 472px; border-radius: 22px;
+        }
+        .cn-slide.theme-minimal_white .s1-content {
+            top: 770px; left: 54px; right: 54px; bottom: 44px;
+            display: flex; flex-direction: column; justify-content: flex-start;
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-content { top: 580px; left: 48px; right: 48px; bottom: 28px; }
+        .cn-slide.theme-minimal_white .s1-h1-1,
+        .cn-slide.theme-minimal_white .s1-h1-2 { color: #0B2545; font-size: 64px; line-height: 1.15; }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-h1-1,
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-h1-2 { font-size: 52px; line-height: 1.14; }
+        .cn-slide.theme-minimal_white .s1-h1-2 { margin-top: 6px; }
+        .cn-slide.theme-minimal_white .s1-h1-2 .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s1-sub { color: #475569; margin-top: 18px; font-size: 26px; }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-sub { margin-top: 12px; font-size: 22px; }
+        .cn-slide.theme-minimal_white .s1-price-box {
+            margin-top: 28px; padding: 22px 28px; border-radius: 16px;
+            background: #FFFFFF; border: 2px solid #0B2545; color: #0B2545;
+            font-size: 29px; box-shadow: 0 8px 24px rgba(11, 37, 69, 0.06);
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-price-box { margin-top: 20px; padding: 16px 22px; font-size: 24px; }
+        .cn-slide.theme-minimal_white .s1-price-box .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s1-price-box .muted { color: #475569; font-size: 23px; }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-price-box .muted { font-size: 19px; }
+        .cn-slide.theme-minimal_white .s1-footer {
+            margin-top: auto; padding-top: 18px; border-top: 1.5px solid #E2E8F0;
+            justify-content: space-between; font-size: 23px;
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s1-footer { margin-top: auto; padding-top: 14px; font-size: 20px; }
+        .cn-slide.theme-minimal_white .s1-swipe { color: #003891; }
+        .cn-slide.theme-minimal_white .s1-footer .vsep { display: none; }
+        .cn-slide.theme-minimal_white .s1-footer .site { color: #64748B; }
+
+        .cn-slide.theme-minimal_white .brand-footer {
+            background: #FFFFFF; border-top: 1.5px solid #CBD5E1; color: #334155;
+        }
+        .cn-slide.theme-minimal_white .brand-footer .gold { color: #0B2545; }
+        .cn-slide.theme-minimal_white .brand-footer .sep { color: #CBD5E1; }
+
+        .cn-slide.theme-minimal_white .s2-tag {
+            top: 26px; left: 32px; clip-path: none; border-radius: 999px;
+            padding: 12px 26px; background: rgba(255, 255, 255, 0.94); color: #0B2545;
+            box-shadow: 0 8px 24px rgba(11, 37, 69, 0.14);
+        }
+        .cn-slide.theme-minimal_white .s2-tag .lbl { color: #003891; }
+        .cn-slide.theme-minimal_white .spec-mini-card {
+            background: #FFFFFF; box-shadow: 0 4px 14px rgba(11, 37, 69, 0.04);
+        }
+        .cn-slide.theme-minimal_white .mini-icon { background: #EFF6FF; color: #003891; }
+        .cn-slide.theme-minimal_white .s2-foot { background: #FFFFFF; border-top: 1.5px solid #E2E8F0; }
+
+        .cn-slide.theme-minimal_white .s3-num { background: #EFF6FF; color: #003891; }
+        .cn-slide.theme-minimal_white .s3-title .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s3-card { background: #FFFFFF; box-shadow: 0 4px 14px rgba(11, 37, 69, 0.04); }
+        .cn-slide.theme-minimal_white .s3-icon-box { background: #EFF6FF; color: #003891; border-right: 1px solid #E2E8F0; }
+
+        .cn-slide.theme-minimal_white .s4-header { background: #FFFFFF; }
+        .cn-slide.theme-minimal_white .s4-num-block {
+            background: #F8FAFC; clip-path: none; width: 192px; border-right: 2px solid #E2E8F0;
+        }
+        .cn-slide.theme-minimal_white.ratio-1x1 .s4-num-block { width: 162px; }
+        .cn-slide.theme-minimal_white .s4-num-big { color: #003891; }
+        .cn-slide.theme-minimal_white .s4-num-sub { color: #64748B; }
+        .cn-slide.theme-minimal_white .s4-panel { background: #FFFFFF; border: 1.5px solid #CBD5E1; }
+
+        .cn-slide.theme-minimal_white.slide-5 { background: #F8FAFC; }
+        .cn-slide.theme-minimal_white .s5-top { color: #0B2545; }
+        .cn-slide.theme-minimal_white .s5-badge { color: #003891; }
+        .cn-slide.theme-minimal_white .s5-h1 .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s5-h2 { color: #475569; }
+        .cn-slide.theme-minimal_white .s5-sheet {
+            border: 1.5px solid #E2E8F0; box-shadow: 0 12px 32px rgba(11, 37, 69, 0.06);
+        }
+        .cn-slide.theme-minimal_white .s5-col-floor,
+        .cn-slide.theme-minimal_white .s5-col-sub { color: #003891; }
+        .cn-slide.theme-minimal_white .s5-col-divider { background: #C89B3C; }
+        .cn-slide.theme-minimal_white .s5-rec { background: #F8FAFC; border-top: 1.5px solid #E2E8F0; }
+        .cn-slide.theme-minimal_white .s5-rec-lbl { color: #0B2545; border-right-color: #CBD5E1; }
+        .cn-slide.theme-minimal_white .s5-rec-val { color: #334155; }
+
+        .cn-slide.theme-minimal_white.slide-6 { background: #F8FAFC; color: #0B2545; }
+        .cn-slide.theme-minimal_white .s6-badge { color: #003891; }
+        .cn-slide.theme-minimal_white .s6-badge .box { border-color: #003891; }
+        .cn-slide.theme-minimal_white .s6-title .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s6-quote {
+            background: #FFFFFF; border: 2px solid #0B2545; color: #0F172A;
+            box-shadow: 0 10px 28px rgba(11, 37, 69, 0.06);
+        }
+        .cn-slide.theme-minimal_white .s6-quote .q { color: #C89B3C; }
+        .cn-slide.theme-minimal_white .s6-kpi {
+            background: #FFFFFF; border: 1.5px solid #E2E8F0;
+            box-shadow: 0 6px 18px rgba(11, 37, 69, 0.04);
+        }
+        .cn-slide.theme-minimal_white .s6-kpi-icon { color: #003891; }
+        .cn-slide.theme-minimal_white .s6-kpi-big { color: #0B2545; }
+        .cn-slide.theme-minimal_white .s6-kpi-desc { color: #334155; }
+
+        .cn-slide.theme-minimal_white.slide-7 { background: #F8FAFC; }
+        .cn-slide.theme-minimal_white .s7-header { background: #FFFFFF; border-bottom: 2.5px solid #0B2545; }
+        .cn-slide.theme-minimal_white .s7-tag { color: #003891; }
+        .cn-slide.theme-minimal_white .s7-title { color: #0B2545; }
+        .cn-slide.theme-minimal_white .s7-card { background: #FFFFFF; border: 1.5px solid #E2E8F0; }
+        .cn-slide.theme-minimal_white .s7-footer { background: #FFFFFF; border-top: 2px solid #0B2545; }
+        .cn-slide.theme-minimal_white .s7-f1 { color: #0B2545; }
+        .cn-slide.theme-minimal_white .s7-f2 { color: #475569; }
+
+        .cn-slide.theme-minimal_white.slide-8 { background: #F8FAFC; }
+        .cn-slide.theme-minimal_white .s8-diag { background: #CBD5E1; }
+        .cn-slide.theme-minimal_white .s8-pill { background: #EFF6FF; color: #003891; border: 1.5px solid #BFDBFE; }
+        .cn-slide.theme-minimal_white .s8-contact-card {
+            background: #FFFFFF; border: 2px solid #0B2545; color: #0B2545;
+            box-shadow: 0 12px 30px rgba(11, 37, 69, 0.08);
+        }
+        .cn-slide.theme-minimal_white .s8-phone-circle { border-color: #003891; color: #003891; }
+        .cn-slide.theme-minimal_white .s8-rep { color: #0B2545; border-bottom-color: #E2E8F0; }
+        .cn-slide.theme-minimal_white .s8-rep .gold { color: #003891; }
+        .cn-slide.theme-minimal_white .s8-tel-main { color: #003891; }
+        .cn-slide.theme-minimal_white .s8-tel-sub { color: #475569; }
+        .cn-slide.theme-minimal_white .s8-channels {
+            background: #FFFFFF; border: 1.5px solid #E2E8F0; color: #334155;
+        }
+        .cn-slide.theme-minimal_white .s8-channels .gold { color: #0B2545; }
+        .cn-slide.theme-minimal_white .s8-channels .sep { color: #CBD5E1; }
+        .cn-slide.theme-minimal_white .s8-trust { background: #FFFFFF; border: 1.5px solid #E2E8F0; }
+        .cn-slide.theme-minimal_white .s8-legal { background: #FFFFFF; border-top: 2px solid #0B2545; color: #475569; }
+        .cn-slide.theme-minimal_white .s8-legal-icon { color: #003891; }
+        .cn-slide.theme-minimal_white .s8-legal-lines .strong { color: #0B2545; }
+
+        /* 4. 🔥 임팩트 숏폼 (bold_shorts — 릴스 연동: 카본 블랙 · 시그널 옐로) */
+        .cn-slide.theme-bold_shorts {
+            --navy: #111318;
+            --navy-deep: #090B0F;
+            --blue: #181B22;
+            --gold: #EAB308;
+            --gold-bright: #FACC15;
+            --ice: #F4F4F6;
+            --border: #DCDFE5;
+            --ink: #0D0F14;
+            --cn-accent-line: rgba(250, 204, 21, 0.55);
+        }
+        .cn-slide.theme-bold_shorts.slide-1 { background: #090B0F; }
+        .cn-slide.theme-bold_shorts .s1-grad {
+            background: linear-gradient(180deg, rgba(9,11,15,0.40) 0%, rgba(9,11,15,0.12) 30%, rgba(9,11,15,0.84) 55%, #090B0F 80%);
+        }
+        .cn-slide.theme-bold_shorts .s1-top-ribbon {
+            top: 40px; left: 52px; clip-path: none; border-radius: 12px;
+            padding: 14px 28px; background: #FACC15; border: none;
+        }
+        .cn-slide.theme-bold_shorts.ratio-1x1 .s1-top-ribbon { top: 30px; left: 44px; padding: 11px 24px; }
+        .cn-slide.theme-bold_shorts .s1-top-ribbon span { color: #090B0F; font-weight: 900; font-size: 22px; }
+        .cn-slide.theme-bold_shorts .s1-top-ribbon .sep { background: rgba(9, 11, 15, 0.35); }
+        .cn-slide.theme-bold_shorts .s1-price-box {
+            background: #FACC15; border: none; color: #090B0F;
+            border-radius: 16px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+        }
+        .cn-slide.theme-bold_shorts .s1-price-box .gold { color: #090B0F; }
+        .cn-slide.theme-bold_shorts .s1-price-box .muted { color: #27272A; font-weight: 700; }
+        .cn-slide.theme-bold_shorts .s2-foot { background: #111318; color: #FFFFFF; }
+        .cn-slide.theme-bold_shorts .s6-quote {
+            background: rgba(24, 27, 34, 0.88);
+            border: 2.5px solid #FACC15;
+        }
+        .cn-slide.theme-bold_shorts .s6-kpi {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1.5px solid rgba(250, 204, 21, 0.55);
+        }
+
+        /* 5. 🌿 웜 샌드 베이지 (warm_sand — 에스프레소 브라운 · 린넨 베이지 · 감성 인테리어) */
+        .cn-slide.theme-warm_sand {
+            --navy: #2D231E;
+            --navy-deep: #1E1713;
+            --blue: #7C4F2B;
+            --gold: #C28550;
+            --gold-bright: #E3B587;
+            --ice: #FAF6F1;
+            --border: #E5D9CC;
+            --ink: #241C18;
+            --cn-accent-line: rgba(227, 181, 135, 0.48);
+        }
+        .cn-slide.theme-warm_sand.slide-2,
+        .cn-slide.theme-warm_sand.slide-3,
+        .cn-slide.theme-warm_sand.slide-4,
+        .cn-slide.theme-warm_sand.slide-7,
+        .cn-slide.theme-warm_sand.slide-8 { background: #FDFBF8; }
+        .cn-slide.theme-warm_sand.slide-1 { background: #1E1713; }
+        .cn-slide.theme-warm_sand .s1-grad {
+            background: linear-gradient(180deg, rgba(30,23,19,0.34) 0%, rgba(30,23,19,0.08) 32%, rgba(30,23,19,0.78) 56%, rgba(30,23,19,0.96) 78%, #1E1713 100%);
+        }
+        .cn-slide.theme-warm_sand .s1-top-ribbon {
+            top: 42px; left: 54px; clip-path: none; border-radius: 999px;
+            padding: 14px 30px; background: rgba(45, 35, 30, 0.84);
+            border: 1.5px solid rgba(227, 181, 135, 0.56);
+        }
+        .cn-slide.theme-warm_sand.ratio-1x1 .s1-top-ribbon { top: 32px; left: 46px; padding: 11px 24px; }
+        .cn-slide.theme-warm_sand .s1-top-ribbon span { font-size: 22px; }
+        .cn-slide.theme-warm_sand .s1-price-box {
+            background: rgba(45, 35, 30, 0.78);
+            border: 1.5px solid rgba(227, 181, 135, 0.75);
+            border-radius: 16px;
+        }
+        .cn-slide.theme-warm_sand .s2-tag {
+            top: 28px; left: 36px; clip-path: none; border-radius: 12px; padding: 14px 26px;
+        }
+        .cn-slide.theme-warm_sand .s2-foot { background: #F2EAE0; }
+        .cn-slide.theme-warm_sand .s4-header { background: #FDFBF8; }
+        .cn-slide.theme-warm_sand .s4-num-block { clip-path: none; width: 200px; }
+        .cn-slide.theme-warm_sand.ratio-1x1 .s4-num-block { width: 168px; }
+        .cn-slide.theme-warm_sand .s5-rec-lbl { border-right-color: rgba(227, 181, 135, 0.45); }
+        .cn-slide.theme-warm_sand .s6-quote {
+            background: rgba(45, 35, 30, 0.76);
+            border: 1.5px solid rgba(227, 181, 135, 0.65);
+        }
+        .cn-slide.theme-warm_sand .s6-kpi {
+            border: 1.5px solid rgba(227, 181, 135, 0.42);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cn-slide.theme-warm_sand .s8-rep { border-bottom-color: rgba(227, 181, 135, 0.45); }
+
+        /* 6. 🌲 세이지 포레스트 (sage_forest — 딥 포레스트 그린 · 샴페인 골드 · 사옥/병의원) */
+        .cn-slide.theme-sage_forest {
+            --navy: #0F352C;
+            --navy-deep: #09231D;
+            --blue: #1B5E4E;
+            --gold: #C99A45;
+            --gold-bright: #E5C17B;
+            --ice: #F3F7F5;
+            --border: #D2E1DA;
+            --ink: #0F201B;
+            --cn-accent-line: rgba(229, 193, 123, 0.48);
+        }
+        .cn-slide.theme-sage_forest.slide-1 { background: #09231D; }
+        .cn-slide.theme-sage_forest .s1-grad {
+            background: linear-gradient(180deg, rgba(9,35,29,0.34) 0%, rgba(9,35,29,0.08) 32%, rgba(9,35,29,0.80) 56%, rgba(9,35,29,0.96) 78%, #09231D 100%);
+        }
+        .cn-slide.theme-sage_forest .s1-top-ribbon {
+            top: 42px; left: 54px; clip-path: none; border-radius: 999px;
+            padding: 14px 30px; background: rgba(15, 53, 44, 0.86);
+            border: 1.5px solid rgba(229, 193, 123, 0.56);
+        }
+        .cn-slide.theme-sage_forest.ratio-1x1 .s1-top-ribbon { top: 32px; left: 46px; padding: 11px 24px; }
+        .cn-slide.theme-sage_forest .s1-top-ribbon span { font-size: 22px; }
+        .cn-slide.theme-sage_forest .s1-price-box {
+            background: rgba(15, 53, 44, 0.78);
+            border: 1.5px solid rgba(229, 193, 123, 0.75);
+            border-radius: 16px;
+        }
+        .cn-slide.theme-sage_forest .s2-tag {
+            top: 28px; left: 36px; clip-path: none; border-radius: 12px; padding: 14px 26px;
+        }
+        .cn-slide.theme-sage_forest .s2-foot { background: #E6F0EC; }
+        .cn-slide.theme-sage_forest .s4-num-block { clip-path: none; width: 200px; }
+        .cn-slide.theme-sage_forest.ratio-1x1 .s4-num-block { width: 168px; }
+        .cn-slide.theme-sage_forest .s5-rec-lbl { border-right-color: rgba(229, 193, 123, 0.45); }
+        .cn-slide.theme-sage_forest .s6-quote {
+            background: rgba(15, 53, 44, 0.74);
+            border: 1.5px solid rgba(229, 193, 123, 0.62);
+        }
+        .cn-slide.theme-sage_forest .s6-kpi {
+            border: 1.5px solid rgba(229, 193, 123, 0.40);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cn-slide.theme-sage_forest .s8-rep { border-bottom-color: rgba(229, 193, 123, 0.45); }
+
+        /* 7. 🖤 모노 블랙 & 실버 (monochrome_slate — 무채색 건축 포트폴리오 · 군더더기 제로) */
+        .cn-slide.theme-monochrome_slate {
+            --navy: #111827;
+            --navy-deep: #090D16;
+            --blue: #334155;
+            --gold: #64748B;
+            --gold-bright: #E2E8F0;
+            --ice: #F8FAFC;
+            --border: #CBD5E1;
+            --ink: #0F172A;
+            --cn-accent-line: rgba(226, 232, 240, 0.36);
+        }
+        .cn-slide.theme-monochrome_slate.slide-1 { background: #090D16; }
+        .cn-slide.theme-monochrome_slate .s1-grad {
+            background: linear-gradient(180deg, rgba(9,13,22,0.38) 0%, rgba(9,13,22,0.06) 32%, rgba(9,13,22,0.78) 56%, rgba(9,13,22,0.96) 78%, #090D16 100%);
+        }
+        .cn-slide.theme-monochrome_slate .s1-top-ribbon {
+            top: 42px; left: 54px; clip-path: none; border-radius: 8px;
+            padding: 12px 26px; background: rgba(17, 24, 39, 0.80);
+            border: 1.5px solid rgba(226, 232, 240, 0.45);
+        }
+        .cn-slide.theme-monochrome_slate.ratio-1x1 .s1-top-ribbon { top: 32px; left: 46px; padding: 10px 22px; }
+        .cn-slide.theme-monochrome_slate .s1-top-ribbon span { font-size: 22px; color: #F8FAFC; }
+        .cn-slide.theme-monochrome_slate .s1-top-ribbon .sep { background: rgba(226, 232, 240, 0.45); }
+        .cn-slide.theme-monochrome_slate .s1-h1-2 .gold { color: #CBD5E1; }
+        .cn-slide.theme-monochrome_slate .s1-price-box {
+            background: rgba(17, 24, 39, 0.76);
+            border: 1.5px solid rgba(226, 232, 240, 0.58);
+            border-radius: 14px;
+        }
+        .cn-slide.theme-monochrome_slate .s2-tag {
+            top: 28px; left: 36px; clip-path: none; border-radius: 8px; padding: 14px 26px;
+        }
+        .cn-slide.theme-monochrome_slate .s2-foot { background: #F1F5F9; }
+        .cn-slide.theme-monochrome_slate .s3-title .gold { color: #475569; }
+        .cn-slide.theme-monochrome_slate .s4-num-block { clip-path: none; width: 200px; }
+        .cn-slide.theme-monochrome_slate.ratio-1x1 .s4-num-block { width: 168px; }
+        .cn-slide.theme-monochrome_slate .s4-num { color: #111827; }
+        .cn-slide.theme-monochrome_slate .s5-col-floor,
+        .cn-slide.theme-monochrome_slate .s5-col-sub { color: #111827; }
+        .cn-slide.theme-monochrome_slate .s5-rec-lbl { border-right-color: rgba(226, 232, 240, 0.36); }
+        .cn-slide.theme-monochrome_slate .s6-quote {
+            background: rgba(31, 41, 55, 0.72);
+            border: 1.5px solid rgba(226, 232, 240, 0.48);
+        }
+        .cn-slide.theme-monochrome_slate .s6-kpi {
+            border: 1.5px solid rgba(226, 232, 240, 0.32);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cn-slide.theme-monochrome_slate .s7-card.is-price .s7-bar { background: #111827; }
+        .cn-slide.theme-monochrome_slate .s8-rep { border-bottom-color: rgba(226, 232, 240, 0.36); }
+        .cn-slide.theme-monochrome_slate .s8-shield { color: #111827; }
     </style>
 <script src="/ui-scale.js?v=20261208_v1"></script></head>
 <body>
@@ -2071,6 +2644,15 @@
                     </div>
                 </div>
 
+                <!-- 디자인 테마 선택 바 (릴스 테마 4종 + 깔끔한 에디토리얼 4종 = 총 8종) -->
+                <div id="cn-theme-bar" class="cn-theme-bar">
+                    <div class="cn-theme-head">
+                        <span class="cn-theme-title">🎨 카드뉴스 디자인 테마 (Pretendard 전용)</span>
+                        <span id="cn-theme-desc" class="cn-theme-desc">딥 네이비 · 앰버 골드 · 신뢰감 기본형</span>
+                    </div>
+                    <div id="cn-theme-grid" class="cn-theme-grid" role="radiogroup" aria-label="카드뉴스 디자인 테마 선택"></div>
+                </div>
+
                 <div id="cn-view-bar" class="cn-view-bar">
                     <div class="cn-view-modes" role="group" aria-label="미리보기 방식">
                         <button type="button" class="cn-view-mode" data-view-mode="grid">▦ 8장 한눈에</button>
@@ -2221,7 +2803,7 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261208_v8')
+                        loadScript('cardnews-generator.js?v=20261208_v9')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

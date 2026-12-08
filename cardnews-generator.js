@@ -11,6 +11,30 @@
 
     const LIBRARY_LOCAL_KEY = 'choi_cardnews_library_v1';
     const LIBRARY_GH_PATH = 'data/cardnews.json';
+    const THEME_LOCAL_KEY = 'choi_cardnews_theme_v1';
+
+    const CN_THEMES = [
+        { id: 'classic', label: '🏛️ 최가네 클래식', desc: '딥 네이비 · 앰버 골드 · 신뢰감 기본형', swatches: ['#002661', '#F59E0B', '#F3F6FB'] },
+        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (릴스 테마)', swatches: ['#0B1628', '#E8C574', '#FAF8F4'] },
+        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 글래스 카드 · 스카이 블루 (릴스 테마)', swatches: ['#0B2545', '#38BDF8', '#F0F7FF'] },
+        { id: 'minimal_white', label: '🖼️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임 · 초깔끔 (릴스 테마)', swatches: ['#FFFFFF', '#003891', '#C89B3C'] },
+        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 카본 블랙 · 시그널 옐로 (릴스 테마)', swatches: ['#111318', '#FACC15', '#F4F4F6'] },
+        { id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지 · 감성 인테리어', swatches: ['#2D231E', '#C28550', '#FAF6F1'] },
+        { id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드 · 사옥/병의원', swatches: ['#0F352C', '#E5C17B', '#F3F7F5'] },
+        { id: 'monochrome_slate', label: '🖤 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오 · 군더더기 제로', swatches: ['#111827', '#64748B', '#F8FAFC'] }
+    ];
+
+    function normalizeThemeId(id) {
+        return CN_THEMES.some(t => t.id === id) ? id : 'classic';
+    }
+
+    function loadSavedTheme() {
+        try {
+            return normalizeThemeId(localStorage.getItem(THEME_LOCAL_KEY) || 'classic');
+        } catch (_) {
+            return 'classic';
+        }
+    }
 
     const BROKER = {
         office: '최가네부동산공인중개사사무소',
@@ -87,6 +111,7 @@
         currentPost: null,
         data: null,
         ratio: '4x5',
+        theme: loadSavedTheme(),
         activeEditSlide: 0, // 0..7
         includeBuildingPhotos: true,
         editable: true, // 카드 위 직접 클릭 수정 기본 활성화!
@@ -1318,6 +1343,7 @@
             const rawName = (nameInput && nameInput.value.trim()) || defaultName;
             const projectName = asCopy ? `${rawName} (사본)` : rawName;
 
+            state.data.theme = normalizeThemeId(state.theme);
             const snapshot = deepClone(state.data);
             // 용량 최적화: data URI 캐시가 아니라 원본 URL 저장
             const existingIdx = asCopy ? -1 : state.library.findIndex(x => x.projectId === state.activeProjectId);
@@ -1326,6 +1352,7 @@
                 projectName,
                 postId: state.data.id,
                 listingNo: state.data.listingNo,
+                theme: state.data.theme,
                 coverThumb: state.data.images.cover || '',
                 updatedAt: Date.now(),
                 data: snapshot
@@ -1352,6 +1379,8 @@
         if (!item || !item.data) return;
         state.activeProjectId = item.projectId;
         state.data = deepClone(item.data);
+        state.theme = normalizeThemeId(state.data.theme || item.theme || 'classic');
+        state.data.theme = state.theme;
         state.currentPost = state.posts.find(p => String(p.id) === String(item.postId)) || null;
         state.dirty = false;
 
@@ -1383,6 +1412,7 @@
         state.activeProjectId = null;
         state.currentPost = post;
         state.data = parseListingData(state.posts, post, state.includeBuildingPhotos);
+        state.data.theme = normalizeThemeId(state.theme);
         state.dirty = false;
 
         const nameInput = document.getElementById('cn-project-name');
@@ -1497,10 +1527,13 @@
 
     // ================= SLIDE RENDERER (1080x1350 & 1080x1080) =================
     function buildSlideElementHtml(d, ratio, slideIndex) {
+        const theme = normalizeThemeId((d && d.theme) || state.theme);
+        const themeCls = ` theme-${theme}`;
+
         if (slideIndex === 0) {
             const s = d.s1;
             return `
-            <section class="cn-slide slide-1 ratio-${ratio}" data-slide="01_cover">
+            <section class="cn-slide slide-1 ratio-${ratio}${themeCls}" data-slide="01_cover" data-theme="${esc(theme)}">
                 ${buildPhotoFrameHtml(d, 'cover', 's1-bg-frame', '매물 대표 사진')}
                 <div class="s1-grad"></div>
                 <div class="s1-top-ribbon">
@@ -1535,7 +1568,7 @@
                     </div>
                 </div>`).join('');
             return `
-            <section class="cn-slide slide-2 ratio-${ratio}" data-slide="02_specs_summary">
+            <section class="cn-slide slide-2 ratio-${ratio}${themeCls}" data-slide="02_specs_summary" data-theme="${esc(theme)}">
                 <div class="s2-hero">
                     ${buildPhotoFrameHtml(d, 'showroom', 's2-hero-frame', '내부 전경')}
                     <div class="s2-tag"><span class="num"${editableAttr('s2.badgeNum')}>${esc(s.badgeNum)}</span><span class="lbl"${editableAttr('s2.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
@@ -1565,7 +1598,7 @@
                     </div>
                 </div>`).join('');
             return `
-            <section class="cn-slide slide-3 ratio-${ratio}" data-slide="03_location">
+            <section class="cn-slide slide-3 ratio-${ratio}${themeCls}" data-slide="03_location" data-theme="${esc(theme)}">
                 <div class="s3-top">
                     <div class="s3-badge-row">
                         <span class="s3-num"${editableAttr('s3.badgeNum')}>${esc(s.badgeNum)}</span>
@@ -1600,7 +1633,7 @@
                     </div>
                 </div>`).join('');
             return `
-            <section class="cn-slide slide-4 ratio-${ratio}" data-slide="04_facilities">
+            <section class="cn-slide slide-4 ratio-${ratio}${themeCls}" data-slide="04_facilities" data-theme="${esc(theme)}">
                 <div class="s4-header">
                     <div class="s4-num-block">
                         <div class="s4-num-big"${editableAttr('s4.badgeNum')}>${esc(s.badgeNum)}</div>
@@ -1639,7 +1672,7 @@
                     <div class="s5-col-desc"${editableAttr(`s5.cols.${i}.desc`)}>${multilineHtml(c.desc)}</div>
                 </div>`).join('');
             return `
-            <section class="cn-slide slide-5 ratio-${ratio}" data-slide="05_space_plan">
+            <section class="cn-slide slide-5 ratio-${ratio}${themeCls}" data-slide="05_space_plan" data-theme="${esc(theme)}">
                 <div class="s5-top">
                     <div class="s5-badge"${editableAttr('s5.badge')}>${esc(s.badge)}</div>
                     <div class="s5-h1"><span${editableAttr('s5.head1')}>${esc(s.head1)}</span> <span class="gold"${editableAttr('s5.headAccent')}>${esc(s.headAccent)}</span></div>
@@ -1668,9 +1701,10 @@
                     <div class="s6-kpi-big"${editableAttr(`s6.kpis.${i}.big`)}>${esc(k.big)}</div>
                     <div class="s6-kpi-desc"${editableAttr(`s6.kpis.${i}.desc`)}>${multilineHtml(k.desc)}</div>
                 </div>`).join('');
+            const bgOpCss = theme === 'minimal_white' ? 'opacity:0.09;' : 'opacity:0.22;';
             return `
-            <section class="cn-slide slide-6 ratio-${ratio}" data-slide="06_insight">
-                ${buildPhotoFrameHtml(d, 's6_bg', 's6-bg-frame', '', 'opacity:0.22;')}
+            <section class="cn-slide slide-6 ratio-${ratio}${themeCls}" data-slide="06_insight" data-theme="${esc(theme)}">
+                ${buildPhotoFrameHtml(d, 's6_bg', 's6-bg-frame', '', bgOpCss)}
                 <div class="s6-wrap">
                     <div>
                         <div class="s6-badge"><span class="box"${editableAttr('s6.badgeNum')}>${esc(s.badgeNum)}</span> <span${editableAttr('s6.badgeLabel')}>${esc(s.badgeLabel)}</span></div>
@@ -1709,7 +1743,7 @@
                 </div>`;
             }).join('');
             return `
-            <section class="cn-slide slide-7 ratio-${ratio}" data-slide="07_legal_details">
+            <section class="cn-slide slide-7 ratio-${ratio}${themeCls}" data-slide="07_legal_details" data-theme="${esc(theme)}">
                 <div class="s7-header">
                     <div class="s7-tag"${editableAttr('s7.tag')}>${esc(s.tag)}</div>
                     <div class="s7-title"${editableAttr('s7.title')}>${esc(s.title)}</div>
@@ -1724,7 +1758,7 @@
 
         const s = d.s8;
         return `
-        <section class="cn-slide slide-8 ratio-${ratio}" data-slide="08_cta">
+        <section class="cn-slide slide-8 ratio-${ratio}${themeCls}" data-slide="08_cta" data-theme="${esc(theme)}">
             <div class="s8-diag">
                 <img crossorigin="anonymous" src="${esc(getSlotImageUrl(d, 'cover'))}" alt="" />
             </div>
@@ -2174,7 +2208,8 @@
         if (!state.data) return;
         const url = getSlotImageUrl(state.data, slotId);
         const ps = getPhotoTransform(state.data, slotId);
-        const extraCss = slotId === 's6_bg' ? 'opacity:0.22;' : '';
+        const isLightGallery = normalizeThemeId((state.data && state.data.theme) || state.theme) === 'minimal_white';
+        const extraCss = slotId === 's6_bg' ? (isLightGallery ? 'opacity:0.09;' : 'opacity:0.22;') : '';
         const styleStr = buildPhotoImgStyle(ps, extraCss);
 
         document.querySelectorAll(`#cn-preview-grid .cn-photo-frame[data-photo-slot="${slotId}"]`).forEach(frame => {
@@ -2775,10 +2810,61 @@
         });
     }
 
+    // ================= DESIGN THEME SWITCHER (8종 테마) =================
+    function renderThemeSwitcher() {
+        const gridEl = document.getElementById('cn-theme-grid');
+        const descEl = document.getElementById('cn-theme-desc');
+        const activeId = normalizeThemeId(state.theme);
+        const activeMeta = CN_THEMES.find(t => t.id === activeId) || CN_THEMES[0];
+        if (descEl) descEl.textContent = activeMeta.desc;
+        if (!gridEl) return;
+
+        if (gridEl.dataset.rendered !== '1') {
+            gridEl.innerHTML = CN_THEMES.map(th => {
+                const dots = (th.swatches || []).map(c => `<span class="cn-theme-dot" style="background:${esc(c)};"></span>`).join('');
+                return `
+                <button type="button" class="cn-theme-btn${th.id === activeId ? ' is-active' : ''}" data-theme-id="${esc(th.id)}" role="radio" aria-checked="${th.id === activeId ? 'true' : 'false'}" title="${esc(th.desc)}">
+                    <span class="cn-theme-swatches" aria-hidden="true">${dots}</span>
+                    <span class="cn-theme-label">${esc(th.label)}</span>
+                </button>`;
+            }).join('');
+            gridEl.dataset.rendered = '1';
+            gridEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-theme-id]');
+                if (!btn) return;
+                setDesignTheme(btn.dataset.themeId);
+            });
+            return;
+        }
+
+        gridEl.querySelectorAll('[data-theme-id]').forEach(btn => {
+            const on = btn.dataset.themeId === activeId;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+    }
+
+    function setDesignTheme(themeId, silent = false) {
+        const nextId = normalizeThemeId(themeId);
+        state.theme = nextId;
+        if (state.data) {
+            state.data.theme = nextId;
+            state.dirty = true;
+        }
+        try { localStorage.setItem(THEME_LOCAL_KEY, nextId); } catch (_) {}
+        renderThemeSwitcher();
+        renderPreviewGrid();
+        if (!silent) {
+            const meta = CN_THEMES.find(t => t.id === nextId);
+            if (meta) showToast(`🎨 ${meta.label} 테마가 1p~8p 전체에 적용되었습니다.`);
+        }
+    }
+
     function refreshAllViews() {
         if (!state.data) return;
         const titleEl = document.getElementById('cn-active-title');
         if (titleEl) titleEl.textContent = `[매물번호 ${state.data.listingNo}] ${state.data.title}`;
+        renderThemeSwitcher();
         renderLibraryList();
         renderComplianceBanner();
         renderSlideEditorForm();
@@ -3332,6 +3418,7 @@
         });
 
         await Promise.all([loadPostsData(), loadLibrary()]);
+        renderThemeSwitcher();
         populateListingSelect('');
         bindEvents();
 
@@ -3369,6 +3456,8 @@
     window.mountCardNewsStudio = mountCardNewsStudio;
     window.__cardNewsStudio = {
         getState: () => state,
+        getThemes: () => CN_THEMES,
+        setDesignTheme,
         setPreviewMode,
         gotoPreviewSlide,
         renderSlideToBlob,
