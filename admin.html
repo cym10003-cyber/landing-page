@@ -158,8 +158,14 @@
                 <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[19px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
+                <button type="button" onclick="window.showAdminTab('suite'); if(typeof window.switchBrokerSuiteSubTab==='function') window.switchBrokerSuiteSubTab('osmu');" class="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer" title="매물·공구·블로그 1건 → 블로그·스레드·릴스·카드뉴스·당근/X 5채널 동시 각색">
+                    <span class="material-symbols-outlined text-[19px] text-amber-300">auto_awesome</span> ✨ OSMU 5채널
+                </button>
                 <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-[#003891] hover:bg-[#002661] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px]" title="Pretendard 인스타 4:5 · 블로그 1:1 카드뉴스 & PNG 자동 생성기">
                     <span class="material-symbols-outlined text-[19px] text-amber-300">auto_awesome_mosaic</span> 카드뉴스·PNG
+                </a>
+                <a href="skills-admin.html" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px]" title="Antigravity 스킬 & 원클릭 반복 루틴 프리셋 허브">
+                    <span class="material-symbols-outlined text-[19px] text-emerald-400">bolt</span> 루틴 허브
                 </a>
                 <button type="button" onclick="window.showAdminTab('briefing'); window.switchBriefingSubTab('news');" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[20px]">newspaper</span> 오늘의 정책뉴스·카톡발송
@@ -1360,6 +1366,12 @@
                         <button type="button" id="bs-subtab-btn-fieldvoice" onclick="switchBrokerSuiteSubTab('fieldvoice')" class="px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                             <span>🚗 현장음성 4종정리</span>
                         </button>
+                        <button type="button" id="bs-subtab-btn-osmu" onclick="switchBrokerSuiteSubTab('osmu')" class="px-3 py-3 rounded-xl bg-indigo-50/90 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                            <span>✨ OSMU 5채널 각색</span>
+                        </button>
+                        <button type="button" id="bs-subtab-btn-research" onclick="switchBrokerSuiteSubTab('research')" class="px-3 py-3 rounded-xl bg-indigo-50/90 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                            <span>📈 상권·1점리뷰 리서치</span>
+                        </button>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
@@ -1676,6 +1688,16 @@
             <div id="bs-subview-fieldvoice" class="hidden">
                 <div id="bs-fieldvoice-mount"></div>
             </div>
+
+            <!-- NEW OSMU 1: ✨ 원소스 멀티채널(OSMU) 5채널 자동 각색기 -->
+            <div id="bs-subview-osmu" class="hidden overflow-x-hidden">
+                <div id="bs-osmu-mount"></div>
+            </div>
+
+            <!-- NEW OSMU 2: 📈 상권·임차인 수요 트렌드 & 별점 1점 리뷰 페인포인트 리서치 -->
+            <div id="bs-subview-research" class="hidden overflow-x-hidden">
+                <div id="bs-research-mount"></div>
+            </div>
         </div>
 
         <!-- Tab 6: AI Content Factory & Side-Hustle Studio -->
@@ -1966,10 +1988,11 @@
 <script src="db.js?v=20261206_v280"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
 <script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261207_v9"></script>
+<script src="broker-suite.js?v=20261207_v10"></script>
 <script src="broker-automation.js?v=20261206_v6"></script>
 <script src="ai-pro-suite.js?v=20261207_v6"></script>
 <script src="content-studio.js?v=20261207_v2"></script>
+<script src="osmu-studio.js?v=20261207_v2"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -2034,6 +2057,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (tabContentBtn) tabContentBtn.addEventListener('click', () => showTab('content'));
         if (tabAnalyticsBtn) tabAnalyticsBtn.addEventListener('click', () => showTab('analytics'));
         if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => showTab('leads'));
+
+        // Support deep-links from Routine Hub (e.g., admin.html?tab=suite&sub=osmu&mode=commerce)
+        const initParams = new URLSearchParams(window.location.search);
+        const initTab = initParams.get('tab');
+        const initSub = initParams.get('sub');
+        const initMode = initParams.get('mode');
+        if (initTab && ['posts', 'briefing', 'suite', 'content', 'analytics', 'leads'].includes(initTab)) {
+            if (initTab === 'suite' && initSub) {
+                if (initSub === 'osmu' && initMode && typeof window.osmuSetMode === 'function') {
+                    window.osmuSetMode(initMode);
+                }
+                if (initSub === 'research' && initMode && typeof window.trSetMode === 'function') {
+                    window.trSetMode(initMode);
+                }
+            }
+            showTab(initTab);
+            if (initTab === 'suite' && initSub && typeof window.switchBrokerSuiteSubTab === 'function') {
+                window.switchBrokerSuiteSubTab(initSub);
+            }
+        }
 
         const clearLogsBtn = document.getElementById('clear-logs-btn');
         if (clearLogsBtn) {
@@ -3127,6 +3170,9 @@ function renderDashboardPostsFromCache() {
                         <button type="button" onclick="openNaverBlogGeneratorModal('${escAdminHtml(pid)}')" class="bg-[#e6f9ee] text-[#028a3d] border border-[#03c75a]/40 hover:bg-[#d0f4e0] px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1 cursor-pointer">
                             <span class="material-symbols-outlined text-[16px]">article</span> 블로그
                         </button>
+                        <button type="button" onclick="openPropertyInOsmuStudio('${escAdminHtml(pid)}')" class="bg-indigo-50 text-indigo-700 border border-indigo-300 hover:bg-indigo-100 px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1 cursor-pointer" title="블로그·스레드·릴스·카드뉴스·당근 5채널 동시 각색">
+                            <span class="material-symbols-outlined text-[16px]">auto_awesome</span> OSMU
+                        </button>
                         <a href="cardnews.html?id=${encodeURIComponent(pid)}&no=${encodeURIComponent(propNo)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 px-3 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1">
                             <span class="material-symbols-outlined text-[16px]">auto_awesome_mosaic</span> 카드뉴스
                         </a>
@@ -3216,6 +3262,9 @@ function renderDashboardPostsFromCache() {
                                 </button>
                             </div>
                             <div class="flex items-center justify-center gap-1.5 flex-nowrap">
+                                <button type="button" onclick="openPropertyInOsmuStudio('${escAdminHtml(pid)}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0" title="블로그·스레드·릴스·카드뉴스·당근 5채널 동시 각색">
+                                    <span class="material-symbols-outlined text-[15px]">auto_awesome</span> OSMU
+                                </button>
                                 <a href="news-write.html?copyFrom=${encodeURIComponent(pid)}" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg text-[13px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0" title="이 매물을 복제해 유사 매물 빠르게 등록">
                                     <span class="material-symbols-outlined text-[15px]">content_copy</span> 복제
                                 </a>
@@ -8573,6 +8622,30 @@ async function saveDailyNewsToMemoWarehouse() {
     }
 }
 window.saveDailyNewsToMemoWarehouse = saveDailyNewsToMemoWarehouse;
+
+async function saveCustomMemoToWarehouse(title, plainText, category) {
+    const plain = String(plainText || '').trim();
+    if (!plain) return false;
+    const htmlContent = escAdminHtml(plain).replace(/\n/g, '<br>');
+    const newMemo = {
+        id: 'memo_osmu_' + Date.now(),
+        category: category || '인사말/기타',
+        title: String(title || '✨ OSMU 마케팅 메모').trim(),
+        content: htmlContent,
+        plainText: plain,
+        isPinned: false,
+        photos: [],
+        attachments: [],
+        updatedAt: Date.now()
+    };
+    if (!Array.isArray(_briefingStore.memos)) _briefingStore.memos = [];
+    _briefingStore.memos.unshift(newMemo);
+    await saveBriefingData(_briefingStore);
+    renderMemoWarehouseGrid();
+    renderBriefingMemoCheckboxes();
+    return true;
+}
+window.saveCustomMemoToWarehouse = saveCustomMemoToWarehouse;
 
 </script>
 </body></html>

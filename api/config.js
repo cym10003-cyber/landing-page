@@ -2952,6 +2952,289 @@ async function handleThreadsPublish(req, res, body) {
   }
 }
 
+async function callGeminiOsmuJson(apiKey, prompt, requestedModel) {
+  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
+  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
+  const candidates = [];
+  if (requestedModel && GEMINI_MODEL_LABELS[requestedModel]) {
+    candidates.push({ id: requestedModel, thinking: /lite/i.test(requestedModel) ? null : 'MINIMAL', timeout: 26000 });
+  }
+  const defaults = [
+    { id: fallbackId, thinking: null, timeout: 24000 },
+    { id: 'gemini-2.5-flash-lite', thinking: null, timeout: 20000 },
+    { id: 'gemini-2.5-flash', thinking: null, timeout: 22000 },
+    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 18000 },
+    { id: 'gemini-3.6-flash', thinking: null, timeout: 18000 },
+    { id: primaryId, thinking: 'MINIMAL', timeout: 24000 }
+  ];
+  for (const d of defaults) {
+    if (d && d.id && !candidates.some(c => c.id === d.id)) candidates.push(d);
+  }
+
+  let lastReason = 'Gemini 응답 생성에 실패했습니다.';
+  for (const cand of candidates) {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), cand.timeout || 20000);
+    const t0 = Date.now();
+    try {
+      const generationConfig = {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 16384
+      };
+      if (cand.thinking) {
+        generationConfig.thinkingConfig = { thinkingLevel: cand.thinking };
+      }
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.id)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig
+          }),
+          signal: controller.signal
+        }
+      );
+      const ms = Date.now() - t0;
+      if (!resp.ok) {
+        const errJson = await resp.json().catch(() => null);
+        const errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message).slice(0, 120) : `HTTP ${resp.status}`;
+        lastReason = `${cand.id}: ${errMsg}`;
+        continue;
+      }
+      const j = await resp.json();
+      const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && Array.isArray(j.candidates[0].content.parts))
+        ? j.candidates[0].content.parts
+        : [];
+      const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
+      const raw = answerPart && answerPart.text;
+      if (!raw) {
+        lastReason = `${cand.id}: empty-text`;
+        continue;
+      }
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      return { ok: true, parsed, modelId: cand.id, modelLabel: GEMINI_MODEL_LABELS[cand.id] || cand.id, ms };
+    } catch (err) {
+      lastReason = err && err.name === 'AbortError' ? `${cand.id}: timeout` : `${cand.id}: ${err && err.message ? String(err.message).slice(0, 100) : 'error'}`;
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+  return { ok: false, reason: lastReason };
+}
+
+async function handleOsmuGenerate(req, res, body) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({
+      ok: false,
+      needsApiKey: true,
+      error: 'Vercel 환경변수 GEMINI_API_KEY가 미설정되어 즉시 로컬 OSMU 엔진으로 전환합니다.'
+    });
+  }
+
+  const mode = String((body && body.mode) || 'realestate').trim();
+  const tone = String((body && body.tone) || 'trust').trim();
+  const title = String((body && body.title) || '').trim().slice(0, 200);
+  const sourceText = String((body && body.sourceText) || '').trim().slice(0, 7000);
+  const highlight = String((body && body.highlight) || '').trim().slice(0, 600);
+  const painPoints = String((body && body.painPoints) || '').trim().slice(0, 800);
+  const propNo = String((body && body.propNo) || '').trim().slice(0, 40);
+  const listingUrl = String((body && body.listingUrl) || '').trim().slice(0, 240);
+  const dmKeyword = String((body && body.dmKeyword) || (mode === 'realestate' ? (propNo || '매물번호') : '링크')).trim().slice(0, 30);
+
+  if (!title && !sourceText) {
+    return res.status(400).json({ ok: false, error: '각색할 원문 또는 매물 정보가 비어 있습니다.' });
+  }
+
+  const toneGuide = {
+    trust: '신뢰감 있고 차분한 전문가 톤 (과장 없이 수치·팩트 중심)',
+    friendly: '친근하고 현장감 있는 대표소장·셀러 대화체 (부담 없이 읽기 쉬움)',
+    viral: '시선을 3초 안에 잡는 직설·문제제기 바이럴 훅 톤 (저장·댓글 유도 극대화)'
+  }[tone] || '신뢰감 있고 실용적인 한국어 톤';
+
+  const modeRules = mode === 'realestate'
+    ? [
+        '대상 분야: 대구·경산 상업용 부동산 전문 "최가네부동산공인중개사사무소" (대표소장 최이명, 010-3548-4000, 공식 블로그명: 최가네부동산로그, 사이트: choi114.com).',
+        '공인중개사법 표시·광고 의무 엄수: 원문에 없는 수치·권리금·수익률을 절대 지어내지 말고, 확정 수익 보장("무조건 대박", "100% 보장") 같은 허위·과장 표현을 절대 쓰지 마세요.',
+        '카드뉴스 1페이지 하단 안내 문구는 영어 swipe 대신 반드시 "밀어서 보기 →", 7페이지 제목은 "매물번호 ' + (propNo || 'XXXX') + ' 상세 정보", 8페이지 블로그명은 "최가네부동산로그"로 표기하세요.',
+        'shortPost는 당근부동산·카카오톡 단톡방에 바로 복사해 붙일 수 있는 깔끔한 핵심 요약 홍보문으로 작성하세요.'
+      ].join('\n')
+    : mode === 'commerce'
+      ? [
+          '대상 분야: 이커머스(스마트스토어·쿠팡) 및 SNS 공동구매(인스타 릴스·스레드) 마케팅.',
+          '고객의 1점 리뷰 불만(페인포인트)을 먼저 찌르고, 본 제품이 그 불편을 어떻게 해결하는지 구체적 사용 장면과 수치로 설득하세요.',
+          '인스타 릴스·스레드에는 댓글로 "' + dmKeyword + '"를 남기면 자동 DM으로 구매/공구 링크를 보내주는 전환형 CTA를 자연스럽게 넣으세요.',
+          'shortPost는 X(트위터)용 한국어 + 영어 + 일본어 3개 국어 현지화 홍보 포스트(각 240자 이내)를 함께 작성하세요.'
+        ].join('\n')
+      : [
+          '대상 분야: 블로그·칼럼·정보성 콘텐츠 원소스 멀티채널(OSMU) 확산.',
+          '원문의 핵심 인사이트와 문제 해결 구조를 살려 각 플랫폼 알고리즘이 좋아하는 문법으로 재구성하세요.',
+          'shortPost는 X(트위터) 또는 카카오톡 공유용 핵심 3줄 요약 + CTA로 작성하세요.'
+        ].join('\n');
+
+  const prompt = [
+    '당신은 대한민국 최상위 1인 AI 콘텐츠 팀(네이버 블로그 SEO 에디터 + 스레드 바이럴 라이터 + 숏폼 PD + 카드뉴스 기획자)입니다.',
+    '아래 원소스 1건을 받아 5개 채널에 완벽히 맞춤 각색된 결과물을 순수 JSON으로만 반환하세요. 마크다운 코드펜스 없이 JSON만 출력하세요.',
+    '',
+    `[톤앤매너] ${toneGuide}`,
+    '[분야별 필수 규칙]',
+    modeRules,
+    '',
+    '[출력 JSON 스키마 - 키 이름을 정확히 지키세요]',
+    JSON.stringify({
+      blog: {
+        titles: ['클릭률 높은 제목 1', '검색 SEO 제목 2', '문제해결형 제목 3'],
+        body: '소제목·줄바꿈·[사진 배치 가이드]가 포함된 완성형 네이버 블로그 본문 (900~1500자)',
+        hashtags: ['#태그1', '#태그2']
+      },
+      threads: [
+        '1번 포스트: 3초 안에 멈추는 강력한 훅/질문 (350자 이내)',
+        '2번 포스트: 기존 방식/제품의 문제점·페인포인트 짚기 (400자 이내)',
+        '3번 포스트: 핵심 스펙·수치·해결 포인트 3가지 정리 (400자 이내)',
+        '4번 포스트: 저장·댓글·문의 유도 CTA (300자 이내)'
+      ],
+      reels: {
+        hook: '0~3초 첫 화면 자막 및 오프닝 멘트',
+        scenes: [
+          { time: '0~3초', visual: '화면 촬영/컷 지시', caption: '화면 큰 자막', script: '내레이션 대사' },
+          { time: '3~12초', visual: '문제/현장/사용 시연', caption: '자막', script: '대사' },
+          { time: '12~22초', visual: '핵심 스펙·차별점 강조', caption: '자막', script: '대사' },
+          { time: '22~30초', visual: '마무리·CTA 화면', caption: '댓글 유도 자막', script: '마무리 대사' }
+        ],
+        caption: '인스타그램 릴스 본문 캡션 (댓글 키워드 DM 유도 포함)',
+        hashtags: ['#릴스태그1', '#릴스태그2']
+      },
+      cardnews: [
+        { page: 1, role: '표지 훅', headline: '짧고 강한 제목', body: '서브 문구 + 밀어서 보기 →' },
+        { page: 2, role: '공감/문제제기', headline: '제목', body: '핵심 내용 2~3줄' },
+        { page: 3, role: '핵심강점 1', headline: '제목', body: '내용' },
+        { page: 4, role: '핵심강점 2', headline: '제목', body: '내용' },
+        { page: 5, role: '핵심강점 3', headline: '제목', body: '내용' },
+        { page: 6, role: '추천대상/활용', headline: '제목', body: '내용' },
+        { page: 7, role: '상세 스펙표', headline: '핵심 제원 요약', body: '핵심 수치 정리' },
+        { page: 8, role: '마무리 CTA', headline: '문의/행동 유도', body: '마무리 안내' }
+      ],
+      shortPost: '당근부동산/카톡 단문 또는 X 다국어 단문'
+    }),
+    '',
+    `[원소스 제목] ${title || '(제목 없음)'}`,
+    propNo ? `[매물번호] ${propNo}` : '',
+    listingUrl ? `[상세 링크] ${listingUrl}` : '',
+    highlight ? `[특별 강조 포인트 / 현장 메모] ${highlight}` : '',
+    painPoints ? `[고객 불만·페인포인트(1점 리뷰 등)] ${painPoints}` : '',
+    '[원소스 본문]',
+    sourceText
+  ].filter(Boolean).join('\n');
+
+  const gem = await callGeminiOsmuJson(apiKey, prompt, body && body.model);
+  if (!gem.ok) {
+    return res.status(200).json({ ok: false, fallback: true, error: gem.reason });
+  }
+  const p = gem.parsed || {};
+  if (!p.blog || !Array.isArray(p.threads) || !p.reels) {
+    return res.status(200).json({ ok: false, fallback: true, error: 'AI 응답 형식이 불완전해 로컬 엔진으로 전환합니다.' });
+  }
+  return res.status(200).json({
+    ok: true,
+    engine: 'gemini-ai',
+    model: gem.modelId,
+    modelLabel: gem.modelLabel,
+    ms: gem.ms,
+    data: p
+  });
+}
+
+async function handleTrendResearch(req, res, body) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({
+      ok: false,
+      needsApiKey: true,
+      error: 'Vercel 환경변수 GEMINI_API_KEY가 미설정되어 자체 정밀 분석 엔진으로 실행합니다.'
+    });
+  }
+
+  const researchMode = String((body && body.researchMode) || 'market').trim();
+  const region = String((body && body.region) || '대구 수성구').trim().slice(0, 80);
+  const businessType = String((body && body.businessType) || '상가·사무실').trim().slice(0, 80);
+  const customerType = String((body && body.customerType) || '임차인·창업자').trim().slice(0, 120);
+  const rawReviews = String((body && body.rawReviews) || '').trim().slice(0, 7000);
+  const dbSummary = String((body && body.dbSummary) || '').trim().slice(0, 2000);
+
+  let prompt = '';
+  if (researchMode === 'reviews') {
+    if (!rawReviews) {
+      return res.status(400).json({ ok: false, error: '분석할 1점 리뷰 또는 고객 불만 텍스트를 입력해 주세요.' });
+    }
+    prompt = [
+      '당신은 이커머스·SNS 공동구매·상권 리서치 전문 AI 애널리스트입니다.',
+      '아래 고객 불만/1점 리뷰 데이터를 분석해, 실제로 돈을 벌 수 있는 상품 소싱·공동구매 포인트와 바이럴 콘텐츠 기획안을 순수 JSON으로만 반환하세요.',
+      '',
+      '[출력 JSON 스키마]',
+      JSON.stringify({
+        headline: '한 줄 핵심 시장 인사이트',
+        painPoints: [
+          { rank: 1, category: '불만 유형', summary: '고객이 진짜 화난 포인트', quote: '원문 핵심 표현', severity: '높음' }
+        ],
+        opportunities: [
+          { title: '해결 아이템/공구·제안 아이디어', target: '핵심 타깃', angle: '차별화 소구점', estimatedMarginTip: '수익화/전환 팁' }
+        ],
+        contentIdeas: [
+          { title: '블로그/릴스/스레드 추천 주제', hook: '3초 훅 첫 문장', channel: '릴스+스레드+블로그', brief: 'OSMU 원문으로 바로 쓸 핵심 요약 3~4문장' }
+        ]
+      }),
+      '',
+      `[분석 분야/키워드] ${businessType} (${region})`,
+      '[수집된 1점 리뷰 / 고객 불만 원문]',
+      rawReviews
+    ].join('\n');
+  } else {
+    prompt = [
+      '당신은 대구·경산 상업용 부동산(최가네부동산공인중개사사무소) 전담 AI 상권·마케팅 애널리스트입니다.',
+      '아래 지역·업종 조건과 실제 보유 매물 DB 통계를 바탕으로, 현재 임차인/매수자가 가장 고민하는 페인포인트와 검색·SNS에서 문의가 터지는 콘텐츠 기획안 5건을 순수 JSON으로만 반환하세요.',
+      '',
+      '[출력 JSON 스키마]',
+      JSON.stringify({
+        headline: '해당 지역·업종 상권 핵심 진단 2문장',
+        painPoints: [
+          { rank: 1, category: '임차인/매수자 고민', summary: '현장 실수요자가 가장 망설이는 이유', quote: '실제 자주 묻는 질문 형태', severity: '높음' }
+        ],
+        opportunities: [
+          { title: '최가네부동산 차별화 제안 전략', target: '핵심 업종/고객', angle: '상담·계약 전환 포인트', estimatedMarginTip: '현장 중개 팁' }
+        ],
+        contentIdeas: [
+          { title: '바로 발행할 블로그/스레드/릴스 주제', hook: '3초 훅 첫 문장', channel: '블로그+스레드+릴스', brief: 'OSMU 각색기에 바로 넣을 수 있는 실전 요약 초안 3~4문장' }
+        ]
+      }),
+      '',
+      `[타깃 지역] ${region}`,
+      `[업종/매물 유형] ${businessType}`,
+      `[핵심 고객층] ${customerType}`,
+      dbSummary ? `[최가네부동산 실제 매물 DB 통계]\n${dbSummary}` : ''
+    ].filter(Boolean).join('\n');
+  }
+
+  const gem = await callGeminiOsmuJson(apiKey, prompt, body && body.model);
+  if (!gem.ok) {
+    return res.status(200).json({ ok: false, fallback: true, error: gem.reason });
+  }
+  const p = gem.parsed || {};
+  if (!p.headline || !Array.isArray(p.painPoints)) {
+    return res.status(200).json({ ok: false, fallback: true, error: 'AI 응답 형식이 불완전해 자체 분석 엔진으로 전환합니다.' });
+  }
+  return res.status(200).json({
+    ok: true,
+    engine: 'gemini-ai',
+    model: gem.modelId,
+    modelLabel: gem.modelLabel,
+    ms: gem.ms,
+    data: p
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -2999,7 +3282,9 @@ export default async function handler(req, res) {
         reqUrl.includes('action=blog-draft') ? 'blog-draft' :
         reqUrl.includes('action=transcribe-audio') ? 'transcribe-audio' :
         reqUrl.includes('action=content-factory') ? 'content-factory' :
-        reqUrl.includes('action=threads-publish') ? 'threads-publish' : '');
+        reqUrl.includes('action=threads-publish') ? 'threads-publish' :
+        reqUrl.includes('action=osmu-generate') ? 'osmu-generate' :
+        reqUrl.includes('action=trend-research') ? 'trend-research' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -3027,6 +3312,12 @@ export default async function handler(req, res) {
     }
     if (action === 'threads-publish') {
       return await handleThreadsPublish(req, res, body);
+    }
+    if (action === 'osmu-generate') {
+      return await handleOsmuGenerate(req, res, body);
+    }
+    if (action === 'trend-research') {
+      return await handleTrendResearch(req, res, body);
     }
 
     return res.status(200).json({
