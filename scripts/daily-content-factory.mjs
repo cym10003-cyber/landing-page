@@ -783,15 +783,53 @@ function auditDraftQuality(osmu, referenceHeadlines = []) {
 }
 
 function loadGeminiModelsFromConfig() {
+  const defaultLabels = {
+    'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+    'gemini-3.8-flash': 'Gemini 3.8 Flash',
+    'gemini-3.6-flash': 'Gemini 3.6 Flash',
+    'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite'
+  };
+  let cfg = null;
   try {
     if (fs.existsSync(GEMINI_CFG_PATH)) {
-      const cfg = JSON.parse(fs.readFileSync(GEMINI_CFG_PATH, 'utf8'));
-      return [cfg.fallback?.id, cfg.primary?.id, ...Object.keys(cfg.labels || {})]
-        .filter((v, i, a) => v && a.indexOf(v) === i)
-        .slice(0, 4);
+      cfg = JSON.parse(fs.readFileSync(GEMINI_CFG_PATH, 'utf8'));
     }
   } catch (_) {}
-  return ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+
+  const labels = Object.assign({}, defaultLabels, (cfg && cfg.labels) || {});
+  const list = [];
+  const add = (id, thinking, maxAttempts) => {
+    const cleanId = String(id || '').trim();
+    if (!cleanId || /^gemini-2\./i.test(cleanId)) return;
+    if (list.some(m => m.id === cleanId)) return;
+    list.push({
+      id: cleanId,
+      label: labels[cleanId] || cleanId,
+      thinking: thinking !== undefined ? thinking : (/lite/i.test(cleanId) ? null : 'LOW'),
+      maxAttempts: Math.max(1, Number(maxAttempts) || 1)
+    });
+  };
+
+  if (cfg && cfg.primary && cfg.primary.id) {
+    add(cfg.primary.id, cfg.primary.thinking ?? (/lite/i.test(cfg.primary.id) ? null : 'LOW'), cfg.primary.maxAttempts || 3);
+  } else {
+    add('gemini-4-hydrogen', 'LOW', 3);
+  }
+  if (cfg && cfg.secondary && cfg.secondary.id) {
+    add(cfg.secondary.id, cfg.secondary.thinking ?? (/lite/i.test(cfg.secondary.id) ? null : 'LOW'), cfg.secondary.maxAttempts || 2);
+  } else {
+    add('gemini-3.8-flash', 'LOW', 2);
+  }
+  if (cfg && Array.isArray(cfg.ranked)) {
+    for (const rid of cfg.ranked) add(rid, /lite/i.test(rid) ? null : 'LOW', 1);
+  }
+  if (cfg && cfg.fallback && cfg.fallback.id) {
+    add(cfg.fallback.id, cfg.fallback.thinking ?? null, cfg.fallback.maxAttempts || 1);
+  }
+  for (const lid of Object.keys(labels)) {
+    add(lid, /lite/i.test(lid) ? null : 'LOW', 1);
+  }
+  return list.slice(0, 4);
 }
 
 async function expandWithGemini(track, baseOsmu, extraContext, kst) {
@@ -818,30 +856,78 @@ async function expandWithGemini(track, baseOsmu, extraContext, kst) {
   ].join('\n');
 
   const models = loadGeminiModelsFromConfig();
-  for (const model of models) {
-    try {
-      const res = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
-          })
-        },
-        32000
-      );
-      if (!res.ok) continue;
-      const json = await res.json();
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const txt = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      const cleaned = txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-      const parsed = JSON.parse(cleaned.match(/\{[\s\S]*\}/)?.[0] || cleaned);
-      if (parsed && parsed.naverBlog?.body && parsed.tistoryAdsense?.bodyMarkdown && Array.isArray(parsed.threads?.posts) && parsed.threads.posts.length >= 2) {
-        return { model, data: parsed };
+  const primary = models[0] || null;
+  let primaryAttempts = 0;
+
+  for (let i = 0; i < models.length; i++) {
+    const m = models[i];
+    const isPrimary = i === 0;
+    const maxAttempts = m.maxAttempts || (isPrimary ? 3 : i === 1 ? 2 : 1);
+    let useThinking = Boolean(m.thinking);
+    let droppedThinkingOnce = false;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (isPrimary) primaryAttempts++;
+      try {
+        const generationConfig = {
+          responseMimeType: 'application/json',
+          maxOutputTokens: 24576
+        };
+        if (useThinking && m.thinking) {
+          generationConfig.thinkingConfig = { thinkingLevel: m.thinking };
+        }
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig
+            })
+          },
+          36000
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          console.warn(`[daily-content-factory] ${track} ${m.id} attempt ${attempt}/${maxAttempts} failed: HTTP ${res.status}`);
+          if (res.status === 400 && useThinking && !droppedThinkingOnce && /thinking/i.test(errText)) {
+            useThinking = false;
+            droppedThinkingOnce = true;
+            if (isPrimary && primaryAttempts > 0) primaryAttempts--;
+            attempt--;
+            continue;
+          }
+          if (res.status === 404 || res.status === 401 || res.status === 403) break;
+          if (attempt < maxAttempts) {
+            await new Promise(r => setTimeout(r, attempt === 1 ? 2000 : 4000));
+            continue;
+          }
+          break;
+        }
+        const json = await res.json();
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        const txt = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+        const cleaned = txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        const parsed = JSON.parse(cleaned.match(/\{[\s\S]*\}/)?.[0] || cleaned);
+        if (parsed && parsed.naverBlog?.body && parsed.tistoryAdsense?.bodyMarkdown && Array.isArray(parsed.threads?.posts) && parsed.threads.posts.length >= 2) {
+          const fellBack = Boolean(primary && m.id !== primary.id);
+          return {
+            model: m.id,
+            modelLabel: m.label,
+            primaryAttempts,
+            fallbackFrom: fellBack && primary ? primary.label : undefined,
+            data: parsed
+          };
+        }
+        console.warn(`[daily-content-factory] ${track} ${m.id} attempt ${attempt}/${maxAttempts}: invalid schema`);
+      } catch (err) {
+        console.warn(`[daily-content-factory] ${track} ${m.id} attempt ${attempt}/${maxAttempts} error: ${err?.message || err}`);
       }
-    } catch (_) {}
+      if (attempt < maxAttempts) {
+        await new Promise(r => setTimeout(r, attempt === 1 ? 1500 : 3000));
+      }
+    }
   }
   return null;
 }
@@ -935,8 +1021,9 @@ async function main() {
   const shAudit = auditDraftQuality(shOsmu, shMarketSignals);
   const isAiGenerated = Boolean(reGem || shGem);
 
+  const usedGem = reGem || shGem;
   const engine = isAiGenerated
-    ? `자체 실데이터 + Gemini AI (${(reGem || shGem).model})`
+    ? `자체 실데이터 + Gemini AI (${usedGem.modelLabel || usedGem.model}${usedGem.fallbackFrom ? ` · ${usedGem.fallbackFrom} ${usedGem.primaryAttempts}회 시도 후 자동 전환` : ''})`
     : `자체 실데이터·오리지널 실무 가이드 엔진 (관리자 화면에서 버튼 1번으로 Vercel Gemini AI 심화 확장 가능)`;
 
   // Safety gate: NEVER auto-publish to Threads unless AI-verified AND copyrightSafe

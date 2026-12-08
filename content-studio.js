@@ -1217,8 +1217,12 @@
 
             _lastOsmu = json.data;
             const isFb = Boolean(json.fallback);
+            const activeModelLabel = json.modelLabel || json.model || 'Gemini';
+            const modelMetaNote = json.fallbackFrom
+                ? `${activeModelLabel} (${json.fallbackFrom} ${json.primaryAttempts || 3}회 시도 후 자동 전환)`
+                : activeModelLabel;
             renderOsmuOutput(json.data, {
-                meta: `${isFb ? '⚠️ 기본 실무 템플릿(AI 폴백)' : `✅ 모델: ${json.model || 'Gemini'}`} · 참고 이슈 ${json.researchCount || 0}건 · 브랜드: ${voice.brandName} · ${json.generatedAt || ''}`,
+                meta: `${isFb ? '⚠️ 기본 실무 템플릿(AI 폴백)' : `✅ 모델: ${modelMetaNote}`} · 참고 이슈 ${json.researchCount || 0}건 · 브랜드: ${voice.brandName} · ${json.generatedAt || ''}`,
                 fallback: isFb,
                 fallbackNotice: json.fallbackNotice,
                 fallbackReason: json.fallbackReason,
@@ -1228,7 +1232,7 @@
             if (st) {
                 st.innerHTML = isFb
                     ? `<span class="text-amber-700 font-extrabold">⚠️ AI 일시 폴백(${esc(json.fallbackReason || '지연')}) — 기본 실무 템플릿으로 표시됨</span>`
-                    : `✅ 완료! 적용 말투: <strong class="text-[#003891]">${esc(voice.name)}</strong>`;
+                    : `✅ 완료! 모델: <strong class="text-emerald-700">${esc(modelMetaNote)}</strong> · 적용 말투: <strong class="text-[#003891]">${esc(voice.name)}</strong>`;
             }
             csToast(isFb ? '⚠️ AI 응답 지연으로 기본 실무 템플릿을 불러왔습니다. 잠시 후 다시 시도할 수 있습니다.' : '✅ 팩트시트 + 4채널 오리지널 원고가 완성되었습니다.');
         } catch (err) {
@@ -1590,9 +1594,13 @@
                 qualityReport: json.qualityReport
             });
             if (st) {
+                const activeModelLabel = json.modelLabel || json.model || 'Gemini';
+                const modelMetaNote = json.fallbackFrom
+                    ? `${activeModelLabel} (${json.fallbackFrom} ${json.primaryAttempts || 3}회 시도 후 자동 전환)`
+                    : activeModelLabel;
                 st.innerHTML = isFb
                     ? `<span class="text-amber-700 font-extrabold">⚠️ AI 일시 폴백(${esc(json.fallbackReason || '지연')}) — 기본 실무 뼈대로 구성됨. 잠시 후 다시 생성해 보세요.</span>`
-                    : `✅ 완성 (${esc(json.model || 'Gemini')}) — [🖨️ 출판용 A4 PDF 저장] 버튼으로 바로 PDF 파일을 만드세요!`;
+                    : `✅ 완성 (${esc(modelMetaNote)}) — [🖨️ 출판용 A4 PDF 저장] 버튼으로 바로 PDF 파일을 만드세요!`;
             }
             csToast(isFb ? '⚠️ AI 지연으로 기본 실무 뼈대를 먼저 생성했습니다.' : '📘 PDF 전자책과 크몽 판매 카피가 완성되었습니다!');
         } catch (_) {

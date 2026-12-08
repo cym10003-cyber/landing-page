@@ -392,7 +392,7 @@
         const fallbackNote = summary.fallbackFrom ? `
             <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
-                    ⚡ ${esc(summary.fallbackFrom)} 무료 서버 일시 혼잡으로 고속 백업 자동 전환됨
+                    ⚡ ${esc(summary.fallbackFrom)} ${summary.primaryAttempts ? `${summary.primaryAttempts}회 시도 후 ` : ''}일시 혼잡으로 ${esc(modelTag)} 자동 전환됨
                 </span>
                 <button type="button" onclick="window.__lfRetryPrimary('${prefix}')"
                     class="px-2.5 py-0.5 rounded-lg bg-white hover:bg-blue-50 text-[#003891] border border-[#003891]/30 font-extrabold text-[11px] cursor-pointer transition">
@@ -1125,7 +1125,7 @@
                 return;
             }
 
-            showListLoading(`"${q}" Gemini 4 심층 실무 분석 및 공식 법령 조회 중... (약 10~20초 소요)`);
+            showListLoading(`"${q}" 최상위 무료 Gemini AI 심층 실무 분석 및 공식 법령 조회 중... (약 10~20초 소요)`);
             try {
                 const payload = await callLawBrief(q, bypassCache, forceModel);
                 const summary = payload.summary || null;

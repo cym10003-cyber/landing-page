@@ -4104,7 +4104,9 @@
                 topic.draft = aiDraft;
                 saveBlog30();
                 renderBlog30Calendar();
-                renderBlogDraftToPreview(topic, aiDraft, '✅ Gemini 맞춤 원고 완료');
+                const mLabel = resp.modelLabel || resp.model || 'Gemini';
+                const fbNote = resp.fallbackFrom ? ` (${resp.fallbackFrom} ${resp.primaryAttempts || 3}회 시도 후 전환)` : '';
+                renderBlogDraftToPreview(topic, aiDraft, `✅ ${mLabel} 맞춤 원고 완료${fbNote}`);
             } else {
                 const reason = (resp && (resp.fallbackReason || resp.error)) || 'AI 응답 지연';
                 const fbDraft = Object.assign({}, localDraft, {
@@ -4531,7 +4533,9 @@
             const resp = await postAdminApi('ai-field-note', { transcript: txt });
             if (resp && resp.ok && resp.mode === 'gemini' && resp.data) {
                 structured = resp.data;
-                engineLabel = 'Gemini 정밀 문맥 정리 완료';
+                const mLabel = resp.modelLabel || resp.model || 'Gemini';
+                const fbNote = resp.fallbackFrom ? ` (${resp.fallbackFrom} ${resp.primaryAttempts || 3}회 시도 후 전환)` : '';
+                engineLabel = `${mLabel} 정밀 문맥 정리 완료${fbNote}`;
                 isFallback = false;
             } else if (resp && resp.fallbackReason) {
                 fallbackReason = resp.fallbackReason;

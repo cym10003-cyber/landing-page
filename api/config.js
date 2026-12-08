@@ -2,20 +2,37 @@ import crypto from 'crypto';
 
 // <AUTO_GEMINI_MODELS_START>
 const GEMINI_MODEL_CONFIG = {
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-08",
   "source": "https://aistudio.google.com/docs/pricing.md",
   "primary": {
     "id": "gemini-4-hydrogen",
     "label": "Gemini 4 Hydrogen",
     "thinking": "LOW",
-    "timeout": 20000
+    "timeout": 18000,
+    "maxAttempts": 3
+  },
+  "secondary": {
+    "id": "gemini-3.8-flash",
+    "label": "Gemini 3.8 Flash",
+    "thinking": "LOW",
+    "timeout": 18000,
+    "maxAttempts": 2
   },
   "fallback": {
     "id": "gemini-3.5-flash-lite",
     "label": "Gemini 3.5 Flash-Lite",
     "thinking": null,
-    "timeout": 12000
+    "timeout": 14000,
+    "maxAttempts": 1
   },
+  "ranked": [
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview"
+  ],
   "labels": {
     "gemini-4-hydrogen": "Gemini 4 Hydrogen",
     "gemini-3.8-flash": "Gemini 3.8 Flash",
@@ -631,101 +648,227 @@ const GEMINI_MODEL_LABELS = Object.assign({
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite'
 }, (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.labels) || {});
 
-function getGeminiModelChain(preferFast = false, requestedModel = '') {
+function getGeminiModelChain(_preferFast = false, requestedModel = '') {
   const chain = [];
-  const add = (id, thinking, timeout, retry503 = false) => {
+  const add = (id, thinking, timeout, maxAttempts = 1) => {
     const cleanId = String(id || '').trim();
     if (!cleanId || /^gemini-2\./i.test(cleanId)) return;
     if (chain.some(c => c.id === cleanId)) return;
     chain.push({
       id: cleanId,
+      label: GEMINI_MODEL_LABELS[cleanId] || cleanId,
       thinking: thinking !== undefined ? thinking : (/lite/i.test(cleanId) ? null : 'LOW'),
       timeout: timeout || 18000,
-      retry503
+      maxAttempts: Math.max(1, Number(maxAttempts) || 1)
     });
   };
+
   if (requestedModel && GEMINI_MODEL_LABELS[requestedModel]) {
-    add(requestedModel, /lite/i.test(requestedModel) ? null : 'LOW', 28000, true);
+    add(requestedModel, /lite/i.test(requestedModel) ? null : 'LOW', 20000, 3);
   }
   const envModel = (process.env.GEMINI_MODEL || '').trim();
-  if (envModel) add(envModel, /lite/i.test(envModel) ? null : 'LOW', 20000, true);
+  if (envModel) add(envModel, /lite/i.test(envModel) ? null : 'LOW', 18000, 3);
 
-  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 20000 };
-  const fallbackCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback) || { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 14000 };
-  const labelIds = Object.keys(GEMINI_MODEL_LABELS);
+  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || {
+    id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 18000, maxAttempts: 3
+  };
+  const secondaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.secondary) || {
+    id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 18000, maxAttempts: 2
+  };
+  const fallbackCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback) || {
+    id: 'gemini-3.5-flash-lite', thinking: null, timeout: 14000, maxAttempts: 1
+  };
+  const rankedIds = Array.isArray(GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.ranked)
+    ? GEMINI_MODEL_CONFIG.ranked
+    : Object.keys(GEMINI_MODEL_LABELS);
 
-  if (preferFast) {
-    add(fallbackCfg.id, fallbackCfg.thinking ?? null, Math.min(24000, fallbackCfg.timeout || 16000), true);
-    for (const lid of labelIds) {
-      if (/flash/i.test(lid)) add(lid, /lite/i.test(lid) ? null : null, 18000, false);
-    }
-    add(primaryCfg.id, primaryCfg.thinking ?? 'LOW', Math.min(20000, primaryCfg.timeout || 20000), false);
-  } else {
-    add(primaryCfg.id, primaryCfg.thinking ?? 'LOW', Math.min(22000, primaryCfg.timeout || 20000), true);
-    for (const lid of labelIds) {
-      if (/flash/i.test(lid) && !/lite/i.test(lid)) add(lid, 'LOW', 18000, false);
-    }
-    add(fallbackCfg.id, fallbackCfg.thinking ?? null, Math.min(16000, fallbackCfg.timeout || 14000), false);
-    for (const lid of labelIds) {
-      if (/lite/i.test(lid)) add(lid, null, 14000, false);
-    }
+  // Always try the highest Free-Tier model FIRST (currently gemini-4-hydrogen, up to 3 attempts;
+  // automatically promoted whenever refresh-gemini-models.mjs discovers a higher Free-Tier version),
+  // then fall back to secondary GA model (currently gemini-3.8-flash), then remaining ranked backups.
+  add(primaryCfg.id, primaryCfg.thinking ?? (/lite/i.test(primaryCfg.id) ? null : 'LOW'), primaryCfg.timeout || 18000, primaryCfg.maxAttempts || 3);
+  add(secondaryCfg.id, secondaryCfg.thinking ?? (/lite/i.test(secondaryCfg.id) ? null : 'LOW'), secondaryCfg.timeout || 18000, secondaryCfg.maxAttempts || 2);
+  for (const rid of rankedIds) {
+    if (rid === primaryCfg.id || rid === secondaryCfg.id) continue;
+    add(rid, /lite/i.test(rid) ? null : 'LOW', /lite/i.test(rid) ? 14000 : 16000, 1);
+  }
+  add(fallbackCfg.id, fallbackCfg.thinking ?? null, fallbackCfg.timeout || 14000, fallbackCfg.maxAttempts || 1);
+  for (const lid of Object.keys(GEMINI_MODEL_LABELS)) {
+    add(lid, /lite/i.test(lid) ? null : 'LOW', /lite/i.test(lid) ? 14000 : 16000, 1);
   }
   return chain;
 }
 
-async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, timeoutMs) {
-  const controller = new AbortController();
-  const tid = setTimeout(() => controller.abort(), timeoutMs);
-  const t0 = Date.now();
-  try {
-    // Gemini 4 models share maxOutputTokens across thinking + final output;
-    // keep 32768 without heavy responseSchema grammar decoding so Gemini 4 Hydrogen finishes quickly and cleanly.
-    const generationConfig = {
-      responseMimeType: 'application/json',
-      maxOutputTokens: 32768
-    };
-    if (thinkingLevel) {
-      generationConfig.thinkingConfig = { thinkingLevel };
-    }
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig
-        }),
-        signal: controller.signal
+async function executeGeminiChain({
+  apiKey,
+  candidates,
+  deadlineAt,
+  buildPayload,
+  parseResponse,
+  reserveForSecondaryMs = 15000,
+  reserveForTertiaryMs = 7000
+}) {
+  const list = Array.isArray(candidates) ? candidates : [];
+  const hardDeadline = deadlineAt || (Date.now() + 50000);
+  const startAll = Date.now();
+  const primaryCand = list[0] || null;
+  let primaryAttempts = 0;
+  let primaryLastReason = '';
+  let lastReason = 'AI 응답 생성에 실패했습니다.';
+  const attemptTrace = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const cand = list[i];
+    const isPrimary = i === 0;
+    const isSecondary = i === 1;
+    const hasNext = i < list.length - 1;
+    const reserveMs = !hasNext ? 0 : (isPrimary ? reserveForSecondaryMs : (isSecondary ? reserveForTertiaryMs : 0));
+    const maxAttempts = Math.max(1, Number(cand.maxAttempts) || (isPrimary ? 3 : isSecondary ? 2 : 1));
+    let useThinking = Boolean(cand.thinking);
+    let droppedThinkingOnce = false;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const remainingTotal = hardDeadline - Date.now();
+      const budgetForThisModel = remainingTotal - reserveMs;
+      const minNeeded = (isPrimary && attempt === 1) ? 6000 : 5500;
+      if (budgetForThisModel < minNeeded) {
+        if (attempt === 1 && remainingTotal >= 5500 && !isPrimary) {
+          // Allow fallback model to use remaining time if secondary/tertiary reserve exceeds remainingTotal
+        } else {
+          break;
+        }
       }
-    );
-    const ms = Date.now() - t0;
-    if (!resp.ok) {
-      const errJson = await resp.json().catch(() => null);
-      const errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message).slice(0, 120) : `HTTP ${resp.status}`;
-      return { ok: false, modelId, status: resp.status, ms, reason: errMsg };
+
+      // Cap primary attempt timeouts (16s / 13s / 11s) so fast 429/503/parse failures easily run all 3 retries,
+      // while slow hangs still leave >=15s reserved for secondary (e.g., Gemini 3.8 Flash) inside Vercel 60s limit.
+      const baseTimeout = isPrimary
+        ? (attempt === 1 ? Math.min(16000, cand.timeout || 18000) : attempt === 2 ? 13000 : 11000)
+        : Math.min(cand.timeout || 18000, 18000);
+      const effectivePool = isPrimary
+        ? Math.max(5500, budgetForThisModel)
+        : Math.max(5500, (hasNext && budgetForThisModel >= 6000) ? budgetForThisModel : (remainingTotal - 1000));
+      const perAttemptTimeout = Math.max(5000, Math.min(baseTimeout, effectivePool));
+
+      if (isPrimary) primaryAttempts++;
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), perAttemptTimeout);
+      const t0 = Date.now();
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.id)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const payload = buildPayload(cand, useThinking);
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        const ms = Date.now() - t0;
+
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => null);
+          const errMsg = errJson && errJson.error && errJson.error.message
+            ? String(errJson.error.message).slice(0, 140)
+            : `HTTP ${resp.status}`;
+          lastReason = `${cand.id} (HTTP ${resp.status}): ${errMsg}`;
+          if (isPrimary) primaryLastReason = lastReason;
+          attemptTrace.push(`${cand.id}#${attempt}:HTTP${resp.status}(${ms}ms)`);
+
+          // Auto-compatibility guard for future higher Free-Tier models:
+          // if HTTP 400 rejects thinkingConfig, disable thinkingConfig and retry immediately without burning an attempt.
+          if (resp.status === 400 && useThinking && !droppedThinkingOnce && /thinking/i.test(errMsg)) {
+            useThinking = false;
+            droppedThinkingOnce = true;
+            if (isPrimary && primaryAttempts > 0) primaryAttempts--;
+            attempt--;
+            clearTimeout(tid);
+            continue;
+          }
+          if (resp.status === 404 || resp.status === 401 || resp.status === 403) {
+            break;
+          }
+          if (attempt < maxAttempts) {
+            const backoffMs = attempt === 1 ? 650 : 1200;
+            if ((hardDeadline - Date.now() - reserveMs) > backoffMs + 5500) {
+              clearTimeout(tid);
+              await new Promise(r => setTimeout(r, backoffMs));
+              continue;
+            }
+          }
+          break;
+        }
+
+        const gemJson = await resp.json();
+        const parts = (gemJson && gemJson.candidates && gemJson.candidates[0] && gemJson.candidates[0].content && Array.isArray(gemJson.candidates[0].content.parts))
+          ? gemJson.candidates[0].content.parts
+          : [];
+        const answerParts = parts.filter(p => p && !p.thought && typeof p.text === 'string' && p.text.trim());
+        const rawText = answerParts.length > 0
+          ? answerParts.map(p => p.text).join('\n').trim()
+          : String((parts[parts.length - 1] && parts[parts.length - 1].text) || '').trim();
+
+        const checked = parseResponse(rawText, cand.id, gemJson);
+        if (checked && checked.ok) {
+          const fellBackFromPrimary = Boolean(primaryCand && cand.id !== primaryCand.id);
+          return {
+            ok: true,
+            value: checked.value,
+            modelId: cand.id,
+            modelLabel: GEMINI_MODEL_LABELS[cand.id] || cand.id,
+            ms: Date.now() - startAll,
+            modelMs: ms,
+            primaryId: primaryCand ? primaryCand.id : cand.id,
+            primaryLabel: primaryCand ? (GEMINI_MODEL_LABELS[primaryCand.id] || primaryCand.id) : cand.id,
+            primaryAttempts,
+            fallbackFrom: fellBackFromPrimary && primaryCand ? (GEMINI_MODEL_LABELS[primaryCand.id] || primaryCand.id) : undefined,
+            fallbackFromId: fellBackFromPrimary && primaryCand ? primaryCand.id : undefined,
+            attemptTrace
+          };
+        }
+
+        const failReason = (checked && checked.reason) || 'invalid-response';
+        lastReason = `${cand.id}: ${failReason}`;
+        if (isPrimary) primaryLastReason = lastReason;
+        attemptTrace.push(`${cand.id}#${attempt}:${failReason}(${ms}ms)`);
+        if (checked && checked.fatal) {
+          return { ok: false, fatal: true, fatalPayload: checked.fatalPayload, reason: failReason, modelId: cand.id, attemptTrace };
+        }
+        if (attempt < maxAttempts && (hardDeadline - Date.now() - reserveMs) > 6500) {
+          clearTimeout(tid);
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
+        break;
+      } catch (err) {
+        const ms = Date.now() - t0;
+        const isTimeout = Boolean(err && err.name === 'AbortError');
+        lastReason = isTimeout
+          ? `${cand.id}: 시간 초과(${Math.round(perAttemptTimeout / 1000)}초)`
+          : `${cand.id}: ${err && err.message ? String(err.message).slice(0, 100) : '통신 오류'}`;
+        if (isPrimary) primaryLastReason = lastReason;
+        attemptTrace.push(`${cand.id}#${attempt}:${isTimeout ? 'timeout' : 'err'}(${ms}ms)`);
+
+        if (attempt < maxAttempts) {
+          const backoffMs = isTimeout ? 400 : 700;
+          if ((hardDeadline - Date.now() - reserveMs) > backoffMs + 6000) {
+            clearTimeout(tid);
+            await new Promise(r => setTimeout(r, backoffMs));
+            continue;
+          }
+        }
+        break;
+      } finally {
+        clearTimeout(tid);
+      }
     }
-    const j = await resp.json();
-    const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && Array.isArray(j.candidates[0].content.parts))
-      ? j.candidates[0].content.parts
-      : [];
-    // Thinking models may return thought parts before the actual JSON answer
-    const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
-    const raw = answerPart && answerPart.text;
-    if (!raw) return { ok: false, modelId, status: 200, ms, reason: 'empty-text' };
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    if (parsed && parsed.headline && Array.isArray(parsed.points) && parsed.points.length > 0) {
-      return { ok: true, parsed, modelId, status: 200, ms };
-    }
-    return { ok: false, modelId, status: 200, ms, reason: 'invalid-schema' };
-  } catch (err) {
-    const ms = Date.now() - t0;
-    const reason = err && err.name === 'AbortError' ? 'timeout' : (err && err.message ? String(err.message).slice(0, 100) : 'error');
-    return { ok: false, modelId, status: 0, ms, reason };
-  } finally {
-    clearTimeout(tid);
   }
+
+  return {
+    ok: false,
+    reason: lastReason,
+    primaryLastReason,
+    primaryAttempts,
+    attemptTrace
+  };
 }
 
 async function synthesizeWithGeminiIfConfigured(query, items, topicMetas, requestedModel, deadlineAt) {
@@ -770,47 +913,53 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMetas, reques
     contextBlocks
   ].filter(Boolean).join('\n');
 
-  const candidates = getGeminiModelChain(false, requestedModel).slice(0, 3);
-  const hardDeadline = deadlineAt || (Date.now() + 45000);
-
-  let primaryFailedId = '';
-  let primaryFailedLabel = '';
-  for (let i = 0; i < candidates.length; i++) {
-    const remaining = hardDeadline - Date.now();
-    if (remaining < 4500) break;
-    const cand = candidates[i];
-    const effTimeout = Math.min(cand.timeout, remaining - 1500);
-    let res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, effTimeout);
-    // Transient Google Free-Tier 503/429 that fails quickly (<6s) gets one immediate retry
-    if (!res.ok && cand.retry503 && (res.status === 503 || res.status === 429) && (res.ms || 0) < 6000 && (hardDeadline - Date.now()) > 8000) {
-      await new Promise(r => setTimeout(r, 900));
-      res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, Math.min(cand.timeout, hardDeadline - Date.now() - 1500));
-    }
-    if (res.ok) {
-      const { parsed, modelId } = res;
-      const cleanList = Array.isArray(parsed.checklist)
-        ? parsed.checklist.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8)
-        : [];
-      return {
-        engine: 'gemini-ai',
-        model: modelId,
-        modelLabel: GEMINI_MODEL_LABELS[modelId] || modelId,
-        fallbackFrom: primaryFailedLabel || undefined,
-        fallbackFromId: primaryFailedId || undefined,
-        title: parsed.title || `"${query}" AI 심층 실무 정리`,
-        headline: parsed.headline,
-        points: parsed.points.slice(0, 8),
-        checklist: cleanList,
-        specialClause: String(parsed.specialClause || '').trim(),
-        caution: String(parsed.caution || '').trim()
+  const candidates = getGeminiModelChain(false, requestedModel).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey,
+    candidates,
+    deadlineAt: deadlineAt || (Date.now() + 48000),
+    buildPayload: (cand, useThinking) => {
+      // Gemini 4 models share maxOutputTokens across thinking + final output
+      const generationConfig = {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 32768
       };
+      if (useThinking && cand.thinking) {
+        generationConfig.thinkingConfig = { thinkingLevel: cand.thinking };
+      }
+      return {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig
+      };
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (parsed && parsed.headline && Array.isArray(parsed.points) && parsed.points.length > 0) {
+        return { ok: true, value: parsed };
+      }
+      return { ok: false, reason: rawText ? 'invalid-schema' : 'empty-text' };
     }
-    if (i === 0) {
-      primaryFailedId = cand.id;
-      primaryFailedLabel = GEMINI_MODEL_LABELS[cand.id] || cand.id;
-    }
-  }
-  return null;
+  });
+
+  if (!run.ok) return null;
+  const parsed = run.value;
+  const cleanList = Array.isArray(parsed.checklist)
+    ? parsed.checklist.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8)
+    : [];
+  return {
+    engine: 'gemini-ai',
+    model: run.modelId,
+    modelLabel: run.modelLabel,
+    primaryAttempts: run.primaryAttempts,
+    fallbackFrom: run.fallbackFrom,
+    fallbackFromId: run.fallbackFromId,
+    title: parsed.title || `"${query}" AI 심층 실무 정리`,
+    headline: parsed.headline,
+    points: parsed.points.slice(0, 8),
+    checklist: cleanList,
+    specialClause: String(parsed.specialClause || '').trim(),
+    caution: String(parsed.caution || '').trim()
+  };
 }
 
 async function handleLawBrief(req, res, body) {
@@ -1039,72 +1188,65 @@ async function handleTranscribeAudio(req, res, body) {
   ]);
   const safeMime = allowedMimes.has(normalizedMime) ? normalizedMime : 'audio/webm';
 
-  const audioModels = getGeminiModelChain(true).slice(0, 3);
-  const deadlineAt = Date.now() + 45000;
-
-  let lastErr = '음성 전사에 실패했습니다.';
-  for (const m of audioModels) {
-    const remaining = deadlineAt - Date.now();
-    if (remaining < 5000) break;
-    const modelId = m.id;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), Math.min(28000, remaining - 1500));
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const generationConfig = { maxOutputTokens: 4096 };
-      if (m.thinking) generationConfig.thinkingConfig = { thinkingLevel: m.thinking };
-      const gemRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [
-              {
-                inline_data: {
-                  mime_type: safeMime,
-                  data: audioBase64
-                }
-              },
-              {
-                text: '이 한국어 음성(부동산 중개 메모 또는 통화 녹음)을 들리는 그대로 정확하게 받아써 주세요.\n규칙:\n1. 지역명(대구·수성구·범어동 등), 평수, 보증금, 월세, 매매가, 무권리, 렌트프리, 요일·시간·일정 등 숫자와 고유명사를 정확히 표기하세요.\n2. 여러 사람이 대화하는 녹음이면 화자를 구분하고, 혼자 말한 메모면 자연스러운 문장으로만 적으세요.\n3. 인사말, 설명, 사과, 추가 의견은 절대 쓰지 말고 전사된 텍스트만 출력하세요.\n4. 사람의 말소리가 전혀 들리지 않으면 정확히 [NO_SPEECH] 만 출력하세요.'
+  const audioModels = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey,
+    candidates: audioModels,
+    deadlineAt: Date.now() + 50000,
+    buildPayload: (cand, useThinking) => {
+      const generationConfig = { maxOutputTokens: 8192 };
+      if (useThinking && cand.thinking) generationConfig.thinkingConfig = { thinkingLevel: cand.thinking };
+      return {
+        contents: [{
+          role: 'user',
+          parts: [
+            {
+              inline_data: {
+                mime_type: safeMime,
+                data: audioBase64
               }
-            ]
-          }],
-          generationConfig
-        }),
-        signal: controller.signal
-      });
-
-      if (!gemRes.ok) {
-        const errTxt = await gemRes.text().catch(() => '');
-        lastErr = `음성 전사 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 120)}`;
-        continue;
-      }
-
-      const gemJson = await gemRes.json();
-      const parts = (gemJson && gemJson.candidates && gemJson.candidates[0] && gemJson.candidates[0].content && Array.isArray(gemJson.candidates[0].content.parts))
-        ? gemJson.candidates[0].content.parts
-        : [];
-      const transcript = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      if (!transcript || transcript.includes('[NO_SPEECH]') || !/[가-힣a-zA-Z]/.test(transcript) || /음성\s*파일.*첨부되지\s*않았습니다/.test(transcript)) {
-        return res.status(200).json({
+            },
+            {
+              text: '이 한국어 음성(부동산 중개 메모 또는 통화 녹음)을 들리는 그대로 정확하게 받아써 주세요.\n규칙:\n1. 지역명(대구·수성구·범어동 등), 평수, 보증금, 월세, 매매가, 무권리, 렌트프리, 요일·시간·일정 등 숫자와 고유명사를 정확히 표기하세요.\n2. 여러 사람이 대화하는 녹음이면 화자를 구분하고, 혼자 말한 메모면 자연스러운 문장으로만 적으세요.\n3. 인사말, 설명, 사과, 추가 의견은 절대 쓰지 말고 전사된 텍스트만 출력하세요.\n4. 사람의 말소리가 전혀 들리지 않으면 정확히 [NO_SPEECH] 만 출력하세요.'
+            }
+          ]
+        }],
+        generationConfig
+      };
+    },
+    parseResponse: (rawText) => {
+      const transcript = String(rawText || '').trim();
+      if (!transcript) return { ok: false, reason: 'empty-transcript' };
+      if (transcript.includes('[NO_SPEECH]') || !/[가-힣a-zA-Z]/.test(transcript) || /음성\s*파일.*첨부되지\s*않았습니다/.test(transcript)) {
+        return {
           ok: false,
-          noSpeech: true,
-          error: '목소리가 인식되지 않았습니다. 마이크 가까이에서 1초 이상 말씀한 뒤 완료 버튼을 눌러주세요.'
-        });
+          fatal: true,
+          reason: 'no-speech',
+          fatalPayload: {
+            ok: false,
+            noSpeech: true,
+            error: '목소리가 인식되지 않았습니다. 마이크 가까이에서 1초 이상 말씀한 뒤 완료 버튼을 눌러주세요.'
+          }
+        };
       }
-      return res.status(200).json({ ok: true, transcript, model: modelId });
-    } catch (err) {
-      const isTimeout = err && err.name === 'AbortError';
-      lastErr = isTimeout
-        ? '음성 전사 시간이 초과되었습니다. 파일 길이를 나누거나 텍스트로 붙여넣어 주세요.'
-        : `음성 전사 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`;
-    } finally {
-      clearTimeout(timeoutId);
+      return { ok: true, value: transcript };
     }
+  });
+
+  if (run.ok) {
+    return res.status(200).json({
+      ok: true,
+      transcript: run.value,
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom
+    });
   }
-  return res.status(502).json({ ok: false, error: lastErr });
+  if (run.fatal && run.fatalPayload) {
+    return res.status(200).json(run.fatalPayload);
+  }
+  return res.status(502).json({ ok: false, error: `음성 전사 실패: ${run.reason || '알 수 없는 오류'}` });
 }
 
 // =============================================================================
@@ -2351,49 +2493,39 @@ ${transcript.slice(0, 4000)}
   "kakaoFollowup": "미팅/통화 직후 손님께 보내는 자연스럽고 정중한 카톡 후속 안내 (AI 말투·과한 이모지 금지, 최가네부동산 서명 포함)"
 }`;
 
-  const models = getGeminiModelChain(true).slice(0, 3);
-  const deadlineAt = Date.now() + 42000;
-  let lastReason = 'AI 응답 지연';
-  for (const m of models) {
-    const remaining = deadlineAt - Date.now();
-    if (remaining < 4500) break;
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), Math.min(18000, m.timeout || 15000, remaining - 1500));
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const genCfg = { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 };
-      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
-      const payload = {
+  const models = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey: geminiKey,
+    candidates: models,
+    deadlineAt: Date.now() + 48000,
+    buildPayload: (cand, useThinking) => {
+      const genCfg = { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 16384 };
+      if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+      return {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: genCfg
       };
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-      if (!resp.ok) {
-        lastReason = `${m.id} HTTP ${resp.status}`;
-        continue;
-      }
-      const json = await resp.json();
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const jsonSlice = (cleaned.match(/\{[\s\S]*\}/) || [cleaned])[0];
-      const parsed = JSON.parse(jsonSlice);
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
       if (parsed && typeof parsed === 'object' && parsed.propertyDraft) {
-        return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, data: parsed });
+        return { ok: true, value: parsed };
       }
-      lastReason = `${m.id} 응답 스키마 불일치`;
-    } catch (err) {
-      lastReason = (err && err.name === 'AbortError') ? `${m.id} 시간 초과` : `${m.id} 파싱/통신 오류`;
-    } finally {
-      clearTimeout(tid);
+      return { ok: false, reason: rawText ? '응답 스키마 불일치' : 'empty-text' };
     }
+  });
+  if (run.ok) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'gemini',
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom,
+      data: run.value
+    });
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: lastReason });
+  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: run.reason || 'AI 응답 지연' });
 }
 
 // -----------------------------------------------------------------------------
@@ -2491,74 +2623,49 @@ ${linkedBlock}
   "hashtags": ["#지역키워드", "#주제키워드", "#최가네부동산", "#대구부동산", "#키워드5", "#키워드6", "#키워드7", "#키워드8"]
 }`;
 
-  const models = getGeminiModelChain(false).slice(0, 4);
-  const deadlineAt = Date.now() + 45000;
-  let lastReason = 'AI 응답 지연';
-
-  for (const m of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const remaining = deadlineAt - Date.now();
-      if (remaining < 4500) break;
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), Math.min(22000, m.timeout || 18000, remaining - 1500));
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-        // Gemini 4 shares maxOutputTokens across thinking + final output; use 16384 without heavy responseSchema decoding
-        const genCfg = {
-          temperature: 0.7,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 16384
-        };
-        if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
-        const payload = {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: genCfg
-        };
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        });
-        if (!resp.ok) {
-          lastReason = `${m.id} HTTP ${resp.status}`;
-          if ((resp.status === 429 || resp.status === 503) && attempt === 0 && (deadlineAt - Date.now()) > 8000) {
-            clearTimeout(tid);
-            await new Promise(r => setTimeout(r, 700));
-            continue;
-          }
-          break;
-        }
-        const json = await resp.json();
-        const parts = json?.candidates?.[0]?.content?.parts || [];
-        const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
-        const rawText = String((answerPart && answerPart.text) || '').trim();
-        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-        const jsonSlice = (cleaned.match(/\{[\s\S]*\}/) || [cleaned])[0];
-        const parsed = JSON.parse(jsonSlice);
-        if (
-          parsed &&
-          Array.isArray(parsed.intro) && parsed.intro.length >= 1 &&
-          Array.isArray(parsed.sections) && parsed.sections.length >= 2 &&
-          Array.isArray(parsed.tableRows) && parsed.tableRows.length >= 3
-        ) {
-          return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
-        }
-        lastReason = `${m.id} 응답 스키마 불일치`;
-        break;
-      } catch (err) {
-        lastReason = (err && err.name === 'AbortError') ? `${m.id} 시간 초과` : `${m.id} 파싱/통신 오류`;
-        if (attempt === 0 && !(err && err.name === 'AbortError') && (deadlineAt - Date.now()) > 8000) {
-          clearTimeout(tid);
-          continue;
-        }
-        break;
-      } finally {
-        clearTimeout(tid);
+  const models = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey: geminiKey,
+    candidates: models,
+    deadlineAt: Date.now() + 50000,
+    buildPayload: (cand, useThinking) => {
+      // Gemini 4 shares maxOutputTokens across thinking + final output; use 16384 without heavy responseSchema decoding
+      const genCfg = {
+        temperature: 0.7,
+        responseMimeType: 'application/json',
+        maxOutputTokens: 16384
+      };
+      if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+      return {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: genCfg
+      };
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (
+        parsed &&
+        Array.isArray(parsed.intro) && parsed.intro.length >= 1 &&
+        Array.isArray(parsed.sections) && parsed.sections.length >= 2 &&
+        Array.isArray(parsed.tableRows) && parsed.tableRows.length >= 3
+      ) {
+        return { ok: true, value: parsed };
       }
+      return { ok: false, reason: rawText ? '응답 스키마 불일치' : 'empty-text' };
     }
+  });
+  if (run.ok) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'gemini',
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom,
+      draft: run.value
+    });
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: lastReason });
+  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: run.reason || 'AI 응답 지연' });
 }
 
 function isSafePublicHttpUrl(urlStr) {
@@ -2785,7 +2892,7 @@ async function handleContentFactory(req, res, body) {
     return res.status(400).json({ ok: false, error: '주제, 참고 메모, 또는 URL 중 하나 이상 입력해 주세요.' });
   }
 
-  const deadlineAt = Date.now() + 45000;
+  const deadlineAt = Date.now() + 52000;
   const research = await fetchBriefResearchContext(topic || sourceText.slice(0, 60), sourceUrl);
   const todayKst = new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -2910,75 +3017,57 @@ async function handleContentFactory(req, res, body) {
     ].filter(Boolean).join('\n');
   }
 
-  const models = getGeminiModelChain(true).slice(0, 4);
-  let lastErr = 'AI 콘텐츠 생성에 실패했습니다.';
-  for (const m of models) {
-    const remaining = deadlineAt - Date.now();
-    if (remaining < 5000) break;
-    const modelId = m.id;
-    const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), Math.min(26000, m.timeout || 20000, remaining - 1500));
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const models = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey,
+    candidates: models,
+    deadlineAt,
+    buildPayload: (cand, useThinking) => {
       const genCfg = {
         responseMimeType: 'application/json',
         maxOutputTokens: 16384
       };
-      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
-      const gemRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [{ text: `${systemPrompt}\n\n---\n${contextBlock}` }]
-          }],
-          generationConfig: genCfg
-        }),
-        signal: ctrl.signal
-      });
-
-      if (!gemRes.ok) {
-        const errTxt = await gemRes.text().catch(() => '');
-        lastErr = `AI 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 120)}`;
-        continue;
-      }
-
-      const gemJson = await gemRes.json();
-      const parts = (gemJson && gemJson.candidates && gemJson.candidates[0] && gemJson.candidates[0].content && Array.isArray(gemJson.candidates[0].content.parts))
-        ? gemJson.candidates[0].content.parts
-        : [];
-      const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
+      if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+      return {
+        contents: [{
+          role: 'user',
+          parts: [{ text: `${systemPrompt}\n\n---\n${contextBlock}` }]
+        }],
+        generationConfig: genCfg
+      };
+    },
+    parseResponse: (rawText) => {
       const parsed = parseJsonSafelyFromGemini(rawText);
       const validSchema = mode === 'ebook'
         ? Boolean(parsed && parsed.title && Array.isArray(parsed.chapters) && parsed.chapters.length >= 3)
         : Boolean(parsed && parsed.naverBlog && parsed.naverBlog.body && parsed.threads && Array.isArray(parsed.threads.posts) && parsed.threads.posts.length >= 2);
-      if (!validSchema) {
-        lastErr = `AI 응답 구조 검증 실패(${modelId}).`;
-        continue;
-      }
-
-      const qualityReport = auditContentFactoryQuality(parsed, research.newsHeadlines, mode);
-      return res.status(200).json({
-        ok: true,
-        mode,
-        fallback: false,
-        model: modelId,
-        generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
-        researchCount: research.newsHeadlines.length,
-        researchHeadlines: research.newsHeadlines,
-        urlPolicyNote: research.urlPolicyNote || undefined,
-        qualityReport,
-        data: parsed
-      });
-    } catch (err) {
-      lastErr = err && err.name === 'AbortError'
-        ? `AI 생성 시간 초과(${modelId})`
-        : `AI 생성 오류(${modelId}): ${err && err.message ? err.message : '알 수 없는 오류'}`;
-    } finally {
-      clearTimeout(tid);
+      if (validSchema) return { ok: true, value: parsed };
+      return { ok: false, reason: rawText ? '응답 구조 검증 실패' : 'empty-text' };
     }
+  });
+
+  if (run.ok) {
+    const parsed = run.value;
+    const qualityReport = auditContentFactoryQuality(parsed, research.newsHeadlines, mode);
+    return res.status(200).json({
+      ok: true,
+      mode,
+      fallback: false,
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom,
+      fallbackFromId: run.fallbackFromId,
+      ms: run.ms,
+      generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+      researchCount: research.newsHeadlines.length,
+      researchHeadlines: research.newsHeadlines,
+      urlPolicyNote: research.urlPolicyNote || undefined,
+      qualityReport,
+      data: parsed
+    });
   }
+  const lastErr = run.reason || 'AI 콘텐츠 생성에 실패했습니다.';
 
   // Niche-aware honest structured fallback (never copies news headlines verbatim & never injects unrelated real-estate terms)
   const cleanTitle = topic || (isRealEstateNiche ? '대구 상가·사무실 실무 체크 가이드' : '실무 핵심 정리 가이드');
@@ -3233,81 +3322,49 @@ async function handleThreadsPublish(req, res, body) {
   }
 }
 
-async function callGeminiOsmuJson(apiKey, prompt, requestedModel) {
-  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
-  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
-  const candidates = [];
-  if (requestedModel && GEMINI_MODEL_LABELS[requestedModel]) {
-    candidates.push({ id: requestedModel, thinking: /lite/i.test(requestedModel) ? null : 'MINIMAL', timeout: 26000 });
-  }
-  const defaults = [
-    { id: fallbackId, thinking: null, timeout: 24000 },
-    { id: 'gemini-2.5-flash-lite', thinking: null, timeout: 20000 },
-    { id: 'gemini-2.5-flash', thinking: null, timeout: 22000 },
-    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 18000 },
-    { id: 'gemini-3.6-flash', thinking: null, timeout: 18000 },
-    { id: primaryId, thinking: 'MINIMAL', timeout: 24000 }
-  ];
-  for (const d of defaults) {
-    if (d && d.id && !candidates.some(c => c.id === d.id)) candidates.push(d);
-  }
-
-  let lastReason = 'Gemini 응답 생성에 실패했습니다.';
-  const overallDeadline = Date.now() + 48000;
-  for (const cand of candidates) {
-    const remainingMs = overallDeadline - Date.now();
-    if (remainingMs < 3500) break;
-    const perCallTimeout = Math.min(cand.timeout || 18000, remainingMs);
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), perCallTimeout);
-    const t0 = Date.now();
-    try {
+async function callGeminiOsmuJson(apiKey, prompt, requestedModel, validateFn) {
+  const candidates = getGeminiModelChain(false, requestedModel).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey,
+    candidates,
+    deadlineAt: Date.now() + 50000,
+    buildPayload: (cand, useThinking) => {
       const generationConfig = {
         responseMimeType: 'application/json',
         maxOutputTokens: 16384
       };
-      if (cand.thinking) {
+      if (useThinking && cand.thinking) {
         generationConfig.thinkingConfig = { thinkingLevel: cand.thinking };
       }
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.id)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig
-          }),
-          signal: controller.signal
-        }
-      );
-      const ms = Date.now() - t0;
-      if (!resp.ok) {
-        const errJson = await resp.json().catch(() => null);
-        const errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message).slice(0, 120) : `HTTP ${resp.status}`;
-        lastReason = `${cand.id}: ${errMsg}`;
-        continue;
+      return {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig
+      };
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false, reason: rawText ? 'invalid-json' : 'empty-text' };
       }
-      const j = await resp.json();
-      const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && Array.isArray(j.candidates[0].content.parts))
-        ? j.candidates[0].content.parts
-        : [];
-      const answerPart = parts.find(p => p && !p.thought && typeof p.text === 'string' && p.text.trim()) || parts[parts.length - 1];
-      const raw = answerPart && answerPart.text;
-      if (!raw) {
-        lastReason = `${cand.id}: empty-text`;
-        continue;
+      if (typeof validateFn === 'function' && !validateFn(parsed)) {
+        return { ok: false, reason: 'invalid-schema' };
       }
-      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const parsed = JSON.parse(cleaned);
-      return { ok: true, parsed, modelId: cand.id, modelLabel: GEMINI_MODEL_LABELS[cand.id] || cand.id, ms };
-    } catch (err) {
-      lastReason = err && err.name === 'AbortError' ? `${cand.id}: timeout` : `${cand.id}: ${err && err.message ? String(err.message).slice(0, 100) : 'error'}`;
-    } finally {
-      clearTimeout(tid);
+      return { ok: true, value: parsed };
     }
+  });
+  if (!run.ok) {
+    return { ok: false, reason: run.reason || 'Gemini 응답 생성에 실패했습니다.' };
   }
-  return { ok: false, reason: lastReason };
+  return {
+    ok: true,
+    parsed: run.value,
+    modelId: run.modelId,
+    modelLabel: run.modelLabel,
+    primaryAttempts: run.primaryAttempts,
+    fallbackFrom: run.fallbackFrom,
+    fallbackFromId: run.fallbackFromId,
+    ms: run.ms
+  };
 }
 
 async function handleOsmuGenerate(req, res, body) {
@@ -3414,19 +3471,24 @@ async function handleOsmuGenerate(req, res, body) {
     sourceText
   ].filter(Boolean).join('\n');
 
-  const gem = await callGeminiOsmuJson(apiKey, prompt, body && body.model);
+  const gem = await callGeminiOsmuJson(
+    apiKey,
+    prompt,
+    body && body.model,
+    (p) => Boolean(p && p.blog && Array.isArray(p.threads) && p.reels)
+  );
   if (!gem.ok) {
     return res.status(200).json({ ok: false, fallback: true, error: gem.reason });
   }
   const p = gem.parsed || {};
-  if (!p.blog || !Array.isArray(p.threads) || !p.reels) {
-    return res.status(200).json({ ok: false, fallback: true, error: 'AI 응답 형식이 불완전해 로컬 엔진으로 전환합니다.' });
-  }
   return res.status(200).json({
     ok: true,
     engine: 'gemini-ai',
     model: gem.modelId,
     modelLabel: gem.modelLabel,
+    primaryAttempts: gem.primaryAttempts,
+    fallbackFrom: gem.fallbackFrom,
+    fallbackFromId: gem.fallbackFromId,
     ms: gem.ms,
     data: p
   });
@@ -3502,19 +3564,24 @@ async function handleTrendResearch(req, res, body) {
     ].filter(Boolean).join('\n');
   }
 
-  const gem = await callGeminiOsmuJson(apiKey, prompt, body && body.model);
+  const gem = await callGeminiOsmuJson(
+    apiKey,
+    prompt,
+    body && body.model,
+    (p) => Boolean(p && p.headline && Array.isArray(p.painPoints))
+  );
   if (!gem.ok) {
     return res.status(200).json({ ok: false, fallback: true, error: gem.reason });
   }
   const p = gem.parsed || {};
-  if (!p.headline || !Array.isArray(p.painPoints)) {
-    return res.status(200).json({ ok: false, fallback: true, error: 'AI 응답 형식이 불완전해 자체 분석 엔진으로 전환합니다.' });
-  }
   return res.status(200).json({
     ok: true,
     engine: 'gemini-ai',
     model: gem.modelId,
     modelLabel: gem.modelLabel,
+    primaryAttempts: gem.primaryAttempts,
+    fallbackFrom: gem.fallbackFrom,
+    fallbackFromId: gem.fallbackFromId,
     ms: gem.ms,
     data: p
   });
@@ -3605,10 +3672,17 @@ export default async function handler(req, res) {
       return await handleTrendResearch(req, res, body);
     }
 
+    const activeChain = getGeminiModelChain(false);
     return res.status(200).json({
       authenticated: true,
       github_token: githubToken,
       gemini_configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      gemini_models: {
+        primary: activeChain[0] ? { id: activeChain[0].id, label: activeChain[0].label, maxAttempts: activeChain[0].maxAttempts } : null,
+        secondary: activeChain[1] ? { id: activeChain[1].id, label: activeChain[1].label, maxAttempts: activeChain[1].maxAttempts } : null,
+        ranked: activeChain.map(m => m.id),
+        updatedAt: (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.updatedAt) || ''
+      },
       data_go_kr_configured: Boolean((process.env.DATA_GO_KR_API_KEY || '').trim()),
       threads_configured: Boolean((process.env.THREADS_USER_ID || '').trim() && (process.env.THREADS_ACCESS_TOKEN || '').trim())
     });

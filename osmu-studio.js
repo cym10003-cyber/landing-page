@@ -1004,9 +1004,13 @@
                     if (_osmuMode === 'realestate' && statutory && statutory.statutoryLines.length > 0 && !blogBody.includes('제27260-2024-00085호')) {
                         blogBody += `\n\n━━ 매물번호 ${statutory.propNo} 상세 정보 (표시·광고 법정 의무사항) ━━\n${statutory.statutoryLines.join('\n')}\n\n${OFFICE_INFO_FOOTER}`;
                     }
+                    const baseLabel = payload.modelLabel || payload.model || 'Gemini AI';
+                    const displayLabel = payload.fallbackFrom
+                        ? `${baseLabel} (${payload.fallbackFrom} ${payload.primaryAttempts || 3}회 시도 후 자동 전환)`
+                        : baseLabel;
                     result = {
                         engine: 'gemini-ai',
-                        modelLabel: payload.modelLabel || payload.model || 'Gemini AI',
+                        modelLabel: displayLabel,
                         ms: payload.ms || 0,
                         mode: _osmuMode,
                         blog: {
@@ -2122,13 +2126,17 @@
             });
             const payload = await resp.json().catch(() => ({}));
             if (payload && payload.ok && payload.data) {
+                const baseLabel = payload.modelLabel || payload.model || 'Gemini AI';
+                const displayLabel = payload.fallbackFrom
+                    ? `${baseLabel} (${payload.fallbackFrom} ${payload.primaryAttempts || 3}회 시도 후 자동 전환)`
+                    : baseLabel;
                 if (statusEl) {
                     statusEl.className = 'text-xs font-extrabold text-emerald-700';
-                    statusEl.textContent = `✅ ${payload.modelLabel || 'Gemini AI'} 심층 리서치 완료 (${((payload.ms || 0) / 1000).toFixed(1)}초)`;
+                    statusEl.textContent = `✅ ${displayLabel} 심층 리서치 완료 (${((payload.ms || 0) / 1000).toFixed(1)}초)`;
                 }
                 return Object.assign({
                     engine: 'gemini-ai',
-                    modelLabel: payload.modelLabel || 'Gemini AI',
+                    modelLabel: displayLabel,
                     mode: bodyPayload.researchMode === 'market' ? 'realestate' : 'commerce'
                 }, payload.data);
             }

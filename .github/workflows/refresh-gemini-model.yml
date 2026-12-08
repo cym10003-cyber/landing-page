@@ -2,8 +2,9 @@ name: Refresh Free-Tier Gemini Model
 
 on:
   schedule:
-    # 매월 1일 오전 09:00 KST (UTC 1일 00:00) 자동 체크 및 최상위 무료 모델 업그레이드
-    - cron: '0 0 1 * *'
+    # 매일 오전 06:30 KST (UTC 21:30) Google AI Studio 무료 최상위 Gemini 모델 자동 감지·승격
+    # (아침 7시 콘텐츠 공장 실행 30분 전 완료 · 변동 없으면 커밋/배포 없음)
+    - cron: '30 21 * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,7 +26,10 @@ jobs:
         run: node scripts/refresh-gemini-models.mjs
 
       - name: Verify syntax
-        run: node --check api/config.js
+        run: |
+          node --check api/config.js
+          node --check scripts/refresh-gemini-models.mjs
+          node --check scripts/daily-content-factory.mjs
 
       - name: Commit and push if upgraded
         run: |
@@ -36,7 +40,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PRIMARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).primary.id)")
+          SECONDARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).secondary.id)")
           git add api/config.js config/gemini-models.json
-          git commit -m "Auto-upgrade Free-Tier Gemini model to ${PRIMARY}"
+          git commit -m "chore(ai): auto-upgrade Free-Tier Gemini primary to ${PRIMARY} (secondary ${SECONDARY})"
           git pull --rebase origin main
           git push origin main
