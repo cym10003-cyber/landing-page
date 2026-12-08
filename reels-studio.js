@@ -20,8 +20,9 @@
     let _rsPhotos = []; // array of { url, img, loaded }
     let _rsStatutoryLines = [];
     let _rsPropNo = '';
-    let _rsQuality = 'hd'; // 'hd' (720x1280) | 'fhd' (1080x1920)
-    let _rsTheme = 'editorial'; // 'editorial' | 'glass_card' | 'minimal_white' | 'bold_shorts'
+    let _rsQuality = 'fhd'; // 'fhd' (1080x1920 default) | 'qhd' (1440x2560) | 'hd' (720x1280)
+    let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'cover' (always crop full-bleed)
+    let _rsTheme = 'editorial';
     let _rsFontsReady = false;
     let _rsPlaying = false;
     let _rsRecording = false;
@@ -29,20 +30,119 @@
     let _rsPlayStartTs = 0;
 
     const RS_FONT_STACK = '"Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    const RS_QUALITIES = {
+        fhd: { w: 1080, h: 1920, bps: 12000000, label: '1080×1920 (Full HD 고화질 · 권장)', short: '1080×1920 FHD · 12Mbps' },
+        qhd: { w: 1440, h: 2560, bps: 18000000, label: '1440×2560 (2K QHD 초고화질)', short: '1440×2560 2K · 18Mbps' },
+        hd: { w: 720, h: 1280, bps: 6500000, label: '720×1280 (가벼운 HD)', short: '720×1280 HD · 6.5Mbps' }
+    };
+
     const RS_THEMES = [
-        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (추천)' },
-        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 글래스 카드 · 스펙 칩' },
-        { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임' },
-        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '강조 하이라이트 · 고클릭 릴스' }
+        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (추천)', dot: '#E8C574' },
+        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 반투명 글래스 카드', dot: '#38BDF8' },
+        { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임', dot: '#CBD5E1' },
+        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '핵심 숫자 코발트 하이라이트', dot: '#004DC1' },
+        { id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리', dot: '#D6C4A1' },
+        { id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 와이드 사진 · 군더더기 제로', dot: '#0F172A' },
+        { id: 'midnight_gold', label: '🖤 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임', dot: '#D4AF37' },
+        { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막', dot: '#60A5FA' }
     ];
+
+    const RS_BGM_PRESETS = [
+        { id: 'lofi_lounge', label: '☕ 모던 로파이 라운지 (상가·카페 추천)', bpm: 84 },
+        { id: 'luxury_piano', label: '🎹 럭셔리 펠트 피아노 (빌딩·고급매물 추천)', bpm: 72 },
+        { id: 'city_chill', label: '🌆 시티 칠 브리즈 (사무실·역세권 추천)', bpm: 96 },
+        { id: 'bright_acoustic', label: '☀️ 브라이트 데일리 (밝은 매물·공구 추천)', bpm: 104 },
+        { id: 'corporate_minimal', label: '🏢 프리미엄 브리핑 (투자·분석 추천)', bpm: 88 },
+        { id: 'none', label: '🔇 배경음악 없음', bpm: 0 }
+    ];
+
+    // 100% Editable Global Brand / Footer / Legal Slide Texts
+    function getDefaultRsTexts(mode, propNo) {
+        const isRe = mode === 'realestate';
+        return {
+            brandTop: isRe ? 'CHOI REAL ESTATE' : 'CURATED PICK',
+            eyebrowSub: isRe ? `CHOI REAL ESTATE${propNo ? ' · NO.' + propNo : ''}` : 'RECOMMENDED PICK',
+            footerLeft: isRe ? '최가네부동산공인중개사사무소 · 제27260-2024-00085호' : '밀어서 보기 → · 댓글로 링크 받기',
+            footerRight: isRe ? '010-3548-4000' : '',
+            legalEyebrow: 'OFFICIAL LISTING SPECIFICATION',
+            legalPill: '표시·광고법 준수',
+            legalCardTitle: '중개대상물 표시·광고 필수 기재사항',
+            legalFooterNote: '현장 직접 방문 · 건축물대장 확인 완료 실매물  ·  choi114.com',
+            officeName: '최가네부동산공인중개사사무소',
+            officeRep: '최이명 (개업공인중개사)',
+            officeAddr: '대구광역시 수성구 수성동1가 72-3번지',
+            officeReg: '제27260-2024-00085호 (매수대리 12-25-21)',
+            officePhone: '010-3548-4000  ·  053-746-7114',
+            officeChannel: 'choi114.com  ·  최가네부동산로그'
+        };
+    }
+    let _rsTexts = getDefaultRsTexts('realestate', '');
+    let _rsTextsDirty = {};
+
+    function refreshAutoRsTexts(forceReset) {
+        const defs = getDefaultRsTexts(_rsMode, _rsPropNo);
+        if (forceReset) {
+            _rsTexts = { ...defs };
+            _rsTextsDirty = {};
+        } else {
+            Object.keys(defs).forEach(k => {
+                if (!_rsTextsDirty[k]) _rsTexts[k] = defs[k];
+            });
+        }
+        syncRsGlobalTextInputs();
+    }
+
+    function syncRsGlobalTextInputs() {
+        Object.keys(_rsTexts).forEach(k => {
+            const el = document.getElementById(`rs-txt-${k}`);
+            if (el && el.value !== _rsTexts[k]) el.value = _rsTexts[k];
+        });
+    }
+
+    // Narration (Vrew / VoiceStudio / Direct Recording) Audio State
+    let _rsAudioFile = null;
+    let _rsAudioUrl = '';
+    let _rsAudioDuration = 0;
+    let _rsAudioName = '';
+    let _rsAudioBuffer = null;
+    let _rsVoiceVol = 1.0; // 0.0 ~ 1.5 (100% default)
+
+    // BGM State (Built-in Royalty-Free Synthesizer + Custom Upload + Auto End Fade)
+    let _rsBgmPreset = 'lofi_lounge';
+    let _rsBgmCustomFile = null;
+    let _rsBgmCustomName = '';
+    let _rsBgmCustomDuration = 0;
+    let _rsBgmCustomBuffer = null;
+    let _rsBgmVol = 0.18; // 0.0 ~ 1.0 (18% default — soft behind narration)
+    let _rsBgmAutoDuck = true;
+    const _rsBgmPresetCache = {};
+
+    // Live Preview & Audition Web Audio Nodes
+    let _rsLiveAudioCtx = null;
+    let _rsLiveVoiceGain = null;
+    let _rsLiveBgmGain = null;
+    let _rsLiveVoiceSrc = null;
+    let _rsLiveBgmSrc = null;
+    let _rsBgmAuditionCtx = null;
+    let _rsBgmAuditionSrc = null;
+    let _rsBgmAuditionPlaying = false;
+
+    // Vrew / SRT / VTT Subtitle Import State
+    let _rsSrtCues = []; // [{ start, end, text }]
+    let _rsSrtName = '';
+    let _rsSrtDuration = 0;
+    let _rsSrtDisplayMode = 'overlay'; // 'overlay' | 'replace_sub' | 'off'
+    let _rsAutoSyncAudio = true;
 
     async function ensurePretendardCanvasFonts(extraText) {
         if (!document.fonts || typeof document.fonts.load !== 'function') return;
-        const sceneTxt = _rsScenes.map(s => `${s.badge || ''} ${s.headline || ''} ${s.subtext || ''}`).join(' ');
+        const sceneTxt = _rsScenes.map(s => `${s.badge || ''} ${s.eyebrow || ''} ${s.headline || ''} ${s.subtext || ''}`).join(' ');
+        const globalTxt = Object.values(_rsTexts || {}).join(' ');
+        const srtTxt = _rsSrtCues.slice(0, 30).map(c => c.text).join(' ');
         const sample = (
             '최가네부동산공인중개사사무소 대표 최이명 대구광역시 수성구 달서구 죽전동 범어동 전용면적 보증금 월세 매매가 권리금 관리비 주차 방향 주출입구 기준 0123456789평㎡억원만원·/|' +
-            sceneTxt + ' ' + (extraText || '')
-        ).slice(0, 600);
+            sceneTxt + ' ' + globalTxt + ' ' + srtTxt + ' ' + (extraText || '')
+        ).slice(0, 900);
         const weights = [400, 500, 600, 700, 800, 900];
         try {
             await Promise.all(weights.map(w =>
@@ -62,12 +162,6 @@
             }
         } catch (_) {}
     }
-
-    // VoiceStudio uploaded audio state
-    let _rsAudioFile = null;
-    let _rsAudioUrl = '';
-    let _rsAudioDuration = 0;
-    let _rsAudioName = '';
 
     function rsEsc(s) {
         return String(s == null ? '' : s)
@@ -325,8 +419,10 @@
         ];
 
         _rsActiveSceneIdx = 0;
+        refreshAutoRsTexts(false);
         renderRsScenesList();
         updateRsCompliancePanel();
+        updateScriptDurationHint();
         loadPhotosPool(photos);
     }
 
@@ -376,8 +472,10 @@
             }
         ];
         _rsActiveSceneIdx = 0;
+        refreshAutoRsTexts(false);
         renderRsScenesList();
         updateRsCompliancePanel();
+        updateScriptDurationHint();
         renderPreviewFrame(0.8);
         ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
     }
@@ -387,7 +485,9 @@
     // =========================================================================
     function checkReelsCompliance() {
         if (_rsMode !== 'realestate') return { ok: true, warnings: [] };
-        const allText = _rsScenes.map(s => `${s.badge} ${s.headline} ${s.subtext} ${s.script}`).join('\n');
+        const allSceneText = _rsScenes.map(s => `${s.badge || ''} ${s.eyebrow || ''} ${s.headline || ''} ${s.subtext || ''} ${s.script || ''}`).join('\n');
+        const allGlobalText = Object.values(_rsTexts || {}).join('\n');
+        const allText = `${allSceneText}\n${allGlobalText}`;
         const warnings = [];
         if (FORBIDDEN_AD_RE.test(allText)) {
             warnings.push('허위·과장 우려 표현(무조건/100% 보장 등)이 감지되었습니다. 문구를 수정해 주세요.');
@@ -403,6 +503,11 @@
         }
         if (!/기준|출입구|거실|창/.test(allText)) {
             warnings.push('방향 표기에 기준점(예: 건물 1층 주출입구 기준) 포함 여부를 확인해 주세요.');
+        }
+        if (!String(_rsTexts.officeName || '').trim() || !String(_rsTexts.officeRep || '').trim() ||
+            !String(_rsTexts.officeAddr || '').trim() || !String(_rsTexts.officeReg || '').trim() ||
+            !String(_rsTexts.officePhone || '').trim()) {
+            warnings.push('개업공인중개사 5요소(사무소명·대표자·소재지·등록번호·연락처) 중 비어 있는 항목이 있습니다.');
         }
         return { ok: warnings.length === 0, warnings };
     }
@@ -530,6 +635,35 @@
         ctx.restore();
     }
 
+    function getBlurredBackdropCanvas(photoObj) {
+        if (!photoObj || !photoObj.img) return null;
+        if (photoObj._blurCanvas) return photoObj._blurCanvas;
+        try {
+            const c = document.createElement('canvas');
+            c.width = 96;
+            c.height = 170;
+            const bctx = c.getContext('2d');
+            if ('filter' in bctx) bctx.filter = 'blur(6px) brightness(0.42) saturate(1.15)';
+            drawCoverPhoto(bctx, photoObj.img, 0, 0, c.width, c.height, 1.15, 0, 0);
+            if (!('filter' in bctx)) {
+                bctx.fillStyle = 'rgba(5, 11, 22, 0.56)';
+                bctx.fillRect(0, 0, c.width, c.height);
+            }
+            photoObj._blurCanvas = c;
+            return c;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function shouldUseSmartHorizontalFrame(img, boxW, boxH) {
+        if (_rsPhotoFit === 'cover' || !img || !img.width || !img.height) return false;
+        const imgAspect = img.width / img.height;
+        const boxAspect = boxW / boxH;
+        // Trigger sharp showcase framing whenever photo is noticeably wider than frame (prevents >1.7x blurry crop)
+        return (imgAspect > 1.22 && (imgAspect / boxAspect) > 1.55);
+    }
+
     function parseSpecChips(subtext) {
         const raw = String(subtext || '').trim();
         if (!raw || raw.includes('\n')) return null;
@@ -642,6 +776,56 @@
         }
     }
 
+    function getActiveSrtCue(t) {
+        if (!_rsSrtCues || _rsSrtCues.length === 0 || _rsSrtDisplayMode === 'off') return null;
+        for (let i = 0; i < _rsSrtCues.length; i++) {
+            const c = _rsSrtCues[i];
+            if (t >= c.start && t <= c.end) return c;
+        }
+        return null;
+    }
+
+    function drawVrewSubtitleBar(ctx, W, scale, cueText, anchorY, isLightBg) {
+        const clean = String(cueText || '').trim();
+        if (!clean) return;
+        ctx.save();
+        const maxW = W - 116 * scale;
+        const fontSz = 24 * scale;
+        setCanvasFont(ctx, 700, fontSz, -0.025);
+        const lines = wrapCanvasLines(ctx, clean, maxW, 2);
+        if (lines.length === 0) { ctx.restore(); return; }
+
+        let maxLineW = 0;
+        lines.forEach(l => { maxLineW = Math.max(maxLineW, ctx.measureText(l).width); });
+        const padX = 24 * scale;
+        const padY = 13 * scale;
+        const lineStep = fontSz * 1.32;
+        const boxW = Math.min(W - 64 * scale, maxLineW + padX * 2);
+        const boxH = lines.length * lineStep + padY * 2 - (lineStep - fontSz);
+        const boxX = (W - boxW) / 2;
+        const boxY = anchorY - boxH / 2;
+
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 18 * scale;
+        ctx.shadowOffsetY = 5 * scale;
+        ctx.fillStyle = isLightBg ? 'rgba(11, 37, 69, 0.88)' : 'rgba(6, 13, 26, 0.82)';
+        ctx.strokeStyle = 'rgba(232, 197, 116, 0.45)';
+        ctx.lineWidth = 1.3 * scale;
+        drawRoundRect(ctx, boxX, boxY, boxW, boxH, 14 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        let ty = boxY + padY + fontSz * 0.84;
+        lines.forEach(l => {
+            ctx.fillText(l, W / 2, ty);
+            ty += lineStep;
+        });
+        ctx.restore();
+    }
+
     function drawLegalSlide(ctx, W, H, scale, scene, easeOut) {
         // Refined architectural deep-navy backdrop
         const bgGrad = ctx.createLinearGradient(0, 0, W * 0.25, H);
@@ -670,31 +854,38 @@
         ctx.globalAlpha = easeOut;
         const slideY = (1 - easeOut) * 18 * scale;
 
-        // Editorial Masthead (left-aligned, luxury brokerage prospectus feel)
+        // Editorial Masthead (100% editable via _rsTexts + scene.badge)
         const padX = 40 * scale;
         ctx.textAlign = 'left';
-        setCanvasFont(ctx, 700, 14.5 * scale, 0.12);
-        ctx.fillStyle = '#E8C574';
-        ctx.fillText('OFFICIAL LISTING SPECIFICATION', padX, 74 * scale + slideY * 0.4);
+        const legalEye = String(_rsTexts.legalEyebrow || '').trim();
+        if (legalEye) {
+            setCanvasFont(ctx, 700, 14.5 * scale, 0.12);
+            ctx.fillStyle = '#E8C574';
+            ctx.fillText(legalEye, padX, 74 * scale + slideY * 0.4);
+        }
 
-        setCanvasFont(ctx, 800, 32 * scale, -0.03);
-        ctx.fillStyle = '#FFFFFF';
-        const titleTxt = scene.badge || `매물번호 ${_rsPropNo || '-'} 상세 정보`;
-        ctx.fillText(titleTxt, padX, 114 * scale + slideY * 0.4);
+        const titleTxt = String(scene.badge || '').trim();
+        if (titleTxt) {
+            setCanvasFont(ctx, 800, 32 * scale, -0.03);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(titleTxt, padX, 114 * scale + slideY * 0.4);
+        }
 
-        // Verification pill top-right
-        const verTxt = '표시·광고법 준수';
-        setCanvasFont(ctx, 700, 14.5 * scale, -0.015);
-        const verW = ctx.measureText(verTxt).width + 26 * scale;
-        ctx.fillStyle = 'rgba(232, 197, 116, 0.14)';
-        ctx.strokeStyle = 'rgba(232, 197, 116, 0.45)';
-        ctx.lineWidth = 1.2 * scale;
-        drawRoundRect(ctx, W - padX - verW, 84 * scale + slideY * 0.4, verW, 34 * scale, 17 * scale);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#F5D68B';
-        ctx.textAlign = 'center';
-        ctx.fillText(verTxt, W - padX - verW / 2, 106 * scale + slideY * 0.4);
+        // Verification pill top-right (editable)
+        const verTxt = String(_rsTexts.legalPill || '').trim();
+        if (verTxt) {
+            setCanvasFont(ctx, 700, 14.5 * scale, -0.015);
+            const verW = ctx.measureText(verTxt).width + 26 * scale;
+            ctx.fillStyle = 'rgba(232, 197, 116, 0.14)';
+            ctx.strokeStyle = 'rgba(232, 197, 116, 0.45)';
+            ctx.lineWidth = 1.2 * scale;
+            drawRoundRect(ctx, W - padX - verW, 84 * scale + slideY * 0.4, verW, 34 * scale, 17 * scale);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#F5D68B';
+            ctx.textAlign = 'center';
+            ctx.fillText(verTxt, W - padX - verW / 2, 106 * scale + slideY * 0.4);
+        }
 
         // Main Crisp White Spec Sheet Card
         const cardX = 34 * scale;
@@ -710,14 +901,15 @@
         ctx.fill();
         ctx.restore();
 
-        // Card sub-header
+        // Card sub-header (editable)
+        const cardTitle = String(_rsTexts.legalCardTitle || '').trim();
         ctx.textAlign = 'left';
         ctx.fillStyle = '#003891';
         drawRoundRect(ctx, cardX + 24 * scale, cardY + 24 * scale, 5 * scale, 22 * scale, 2.5 * scale);
         ctx.fill();
         setCanvasFont(ctx, 800, 20 * scale, -0.025);
         ctx.fillStyle = '#0B2545';
-        ctx.fillText('중개대상물 표시·광고 필수 기재사항', cardX + 38 * scale, cardY + 42 * scale);
+        ctx.fillText(cardTitle || '상세 정보', cardX + 38 * scale, cardY + 42 * scale);
 
         ctx.fillStyle = '#E2E8F0';
         ctx.fillRect(cardX + 24 * scale, cardY + 58 * scale, cardW - 48 * scale, 1.5 * scale);
@@ -728,11 +920,9 @@
             .map(l => l.replace(/^✅\s*/, '').trim())
             .filter(Boolean);
 
-        const maxRowsAreaH = cardH - 76 * scale;
         const rowPadX = cardX + 24 * scale;
         const innerW = cardW - 48 * scale;
 
-        // Wrap each raw line gently while keeping key:value clean
         const dense = rawLines.length > 15;
         const veryDense = rawLines.length > 20;
         const fontSz = (veryDense ? 15.4 : (dense ? 17.0 : 19.2)) * scale;
@@ -744,7 +934,8 @@
             wrapped.forEach((wl, wi) => expanded.push({ text: wl, isCont: wi > 0 }));
         });
 
-        const footerNoteH = 44 * scale;
+        const footerNoteTxt = String(_rsTexts.legalFooterNote || '').trim();
+        const footerNoteH = footerNoteTxt ? 44 * scale : 12 * scale;
         const availRowsH = cardH - 76 * scale - footerNoteH;
         const maxVisible = Math.min(expanded.length, 26);
         const rowH = Math.min(46 * scale, Math.max(26 * scale, availRowsH / Math.max(1, maxVisible)));
@@ -759,7 +950,6 @@
             const item = expanded[i];
             if (ry + rowH > cardY + 68 * scale + availRowsH + 4 * scale) break;
 
-            // Soft zebra stripe
             if (i % 2 === 0) {
                 ctx.fillStyle = '#F8FAFC';
                 drawRoundRect(ctx, rowPadX - 6 * scale, ry, innerW + 12 * scale, rowH - 3 * scale, 8 * scale);
@@ -780,7 +970,6 @@
                 ctx.fillStyle = '#0F172A';
                 ctx.fillText(kv[2].trim(), rowPadX + 6 * scale + kw, textY, Math.max(120 * scale, innerW - kw - 12 * scale));
             } else {
-                // Paired row (e.g., 보증금 : ... | 월세 : ...) — style BOTH keys in cobalt, values in slate-900
                 const segs = item.text.split(/\s*\|\s*/);
                 let cx = rowPadX + 6 * scale;
                 const maxRight = rowPadX + innerW - 6 * scale;
@@ -818,16 +1007,17 @@
         }
         ctx.restore();
 
-        // Subtle verification note anchored cleanly at bottom of white spec card
-        const noteY = cardY + cardH - 36 * scale;
-        ctx.fillStyle = '#E2E8F0';
-        ctx.fillRect(cardX + 24 * scale, noteY - 14 * scale, cardW - 48 * scale, 1 * scale);
-        ctx.textAlign = 'center';
-        setCanvasFont(ctx, 600, 14.5 * scale, -0.015);
-        ctx.fillStyle = '#64748B';
-        ctx.fillText('현장 직접 방문 · 건축물대장 확인 완료 실매물  ·  choi114.com', cardX + cardW / 2, noteY + 8 * scale);
+        if (footerNoteTxt) {
+            const noteY = cardY + cardH - 36 * scale;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillRect(cardX + 24 * scale, noteY - 14 * scale, cardW - 48 * scale, 1 * scale);
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 600, 14.5 * scale, -0.015);
+            ctx.fillStyle = '#64748B';
+            ctx.fillText(footerNoteTxt, cardX + cardW / 2, noteY + 8 * scale);
+        }
 
-        // Bottom Luxury Office Credential Card (Statutory 5 Elements — 100% preserved)
+        // Bottom Luxury Office Credential Card (100% Editable, Statutory 5 Elements preserved)
         const offY = 964 * scale + slideY;
         const offH = 266 * scale;
         const offGrad = ctx.createLinearGradient(cardX, offY, cardX + cardW, offY + offH);
@@ -840,23 +1030,24 @@
         ctx.fill();
         ctx.stroke();
 
-        // Champagne-gold left vertical accent bar
         ctx.fillStyle = '#E8C574';
         drawRoundRect(ctx, cardX + 24 * scale, offY + 26 * scale, 4.5 * scale, 30 * scale, 2.5 * scale);
         ctx.fill();
 
+        const officeTitle = String(scene.headline || _rsTexts.officeName || '').trim();
         ctx.textAlign = 'left';
         setCanvasFont(ctx, 800, 22 * scale, -0.025);
         ctx.fillStyle = '#F5D68B';
-        ctx.fillText('최가네부동산공인중개사사무소', cardX + 38 * scale, offY + 49 * scale);
+        ctx.fillText(officeTitle, cardX + 38 * scale, offY + 49 * scale);
 
         const officeRows = [
-            ['대표', '최이명 (개업공인중개사)'],
-            ['소재지', '대구광역시 수성구 수성동1가 72-3번지'],
-            ['등록번호', '제27260-2024-00085호 (매수대리 12-25-21)'],
-            ['상담문의', '010-3548-4000  ·  053-746-7114'],
-            ['공식채널', 'choi114.com  ·  최가네부동산로그']
-        ];
+            ['대표', _rsTexts.officeRep],
+            ['소재지', _rsTexts.officeAddr],
+            ['등록번호', _rsTexts.officeReg],
+            ['상담문의', _rsTexts.officePhone],
+            ['공식채널', _rsTexts.officeChannel]
+        ].filter(([, v]) => String(v || '').trim());
+
         let oy = offY + 90 * scale;
         officeRows.forEach(([k, v]) => {
             setCanvasFont(ctx, 700, 17 * scale, -0.02);
@@ -865,7 +1056,7 @@
 
             setCanvasFont(ctx, 600, 17.5 * scale, -0.02);
             ctx.fillStyle = '#F8FAFC';
-            ctx.fillText(v, cardX + 114 * scale, oy);
+            ctx.fillText(String(v), cardX + 114 * scale, oy, cardW - 140 * scale);
             oy += 33 * scale;
         });
 
@@ -873,7 +1064,6 @@
     }
 
     function drawBoldHighlightLine(ctx, line, x, y, fontSize, scale) {
-        // Highlight key numbers/area/price/quoted token cleanly in bold_shorts theme
         const tokenRe = /("[^"]+"|\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|%|배|대|층|일|회))/;
         const m = line.match(tokenRe);
         if (!m) {
@@ -909,16 +1099,280 @@
         }
     }
 
+    function renderLightFrameTheme(ctx, W, H, scale, opts) {
+        const {
+            themeId, scene, idx, localT, progress, easeOut, subEase,
+            photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
+            badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
+        } = opts;
+
+        const isIvory = themeId === 'warm_ivory';
+        const isClean = themeId === 'clean_frame';
+
+        const pal = isIvory ? {
+            bg: '#F6F2EA',
+            headerBrand: '#3B2F1E',
+            headerNum: '#8C7A62',
+            frameBorder: 'rgba(184, 145, 70, 0.55)',
+            frameShadow: 'rgba(60, 44, 20, 0.14)',
+            tagBg: '#ECE3D2',
+            tagText: '#7A5B1F',
+            headline: '#1C1917',
+            divBase: '#E5DCCB',
+            divAccent: '#B89146',
+            chipBg: '#FFFDF9',
+            chipBorder: '#DED3BE',
+            chipKey: '#8C6825',
+            chipVal: '#1C1917',
+            subText: '#44403C',
+            footLine: '#DED3BE',
+            footLeft: '#6B5E4C',
+            footRight: '#7A5B1F',
+            frameH: 748
+        } : isClean ? {
+            bg: '#FFFFFF',
+            headerBrand: '#0F172A',
+            headerNum: '#94A3B8',
+            frameBorder: 'rgba(15, 23, 42, 0.08)',
+            frameShadow: 'rgba(15, 23, 42, 0.11)',
+            tagBg: 'transparent',
+            tagText: '#003891',
+            headline: '#0F172A',
+            divBase: '#E2E8F0',
+            divAccent: '#0F172A',
+            chipBg: '#F8FAFC',
+            chipBorder: '#E2E8F0',
+            chipKey: '#003891',
+            chipVal: '#0F172A',
+            subText: '#334155',
+            footLine: '#E2E8F0',
+            footLeft: '#64748B',
+            footRight: '#0F172A',
+            frameH: 774
+        } : {
+            bg: '#F8FAFC',
+            headerBrand: '#0B2545',
+            headerNum: '#64748B',
+            frameBorder: null,
+            frameShadow: 'rgba(11, 37, 69, 0.16)',
+            tagBg: 'rgba(0, 56, 145, 0.09)',
+            tagText: '#003891',
+            headline: '#0B2545',
+            divBase: '#E2E8F0',
+            divAccent: '#C89B3C',
+            chipBg: '#FFFFFF',
+            chipBorder: '#CBD5E1',
+            chipKey: '#003891',
+            chipVal: '#0F172A',
+            subText: '#334155',
+            footLine: '#CBD5E1',
+            footLeft: '#475569',
+            footRight: '#003891',
+            frameH: 754
+        };
+
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top editorial header (editable via _rsTexts.brandTop)
+        const brandTop = String(_rsTexts.brandTop || '').trim();
+        if (brandTop) {
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 800, 17 * scale, isIvory ? 0.08 : -0.02);
+            ctx.fillStyle = pal.headerBrand;
+            ctx.fillText(brandTop, 34 * scale, 68 * scale);
+        }
+
+        ctx.textAlign = 'right';
+        setCanvasFont(ctx, 600, 16 * scale, 0.04);
+        ctx.fillStyle = pal.headerNum;
+        ctx.fillText(sceneNumLabel, W - 34 * scale, 68 * scale);
+
+        // Rounded architectural photo frame (adapts cleanly to horizontal photos without nested box!)
+        const fX = (isClean ? 28 : 32) * scale;
+        const baseFY = 86 * scale;
+        const fW = W - fX * 2;
+        const maxFH = pal.frameH * scale;
+        const isHorizSmart = Boolean(photoObj && photoObj.img && shouldUseSmartHorizontalFrame(photoObj.img, fW, maxFH));
+        const fH = isHorizSmart
+            ? Math.min(maxFH, Math.max(460 * scale, (fW / (photoObj.img.width / photoObj.img.height)) * 1.24))
+            : maxFH;
+        const fY = isHorizSmart ? (baseFY + (maxFH - fH) * 0.46) : baseFY;
+        const fRad = (isClean ? 20 : 24) * scale;
+
+        ctx.save();
+        ctx.shadowColor = pal.frameShadow;
+        ctx.shadowBlur = 30 * scale;
+        ctx.shadowOffsetY = 10 * scale;
+        ctx.fillStyle = '#0B2545';
+        drawRoundRect(ctx, fX, fY, fW, fH, fRad);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        drawRoundRect(ctx, fX, fY, fW, fH, fRad);
+        ctx.clip();
+        if (photoObj && photoObj.img) {
+            const z = isHorizSmart ? (1.0 + Math.max(0, kbZoom - 1.0) * 0.55) : kbZoom;
+            drawCoverPhoto(ctx, photoObj.img, fX, fY, fW, fH, z, kbPanX * (isHorizSmart ? 0.55 : 1), kbPanY * (isHorizSmart ? 0.5 : 1));
+            if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                ctx.globalAlpha = crossAlpha;
+                drawCoverPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.04, 0, 0);
+                ctx.globalAlpha = 1;
+            }
+        } else {
+            const ng = ctx.createLinearGradient(fX, fY, fX + fW, fY + fH);
+            ng.addColorStop(0, '#0B2545');
+            ng.addColorStop(1, '#003891');
+            ctx.fillStyle = ng;
+            ctx.fillRect(fX, fY, fW, fH);
+        }
+        const fScrim = ctx.createLinearGradient(0, fY + fH - 100 * scale, 0, fY + fH);
+        fScrim.addColorStop(0, 'rgba(6, 14, 28, 0)');
+        fScrim.addColorStop(1, 'rgba(6, 14, 28, 0.28)');
+        ctx.fillStyle = fScrim;
+        ctx.fillRect(fX, fY + fH - 100 * scale, fW, 100 * scale);
+        ctx.restore();
+
+        if (pal.frameBorder) {
+            ctx.save();
+            ctx.strokeStyle = pal.frameBorder;
+            ctx.lineWidth = (isIvory ? 2 : 1.2) * scale;
+            drawRoundRect(ctx, fX, fY, fW, fH, fRad);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // If Vrew SRT overlay is active, place sleek subtitle cleanly inside bottom of photo frame
+        if (activeCue && _rsSrtDisplayMode === 'overlay') {
+            drawVrewSubtitleBar(ctx, W, scale, activeCue.text, fY + fH - 54 * scale, false);
+        }
+
+        // Lower editorial typography block (anchored cleanly so text never jumps between scenes)
+        ctx.save();
+        const slideY = (1 - easeOut) * 18 * scale;
+        ctx.globalAlpha = easeOut;
+
+        let ty = (baseFY + maxFH + 44 * scale) + slideY;
+        if (badgeText) {
+            setCanvasFont(ctx, 800, 17.5 * scale, -0.015);
+            if (isClean) {
+                ctx.fillStyle = '#003891';
+                ctx.beginPath();
+                ctx.arc(padX + 5 * scale, ty - 7 * scale, 4.5 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.textAlign = 'left';
+                ctx.fillStyle = pal.tagText;
+                ctx.fillText(badgeText, padX + 18 * scale, ty - 1 * scale);
+            } else {
+                const tagW = Math.min(contentW, ctx.measureText(badgeText).width + 34 * scale);
+                ctx.fillStyle = pal.tagBg;
+                drawRoundRect(ctx, padX, ty - 25 * scale, tagW, 36 * scale, 18 * scale);
+                ctx.fill();
+                ctx.fillStyle = pal.tagText;
+                ctx.textAlign = 'left';
+                ctx.fillText(badgeText, padX + 17 * scale, ty - 1 * scale);
+            }
+        } else {
+            ty -= 28 * scale;
+        }
+
+        // Headline
+        let hSize = (isClean ? 40 : 42) * scale;
+        setCanvasFont(ctx, 800, hSize, -0.032);
+        let headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
+        if (headLines.length >= 3) {
+            hSize = 35 * scale;
+            setCanvasFont(ctx, 800, hSize, -0.03);
+            headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
+        }
+        const hStep = hSize * 1.24;
+        let hy = ty + 48 * scale;
+        ctx.fillStyle = pal.headline;
+        headLines.forEach((line, li) => {
+            const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
+            ctx.save();
+            ctx.globalAlpha = lEase;
+            ctx.fillText(line, padX, hy + (1 - lEase) * 14 * scale);
+            ctx.restore();
+            hy += hStep;
+        });
+
+        // Hairline divider
+        const divY = Math.min(1108 * scale, hy + 4 * scale);
+        ctx.fillStyle = pal.divBase;
+        ctx.fillRect(padX, divY, contentW, 1.5 * scale);
+        ctx.fillStyle = pal.divAccent;
+        ctx.fillRect(padX, divY, 56 * scale * easeOut, 2.5 * scale);
+
+        // Spec chips / Subtext / Vrew Replace Mode
+        ctx.save();
+        ctx.globalAlpha = subEase;
+        if (activeCue && _rsSrtDisplayMode === 'replace_sub') {
+            setCanvasFont(ctx, 700, 22 * scale, -0.02);
+            ctx.fillStyle = pal.headline;
+            const cLines = wrapCanvasLines(ctx, activeCue.text, contentW, 2);
+            let sy = divY + 38 * scale;
+            cLines.forEach(line => { ctx.fillText(line, padX, sy); sy += 31 * scale; });
+        } else if (parsedChips) {
+            const chipFont = 19.5 * scale;
+            const lay = measureChipsLayout(ctx, parsedChips, contentW, scale, chipFont);
+            drawChipsLayout(ctx, lay, padX, divY + 18 * scale, scale, chipFont, {
+                chipBg: pal.chipBg,
+                chipBorder: pal.chipBorder,
+                chipKey: pal.chipKey,
+                chipVal: pal.chipVal
+            });
+        } else if (String(scene.subtext || '').trim()) {
+            setCanvasFont(ctx, 600, 21.5 * scale, -0.02);
+            ctx.fillStyle = pal.subText;
+            const subLines = wrapCanvasLines(ctx, scene.subtext || '', contentW, 3);
+            let sy = divY + 38 * scale;
+            subLines.forEach(line => {
+                ctx.fillText(line, padX, sy);
+                sy += 31 * scale;
+            });
+        }
+        ctx.restore();
+
+        // Editable Footer
+        const footL = String(_rsTexts.footerLeft || '').trim();
+        const footR = String(_rsTexts.footerRight || '').trim();
+        if (footL || footR) {
+            ctx.fillStyle = pal.footLine;
+            ctx.fillRect(padX, 1196 * scale, contentW, 1 * scale);
+            if (footL) {
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 600, 15.5 * scale, -0.015);
+                ctx.fillStyle = pal.footLeft;
+                ctx.fillText(footL, padX, 1228 * scale);
+            }
+            if (footR) {
+                ctx.textAlign = 'right';
+                setCanvasFont(ctx, 800, 16 * scale, -0.01);
+                ctx.fillStyle = pal.footRight;
+                ctx.fillText(footR, W - padX, 1228 * scale);
+            }
+        }
+        ctx.restore();
+
+        drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
+    }
+
     function renderPreviewFrame(globalTimeSec) {
         const canvas = document.getElementById('rs-canvas');
         if (!canvas || _rsScenes.length === 0) return;
-        const W = _rsQuality === 'fhd' ? 1080 : 720;
-        const H = _rsQuality === 'fhd' ? 1920 : 1280;
+        const qCfg = RS_QUALITIES[_rsQuality] || RS_QUALITIES.fhd;
+        const W = qCfg.w;
+        const H = qCfg.h;
         if (canvas.width !== W || canvas.height !== H) {
             canvas.width = W;
             canvas.height = H;
         }
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
         const scale = W / 720;
         const totalDur = getTotalDuration();
         const t = Math.min(Math.max(0, globalTimeSec), totalDur);
@@ -929,7 +1383,7 @@
         const progress = Math.min(1, localT / Math.max(0.1, dur));
         const easeOut = easeOutQuart(localT / 0.52);
         const subEase = easeOutCubic((localT - 0.14) / 0.45);
-        const isLightTheme = (_rsTheme === 'minimal_white' && scene.type !== 'legal');
+        const activeCue = getActiveSrtCue(t);
 
         // Reset canvas state cleanly each frame
         ctx.textBaseline = 'alphabetic';
@@ -944,7 +1398,7 @@
             drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
             const timeLabel = document.getElementById('rs-time-label');
             if (timeLabel) {
-                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length})`;
+                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
             }
             return;
         }
@@ -957,178 +1411,68 @@
             ? _rsPhotos[(prevScene.photoIdx >= 0 ? prevScene.photoIdx : idx - 1) % _rsPhotos.length]
             : null;
 
-        // Smooth alternating Ken Burns motion (zoom-in / subtle drift)
+        // Smooth alternating Ken Burns motion
         const kbEase = 0.5 - 0.5 * Math.cos(Math.PI * progress);
         const kbZoom = (idx % 2 === 0) ? (1.02 + kbEase * 0.085) : (1.10 - kbEase * 0.075);
         const kbPanX = (idx % 2 === 0 ? 1 : -1) * (kbEase - 0.5) * 24 * scale;
         const kbPanY = ((idx % 3 === 1) ? -1 : 1) * (kbEase - 0.5) * 14 * scale;
         const crossAlpha = (idx > 0 && localT < 0.28) ? (1 - easeOutCubic(localT / 0.28)) : 0;
 
-        const badgeText = scene.badge || (_rsMode === 'realestate' ? '최가네부동산 실매물' : '핵심 포인트');
+        // 100% Editable Badge & Eyebrow (empty string cleanly hides element!)
+        const badgeText = String(scene.badge == null ? '' : scene.badge).trim();
+        const eyebrowText = String(scene.eyebrow != null && String(scene.eyebrow).trim() !== '' ? scene.eyebrow : (_rsTexts.eyebrowSub || '')).trim();
         const sceneNumLabel = `${String(idx + 1).padStart(2, '0')} / ${String(_rsScenes.length).padStart(2, '0')}`;
         const padX = 46 * scale;
         const contentW = W - padX * 2;
         const parsedChips = parseSpecChips(scene.subtext);
 
         // =====================================================================
-        // THEME 3: GALLERY WHITE ARCHITECTURAL MAGAZINE FRAME
+        // LIGHT ARCHITECTURAL FRAME THEMES (minimal_white / warm_ivory / clean_frame)
         // =====================================================================
-        if (_rsTheme === 'minimal_white') {
-            ctx.fillStyle = '#F8FAFC';
-            ctx.fillRect(0, 0, W, H);
-
-            // Top editorial header
-            ctx.textAlign = 'left';
-            setCanvasFont(ctx, 800, 17 * scale, -0.02);
-            ctx.fillStyle = '#0B2545';
-            ctx.fillText(_rsMode === 'realestate' ? 'CHOI REAL ESTATE' : 'CURATED PICK', 34 * scale, 68 * scale);
-
-            ctx.textAlign = 'right';
-            setCanvasFont(ctx, 600, 16 * scale, 0.04);
-            ctx.fillStyle = '#64748B';
-            ctx.fillText(sceneNumLabel, W - 34 * scale, 68 * scale);
-
-            // Rounded architectural photo frame with realistic elevation shadow
-            const fX = 32 * scale;
-            const fY = 86 * scale;
-            const fW = W - 64 * scale;
-            const fH = 754 * scale;
-            ctx.save();
-            ctx.shadowColor = 'rgba(11, 37, 69, 0.16)';
-            ctx.shadowBlur = 32 * scale;
-            ctx.shadowOffsetY = 12 * scale;
-            ctx.fillStyle = '#0B2545';
-            drawRoundRect(ctx, fX, fY, fW, fH, 24 * scale);
-            ctx.fill();
-            ctx.restore();
-
-            ctx.save();
-            drawRoundRect(ctx, fX, fY, fW, fH, 24 * scale);
-            ctx.clip();
-            if (photoObj && photoObj.img) {
-                drawCoverPhoto(ctx, photoObj.img, fX, fY, fW, fH, kbZoom, kbPanX, kbPanY);
-                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
-                    ctx.globalAlpha = crossAlpha;
-                    drawCoverPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.05, 0, 0);
-                    ctx.globalAlpha = 1;
-                }
-            } else {
-                const ng = ctx.createLinearGradient(fX, fY, fX + fW, fY + fH);
-                ng.addColorStop(0, '#0B2545');
-                ng.addColorStop(1, '#003891');
-                ctx.fillStyle = ng;
-                ctx.fillRect(fX, fY, fW, fH);
-            }
-            // Subtle bottom photo scrim inside frame
-            const fScrim = ctx.createLinearGradient(0, fY + fH - 130 * scale, 0, fY + fH);
-            fScrim.addColorStop(0, 'rgba(6, 14, 28, 0)');
-            fScrim.addColorStop(1, 'rgba(6, 14, 28, 0.45)');
-            ctx.fillStyle = fScrim;
-            ctx.fillRect(fX, fY + fH - 130 * scale, fW, 130 * scale);
-            ctx.restore();
-
-            // Lower editorial typography block on clean white surface
-            ctx.save();
-            const slideY = (1 - easeOut) * 20 * scale;
-            ctx.globalAlpha = easeOut;
-
-            // Cobalt tag
-            const ty = 884 * scale + slideY;
-            setCanvasFont(ctx, 800, 18 * scale, -0.015);
-            const tagW = Math.min(contentW, ctx.measureText(badgeText).width + 34 * scale);
-            ctx.fillStyle = 'rgba(0, 56, 145, 0.09)';
-            drawRoundRect(ctx, padX, ty - 25 * scale, tagW, 36 * scale, 18 * scale);
-            ctx.fill();
-            ctx.fillStyle = '#003891';
-            ctx.textAlign = 'left';
-            ctx.fillText(badgeText, padX + 17 * scale, ty - 1 * scale);
-
-            // Deep navy Pretendard headline
-            let hSize = 42 * scale;
-            setCanvasFont(ctx, 800, hSize, -0.032);
-            let headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
-            if (headLines.length >= 3) {
-                hSize = 37 * scale;
-                setCanvasFont(ctx, 800, hSize, -0.03);
-                headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 3);
-            }
-            const hStep = hSize * 1.24;
-            let hy = ty + 52 * scale;
-            ctx.fillStyle = '#0B2545';
-            headLines.forEach((line, li) => {
-                const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
-                ctx.save();
-                ctx.globalAlpha = lEase;
-                ctx.fillText(line, padX, hy + (1 - lEase) * 16 * scale);
-                ctx.restore();
-                hy += hStep;
+        if (_rsTheme === 'minimal_white' || _rsTheme === 'warm_ivory' || _rsTheme === 'clean_frame') {
+            renderLightFrameTheme(ctx, W, H, scale, {
+                themeId: _rsTheme, scene, idx, localT, progress, easeOut, subEase,
+                photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
+                badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
             });
-
-            // Hairline divider
-            const divY = hy + 6 * scale;
-            ctx.fillStyle = '#E2E8F0';
-            ctx.fillRect(padX, divY, contentW, 1.5 * scale);
-            ctx.fillStyle = '#C89B3C';
-            ctx.fillRect(padX, divY, 56 * scale * easeOut, 2.5 * scale);
-
-            // Structured spec chips or clean subtext
-            ctx.save();
-            ctx.globalAlpha = subEase;
-            if (parsedChips) {
-                const chipFont = 20 * scale;
-                const lay = measureChipsLayout(ctx, parsedChips, contentW, scale, chipFont);
-                drawChipsLayout(ctx, lay, padX, divY + 20 * scale, scale, chipFont, {
-                    chipBg: '#FFFFFF',
-                    chipBorder: '#CBD5E1',
-                    chipKey: '#003891',
-                    chipVal: '#0F172A'
-                });
-            } else {
-                setCanvasFont(ctx, 600, 22 * scale, -0.02);
-                ctx.fillStyle = '#334155';
-                const subLines = wrapCanvasLines(ctx, scene.subtext || '', contentW, 3);
-                let sy = divY + 42 * scale;
-                subLines.forEach(line => {
-                    ctx.fillText(line, padX, sy);
-                    sy += 33 * scale;
-                });
-            }
-            ctx.restore();
-
-            // Clean editorial footer
-            ctx.fillStyle = '#CBD5E1';
-            ctx.fillRect(padX, 1196 * scale, contentW, 1 * scale);
-            ctx.textAlign = 'left';
-            setCanvasFont(ctx, 600, 15.5 * scale, -0.015);
-            ctx.fillStyle = '#475569';
-            ctx.fillText(
-                _rsMode === 'realestate' ? '최가네부동산공인중개사사무소 · 제27260-2024-00085호' : '밀어서 보기 → · 댓글로 링크 받기',
-                padX, 1228 * scale
-            );
-            if (_rsMode === 'realestate') {
-                ctx.textAlign = 'right';
-                setCanvasFont(ctx, 800, 16 * scale, -0.01);
-                ctx.fillStyle = '#003891';
-                ctx.fillText('010-3548-4000', W - padX, 1228 * scale);
-            }
-            ctx.restore();
-
-            drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
             const timeLabel = document.getElementById('rs-time-label');
-            if (timeLabel) timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length})`;
+            if (timeLabel) {
+                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
+            }
             return;
         }
 
         // =====================================================================
-        // FULL-BLEED CINEMA PHOTO BACKDROP (Themes: editorial / glass_card / bold_shorts)
+        // FULL-BLEED CINEMA PHOTO BACKDROP
+        // (editorial / glass_card / bold_shorts / midnight_gold / cinema_lower)
         // =====================================================================
+        const smartHoriz = Boolean(photoObj && photoObj.img && shouldUseSmartHorizontalFrame(photoObj.img, W, H));
+        const photoShowcaseOpts = {
+            padX: _rsTheme === 'midnight_gold' ? 38 : 26,
+            maxH: 520,
+            minH: 370,
+            centerY: 424 * scale,
+            radius: 20,
+            borderColor: _rsTheme === 'midnight_gold' ? 'rgba(232, 197, 116, 0.52)' : 'rgba(255, 255, 255, 0.24)'
+        };
+
         if (photoObj && photoObj.img) {
-            drawCoverPhoto(ctx, photoObj.img, 0, 0, W, H, kbZoom, kbPanX, kbPanY);
-            if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
-                ctx.save();
-                ctx.globalAlpha = crossAlpha;
-                drawCoverPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.06, 0, 0);
-                ctx.restore();
+            if (smartHoriz) {
+                // First render silky GPU-smooth ambient bokeh backdrop full-bleed
+                const blurCanvas = getBlurredBackdropCanvas(photoObj);
+                if (blurCanvas) {
+                    ctx.drawImage(blurCanvas, -10 * scale, -10 * scale, W + 20 * scale, H + 20 * scale);
+                } else {
+                    drawCoverPhoto(ctx, photoObj.img, 0, 0, W, H, 1.12, 0, 0);
+                }
+            } else {
+                drawCoverPhoto(ctx, photoObj.img, 0, 0, W, H, kbZoom, kbPanX, kbPanY);
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.save();
+                    ctx.globalAlpha = crossAlpha;
+                    drawCoverPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.06, 0, 0);
+                    ctx.restore();
+                }
             }
         } else {
             const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
@@ -1139,66 +1483,125 @@
             ctx.fillRect(0, 0, W, H);
         }
 
-        // Silky multi-stop cinema vignette (keeps upper photo bright, clear & breathing)
-        const topGrad = ctx.createLinearGradient(0, 0, 0, 240 * scale);
-        topGrad.addColorStop(0, 'rgba(5, 11, 22, 0.62)');
-        topGrad.addColorStop(0.6, 'rgba(5, 11, 22, 0.22)');
+        // Top vignette
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 230 * scale);
+        topGrad.addColorStop(0, _rsTheme === 'cinema_lower' ? 'rgba(5, 11, 22, 0.48)' : 'rgba(5, 11, 22, 0.62)');
+        topGrad.addColorStop(0.6, 'rgba(5, 11, 22, 0.18)');
         topGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
         ctx.fillStyle = topGrad;
-        ctx.fillRect(0, 0, W, 240 * scale);
+        ctx.fillRect(0, 0, W, 230 * scale);
 
-        const scrimTop = _rsTheme === 'bold_shorts' ? H * 0.36 : H * 0.44;
+        // Bottom scrim
+        const scrimTop = _rsTheme === 'bold_shorts' ? H * 0.36
+            : (_rsTheme === 'cinema_lower' ? H * 0.58 : H * 0.44);
         const botGrad = ctx.createLinearGradient(0, scrimTop, 0, H);
         botGrad.addColorStop(0, 'rgba(5, 11, 22, 0)');
-        botGrad.addColorStop(0.35, _rsTheme === 'glass_card' ? 'rgba(5, 11, 22, 0.32)' : 'rgba(5, 11, 22, 0.56)');
+        botGrad.addColorStop(0.35, _rsTheme === 'glass_card' ? 'rgba(5, 11, 22, 0.30)'
+            : (_rsTheme === 'cinema_lower' ? 'rgba(5, 11, 22, 0.42)' : 'rgba(5, 11, 22, 0.56)'));
         botGrad.addColorStop(0.72, 'rgba(5, 11, 22, 0.88)');
-        botGrad.addColorStop(1, 'rgba(4, 9, 18, 0.97)');
+        botGrad.addColorStop(1, 'rgba(4, 9, 18, 0.96)');
         ctx.fillStyle = botGrad;
         ctx.fillRect(0, scrimTop, W, H - scrimTop);
+
+        // If horizontal photo in Smart Sharpness mode, draw crisp un-dimmed showcase card cleanly ABOVE scrim!
+        if (smartHoriz && photoObj && photoObj.img) {
+            const img = photoObj.img;
+            const imgAspect = img.width / img.height;
+            const pX = photoShowcaseOpts.padX * scale;
+            const cW = W - pX * 2;
+            const cH = Math.min(photoShowcaseOpts.maxH * scale, Math.max(photoShowcaseOpts.minH * scale, (cW / imgAspect) * 1.12));
+            const cY = photoShowcaseOpts.centerY - cH / 2;
+            const rad = photoShowcaseOpts.radius * scale;
+            const softZoom = 1.0 + Math.max(0, kbZoom - 1.0) * 0.55;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+            ctx.shadowBlur = 34 * scale;
+            ctx.shadowOffsetY = 12 * scale;
+            ctx.fillStyle = '#060E1C';
+            drawRoundRect(ctx, pX, cY, cW, cH, rad);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            drawRoundRect(ctx, pX, cY, cW, cH, rad);
+            ctx.clip();
+            drawCoverPhoto(ctx, img, pX, cY, cW, cH, softZoom, kbPanX * 0.55, kbPanY * 0.45);
+            if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                ctx.globalAlpha = crossAlpha;
+                drawCoverPhoto(ctx, prevPhotoObj.img, pX, cY, cW, cH, 1.04, 0, 0);
+                ctx.globalAlpha = 1;
+            }
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = photoShowcaseOpts.borderColor;
+            ctx.lineWidth = 1.5 * scale;
+            drawRoundRect(ctx, pX, cY, cW, cH, rad);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // THEME: MIDNIGHT GOLD refined hairline inset luxury border
+        if (_rsTheme === 'midnight_gold') {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(232, 197, 116, 0.42)';
+            ctx.lineWidth = 1.4 * scale;
+            drawRoundRect(ctx, 22 * scale, 46 * scale, W - 44 * scale, H - 72 * scale, 18 * scale);
+            ctx.stroke();
+            ctx.restore();
+        }
 
         // Top Minimal Masthead Bar (Frosted glass pill left + Scene index right)
         ctx.save();
         ctx.globalAlpha = easeOut;
-        const topY = 56 * scale + (1 - easeOut) * 10 * scale;
+        const topY = (_rsTheme === 'midnight_gold' ? 64 : 56) * scale + (1 - easeOut) * 10 * scale;
 
-        setCanvasFont(ctx, 700, 18.5 * scale, -0.018);
-        const capTextW = ctx.measureText(badgeText).width;
-        const capW = Math.min(520 * scale, capTextW + 52 * scale);
-        const capH = 42 * scale;
+        if (badgeText) {
+            setCanvasFont(ctx, 700, 18.5 * scale, -0.018);
+            const capTextW = ctx.measureText(badgeText).width;
+            const capW = Math.min(520 * scale, capTextW + 52 * scale);
+            const capH = 42 * scale;
 
-        if (_rsTheme === 'glass_card') {
-            ctx.fillStyle = 'rgba(0, 56, 145, 0.88)';
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-        } else {
-            ctx.fillStyle = 'rgba(8, 17, 34, 0.58)';
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            if (_rsTheme === 'glass_card') {
+                ctx.fillStyle = 'rgba(0, 56, 145, 0.88)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+            } else if (_rsTheme === 'midnight_gold') {
+                ctx.fillStyle = 'rgba(8, 15, 28, 0.72)';
+                ctx.strokeStyle = 'rgba(232, 197, 116, 0.55)';
+            } else {
+                ctx.fillStyle = 'rgba(8, 17, 34, 0.58)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            }
+            ctx.lineWidth = 1.2 * scale;
+            drawRoundRect(ctx, padX, topY, capW, capH, 21 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = _rsTheme === 'cinema_lower' ? '#60A5FA' : '#E8C574';
+            ctx.beginPath();
+            ctx.arc(padX + 20 * scale, topY + capH / 2, 4.2 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(badgeText, padX + 34 * scale, topY + 27.5 * scale);
         }
-        ctx.lineWidth = 1.2 * scale;
-        drawRoundRect(ctx, padX, topY, capW, capH, 21 * scale);
-        ctx.fill();
-        ctx.stroke();
 
-        // Subtle champagne-gold status dot inside top capsule
-        ctx.fillStyle = '#E8C574';
-        ctx.beginPath();
-        ctx.arc(padX + 20 * scale, topY + capH / 2, 4.2 * scale, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(badgeText, padX + 34 * scale, topY + 27.5 * scale);
-
-        // Minimalist scene counter top-right
         ctx.textAlign = 'right';
         setCanvasFont(ctx, 600, 17 * scale, 0.05);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
         ctx.fillText(sceneNumLabel, W - padX, topY + 27 * scale);
         ctx.restore();
 
-        // Pre-measure bottom headline & subtext dynamically so there is ZERO dead empty space!
-        const innerPadX = _rsTheme === 'glass_card' ? 74 * scale : padX;
-        const innerMaxW = W - innerPadX * 2;
-        let headFontSz = (_rsTheme === 'bold_shorts' ? 50 : (_rsTheme === 'glass_card' ? 42 : 47)) * scale;
+        // Pre-measure bottom headline & subtext dynamically
+        const innerPadX = _rsTheme === 'glass_card' ? 74 * scale
+            : (_rsTheme === 'cinema_lower' ? padX + 24 * scale : padX);
+        const innerMaxW = W - innerPadX * 2 + (_rsTheme === 'cinema_lower' ? 24 * scale : 0);
+        let headFontSz = (_rsTheme === 'bold_shorts' ? 50
+            : (_rsTheme === 'glass_card' ? 42
+            : (_rsTheme === 'cinema_lower' ? 43
+            : (_rsTheme === 'midnight_gold' ? 45 : 47)))) * scale;
         const headWeight = _rsTheme === 'bold_shorts' ? 900 : 800;
         setCanvasFont(ctx, headWeight, headFontSz, -0.035);
         let headLines = wrapCanvasLines(ctx, scene.headline || '', innerMaxW, 3);
@@ -1210,40 +1613,47 @@
         const headStep = headFontSz * 1.24;
         const headBlockH = headLines.length * headStep;
 
+        const showReplaceSub = Boolean(activeCue && _rsSrtDisplayMode === 'replace_sub');
         const chipFontSz = 20.5 * scale;
-        const chipLayout = parsedChips ? measureChipsLayout(ctx, parsedChips, innerMaxW, scale, chipFontSz) : null;
+        const chipLayout = (!showReplaceSub && parsedChips) ? measureChipsLayout(ctx, parsedChips, innerMaxW, scale, chipFontSz) : null;
         let subLines = [];
         let subBlockH = 0;
-        if (chipLayout) {
+        if (showReplaceSub) {
+            setCanvasFont(ctx, 700, 24 * scale, -0.02);
+            subLines = wrapCanvasLines(ctx, activeCue.text, innerMaxW - 18 * scale, 2);
+            subBlockH = subLines.length * (34 * scale);
+        } else if (chipLayout) {
             subBlockH = chipLayout.totalH;
-        } else {
+        } else if (String(scene.subtext || '').trim()) {
             setCanvasFont(ctx, 500, 23 * scale, -0.02);
             subLines = wrapCanvasLines(ctx, scene.subtext || '', innerMaxW - 18 * scale, 3);
             subBlockH = subLines.length * (34 * scale);
         }
 
-        const footerDivY = 1192 * scale;
+        const footerDivY = (_rsTheme === 'midnight_gold' ? 1178 : 1192) * scale;
         const bottomGap = _rsTheme === 'glass_card' ? 32 * scale : 36 * scale;
-        const eyebrowH = 26 * scale;
-        const gapEyeToHead = 16 * scale;
+        const eyebrowH = eyebrowText ? 26 * scale : 0;
+        const gapEyeToHead = eyebrowText ? 16 * scale : 0;
         const gapHeadToSub = 22 * scale;
         const totalContentH = eyebrowH + gapEyeToHead + headBlockH + (subBlockH > 0 ? gapHeadToSub + subBlockH : 0);
         const ySlide = (1 - easeOut) * 26 * scale;
 
+        let contentTopAnchorY = footerDivY - bottomGap - totalContentH;
+
         // =====================================================================
-        // THEME 2: FROSTED GLASS SHEET (Auto-fitted compact dark glass card, NO yellow outline)
+        // THEME: FROSTED GLASS CARD
         // =====================================================================
         if (_rsTheme === 'glass_card') {
             const cPadY = 30 * scale;
             const cPadX = 32 * scale;
             const cardH = totalContentH + cPadY * 2;
             const cardY = footerDivY - bottomGap - cardH + ySlide;
+            contentTopAnchorY = cardY;
             const cardX = padX - 8 * scale;
             const cardW = W - cardX * 2;
 
             ctx.save();
             ctx.globalAlpha = easeOut;
-            // Deep navy frosted translucent card
             const gCard = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
             gCard.addColorStop(0, 'rgba(11, 27, 52, 0.80)');
             gCard.addColorStop(1, 'rgba(6, 16, 33, 0.90)');
@@ -1254,7 +1664,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // Subtle top specular highlight line
             const specGrad = ctx.createLinearGradient(cardX + 30 * scale, 0, cardX + cardW - 30 * scale, 0);
             specGrad.addColorStop(0, 'rgba(255,255,255,0)');
             specGrad.addColorStop(0.5, 'rgba(255,255,255,0.32)');
@@ -1264,18 +1673,18 @@
             ctx.restore();
 
             const blockTopY = cardY + cPadY;
-            // Eyebrow line
             ctx.save();
             ctx.globalAlpha = easeOut;
-            ctx.fillStyle = '#38BDF8';
-            drawRoundRect(ctx, cardX + cPadX, blockTopY + 5 * scale, 28 * scale * easeOut, 3.5 * scale, 2 * scale);
-            ctx.fill();
-            setCanvasFont(ctx, 700, 16 * scale, 0.08);
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#93C5FD';
-            ctx.fillText(_rsMode === 'realestate' ? 'PREMIUM BRIEFING' : 'KEY POINT', cardX + cPadX + 38 * scale, blockTopY + 12 * scale);
+            if (eyebrowText) {
+                ctx.fillStyle = '#38BDF8';
+                drawRoundRect(ctx, cardX + cPadX, blockTopY + 5 * scale, 28 * scale * easeOut, 3.5 * scale, 2 * scale);
+                ctx.fill();
+                setCanvasFont(ctx, 700, 16 * scale, 0.08);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#93C5FD';
+                ctx.fillText(eyebrowText, cardX + cPadX + 38 * scale, blockTopY + 12 * scale);
+            }
 
-            // Headline
             setCanvasFont(ctx, headWeight, headFontSz, -0.032);
             ctx.fillStyle = '#FFFFFF';
             let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.78;
@@ -1288,7 +1697,6 @@
                 hy += headStep;
             });
 
-            // Subtext / Spec chips
             ctx.globalAlpha = subEase;
             const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
             if (chipLayout) {
@@ -1299,8 +1707,8 @@
                     chipVal: '#FFFFFF'
                 });
             } else if (subLines.length) {
-                setCanvasFont(ctx, 500, 22.5 * scale, -0.02);
-                ctx.fillStyle = 'rgba(226, 236, 248, 0.92)';
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22.5 * scale, -0.02);
+                ctx.fillStyle = showReplaceSub ? '#FDE68A' : 'rgba(226, 236, 248, 0.92)';
                 let sy = subTopY + 22 * scale;
                 subLines.forEach(line => {
                     ctx.fillText(line, cardX + cPadX, sy);
@@ -1308,31 +1716,149 @@
                 });
             }
             ctx.restore();
-        } else {
-            // =====================================================================
-            // THEME 1 (EDITORIAL · DEFAULT) & THEME 4 (BOLD SHORTS)
-            // No heavy box — open editorial typography anchored cleanly above footer
-            // =====================================================================
-            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
 
-            // Animated Champagne-Gold Accent Line + Editorial Eyebrow
+        // =====================================================================
+        // THEME: MIDNIGHT GOLD (Centered Luxury Architectural Editorial)
+        // =====================================================================
+        } else if (_rsTheme === 'midnight_gold') {
+            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
+            contentTopAnchorY = blockTopY;
+
             ctx.save();
             ctx.globalAlpha = easeOut;
-            const barW = 42 * scale * easeOut;
-            ctx.fillStyle = '#E8C574';
-            drawRoundRect(ctx, padX, blockTopY + 6 * scale, Math.max(4 * scale, barW), 3.5 * scale, 2 * scale);
-            ctx.fill();
+            if (eyebrowText) {
+                ctx.textAlign = 'center';
+                setCanvasFont(ctx, 700, 15.5 * scale, 0.14);
+                ctx.fillStyle = '#E8C574';
+                ctx.fillText(eyebrowText, W / 2, blockTopY + 12 * scale);
 
-            ctx.textAlign = 'left';
-            setCanvasFont(ctx, 700, 16 * scale, 0.09);
-            ctx.fillStyle = '#E8C574';
-            const eyeLabel = _rsMode === 'realestate'
-                ? `CHOI REAL ESTATE${_rsPropNo ? ' · NO.' + _rsPropNo : ''}`
-                : 'RECOMMENDED PICK';
-            ctx.fillText(eyeLabel, padX + 54 * scale, blockTopY + 13 * scale);
+                // Centered delicate champagne gold ornament line
+                const lineW = 54 * scale * easeOut;
+                ctx.fillStyle = 'rgba(232, 197, 116, 0.65)';
+                ctx.fillRect(W / 2 - lineW / 2, blockTopY + 24 * scale, lineW, 1.5 * scale);
+            }
+
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.82;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.075) / 0.46);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                setCanvasFont(ctx, 800, headFontSz, -0.032);
+                ctx.textAlign = 'center';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+                ctx.shadowBlur = 16 * scale;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(line, W / 2, hy + (1 - lEase) * 16 * scale);
+                ctx.restore();
+                hy += headStep;
+            });
+
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            ctx.globalAlpha = subEase;
+            if (chipLayout) {
+                // Center each row of chips
+                let ry = subTopY;
+                chipLayout.rows.forEach(row => {
+                    const rowW = row.reduce((s, r) => s + r.w, 0) + Math.max(0, row.length - 1) * chipLayout.gapX;
+                    const singleRowLay = { ...chipLayout, rows: [row] };
+                    drawChipsLayout(ctx, singleRowLay, (W - rowW) / 2, ry, scale, chipFontSz, {
+                        chipBg: 'rgba(10, 18, 34, 0.72)',
+                        chipBorder: 'rgba(232, 197, 116, 0.45)',
+                        chipKey: '#E8C574',
+                        chipVal: '#FFFFFF'
+                    });
+                    ry += chipLayout.chipH + chipLayout.gapY;
+                });
+            } else if (subLines.length) {
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22.5 * scale, -0.02);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = showReplaceSub ? '#FDE68A' : 'rgba(241, 245, 249, 0.94)';
+                let sy = subTopY + 22 * scale;
+                subLines.forEach(line => { ctx.fillText(line, W / 2, sy); sy += 34 * scale; });
+            }
             ctx.restore();
 
-            // Hero Pretendard Headline with Per-Line Clipped Reveal
+        // =====================================================================
+        // THEME: CINEMA LOWER THIRD (85% Open Photo + Broadcast Vertical Accent Bar)
+        // =====================================================================
+        } else if (_rsTheme === 'cinema_lower') {
+            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
+            contentTopAnchorY = blockTopY;
+
+            // Vertical Cobalt -> Gold Broadcast Accent Bar on left
+            ctx.save();
+            ctx.globalAlpha = easeOut;
+            const barGrad = ctx.createLinearGradient(0, blockTopY, 0, blockTopY + totalContentH);
+            barGrad.addColorStop(0, '#38BDF8');
+            barGrad.addColorStop(0.55, '#004DC1');
+            barGrad.addColorStop(1, '#E8C574');
+            ctx.fillStyle = barGrad;
+            drawRoundRect(ctx, padX, blockTopY + 2 * scale, 5.5 * scale, Math.max(60 * scale, totalContentH - 4 * scale) * easeOut, 3 * scale);
+            ctx.fill();
+
+            const tx = padX + 24 * scale;
+            if (eyebrowText) {
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 700, 15.5 * scale, 0.08);
+                ctx.fillStyle = '#93C5FD';
+                ctx.fillText(eyebrowText, tx, blockTopY + 13 * scale);
+            }
+
+            let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.80;
+            headLines.forEach((line, li) => {
+                const lEase = easeOutQuart((localT - li * 0.07) / 0.44);
+                ctx.save();
+                ctx.globalAlpha = lEase;
+                setCanvasFont(ctx, 800, headFontSz, -0.035);
+                ctx.textAlign = 'left';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+                ctx.shadowBlur = 16 * scale;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(line, tx, hy + (1 - lEase) * 14 * scale);
+                ctx.restore();
+                hy += headStep;
+            });
+
+            const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
+            ctx.globalAlpha = subEase;
+            if (chipLayout) {
+                drawChipsLayout(ctx, chipLayout, tx, subTopY, scale, chipFontSz, {
+                    chipBg: 'rgba(11, 27, 52, 0.68)',
+                    chipBorder: 'rgba(255, 255, 255, 0.20)',
+                    chipKey: '#93C5FD',
+                    chipVal: '#FFFFFF'
+                });
+            } else if (subLines.length) {
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 22 * scale, -0.02);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = showReplaceSub ? '#FDE68A' : 'rgba(235, 242, 252, 0.94)';
+                let sy = subTopY + 22 * scale;
+                subLines.forEach(line => { ctx.fillText(line, tx, sy); sy += 34 * scale; });
+            }
+            ctx.restore();
+
+        // =====================================================================
+        // THEME: EDITORIAL (DEFAULT) & BOLD SHORTS
+        // =====================================================================
+        } else {
+            const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
+            contentTopAnchorY = blockTopY;
+
+            if (eyebrowText) {
+                ctx.save();
+                ctx.globalAlpha = easeOut;
+                const barW = 42 * scale * easeOut;
+                ctx.fillStyle = '#E8C574';
+                drawRoundRect(ctx, padX, blockTopY + 6 * scale, Math.max(4 * scale, barW), 3.5 * scale, 2 * scale);
+                ctx.fill();
+
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 700, 16 * scale, 0.09);
+                ctx.fillStyle = '#E8C574';
+                ctx.fillText(eyebrowText, padX + 54 * scale, blockTopY + 13 * scale);
+                ctx.restore();
+            }
+
             let hy = blockTopY + eyebrowH + gapEyeToHead + headFontSz * 0.80;
             headLines.forEach((line, li) => {
                 const lEase = easeOutQuart((localT - li * 0.075) / 0.46);
@@ -1359,7 +1885,6 @@
                 hy += headStep;
             });
 
-            // Structured Spec Pills OR Left-Accented Editorial Subtext
             const subTopY = blockTopY + eyebrowH + gapEyeToHead + headBlockH + gapHeadToSub;
             ctx.save();
             ctx.globalAlpha = subEase;
@@ -1372,14 +1897,13 @@
                     chipVal: '#FFFFFF'
                 });
             } else if (subLines.length) {
-                // Thin vertical champagne-gold accent bar beside editorial description
                 ctx.fillStyle = 'rgba(232, 197, 116, 0.85)';
                 drawRoundRect(ctx, padX, subTopY + 4 * scale + subShift, 3.5 * scale, Math.max(24 * scale, subBlockH - 8 * scale), 2 * scale);
                 ctx.fill();
 
-                setCanvasFont(ctx, 500, 23 * scale, -0.02);
+                setCanvasFont(ctx, showReplaceSub ? 700 : 500, 23 * scale, -0.02);
                 ctx.textAlign = 'left';
-                ctx.fillStyle = 'rgba(235, 242, 252, 0.94)';
+                ctx.fillStyle = showReplaceSub ? '#FDE68A' : 'rgba(235, 242, 252, 0.94)';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
                 ctx.shadowBlur = 10 * scale;
                 let sy = subTopY + 24 * scale + subShift;
@@ -1391,34 +1915,417 @@
             ctx.restore();
         }
 
-        // Ultra-Clean Minimalist Legal Footer Line
-        ctx.save();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.fillRect(padX, footerDivY, contentW, 1 * scale);
-
-        ctx.textAlign = 'left';
-        setCanvasFont(ctx, 500, 15.5 * scale, -0.015);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        const wmLeft = _rsMode === 'realestate'
-            ? '최가네부동산공인중개사사무소 · 제27260-2024-00085호'
-            : '밀어서 보기 → · 댓글로 키워드 남기고 링크 받기';
-        ctx.fillText(wmLeft, padX, 1226 * scale);
-
-        if (_rsMode === 'realestate') {
-            ctx.textAlign = 'right';
-            setCanvasFont(ctx, 700, 16 * scale, -0.01);
-            ctx.fillStyle = '#E8C574';
-            ctx.fillText('010-3548-4000', W - padX, 1226 * scale);
+        // Vrew SRT Live Subtitle Overlay (positioned cleanly above the bottom editorial block!)
+        if (activeCue && _rsSrtDisplayMode === 'overlay') {
+            const subAnchorY = Math.max(168 * scale, Math.min(contentTopAnchorY - 56 * scale, 780 * scale));
+            drawVrewSubtitleBar(ctx, W, scale, activeCue.text, subAnchorY, false);
         }
-        ctx.restore();
+
+        // Ultra-Clean Minimalist Editable Legal Footer Line
+        const wmLeft = String(_rsTexts.footerLeft || '').trim();
+        const wmRight = String(_rsTexts.footerRight || '').trim();
+        if (wmLeft || wmRight) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.fillRect(padX, footerDivY, contentW, 1 * scale);
+
+            const footTextY = footerDivY + 34 * scale;
+            if (wmLeft) {
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 500, 15.5 * scale, -0.015);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                ctx.fillText(wmLeft, padX, footTextY);
+            }
+            if (wmRight) {
+                ctx.textAlign = 'right';
+                setCanvasFont(ctx, 700, 16 * scale, -0.01);
+                ctx.fillStyle = '#E8C574';
+                ctx.fillText(wmRight, W - padX, footTextY);
+            }
+            ctx.restore();
+        }
 
         // Top Instagram-native Segmented Story Progress Bar
         drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
 
         const timeLabel = document.getElementById('rs-time-label');
         if (timeLabel) {
-            timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length})`;
+            timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
         }
+    }
+
+    // =========================================================================
+    // BUILT-IN ROYALTY-FREE BGM SYNTHESIZER & MULTI-TRACK AUDIO MIXER
+    // =========================================================================
+    function midiToHz(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    function createWarmRoomIR(ctx, seconds) {
+        const sr = ctx.sampleRate;
+        const len = Math.floor(sr * (seconds || 0.7));
+        const buf = ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+            const data = buf.getChannelData(ch);
+            let lp = 0;
+            for (let i = 0; i < len; i++) {
+                const decay = Math.pow(1 - i / len, 2.6);
+                const white = (Math.random() * 2 - 1);
+                lp = lp * 0.72 + white * 0.28;
+                data[i] = lp * decay * 0.35;
+            }
+        }
+        return buf;
+    }
+
+    function synthWarmKeyNote(ctx, dest, time, midi, dur, vel, brightHz) {
+        const freq = midiToHz(midi);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(vel, time + 0.016);
+        env.gain.exponentialRampToValueAtTime(Math.max(0.0005, vel * 0.34), time + Math.min(dur * 0.65, 0.9));
+        env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        const topF = brightHz || 1800;
+        filt.frequency.setValueAtTime(topF, time);
+        filt.frequency.exponentialRampToValueAtTime(Math.max(320, topF * 0.38), time + dur);
+        filt.Q.value = 0.7;
+
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, time);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 2, time);
+        osc2.detune.setValueAtTime(2.5, time);
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.16;
+
+        osc1.connect(filt);
+        osc2.connect(g2);
+        g2.connect(filt);
+        filt.connect(env);
+        env.connect(dest);
+
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + dur + 0.12);
+        osc2.stop(time + dur + 0.12);
+    }
+
+    function synthVelvetPad(ctx, dest, time, midis, dur, vel) {
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(vel, time + Math.min(0.45, dur * 0.25));
+        env.gain.setValueAtTime(vel * 0.85, time + Math.max(0.46, dur - 0.35));
+        env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.15);
+
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 720;
+        filt.connect(env);
+        env.connect(dest);
+
+        midis.forEach((m, i) => {
+            const osc = ctx.createOscillator();
+            osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(midiToHz(m), time);
+            osc.detune.setValueAtTime((i % 2 === 0 ? -4 : 4), time);
+            const g = ctx.createGain();
+            g.gain.value = 1 / Math.max(2, midis.length);
+            osc.connect(g);
+            g.connect(filt);
+            osc.start(time);
+            osc.stop(time + dur + 0.2);
+        });
+    }
+
+    function synthWarmBass(ctx, dest, time, midi, dur, vel) {
+        const freq = midiToHz(midi);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(vel, time + 0.025);
+        env.gain.exponentialRampToValueAtTime(Math.max(0.001, vel * 0.65), time + dur * 0.75);
+        env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.05);
+
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 230;
+
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, time);
+        osc.connect(filt);
+        filt.connect(env);
+        env.connect(dest);
+        osc.start(time);
+        osc.stop(time + dur + 0.08);
+    }
+
+    function synthSoftPerc(ctx, dest, noiseBuf, time, kind, vel) {
+        if (kind === 'kick') {
+            const osc = ctx.createOscillator();
+            const env = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(112, time);
+            osc.frequency.exponentialRampToValueAtTime(42, time + 0.11);
+            env.gain.setValueAtTime(vel, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
+            osc.connect(env);
+            env.connect(dest);
+            osc.start(time);
+            osc.stop(time + 0.24);
+        } else if (kind === 'rim' || kind === 'hat') {
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuf;
+            const filt = ctx.createBiquadFilter();
+            filt.type = kind === 'rim' ? 'bandpass' : 'highpass';
+            filt.frequency.value = kind === 'rim' ? 1850 : 7200;
+            filt.Q.value = kind === 'rim' ? 1.8 : 0.7;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(vel, time);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + (kind === 'rim' ? 0.065 : 0.032));
+            src.connect(filt);
+            filt.connect(env);
+            env.connect(dest);
+            src.start(time);
+            src.stop(time + 0.09);
+        }
+    }
+
+    async function synthesizeBgmPresetBuffer(presetId) {
+        if (!presetId || presetId === 'none') return null;
+        if (_rsBgmPresetCache[presetId]) return _rsBgmPresetCache[presetId];
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OfflineCtx) return null;
+
+        const sr = 44100;
+        const configs = {
+            lofi_lounge: {
+                bpm: 84, bars: 4, bright: 1550, groove: 'lofi',
+                chords: [
+                    { bass: 41, notes: [53, 57, 60, 64, 67], arp: [64, 67, 69, 67] }, // Fmaj9
+                    { bass: 40, notes: [52, 55, 59, 62, 67], arp: [62, 64, 67, 64] }, // Em7
+                    { bass: 38, notes: [50, 53, 57, 60, 64], arp: [60, 64, 67, 65] }, // Dm9
+                    { bass: 36, notes: [48, 52, 55, 59, 62], arp: [59, 62, 64, 67] }  // Cmaj9
+                ]
+            },
+            luxury_piano: {
+                bpm: 72, bars: 4, bright: 1900, groove: 'piano',
+                chords: [
+                    { bass: 38, notes: [50, 57, 61, 64, 66], arp: [61, 66, 69, 73, 69, 66] }, // Dmaj9
+                    { bass: 35, notes: [47, 54, 57, 62, 66], arp: [57, 62, 66, 71, 66, 62] }, // Bm7
+                    { bass: 43, notes: [55, 59, 62, 66, 69], arp: [59, 62, 66, 71, 66, 62] }, // Gmaj9
+                    { bass: 45, notes: [57, 61, 64, 66, 69], arp: [61, 64, 69, 73, 69, 64] }  // A6
+                ]
+            },
+            city_chill: {
+                bpm: 96, bars: 4, bright: 2150, groove: 'chill',
+                chords: [
+                    { bass: 44, notes: [56, 60, 63, 67, 70], arp: [67, 70, 72, 70] }, // Abmaj9
+                    { bass: 43, notes: [55, 58, 62, 65, 70], arp: [65, 67, 70, 67] }, // Gm7
+                    { bass: 41, notes: [53, 56, 60, 63, 67], arp: [63, 65, 67, 70] }, // Fm9
+                    { bass: 39, notes: [51, 55, 58, 62, 65], arp: [62, 65, 67, 70] }  // Ebmaj9
+                ]
+            },
+            bright_acoustic: {
+                bpm: 104, bars: 4, bright: 2400, groove: 'bright',
+                chords: [
+                    { bass: 36, notes: [48, 55, 60, 64, 67], arp: [60, 64, 67, 72, 67, 64] }, // C
+                    { bass: 43, notes: [50, 55, 59, 62, 67], arp: [59, 62, 67, 71, 67, 62] }, // G
+                    { bass: 45, notes: [52, 57, 60, 64, 67], arp: [60, 64, 67, 72, 67, 64] }, // Am7
+                    { bass: 41, notes: [53, 57, 60, 64, 69], arp: [60, 65, 69, 72, 69, 65] }  // Fmaj7
+                ]
+            },
+            corporate_minimal: {
+                bpm: 88, bars: 4, bright: 1650, groove: 'minimal',
+                chords: [
+                    { bass: 45, notes: [52, 57, 60, 64, 71], arp: [64, 67, 71, 67] }, // Am9
+                    { bass: 41, notes: [53, 57, 60, 64, 69], arp: [64, 65, 69, 65] }, // Fmaj7
+                    { bass: 36, notes: [48, 55, 59, 64, 67], arp: [64, 67, 71, 67] }, // Cmaj7
+                    { bass: 43, notes: [50, 55, 59, 64, 67], arp: [62, 67, 71, 67] }  // G6
+                ]
+            }
+        };
+
+        const cfg = configs[presetId] || configs.lofi_lounge;
+        const beat = 60 / cfg.bpm;
+        const bar = beat * 4;
+        const loopDur = bar * cfg.bars;
+        const offline = new OfflineCtx(2, Math.ceil(sr * loopDur), sr);
+
+        // Master bus + gentle stereo room ambience
+        const master = offline.createGain();
+        master.gain.value = 0.62;
+        const comp = offline.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 3;
+        master.connect(comp);
+        comp.connect(offline.destination);
+
+        const wetGain = offline.createGain();
+        wetGain.gain.value = 0.24;
+        const conv = offline.createConvolver();
+        conv.buffer = createWarmRoomIR(offline, 0.75);
+        conv.connect(wetGain);
+        wetGain.connect(master);
+
+        const musicBus = offline.createGain();
+        musicBus.gain.value = 1.0;
+        musicBus.connect(master);
+        musicBus.connect(conv);
+
+        // Shared short noise buffer for subtle brushed percussion
+        const noiseBuf = offline.createBuffer(1, Math.floor(sr * 0.12), sr);
+        const nd = noiseBuf.getChannelData(0);
+        for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+        for (let b = 0; b < cfg.bars; b++) {
+            const t0 = b * bar;
+            const ch = cfg.chords[b % cfg.chords.length];
+
+            // Lush warm pad underneath
+            synthVelvetPad(offline, musicBus, t0, ch.notes.slice(0, 4), bar * 0.96, 0.11);
+
+            // Warm bass foundation
+            synthWarmBass(offline, master, t0, ch.bass, beat * 2.4, 0.22);
+            synthWarmBass(offline, master, t0 + beat * 2.5, ch.bass + (b % 2 === 0 ? 7 : 5), beat * 1.3, 0.15);
+
+            // Electric / felt piano rolled chord
+            ch.notes.forEach((m, ni) => {
+                synthWarmKeyNote(offline, musicBus, t0 + ni * 0.028, m, beat * 2.6, 0.09, cfg.bright);
+            });
+            // Syncopated chord answer on beat 2.5 or 3
+            const ansBeat = cfg.groove === 'piano' ? 2.0 : 2.5;
+            ch.notes.slice(1).forEach((m, ni) => {
+                synthWarmKeyNote(offline, musicBus, t0 + beat * ansBeat + ni * 0.022, m, beat * 1.4, 0.06, cfg.bright * 0.85);
+            });
+
+            // Delicate melodic top motif
+            ch.arp.forEach((m, ai) => {
+                const stepBeat = cfg.groove === 'piano' ? (ai * 0.65 + 0.5)
+                    : (cfg.groove === 'bright' ? (ai * 0.62 + 0.25) : (ai * 1.0 + 0.5));
+                if (stepBeat < 3.85) {
+                    synthWarmKeyNote(offline, musicBus, t0 + beat * stepBeat, m, beat * 0.9, 0.075, cfg.bright * 1.1);
+                }
+            });
+
+            // Subtle groove percussion (omitted on pure felt piano)
+            if (cfg.groove !== 'piano') {
+                synthSoftPerc(offline, master, noiseBuf, t0, 'kick', cfg.groove === 'minimal' ? 0.14 : 0.22);
+                if (cfg.groove === 'lofi' || cfg.groove === 'chill') {
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 1.0, 'rim', 0.09);
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 2.5, 'kick', 0.17);
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 3.0, 'rim', 0.10);
+                } else if (cfg.groove === 'bright') {
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 1.0, 'rim', 0.08);
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 2.0, 'kick', 0.18);
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 3.0, 'rim', 0.09);
+                } else if (cfg.groove === 'minimal') {
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * 2.0, 'kick', 0.12);
+                }
+                for (let step = 0; step < 8; step++) {
+                    const vel = step % 2 === 0 ? 0.024 : 0.015;
+                    synthSoftPerc(offline, master, noiseBuf, t0 + beat * (step * 0.5), 'hat', vel);
+                }
+            }
+        }
+
+        const rendered = await offline.startRendering();
+        _rsBgmPresetCache[presetId] = rendered;
+        return rendered;
+    }
+
+    async function getDecodedVoiceBuffer(audioCtx) {
+        if (!_rsAudioFile) return null;
+        if (_rsAudioBuffer) return _rsAudioBuffer;
+        const arr = await _rsAudioFile.arrayBuffer();
+        _rsAudioBuffer = await audioCtx.decodeAudioData(arr.slice(0));
+        return _rsAudioBuffer;
+    }
+
+    async function getActiveBgmBuffer(audioCtx) {
+        if (_rsBgmCustomFile) {
+            if (_rsBgmCustomBuffer) return _rsBgmCustomBuffer;
+            const arr = await _rsBgmCustomFile.arrayBuffer();
+            _rsBgmCustomBuffer = await audioCtx.decodeAudioData(arr.slice(0));
+            return _rsBgmCustomBuffer;
+        }
+        if (_rsBgmPreset && _rsBgmPreset !== 'none') {
+            return await synthesizeBgmPresetBuffer(_rsBgmPreset);
+        }
+        return null;
+    }
+
+    function computeEffectiveBgmGain(hasVoice) {
+        const duckFactor = (hasVoice && _rsBgmAutoDuck) ? 0.78 : 1.0;
+        return Math.max(0.0001, _rsBgmVol * duckFactor);
+    }
+
+    async function buildAudioMixGraph(audioCtx, destNode, totalDur, monitorSpeakers) {
+        const voiceBuf = await getDecodedVoiceBuffer(audioCtx).catch(() => null);
+        const bgmBuf = await getActiveBgmBuffer(audioCtx).catch(() => null);
+        if (!voiceBuf && !bgmBuf) return null;
+
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -10;
+        comp.ratio.value = 4;
+        if (destNode) comp.connect(destNode);
+        if (monitorSpeakers) comp.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime + 0.03;
+        let voiceSrc = null;
+        let voiceGain = null;
+        let bgmSrc = null;
+        let bgmGain = null;
+
+        if (voiceBuf && _rsVoiceVol > 0.001) {
+            voiceSrc = audioCtx.createBufferSource();
+            voiceSrc.buffer = voiceBuf;
+            voiceGain = audioCtx.createGain();
+            voiceGain.gain.setValueAtTime(_rsVoiceVol, now);
+            voiceSrc.connect(voiceGain);
+            voiceGain.connect(comp);
+            voiceSrc.start(now);
+            try { voiceSrc.stop(now + totalDur + 0.15); } catch (_) {}
+        }
+
+        if (bgmBuf && _rsBgmVol > 0.001) {
+            bgmSrc = audioCtx.createBufferSource();
+            bgmSrc.buffer = bgmBuf;
+            bgmSrc.loop = true; // Loops seamlessly if BGM is shorter than video
+            bgmGain = audioCtx.createGain();
+
+            const targetVol = computeEffectiveBgmGain(Boolean(voiceBuf));
+            const fadeIn = Math.min(0.6, totalDur * 0.12);
+            const fadeOut = Math.min(1.8, totalDur * 0.25);
+            const fadeOutStart = Math.max(fadeIn, totalDur - fadeOut);
+
+            bgmGain.gain.setValueAtTime(0.0001, now);
+            bgmGain.gain.linearRampToValueAtTime(targetVol, now + fadeIn);
+            bgmGain.gain.setValueAtTime(targetVol, now + fadeOutStart);
+            bgmGain.gain.linearRampToValueAtTime(0.0001, now + totalDur);
+
+            bgmSrc.connect(bgmGain);
+            bgmGain.connect(comp);
+            bgmSrc.start(now);
+            bgmSrc.stop(now + totalDur + 0.06); // Stops precisely with video end
+        }
+
+        return { voiceSrc, voiceGain, bgmSrc, bgmGain, hasVoice: Boolean(voiceBuf) };
+    }
+
+    function stopBgmAudition() {
+        _rsBgmAuditionPlaying = false;
+        try { if (_rsBgmAuditionSrc) _rsBgmAuditionSrc.stop(); } catch (_) {}
+        try { if (_rsBgmAuditionCtx) _rsBgmAuditionCtx.close(); } catch (_) {}
+        _rsBgmAuditionSrc = null;
+        _rsBgmAuditionCtx = null;
+        const btn = document.getElementById('rs-bgm-audition-btn');
+        if (btn) btn.textContent = '🎵 BGM 미리듣기';
     }
 
     function stopRsPlayback() {
@@ -1426,34 +2333,56 @@
         if (_rsRafId) { cancelAnimationFrame(_rsRafId); _rsRafId = null; }
         const btn = document.getElementById('rs-play-btn');
         if (btn) btn.textContent = '▶ 미리보기 재생';
+        try { if (_rsLiveVoiceSrc) _rsLiveVoiceSrc.stop(); } catch (_) {}
+        try { if (_rsLiveBgmSrc) _rsLiveBgmSrc.stop(); } catch (_) {}
+        try { if (_rsLiveAudioCtx) _rsLiveAudioCtx.close(); } catch (_) {}
+        _rsLiveAudioCtx = null;
+        _rsLiveVoiceGain = null;
+        _rsLiveBgmGain = null;
+        _rsLiveVoiceSrc = null;
+        _rsLiveBgmSrc = null;
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
     }
 
-    window.rsTogglePreviewPlay = function () {
+    window.rsTogglePreviewPlay = async function () {
         if (_rsRecording) return;
         if (_rsPlaying) {
             stopRsPlayback();
             return;
         }
+        stopBgmAudition();
         _rsPlaying = true;
-        _rsPlayStartTs = performance.now();
         const btn = document.getElementById('rs-play-btn');
         if (btn) btn.textContent = '⏹ 재생 정지';
 
-        const audioEl = document.getElementById('rs-voice-preview-audio');
-        if (audioEl && _rsAudioUrl) {
-            audioEl.currentTime = 0;
-            audioEl.play().catch(() => {});
+        const totalDur = getTotalDuration();
+
+        // Start mixed Voice + BGM live preview via Web Audio (exact volume & fade-out!)
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx && (_rsAudioFile || _rsBgmCustomFile || (_rsBgmPreset && _rsBgmPreset !== 'none'))) {
+                _rsLiveAudioCtx = new AudioCtx();
+                if (_rsLiveAudioCtx.state === 'suspended') await _rsLiveAudioCtx.resume();
+                const mix = await buildAudioMixGraph(_rsLiveAudioCtx, null, totalDur, true);
+                if (mix) {
+                    _rsLiveVoiceSrc = mix.voiceSrc;
+                    _rsLiveVoiceGain = mix.voiceGain;
+                    _rsLiveBgmSrc = mix.bgmSrc;
+                    _rsLiveBgmGain = mix.bgmGain;
+                }
+            }
+        } catch (err) {
+            console.warn('[reels-studio] live audio preview fallback:', err);
         }
 
-        const totalDur = getTotalDuration();
+        if (!_rsPlaying) return;
+        _rsPlayStartTs = performance.now();
         const step = (now) => {
             if (!_rsPlaying) return;
             const elapsed = (now - _rsPlayStartTs) / 1000;
             if (elapsed >= totalDur) {
                 renderPreviewFrame(totalDur);
                 stopRsPlayback();
-                if (audioEl && _rsAudioUrl) audioEl.pause();
                 return;
             }
             renderPreviewFrame(elapsed);
@@ -1463,7 +2392,7 @@
     };
 
     // =========================================================================
-    // 1-CLICK VIDEO EXPORT (Canvas MediaRecorder + VoiceStudio Audio Mix!)
+    // 1-CLICK HIGH-RES VIDEO EXPORT (1080p / 2K QHD + Multi-Track Audio Mix!)
     // =========================================================================
     window.rsRecordAndDownloadVideo = async function () {
         if (_rsRecording) return;
@@ -1479,36 +2408,39 @@
             return;
         }
 
+        stopBgmAudition();
         stopRsPlayback();
         _rsRecording = true;
         const recBtn = document.getElementById('rs-record-btn');
         const origBtnHtml = recBtn ? recBtn.innerHTML : '';
         if (recBtn) {
             recBtn.disabled = true;
-            recBtn.innerHTML = '<span>🔴 9:16 영상 렌더링 중...</span>';
+            recBtn.innerHTML = '<span>🔴 고화질 영상 준비 중...</span>';
         }
 
         let audioCtx = null;
-        let audioSourceNode = null;
+        let mixHandles = null;
         try {
             await ensurePretendardCanvasFonts();
             renderPreviewFrame(0);
+            const qCfg = RS_QUALITIES[_rsQuality] || RS_QUALITIES.fhd;
+            const totalDur = getTotalDuration();
+
             const canvasStream = canvas.captureStream(30);
             const tracks = [...canvasStream.getVideoTracks()];
 
-            // Mix VoiceStudio uploaded audio if provided!
-            if (_rsAudioFile) {
+            // Mix Narration + BGM (looped + auto-ducked + smooth video-end fade-out!)
+            const wantAudio = Boolean(_rsAudioFile || _rsBgmCustomFile || (_rsBgmPreset && _rsBgmPreset !== 'none'));
+            if (wantAudio) {
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     audioCtx = new AudioCtx();
-                    const arrayBuf = await _rsAudioFile.arrayBuffer();
-                    const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+                    if (audioCtx.state === 'suspended') await audioCtx.resume();
                     const dest = audioCtx.createMediaStreamDestination();
-                    audioSourceNode = audioCtx.createBufferSource();
-                    audioSourceNode.buffer = decoded;
-                    audioSourceNode.connect(dest);
-                    audioSourceNode.connect(audioCtx.destination);
-                    dest.stream.getAudioTracks().forEach(tr => tracks.push(tr));
+                    mixHandles = await buildAudioMixGraph(audioCtx, dest, totalDur, true);
+                    if (mixHandles) {
+                        dest.stream.getAudioTracks().forEach(tr => tracks.push(tr));
+                    }
                 } catch (audioErr) {
                     console.warn('[reels-studio] audio mix fallback:', audioErr);
                     rsToast('💡 오디오 트랙 디코딩을 건너뛰고 무음 영상으로 렌더링합니다.');
@@ -1516,15 +2448,21 @@
             }
 
             const combinedStream = new MediaStream(tracks);
+            // High Profile H.264 / VP9 priority for crisp 1080p & 2K text/photo clarity
             const mimeCandidates = [
-                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-                'video/mp4',
+                'video/mp4;codecs=avc1.64002A,mp4a.40.2',
+                'video/mp4;codecs=avc1.640028,mp4a.40.2',
+                'video/mp4;codecs=avc1.4D4028,mp4a.40.2',
                 'video/webm;codecs=vp9,opus',
+                'video/mp4',
                 'video/webm;codecs=vp8,opus',
                 'video/webm'
             ];
             const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-            const recorder = new MediaRecorder(combinedStream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : undefined);
+            const recOpts = chosenMime
+                ? { mimeType: chosenMime, videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 }
+                : { videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 };
+            const recorder = new MediaRecorder(combinedStream, recOpts);
             const chunks = [];
             recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
 
@@ -1532,16 +2470,14 @@
                 recorder.onstop = () => resolve();
             });
 
-            const totalDur = getTotalDuration();
             recorder.start(200);
-            if (audioSourceNode) audioSourceNode.start(0);
 
             const startTs = performance.now();
             await new Promise((resolve) => {
                 const tick = (now) => {
                     const elapsed = (now - startTs) / 1000;
                     const pct = Math.min(100, Math.round((elapsed / totalDur) * 100));
-                    if (recBtn) recBtn.innerHTML = `<span>🔴 렌더링 중 ${pct}% (${elapsed.toFixed(1)}s / ${totalDur.toFixed(1)}s)</span>`;
+                    if (recBtn) recBtn.innerHTML = `<span>🔴 고화질 렌더링 ${pct}% (${elapsed.toFixed(1)}s / ${totalDur.toFixed(1)}s)</span>`;
                     if (elapsed >= totalDur) {
                         renderPreviewFrame(totalDur);
                         resolve();
@@ -1553,7 +2489,8 @@
                 requestAnimationFrame(tick);
             });
 
-            try { if (audioSourceNode) audioSourceNode.stop(); } catch (_) {}
+            try { if (mixHandles && mixHandles.voiceSrc) mixHandles.voiceSrc.stop(); } catch (_) {}
+            try { if (mixHandles && mixHandles.bgmSrc) mixHandles.bgmSrc.stop(); } catch (_) {}
             recorder.stop();
             await donePromise;
 
@@ -1563,11 +2500,16 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             const tag = _rsMode === 'realestate' ? `매물${_rsPropNo || '릴스'}` : '공구릴스';
+            const qTag = _rsQuality === 'qhd' ? '2K' : (_rsQuality === 'fhd' ? '1080p' : '720p');
             a.href = url;
-            a.download = `최가네_9x16_${tag}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+            a.download = `최가네_9x16_${tag}_${qTag}_${new Date().toISOString().slice(0, 10)}.${ext}`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 15000);
-            rsToast(`🎬 9:16 릴스 영상(.${ext}) 렌더링 및 다운로드가 완료되었습니다!${_rsAudioFile ? ' (VoiceStudio 나레이션 합성됨)' : ''}`);
+
+            const mixSummary = [];
+            if (_rsAudioFile) mixSummary.push('나레이션');
+            if (_rsBgmCustomFile || (_rsBgmPreset && _rsBgmPreset !== 'none')) mixSummary.push('BGM 자동페이드');
+            rsToast(`🎬 ${qCfg.w}×${qCfg.h} 고화질 릴스(.${ext}) 다운로드 완료!${mixSummary.length ? ' (' + mixSummary.join(' + ') + ')' : ''}`);
         } catch (err) {
             console.error('[reels-studio] record error:', err);
             rsToast(`⚠️ 영상 렌더링 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`);
@@ -1582,10 +2524,21 @@
     };
 
     // =========================================================================
-    // VOICESTUDIO SCRIPT / SRT / TTS PREVIEW / AUDIO UPLOAD
+    // VREW / VOICESTUDIO / BGM / SRT HANDLERS & EXACT DURATION SYNC
     // =========================================================================
     function getFullNarrationScript() {
         return _rsScenes.map(s => String(s.script || '').trim()).filter(Boolean).join('\n\n');
+    }
+
+    function updateScriptDurationHint() {
+        const el = document.getElementById('rs-script-dur-hint');
+        if (!el) return;
+        const script = getFullNarrationScript();
+        const charCount = script.replace(/\s+/g, '').length;
+        // Natural Korean AI narration pacing (~4.8 chars/sec + 0.3s scene pause)
+        const estSec = Math.max(2, Math.round(((charCount / 4.8) + (_rsScenes.length * 0.3)) * 10) / 10);
+        const curDur = getTotalDuration();
+        el.textContent = `📏 현재 대본 ${charCount}자 → 브루·AI 목소리 예상 약 ${estSec.toFixed(1)}초 (현재 영상 ${curDur.toFixed(1)}초)`;
     }
 
     function fmtSrtTime(sec) {
@@ -1597,9 +2550,94 @@
         return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(rem).padStart(3, '0')}`;
     }
 
+    function parseSrtTimestamp(ts) {
+        const clean = String(ts || '').trim().replace(',', '.');
+        const parts = clean.split(':').map(Number);
+        if (parts.some(isNaN)) return 0;
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+        return parts[0] || 0;
+    }
+
+    function parseSubtitleText(rawText) {
+        const normalized = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+        const blocks = normalized.split(/\n{2,}/);
+        const cues = [];
+        const timeRe = /(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})/;
+
+        blocks.forEach(blk => {
+            const lines = blk.split('\n').map(l => l.trim()).filter(Boolean);
+            if (lines.length === 0) return;
+            const tIdx = lines.findIndex(l => timeRe.test(l));
+            if (tIdx < 0) return;
+            const m = lines[tIdx].match(timeRe);
+            if (!m) return;
+            const start = parseSrtTimestamp(m[1]);
+            const end = parseSrtTimestamp(m[2]);
+            const text = lines.slice(tIdx + 1)
+                .join('\n')
+                .replace(/<[^>]+>/g, '')
+                .trim();
+            if (text && end > start) {
+                cues.push({ start, end, text });
+            }
+        });
+        cues.sort((a, b) => a.start - b.start);
+        return cues;
+    }
+
+    function syncScenesToTargetDuration(targetSec, snapToSrt) {
+        const totalTarget = Math.round(Math.max(3, Number(targetSec) || 0) * 10) / 10;
+        if (_rsScenes.length === 0 || totalTarget < 2) return;
+
+        // If SRT cues exist and snapToSrt is requested, align scene cuts cleanly to Vrew sentence boundaries!
+        if (snapToSrt && _rsSrtCues.length >= _rsScenes.length) {
+            const n = _rsScenes.length;
+            const weights = _rsScenes.map(sc => Math.max(10, String(sc.script || sc.headline || '').replace(/\s+/g, '').length));
+            const sumW = weights.reduce((a, b) => a + b, 0);
+            const boundaries = [0];
+            let accW = 0;
+            for (let i = 0; i < n - 1; i++) {
+                accW += weights[i];
+                const idealT = (totalTarget * accW) / sumW;
+                // Find closest SRT cue end time near idealT
+                let bestT = idealT;
+                let bestDiff = 1.6;
+                _rsSrtCues.forEach(c => {
+                    const diff = Math.abs(c.end - idealT);
+                    if (diff < bestDiff && c.end > boundaries[boundaries.length - 1] + 1.5 && c.end < totalTarget - 1.8) {
+                        bestDiff = diff;
+                        bestT = c.end;
+                    }
+                });
+                boundaries.push(Math.round(bestT * 10) / 10);
+            }
+            boundaries.push(totalTarget);
+            for (let i = 0; i < n; i++) {
+                _rsScenes[i].duration = Math.max(1.5, Math.round((boundaries[i + 1] - boundaries[i]) * 10) / 10);
+            }
+        } else {
+            const weights = _rsScenes.map(sc => Math.max(12, String(sc.script || sc.headline || '').replace(/\s+/g, '').length));
+            const sumW = weights.reduce((a, b) => a + b, 0);
+            let running = 0;
+            _rsScenes.forEach((sc, i) => {
+                if (i < _rsScenes.length - 1) {
+                    const d = Math.max(1.5, Math.round(((totalTarget * weights[i]) / sumW) * 10) / 10);
+                    sc.duration = d;
+                    running += d;
+                } else {
+                    sc.duration = Math.max(1.5, Math.round((totalTarget - running) * 10) / 10);
+                }
+            });
+        }
+        renderRsScenesList();
+        updateScriptDurationHint();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.5);
+    }
+
     window.rsCopyVoiceStudioScript = function () {
         const txt = getFullNarrationScript();
-        rsCopy(txt, '🎙️ VoiceStudio에 바로 붙여넣을 전체 나레이션 대본이 복사되었습니다!');
+        rsCopy(txt, '🎙️ 브루(Vrew) · VoiceStudio에 바로 붙여넣을 전체 나레이션 대본이 복사되었습니다!');
     };
 
     window.rsDownloadSrtSubtitles = function () {
@@ -1639,42 +2677,68 @@
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
     };
 
-    window.rsHandleAudioUpload = function (inputEl) {
+    window.rsHandleAudioUpload = async function (inputEl) {
         const file = inputEl && inputEl.files && inputEl.files[0];
         if (!file) return;
         if (_rsAudioUrl) URL.revokeObjectURL(_rsAudioUrl);
         _rsAudioFile = file;
         _rsAudioName = file.name;
         _rsAudioUrl = URL.createObjectURL(file);
+        _rsAudioBuffer = null;
 
         const audioEl = document.getElementById('rs-voice-preview-audio');
         const infoEl = document.getElementById('rs-audio-status');
+        if (infoEl) {
+            infoEl.className = 'text-xs font-bold text-amber-200';
+            infoEl.textContent = `⏳ "${_rsAudioName}" 오디오 분석 중...`;
+        }
+
+        // Decode with Web Audio first (works for .mp3, .wav, .m4a, .ogg, AND Vrew .mp4 audio!)
+        let decodedDur = 0;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                const tmpCtx = new AudioCtx();
+                const arr = await file.arrayBuffer();
+                _rsAudioBuffer = await tmpCtx.decodeAudioData(arr.slice(0));
+                decodedDur = _rsAudioBuffer.duration || 0;
+                await tmpCtx.close();
+            }
+        } catch (_) {}
+
+        const finishMeta = (durSec) => {
+            _rsAudioDuration = durSec || 0;
+            if (_rsAutoSyncAudio && _rsAudioDuration >= 2) {
+                syncScenesToTargetDuration(_rsAudioDuration, _rsSrtCues.length >= 2);
+            }
+            if (infoEl) {
+                infoEl.className = 'text-xs font-extrabold text-emerald-300';
+                infoEl.textContent = `✅ 나레이션 연결됨: ${_rsAudioName} (${_rsAudioDuration.toFixed(1)}초)${_rsAutoSyncAudio ? ' · 영상 길이 자동 맞춤 완료!' : ''}`;
+            }
+            updateScriptDurationHint();
+        };
+
         if (audioEl) {
             audioEl.src = _rsAudioUrl;
             audioEl.classList.remove('hidden');
-            audioEl.onloadedmetadata = () => {
-                _rsAudioDuration = audioEl.duration || 0;
-                if (infoEl) {
-                    infoEl.className = 'text-xs font-extrabold text-emerald-700';
-                    infoEl.textContent = `✅ VoiceStudio 오디오 로드됨: ${_rsAudioName} (${_rsAudioDuration.toFixed(1)}초) — 영상 렌더링 시 자동 합성됩니다!`;
-                }
-            };
+            if (decodedDur > 0) {
+                finishMeta(decodedDur);
+            } else {
+                audioEl.onloadedmetadata = () => finishMeta(audioEl.duration || 0);
+            }
+        } else if (decodedDur > 0) {
+            finishMeta(decodedDur);
         }
-        rsToast(`🎙️ "${file.name}" 나레이션 파일이 연결되었습니다!`);
+        rsToast(`🎙️ "${file.name}" 나레이션이 연결되었습니다!`);
     };
 
     window.rsSyncDurationToAudio = function () {
-        if (!_rsAudioDuration || _rsAudioDuration < 2 || _rsScenes.length === 0) {
-            return rsToast('먼저 VoiceStudio 오디오 파일(.mp3/.wav/.m4a)을 업로드해 주세요.');
+        const target = Math.max(_rsAudioDuration || 0, _rsSrtDuration || 0);
+        if (!target || target < 2 || _rsScenes.length === 0) {
+            return rsToast('먼저 브루(Vrew)·VoiceStudio 음성 파일 또는 자막(.srt)을 업로드해 주세요.');
         }
-        const weights = _rsScenes.map(sc => Math.max(10, String(sc.script || sc.headline || '').length));
-        const sumW = weights.reduce((a, b) => a + b, 0);
-        _rsScenes.forEach((sc, i) => {
-            sc.duration = Math.max(2.0, Math.round(((_rsAudioDuration * weights[i]) / sumW) * 10) / 10);
-        });
-        renderRsScenesList();
-        renderPreviewFrame(0.5);
-        rsToast(`⏱️ 오디오 길이(${_rsAudioDuration.toFixed(1)}초)에 맞춰 ${_rsScenes.length}개 씬 시간을 자동 배분했습니다!`);
+        syncScenesToTargetDuration(target, _rsSrtCues.length >= 2);
+        rsToast(`⏱️ 총 길이(${target.toFixed(1)}초)에 맞춰 ${_rsScenes.length}개 씬 시간을 딱 맞췄습니다!`);
     };
 
     window.rsClearUploadedAudio = function () {
@@ -1683,6 +2747,7 @@
         _rsAudioUrl = '';
         _rsAudioDuration = 0;
         _rsAudioName = '';
+        _rsAudioBuffer = null;
         const audioEl = document.getElementById('rs-voice-preview-audio');
         if (audioEl) { audioEl.src = ''; audioEl.classList.add('hidden'); }
         const infoEl = document.getElementById('rs-audio-status');
@@ -1692,13 +2757,228 @@
         rsToast('업로드된 나레이션 오디오를 해제했습니다.');
     };
 
+    // Vrew / SRT / VTT Subtitle Import Handlers
+    window.rsHandleSrtUpload = function (inputEl) {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const cues = parseSubtitleText(String(reader.result || ''));
+            if (cues.length === 0) {
+                rsToast('⚠️ 자막 타임코드를 찾지 못했습니다. 브루(Vrew)에서 내보낸 .srt 또는 .vtt 파일을 선택해 주세요.');
+                return;
+            }
+            _rsSrtCues = cues;
+            _rsSrtName = file.name;
+            _rsSrtDuration = cues[cues.length - 1].end || 0;
+            const targetDur = Math.max(_rsAudioDuration || 0, _rsSrtDuration);
+            if (_rsAutoSyncAudio && targetDur >= 2) {
+                syncScenesToTargetDuration(targetDur, true);
+            }
+            const statusEl = document.getElementById('rs-srt-status');
+            if (statusEl) {
+                statusEl.textContent = `✅ 브루 자막 로드됨: ${_rsSrtName} (${cues.length}줄 · ${_rsSrtDuration.toFixed(1)}초)`;
+            }
+            ensurePretendardCanvasFonts(cues.map(c => c.text).join(' ')).then(() => {
+                renderPreviewFrame(Math.max(0.5, cues[0].start + 0.1));
+            });
+            rsToast(`📝 브루 자막 ${cues.length}줄(${_rsSrtDuration.toFixed(1)}초)이 영상과 동기화되었습니다!`);
+        };
+        reader.readAsText(file, 'utf-8');
+    };
+
+    window.rsSetSrtDisplayMode = function (mode) {
+        _rsSrtDisplayMode = mode || 'overlay';
+        const sampleT = _rsSrtCues.length > 0 ? (_rsSrtCues[0].start + 0.15) : (getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        renderPreviewFrame(sampleT);
+    };
+
+    window.rsClearSrtSubtitles = function () {
+        _rsSrtCues = [];
+        _rsSrtName = '';
+        _rsSrtDuration = 0;
+        const statusEl = document.getElementById('rs-srt-status');
+        if (statusEl) statusEl.textContent = '';
+        const inp = document.getElementById('rs-srt-file-input');
+        if (inp) inp.value = '';
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast('불러온 브루 자막(.srt)을 해제했습니다.');
+    };
+
+    window.rsSetAutoSyncAudio = function (checked) {
+        _rsAutoSyncAudio = Boolean(checked);
+    };
+
+    // BGM Preset, Custom Upload, Audition, and Live Volume Controls
+    window.rsSelectBgmPreset = function (presetId) {
+        stopBgmAudition();
+        _rsBgmPreset = presetId || 'none';
+        if (_rsBgmPreset !== 'none' && _rsBgmCustomFile) {
+            // Switching preset clears custom file override only if user chose preset explicitly
+            _rsBgmCustomFile = null;
+            _rsBgmCustomName = '';
+            _rsBgmCustomDuration = 0;
+            _rsBgmCustomBuffer = null;
+            const st = document.getElementById('rs-bgm-status');
+            if (st) st.textContent = '';
+            const inp = document.getElementById('rs-bgm-file-input');
+            if (inp) inp.value = '';
+        }
+        const preset = RS_BGM_PRESETS.find(p => p.id === _rsBgmPreset);
+        rsToast(preset && preset.id !== 'none'
+            ? `🎵 무료 배경음악 "${preset.label}" 적용 (영상 끝에 자동 페이드아웃)`
+            : '🔇 배경음악을 해제했습니다.');
+    };
+
+    window.rsHandleBgmUpload = async function (inputEl) {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file) return;
+        stopBgmAudition();
+        _rsBgmCustomFile = file;
+        _rsBgmCustomName = file.name;
+        _rsBgmCustomBuffer = null;
+        const statusEl = document.getElementById('rs-bgm-status');
+        if (statusEl) statusEl.textContent = `⏳ "${file.name}" 음악 파일 불러오는 중...`;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const tmpCtx = new AudioCtx();
+            const arr = await file.arrayBuffer();
+            _rsBgmCustomBuffer = await tmpCtx.decodeAudioData(arr.slice(0));
+            _rsBgmCustomDuration = _rsBgmCustomBuffer.duration || 0;
+            await tmpCtx.close();
+            if (statusEl) {
+                statusEl.textContent = `✅ 내 음악 연결됨: ${_rsBgmCustomName} (${_rsBgmCustomDuration.toFixed(1)}초 · 영상 길이에 맞춰 자동 종료/페이드아웃)`;
+            }
+            rsToast(`🎵 내 배경음악 "${file.name}"이 연결되었습니다!`);
+        } catch (err) {
+            _rsBgmCustomFile = null;
+            _rsBgmCustomName = '';
+            _rsBgmCustomBuffer = null;
+            if (statusEl) statusEl.textContent = '⚠️ 지원하지 않는 음악 파일 형식입니다. (.mp3 / .wav / .m4a 권장)';
+            rsToast('⚠️ 음악 파일을 디코딩할 수 없습니다. MP3 또는 WAV 파일로 올려주세요.');
+        }
+    };
+
+    window.rsClearCustomBgm = function () {
+        stopBgmAudition();
+        _rsBgmCustomFile = null;
+        _rsBgmCustomName = '';
+        _rsBgmCustomDuration = 0;
+        _rsBgmCustomBuffer = null;
+        const statusEl = document.getElementById('rs-bgm-status');
+        if (statusEl) statusEl.textContent = '';
+        const inp = document.getElementById('rs-bgm-file-input');
+        if (inp) inp.value = '';
+        rsToast('업로드한 배경음악을 해제했습니다. 선택된 무료 내장 BGM이 적용됩니다.');
+    };
+
+    window.rsToggleBgmAudition = async function () {
+        if (_rsBgmAuditionPlaying) {
+            stopBgmAudition();
+            return;
+        }
+        stopRsPlayback();
+        const btn = document.getElementById('rs-bgm-audition-btn');
+        if (!_rsBgmCustomFile && (!_rsBgmPreset || _rsBgmPreset === 'none')) {
+            return rsToast('먼저 무료 BGM을 선택하거나 내 음악 파일을 올려주세요.');
+        }
+        try {
+            if (btn) btn.textContent = '⏳ BGM 준비 중...';
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            _rsBgmAuditionCtx = new AudioCtx();
+            if (_rsBgmAuditionCtx.state === 'suspended') await _rsBgmAuditionCtx.resume();
+            const buf = await getActiveBgmBuffer(_rsBgmAuditionCtx);
+            if (!buf) { stopBgmAudition(); return; }
+
+            const src = _rsBgmAuditionCtx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            const gain = _rsBgmAuditionCtx.createGain();
+            gain.gain.value = Math.max(0.12, _rsBgmVol);
+            src.connect(gain);
+            gain.connect(_rsBgmAuditionCtx.destination);
+            src.start(0);
+            _rsBgmAuditionSrc = src;
+            _rsBgmAuditionPlaying = true;
+            if (btn) btn.textContent = '⏹ BGM 정지';
+        } catch (err) {
+            stopBgmAudition();
+            rsToast('BGM 미리듣기를 시작할 수 없습니다.');
+        }
+    };
+
+    window.rsSetVoiceVolume = function (pct) {
+        const v = Math.max(0, Math.min(150, Number(pct) || 0));
+        _rsVoiceVol = v / 100;
+        const lbl = document.getElementById('rs-voice-vol-val');
+        if (lbl) lbl.textContent = `${Math.round(v)}%`;
+        if (_rsLiveVoiceGain && _rsLiveAudioCtx) {
+            try { _rsLiveVoiceGain.gain.setTargetAtTime(_rsVoiceVol, _rsLiveAudioCtx.currentTime, 0.04); } catch (_) {}
+        }
+    };
+
+    window.rsSetBgmVolume = function (pct) {
+        const v = Math.max(0, Math.min(100, Number(pct) || 0));
+        _rsBgmVol = v / 100;
+        const lbl = document.getElementById('rs-bgm-vol-val');
+        if (lbl) lbl.textContent = `${Math.round(v)}%`;
+        if (_rsLiveBgmGain && _rsLiveAudioCtx) {
+            try {
+                _rsLiveBgmGain.gain.setTargetAtTime(computeEffectiveBgmGain(Boolean(_rsAudioFile)), _rsLiveAudioCtx.currentTime, 0.04);
+            } catch (_) {}
+        }
+    };
+
+    window.rsSetBgmAutoDuck = function (checked) {
+        _rsBgmAutoDuck = Boolean(checked);
+        if (_rsLiveBgmGain && _rsLiveAudioCtx) {
+            try {
+                _rsLiveBgmGain.gain.setTargetAtTime(computeEffectiveBgmGain(Boolean(_rsAudioFile)), _rsLiveAudioCtx.currentTime, 0.05);
+            } catch (_) {}
+        }
+    };
+
+    // Global Fixed Texts Edit & Reset Handlers (100% Editable Text Control)
+    let _rsGlobalTextFontTimer = null;
+    window.rsEditGlobalText = function (key, val) {
+        if (!(key in _rsTexts)) return;
+        _rsTexts[key] = String(val == null ? '' : val);
+        _rsTextsDirty[key] = true;
+        // Keep legal scene headline synchronized with officeName
+        if (key === 'officeName') {
+            const legalSc = _rsScenes.find(s => s.type === 'legal');
+            if (legalSc) legalSc.headline = _rsTexts.officeName;
+        }
+        updateRsCompliancePanel();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        if (String(val || '').trim()) {
+            clearTimeout(_rsGlobalTextFontTimer);
+            _rsGlobalTextFontTimer = setTimeout(() => {
+                ensurePretendardCanvasFonts(val).then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8));
+            }, 250);
+        }
+    };
+
+    window.rsResetGlobalTexts = function () {
+        refreshAutoRsTexts(true);
+        const legalSc = _rsScenes.find(s => s.type === 'legal');
+        if (legalSc) legalSc.headline = _rsTexts.officeName;
+        updateRsCompliancePanel();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast('↺ 영상 고정 문구를 기본값으로 복원했습니다.');
+    };
+
     window.rsCopyHyperFramesSpec = function () {
+        const qCfg = RS_QUALITIES[_rsQuality] || RS_QUALITIES.fhd;
         const spec = {
             format: '9:16',
             fps: 30,
-            resolution: _rsQuality === 'fhd' ? '1080x1920' : '720x1280',
+            resolution: `${qCfg.w}x${qCfg.h}`,
+            videoBitrate: qCfg.bps,
             theme: _rsTheme,
-            brand: _rsMode === 'realestate' ? '최가네부동산공인중개사사무소 (제27260-2024-00085호)' : '이커머스·SNS 공구',
+            bgm: _rsBgmCustomName || _rsBgmPreset,
+            volumes: { voice: Math.round(_rsVoiceVol * 100) + '%', bgm: Math.round(_rsBgmVol * 100) + '%' },
+            texts: _rsTexts,
             font: 'Pretendard',
             palette: { navy: '#0B2545', primary: '#003891', champagneGold: '#E8C574' },
             scenes: _rsScenes
@@ -1716,10 +2996,19 @@
 
         const themeButtonsHtml = RS_THEMES.map(th => {
             const active = th.id === _rsTheme;
-            return `<button type="button" id="rs-theme-${th.id}" onclick="window.rsSetTheme('${th.id}')" title="${rsEsc(th.desc)}" class="px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}">
-                <div class="text-[11px] font-black truncate">${rsEsc(th.label)}</div>
+            return `<button type="button" id="rs-theme-${th.id}" onclick="window.rsSetTheme('${th.id}')" title="${rsEsc(th.desc)}" class="px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 flex items-center gap-1.5 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${rsEsc(th.dot || '#E8C574')}"></span>
+                <span class="text-[11px] font-black truncate">${rsEsc(th.label)}</span>
             </button>`;
         }).join('');
+
+        const bgmOptionsHtml = RS_BGM_PRESETS.map(p =>
+            `<option value="${rsEsc(p.id)}" ${p.id === _rsBgmPreset ? 'selected' : ''}>${rsEsc(p.label)}</option>`
+        ).join('');
+
+        const qualityOptionsHtml = Object.entries(RS_QUALITIES).map(([qid, cfg]) =>
+            `<option value="${rsEsc(qid)}" ${qid === _rsQuality ? 'selected' : ''}>${rsEsc(cfg.label)}</option>`
+        ).join('');
 
         root.innerHTML = `
             <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-5 overflow-x-hidden">
@@ -1727,26 +3016,29 @@
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black">
-                                <span>🎬 HyperFrames 모션 엔진 + 🎙️ VoiceStudio 나레이션 합성</span>
+                            <span class="inline-flex flex-wrap items-center gap-1 px-2.5 py-0.5 rounded-xl sm:rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black">
+                                <span>🎬 Full HD/2K · 🎙️ 브루/VoiceStudio · 🎵 BGM 믹서</span>
                                 <span>·</span>
-                                <span>API 비용 0원</span>
+                                <span>0원</span>
                             </span>
                             <span id="rs-font-status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">Pretendard 로딩 중...</span>
                         </div>
                         <h3 class="font-black text-base sm:text-lg text-[#0B2545] dark:text-white">
-                            매물 · 공구 9:16 릴스/쇼츠 자동 영상 생성기 &amp; VoiceStudio 스튜디오
+                            매물 · 공구 9:16 고화질 릴스/쇼츠 스튜디오 (브루 · BGM · 전체 문구 편집)
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            매물 사진이나 공구 사진에 Pretendard 매거진 자막·4종 럭셔리 테마·부드러운 켄번즈 모션·표시광고법 필수 씬·VoiceStudio 나레이션을 입혀 9:16 영상을 1클릭으로 생성합니다.
+                            1080×1920 Full HD(2K 지원) 고화질 · 가로사진 깨짐 방지 스마트 액자 · 8종 깔끔한 Pretendard 테마 · 영상 내 모든 글자 수정 · 브루(Vrew) AI 목소리/자막 자동 싱크 · 무료 BGM &amp; 볼륨 믹싱까지 1클릭으로 완성합니다.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                         <select id="rs-quality-select" onchange="window.rsSetQuality(this.value)" class="rounded-xl border-slate-300 bg-slate-50 text-xs font-extrabold py-2 px-3">
-                            <option value="hd" selected>720×1280 (빠른 HD)</option>
-                            <option value="fhd">1080×1920 (고화질 FHD)</option>
+                            ${qualityOptionsHtml}
                         </select>
-                        <button type="button" onclick="window.rsCopyHyperFramesSpec()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">📋 HyperFrames JSON</button>
+                        <select id="rs-photofit-select" onchange="window.rsSetPhotoFit(this.value)" class="rounded-xl border-slate-300 bg-slate-50 text-xs font-extrabold py-2 px-2.5" title="가로 매물 사진이 세로 화면에서 확대되어 흐려지는 것을 방지합니다">
+                            <option value="smart" ${_rsPhotoFit === 'smart' ? 'selected' : ''}>✨ 가로사진 초선명 맞춤 (권장)</option>
+                            <option value="cover" ${_rsPhotoFit === 'cover' ? 'selected' : ''}>📐 세로 꽉 채우기 (크롭)</option>
+                        </select>
+                        <button type="button" onclick="window.rsCopyHyperFramesSpec()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">📋 JSON</button>
                     </div>
                 </div>
 
@@ -1764,7 +3056,7 @@
 
                 <!-- Main Grid -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                    <!-- Left: Source & Scene Editor & VoiceStudio (7 cols) -->
+                    <!-- Left: Source, Scene Editor, Global Text Editor, Audio/BGM/Vrew Mixer (7 cols) -->
                     <div class="lg:col-span-7 space-y-4 min-w-0">
                         <!-- Real Estate Picker -->
                         <div id="rs-re-picker" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
@@ -1778,7 +3070,7 @@
                         <!-- Photo Upload / Pool -->
                         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장 · 직접 추가 가능)</span>
+                                <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장 · 고해상도 원본 직접 추가 가능)</span>
                                 <label class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">
                                     + 사진 올리기
                                     <input type="file" accept="image/*" multiple onchange="window.rsUploadPhotos(this)" class="hidden" />
@@ -1793,66 +3085,211 @@
                         <!-- Scene Timeline Editor -->
                         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-black text-[#0B2545]">🎞️ 씬별 자막 · 시간 · 나레이션 대본 편집</span>
+                                <span class="text-xs font-black text-[#0B2545]">🎞️ 씬별 자막 · 시간 · 나레이션 대본 편집 (클릭 시 우측 미리보기 연동)</span>
                                 <button type="button" onclick="window.rsAddScene()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold cursor-pointer">+ 씬 추가</button>
                             </div>
                             <div id="rs-scenes-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
                         </div>
 
-                        <!-- VoiceStudio Integration Card -->
-                        <div class="bg-gradient-to-br from-slate-900 to-[#0B2545] text-white p-4 rounded-2xl border border-slate-700 space-y-3">
+                        <!-- 100% Editable Global Fixed Texts Panel -->
+                        <details class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 group">
+                            <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2 list-none select-none">
+                                <span class="text-xs font-black text-[#0B2545]">✏️ 영상 내 모든 고정 문구 직접 수정 (상단 영문 · 하단 서명 · 전화번호 · 법정 씬)</span>
+                                <span class="text-[11px] font-bold text-[#003891]">펼치기/접기 ▾</span>
+                            </summary>
+                            <div class="mt-3 pt-3 border-t border-slate-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] text-slate-500">비워 두면 해당 문구는 영상에서 깔끔하게 숨겨집니다. (수정 즉시 미리보기 반영)</span>
+                                    <button type="button" onclick="window.rsResetGlobalTexts()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 cursor-pointer">↺ 기본값 복원</button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <label class="block space-y-1">
+                                        <span class="text-[10.5px] font-extrabold text-slate-600">상단 브랜드 영문 (화이트/아이보리 테마)</span>
+                                        <input type="text" id="rs-txt-brandTop" value="${rsEsc(_rsTexts.brandTop)}" oninput="window.rsEditGlobalText('brandTop', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                    </label>
+                                    <label class="block space-y-1">
+                                        <span class="text-[10.5px] font-extrabold text-slate-600">메인 제목 위 소제목 (예: CHOI REAL ESTATE)</span>
+                                        <input type="text" id="rs-txt-eyebrowSub" value="${rsEsc(_rsTexts.eyebrowSub)}" oninput="window.rsEditGlobalText('eyebrowSub', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                    </label>
+                                    <label class="block space-y-1">
+                                        <span class="text-[10.5px] font-extrabold text-slate-600">하단 왼쪽 서명 (사무소·등록번호)</span>
+                                        <input type="text" id="rs-txt-footerLeft" value="${rsEsc(_rsTexts.footerLeft)}" oninput="window.rsEditGlobalText('footerLeft', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                    </label>
+                                    <label class="block space-y-1">
+                                        <span class="text-[10.5px] font-extrabold text-slate-600">하단 오른쪽 연락처</span>
+                                        <input type="text" id="rs-txt-footerRight" value="${rsEsc(_rsTexts.footerRight)}" oninput="window.rsEditGlobalText('footerRight', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                    </label>
+                                </div>
+                                <div class="pt-2 border-t border-slate-200 space-y-2">
+                                    <div class="text-[11px] font-black text-[#003891]">⚖️ 마지막 법정 필수 씬 고정 문구</div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">법정 씬 상단 영문</span>
+                                            <input type="text" id="rs-txt-legalEyebrow" value="${rsEsc(_rsTexts.legalEyebrow)}" oninput="window.rsEditGlobalText('legalEyebrow', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">법정 씬 우측 배지</span>
+                                            <input type="text" id="rs-txt-legalPill" value="${rsEsc(_rsTexts.legalPill)}" oninput="window.rsEditGlobalText('legalPill', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">법정 표 제목</span>
+                                            <input type="text" id="rs-txt-legalCardTitle" value="${rsEsc(_rsTexts.legalCardTitle)}" oninput="window.rsEditGlobalText('legalCardTitle', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">법정 표 하단 안내 문구</span>
+                                            <input type="text" id="rs-txt-legalFooterNote" value="${rsEsc(_rsTexts.legalFooterNote)}" oninput="window.rsEditGlobalText('legalFooterNote', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">중개사무소 명칭 (필수)</span>
+                                            <input type="text" id="rs-txt-officeName" value="${rsEsc(_rsTexts.officeName)}" oninput="window.rsEditGlobalText('officeName', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">대표자 성명 (필수)</span>
+                                            <input type="text" id="rs-txt-officeRep" value="${rsEsc(_rsTexts.officeRep)}" oninput="window.rsEditGlobalText('officeRep', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1 sm:col-span-2">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">사무소 소재지 (필수)</span>
+                                            <input type="text" id="rs-txt-officeAddr" value="${rsEsc(_rsTexts.officeAddr)}" oninput="window.rsEditGlobalText('officeAddr', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">등록번호 (필수)</span>
+                                            <input type="text" id="rs-txt-officeReg" value="${rsEsc(_rsTexts.officeReg)}" oninput="window.rsEditGlobalText('officeReg', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">상담 연락처 (필수)</span>
+                                            <input type="text" id="rs-txt-officePhone" value="${rsEsc(_rsTexts.officePhone)}" oninput="window.rsEditGlobalText('officePhone', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                        <label class="block space-y-1 sm:col-span-2">
+                                            <span class="text-[10.5px] font-extrabold text-slate-600">공식 채널 (비우면 숨김)</span>
+                                            <input type="text" id="rs-txt-officeChannel" value="${rsEsc(_rsTexts.officeChannel)}" oninput="window.rsEditGlobalText('officeChannel', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs p-1.5" />
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- Audio Mixer: Vrew / VoiceStudio Narration + Free/Custom BGM + Live Volume Sliders -->
+                        <div class="bg-gradient-to-br from-slate-900 to-[#0B2545] text-white p-4 rounded-2xl border border-slate-700 space-y-3.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="text-[11px] font-black text-amber-300">🎙️ VoiceStudio (오픈소스 로컬 AI 음성 클로닝) 연동</div>
-                                    <div class="text-sm font-black">대표님 목소리 나레이션 대본 내보내기 &amp; 음성 파일 합성</div>
+                                    <div class="text-[11px] font-black text-amber-300">🎙️ 나레이션(브루·VoiceStudio) · 📝 자막(.srt) · 🎵 배경음악(BGM) 스튜디오</div>
+                                    <div class="text-sm font-black">오디오 합성 · 영상 길이 자동 싱크 · 독립 볼륨 믹서</div>
                                 </div>
-                                <a href="https://voicestudio.sh/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-300 text-[11px] font-extrabold">VoiceStudio 다운로드 ↗</a>
+                                <a href="https://voicestudio.sh/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-300 text-[11px] font-extrabold">VoiceStudio ↗</a>
                             </div>
 
-                            <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="window.rsCopyVoiceStudioScript()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer">📋 VoiceStudio 대본 복사</button>
-                                <button type="button" onclick="window.rsDownloadSrtSubtitles()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs cursor-pointer">📝 .SRT 자막 저장</button>
-                                <button type="button" onclick="window.rsPreviewBrowserTts()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs cursor-pointer">🔊 무료 TTS 미리듣기</button>
-                                <button type="button" onclick="window.rsStopBrowserTts()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs cursor-pointer">⏹ 정지</button>
-                                <select id="rs-tts-rate" class="rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold px-2 py-1.5">
-                                    <option value="0.95">0.95x</option>
-                                    <option value="1.05" selected>1.05x (권장)</option>
-                                    <option value="1.15">1.15x</option>
-                                    <option value="1.25">1.25x</option>
-                                </select>
+                            <!-- Script Tools + Estimated Duration -->
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="window.rsCopyVoiceStudioScript()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer">📋 브루·AI 대본 복사</button>
+                                    <button type="button" onclick="window.rsDownloadSrtSubtitles()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs cursor-pointer">📝 .SRT 내보내기</button>
+                                    <button type="button" onclick="window.rsPreviewBrowserTts()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs cursor-pointer">🔊 무료 TTS 미리듣기</button>
+                                    <button type="button" onclick="window.rsStopBrowserTts()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs cursor-pointer">⏹ 정지</button>
+                                    <select id="rs-tts-rate" class="rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold px-2 py-1.5">
+                                        <option value="0.95">0.95x</option>
+                                        <option value="1.05" selected>1.05x (권장)</option>
+                                        <option value="1.15">1.15x</option>
+                                        <option value="1.25">1.25x</option>
+                                    </select>
+                                </div>
+                                <div id="rs-script-dur-hint" class="text-[11px] font-bold text-sky-200"></div>
                             </div>
 
+                            <!-- 1. Narration Audio Upload (Vrew / VoiceStudio / Mic) -->
                             <div class="bg-white/10 rounded-xl p-3 space-y-2">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <label class="text-xs font-extrabold text-blue-100">🎧 VoiceStudio에서 뽑은 나레이션 파일(.mp3 / .wav / .m4a) 올리기</label>
+                                    <label class="text-xs font-extrabold text-blue-100">🎧 1) 나레이션 음성 올리기 (브루 AI 목소리 · VoiceStudio · 녹음 .mp3/.wav/.m4a/.mp4)</label>
                                     <div class="flex flex-wrap gap-1.5">
-                                        <button type="button" onclick="window.rsSyncDurationToAudio()" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black cursor-pointer">⏱️ 오디오 길이에 씬 자동맞춤</button>
+                                        <button type="button" onclick="window.rsSyncDurationToAudio()" class="px-2.5 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-[11px] font-black cursor-pointer">⏱️ 영상 길이에 딱 맞추기</button>
                                         <button type="button" onclick="window.rsClearUploadedAudio()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/40 text-white text-[11px] font-bold cursor-pointer">해제</button>
                                     </div>
                                 </div>
-                                <input type="file" id="rs-audio-file-input" accept="audio/*,.mp3,.wav,.m4a,.ogg" onchange="window.rsHandleAudioUpload(this)" class="block w-full text-xs text-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-white file:text-[#0B2545] hover:file:bg-blue-50 cursor-pointer" />
-                                <div id="rs-audio-status" class="text-xs font-bold text-amber-200 empty:hidden"></div>
+                                <input type="file" id="rs-audio-file-input" accept="audio/*,video/mp4,.mp3,.wav,.m4a,.ogg,.mp4,.webm" onchange="window.rsHandleAudioUpload(this)" class="block w-full text-xs text-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-white file:text-[#0B2545] hover:file:bg-blue-50 cursor-pointer" />
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer select-none">
+                                    <input type="checkbox" id="rs-autosync-chk" checked onchange="window.rsSetAutoSyncAudio(this.checked)" class="rounded border-slate-500 text-emerald-400" />
+                                    <span>음성·자막 올리면 <strong>영상 총 길이를 음성에 자동으로 딱 맞추기</strong> (권장)</span>
+                                </label>
+                                <div id="rs-audio-status" class="text-xs font-bold text-emerald-300 empty:hidden"></div>
                                 <audio id="rs-voice-preview-audio" controls class="hidden w-full h-9"></audio>
                             </div>
 
+                            <!-- 2. Vrew Subtitle (.srt / .vtt) Import -->
+                            <div class="bg-white/10 rounded-xl p-3 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-xs font-extrabold text-amber-200">📝 2) 브루(Vrew) 자막 파일 올리기 (.srt / .vtt · 실시간 싱크)</label>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <select id="rs-srt-mode-select" onchange="window.rsSetSrtDisplayMode(this.value)" class="rounded-lg bg-slate-800 border border-slate-600 text-white text-[11px] font-bold px-2 py-1">
+                                            <option value="overlay" selected>실시간 자막 오버레이 (추천)</option>
+                                            <option value="replace_sub">보조자막 대신 브루 자막 표시</option>
+                                            <option value="off">자막 숨김 (씬 시간만 동기화)</option>
+                                        </select>
+                                        <button type="button" onclick="window.rsClearSrtSubtitles()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/40 text-white text-[11px] font-bold cursor-pointer">해제</button>
+                                    </div>
+                                </div>
+                                <input type="file" id="rs-srt-file-input" accept=".srt,.vtt,text/plain" onchange="window.rsHandleSrtUpload(this)" class="block w-full text-xs text-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-amber-300 file:text-slate-950 hover:file:bg-amber-200 cursor-pointer" />
+                                <div id="rs-srt-status" class="text-xs font-bold text-amber-200 empty:hidden"></div>
+                            </div>
+
+                            <!-- 3. Built-in Royalty-Free BGM + Custom Music Upload (Auto End Fade) -->
+                            <div class="bg-white/10 rounded-xl p-3 space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-xs font-extrabold text-emerald-200">🎵 3) 배경음악(BGM) 선택 또는 내 음악 올리기 (영상 끝에 자동 페이드아웃 종료)</label>
+                                    <button type="button" id="rs-bgm-audition-btn" onclick="window.rsToggleBgmAudition()" class="px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-black cursor-pointer">🎵 BGM 미리듣기</button>
+                                </div>
+                                <select id="rs-bgm-preset-select" onchange="window.rsSelectBgmPreset(this.value)" class="w-full rounded-lg bg-slate-800 border border-slate-600 text-white text-xs font-bold p-2">
+                                    ${bgmOptionsHtml}
+                                </select>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="file" id="rs-bgm-file-input" accept="audio/*,.mp3,.wav,.m4a,.ogg" onchange="window.rsHandleBgmUpload(this)" class="flex-1 min-w-0 text-xs text-slate-200 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-emerald-400 file:text-slate-950 hover:file:bg-emerald-300 cursor-pointer" />
+                                    <button type="button" onclick="window.rsClearCustomBgm()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/40 text-white text-[11px] font-bold cursor-pointer shrink-0">내 음악 해제</button>
+                                </div>
+                                <div id="rs-bgm-status" class="text-[11px] font-bold text-emerald-300 empty:hidden"></div>
+                            </div>
+
+                            <!-- 4. Independent Live Volume Mixer -->
+                            <div class="bg-black/30 rounded-xl p-3 space-y-2.5 border border-white/10">
+                                <div class="text-xs font-black text-white">🎚️ 볼륨 밸런스 설정 (미리보기 재생 중 실시간 조절 가능)</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                                            <span class="text-blue-200">🎙️ 나레이션 음성 볼륨</span>
+                                            <span id="rs-voice-vol-val" class="text-amber-300 font-black">${Math.round(_rsVoiceVol * 100)}%</span>
+                                        </div>
+                                        <input type="range" id="rs-voice-vol" min="0" max="150" step="5" value="${Math.round(_rsVoiceVol * 100)}" oninput="window.rsSetVoiceVolume(this.value)" class="w-full accent-amber-400 cursor-pointer" />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                                            <span class="text-emerald-200">🎵 배경음악(BGM) 볼륨</span>
+                                            <span id="rs-bgm-vol-val" class="text-emerald-300 font-black">${Math.round(_rsBgmVol * 100)}%</span>
+                                        </div>
+                                        <input type="range" id="rs-bgm-vol" min="0" max="100" step="2" value="${Math.round(_rsBgmVol * 100)}" oninput="window.rsSetBgmVolume(this.value)" class="w-full accent-emerald-400 cursor-pointer" />
+                                    </div>
+                                </div>
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                                    <input type="checkbox" id="rs-autoduck-chk" checked onchange="window.rsSetBgmAutoDuck(this.checked)" class="rounded border-slate-500 text-emerald-400" />
+                                    <span>✨ 나레이션이 있을 때 배경음악을 자동으로 살짝 낮추기 (자동 덕킹 · 권장)</span>
+                                </label>
+                            </div>
+
+                            <!-- Vrew Sync Guide -->
                             <details class="text-[11px] text-slate-300 bg-black/25 rounded-xl p-2.5">
-                                <summary class="cursor-pointer font-extrabold text-amber-300 select-none">💡 내 PC에서 VoiceStudio 무료로 대표님 목소리 클로닝하는 3단계</summary>
-                                <ol class="list-decimal pl-4 mt-2 space-y-1 leading-relaxed">
-                                    <li><strong>설치 (0원)</strong>: <a href="https://voicestudio.sh/" target="_blank" rel="noopener noreferrer" class="underline text-blue-300">voicestudio.sh</a> (GitHub: <code>debpalash/voicestudio</code>)에서 Windows/Mac 앱 무료 설치</li>
-                                    <li><strong>목소리 등록 (최초 1회)</strong>: 조용한 곳에서 대표님 목소리 15~30초 녹음 파일 업로드 → 나만의 클론 보이스 저장</li>
-                                    <li><strong>영상 합성</strong>: 위 <b>[📋 VoiceStudio 대본 복사]</b> → VoiceStudio에서 MP3 생성 → 위 파일 선택에 올린 뒤 <b>[🔴 9:16 영상 생성·다운로드]</b> 클릭!</li>
+                                <summary class="cursor-pointer font-extrabold text-amber-300 select-none">💡 브루(Vrew) AI 목소리 + 자막을 영상 길이에 딱 맞추는 가장 쉬운 방법</summary>
+                                <ol class="list-decimal pl-4 mt-2 space-y-1.5 leading-relaxed">
+                                    <li><strong>추천 방법 (자동 싱크 · 가장 편함)</strong>: 위 <b>[📋 브루·AI 대본 복사]</b> → 브루에서 AI 목소리 생성 → 브루 상단 <b>파일 → 내보내기 → 오디오(.mp3/.wav)</b> &amp; <b>자막 파일(.srt)</b> 저장 → 위 1)·2)에 올리면 <strong>영상 길이가 브루 목소리 길이에 0.1초 단위로 자동 맞춤</strong>되고, 문장 끝마다 화면이 자연스럽게 전환됩니다!</li>
+                                    <li><strong>목표 길이(예: 20초) 먼저 맞추고 싶을 때</strong>: 대본 아래 표시되는 <b>예상 초수</b>를 보고 브루에서 AI 목소리 <b>배속(1.05x~1.15x)</b>을 조절해 내보내시면 됩니다.</li>
+                                    <li><strong>배경음악 자동 종료</strong>: 무료 내장 BGM 5종 또는 내 MP3를 올리면 영상이 길면 자연스럽게 루프되고, <strong>영상 끝 1.8초 전부터 부드럽게 페이드아웃</strong>되며 정확히 함께 끝납니다.</li>
                                 </ol>
                             </details>
                         </div>
                     </div>
 
-                    <!-- Right: 9:16 Live Preview, Theme Switcher & Render Controls (5 cols) -->
+                    <!-- Right: 9:16 Live Preview, 8-Theme Switcher & High-Res Export Controls (5 cols) -->
                     <div class="lg:col-span-5 flex flex-col items-center space-y-3 lg:sticky lg:top-20 min-w-0">
-                        <!-- 4-Theme Luxury Reels Style Switcher -->
-                        <div class="w-full max-w-[360px] space-y-1.5">
-                            <div class="flex items-center justify-between px-0.5">
-                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200">🎨 릴스 디자인 테마 (Pretendard 전용)</span>
-                                <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">시네마 그라데이션 · 샴페인 골드</span>
+                        <!-- 8-Theme Clean Luxury Switcher -->
+                        <div class="w-full max-w-[380px] space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 px-0.5">
+                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (8종)</span>
+                                <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">시네마 그라데이션 · 샴페인 골드 (추천)</span>
                             </div>
                             <div class="grid grid-cols-2 gap-1.5">
                                 ${themeButtonsHtml}
@@ -1860,15 +3297,15 @@
                         </div>
 
                         <div class="w-full max-w-[330px] bg-slate-950 rounded-[28px] p-2.5 shadow-2xl border-4 border-slate-800">
-                            <canvas id="rs-canvas" width="720" height="1280" class="w-full aspect-[9/16] rounded-[20px] bg-[#0B2545] block"></canvas>
+                            <canvas id="rs-canvas" width="1080" height="1920" class="w-full aspect-[9/16] rounded-[20px] bg-[#0B2545] block"></canvas>
                         </div>
-                        <div id="rs-time-label" class="text-xs font-black text-slate-600">0.0초 / 0.0초</div>
-                        <div class="w-full max-w-[360px] grid grid-cols-2 gap-2">
+                        <div id="rs-time-label" class="text-xs font-black text-slate-600 text-center">0.0초 / 0.0초 · 1080×1920 FHD · 12Mbps</div>
+                        <div class="w-full max-w-[380px] grid grid-cols-2 gap-2">
                             <button type="button" id="rs-play-btn" onclick="window.rsTogglePreviewPlay()" class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm cursor-pointer shadow-xs">▶ 미리보기 재생</button>
-                            <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-[#003891] to-[#0B2545] hover:from-[#004dc1] hover:to-[#071933] text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 9:16 영상 생성</button>
+                            <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-[#003891] to-[#0B2545] hover:from-[#004dc1] hover:to-[#071933] text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 고화질 영상 생성</button>
                         </div>
-                        <p class="text-[11px] text-slate-500 text-center max-w-[340px] leading-relaxed">
-                            브라우저 내에서 30fps로 실시간 녹화해 <strong>.mp4 / .webm</strong> 파일로 즉시 내려받습니다. (서버·AI 비용 0원)
+                        <p class="text-[11px] text-slate-500 text-center max-w-[360px] leading-relaxed">
+                            기본 <strong>1080×1920 Full HD (12Mbps)</strong> · 2K QHD 초고화질 지원 · 나레이션+BGM 볼륨 믹싱 &amp; 끝 페이드아웃까지 브라우저에서 0원 렌더링됩니다.
                         </p>
                     </div>
                 </div>
@@ -1904,7 +3341,7 @@
             const btn = document.getElementById(`rs-theme-${th.id}`);
             if (!btn) return;
             const active = th.id === _rsTheme;
-            btn.className = `px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}`;
+            btn.className = `px-2.5 py-2 rounded-xl border text-left transition cursor-pointer min-w-0 flex items-center gap-1.5 ${active ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}`;
         });
         const descEl = document.getElementById('rs-theme-desc');
         if (descEl) descEl.textContent = found.desc;
@@ -1965,8 +3402,17 @@
     };
 
     window.rsSetQuality = function (q) {
-        _rsQuality = q === 'fhd' ? 'fhd' : 'hd';
+        _rsQuality = RS_QUALITIES[q] ? q : 'fhd';
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast(`🎞️ 해상도를 ${RS_QUALITIES[_rsQuality].label}(으)로 변경했습니다.`);
+    };
+
+    window.rsSetPhotoFit = function (fitMode) {
+        _rsPhotoFit = fitMode === 'cover' ? 'cover' : 'smart';
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast(_rsPhotoFit === 'smart'
+            ? '✨ 가로사진 초선명 맞춤(블러 배경 액자)으로 변경했습니다.'
+            : '📐 세로 꽉 채우기(크롭) 모드로 변경했습니다.');
     };
 
     window.rsUploadPhotos = async function (inputEl) {
@@ -2001,7 +3447,7 @@
             return;
         }
         strip.innerHTML = _rsPhotos.map((p, idx) => `
-            <button type="button" onclick="window.rsAssignPhotoToActiveScene(${idx})" class="relative w-14 h-20 rounded-lg overflow-hidden border-2 border-slate-300 hover:border-[#003891] shrink-0 cursor-pointer" title="현재 선택된 씬에 이 사진 적용">
+            <button type="button" onclick="window.rsAssignPhotoToActiveScene(${idx})" class="relative w-14 h-20 rounded-lg overflow-hidden border-2 border-slate-300 hover:border-[#003891] shrink-0 cursor-pointer" title="현재 선택된 씬에 이 사진 적용 (${p.img ? p.img.naturalWidth + '×' + p.img.naturalHeight : ''})">
                 <img src="${rsEsc(p.url)}" alt="" class="w-full h-full object-cover" />
                 <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] font-black px-1 rounded">${idx + 1}</span>
             </button>
@@ -2026,14 +3472,17 @@
                     </span>
                     <div class="flex items-center gap-1.5">
                         <label class="text-[11px] font-bold text-slate-500">길이(초)</label>
-                        <input type="number" step="0.5" min="1.5" max="15" value="${sc.duration}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'duration', parseFloat(this.value)||3.5)" class="w-16 rounded-lg border-slate-300 text-xs font-bold p-1 text-center" />
+                        <input type="number" step="0.1" min="1.2" max="25" value="${sc.duration}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'duration', parseFloat(this.value)||3.5)" class="w-16 rounded-lg border-slate-300 text-xs font-bold p-1 text-center" />
                         ${_rsScenes.length > 2 && sc.type !== 'legal' ? `<button type="button" onclick="event.stopPropagation(); window.rsRemoveScene(${idx})" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-[11px] font-bold cursor-pointer">삭제</button>` : ''}
                     </div>
                 </div>
-                <input type="text" value="${rsEsc(sc.badge)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'badge', this.value)" placeholder="상단 배지" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold p-1.5" />
-                <textarea rows="2" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'headline', this.value)" placeholder="큰 메인 자막 (줄바꿈 Enter 가능)" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-extrabold p-1.5 leading-snug">${rsEsc(sc.headline)}</textarea>
-                <textarea rows="${sc.type === 'legal' ? 3 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="보조 자막 (/ 또는 · 로 구분하면 세련된 스펙 칩으로 자동 표시됩니다)" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
-                <input type="text" value="${rsEsc(sc.script)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'script', this.value)" placeholder="🎙️ VoiceStudio 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs p-1.5" />
+                <div class="grid grid-cols-1 ${sc.type === 'legal' ? '' : 'sm:grid-cols-2'} gap-1.5">
+                    <input type="text" value="${rsEsc(sc.badge)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'badge', this.value)" placeholder="${sc.type === 'legal' ? '상단 타이틀 (예: 매물번호 1738 상세 정보)' : '상단 배지 (비우면 숨김)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold p-1.5" />
+                    ${sc.type === 'legal' ? '' : `<input type="text" value="${rsEsc(sc.eyebrow || '')}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'eyebrow', this.value)" placeholder="소제목 개별 수정 (비우면 기본값)" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5" />`}
+                </div>
+                <textarea rows="2" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'headline', this.value)" placeholder="${sc.type === 'legal' ? '하단 사무소명' : '큰 메인 자막 (줄바꿈 Enter 가능)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-extrabold p-1.5 leading-snug">${rsEsc(sc.headline)}</textarea>
+                <textarea rows="${sc.type === 'legal' ? 4 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="${sc.type === 'legal' ? '법정 18종 표기 항목 (한 줄씩 수정 가능)' : '보조 자막 (/ 또는 · 로 구분 시 스펙 칩 자동 생성 · 비우면 숨김)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
+                <input type="text" value="${rsEsc(sc.script)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'script', this.value)" placeholder="🎙️ 브루 · VoiceStudio 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs p-1.5" />
             </div>
         `).join('');
     }
@@ -2048,8 +3497,14 @@
     window.rsEditScene = function (idx, field, val) {
         if (!_rsScenes[idx]) return;
         _rsScenes[idx][field] = val;
+        if (_rsScenes[idx].type === 'legal' && field === 'headline') {
+            _rsTexts.officeName = String(val || '');
+            _rsTextsDirty.officeName = true;
+            syncRsGlobalTextInputs();
+        }
         _rsActiveSceneIdx = idx;
         updateRsCompliancePanel();
+        updateScriptDurationHint();
         renderPreviewFrame(getSceneStartTime(idx) + 0.8);
         if (typeof val === 'string' && val.trim()) {
             clearTimeout(_rsFontReloadTimer);
@@ -2069,12 +3524,14 @@
             photoIdx: insertAt,
             duration: 3.5,
             badge: '추가 포인트',
+            eyebrow: '',
             headline: '핵심 장점을 입력하세요',
             subtext: '보조 설명 문구',
             script: '추가 나레이션 대사를 입력해 주세요.'
         });
         _rsActiveSceneIdx = insertAt;
         renderRsScenesList();
+        updateScriptDurationHint();
         renderPreviewFrame(getSceneStartTime(insertAt) + 0.8);
     };
 
@@ -2084,6 +3541,7 @@
         _rsActiveSceneIdx = Math.max(0, Math.min(_rsActiveSceneIdx, _rsScenes.length - 1));
         renderRsScenesList();
         updateRsCompliancePanel();
+        updateScriptDurationHint();
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
     };
 
@@ -2107,6 +3565,7 @@
             photoIdx: i,
             duration: i === 0 ? 3.5 : 4.0,
             badge: sc.time ? `${sc.time} · ${payload.title ? payload.title.slice(0, 18) : '핵심 컷'}` : `씬 #${i + 1}`,
+            eyebrow: '',
             headline: String(sc.caption || payload.hook || '').replace(/\n/g, ' ').slice(0, 38),
             subtext: String(sc.visual || '').slice(0, 56),
             script: String(sc.script || '').trim()
@@ -2125,20 +3584,24 @@
                 photoIdx: -1,
                 duration: 4.2,
                 badge: `매물번호 ${_rsPropNo || '-'} 상세 정보`,
-                headline: '최가네부동산공인중개사사무소',
+                headline: _rsTexts.officeName || '최가네부동산공인중개사사무소',
                 subtext: statBody,
                 script: '최가네부동산공인중개사사무소 대표소장 최이명, 상담 문의 010-3548-4000입니다.'
             });
             _rsScenes = built;
             _rsActiveSceneIdx = 0;
+            refreshAutoRsTexts(false);
             renderRsScenesList();
             updateRsCompliancePanel();
+            updateScriptDurationHint();
             loadPhotosPool(det.photos);
         } else {
             _rsScenes = built.length > 0 ? built : _rsScenes;
             _rsActiveSceneIdx = 0;
+            refreshAutoRsTexts(false);
             renderRsScenesList();
             updateRsCompliancePanel();
+            updateScriptDurationHint();
             renderPreviewFrame(0.8);
             ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
         }
