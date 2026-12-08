@@ -64,6 +64,16 @@ function summarizePostLine(post, baseUrl) {
   return `- [매물번호 #${propNo}] [${loc}] ${title} (${condStr}) -> ${url}`;
 }
 
+async function fetchWithTimeout(url, init = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 async function fetchPostsFast(postsPath) {
   const now = Date.now();
   if (_postsCache.data && (now - _postsCache.fetchedAt) < CACHE_TTL_MS) {
@@ -74,31 +84,31 @@ async function fetchPostsFast(postsPath) {
   const token = (process.env.GITHUB_TOKEN || '').trim();
 
   try {
-    const rawRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
+    const rawRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
       headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-    });
+    }, 6000);
     if (rawRes.ok) posts = await rawRes.json();
   } catch (e) {}
 
   if (!posts && token) {
     try {
-      const apiRes = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
+      const apiRes = await fetchWithTimeout('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
         headers: {
           'Accept': 'application/vnd.github.raw',
           'Authorization': `Bearer ${token}`,
           'User-Agent': 'Vercel-Serverless-Function'
         },
         cache: 'no-store'
-      });
+      }, 6000);
       if (apiRes.ok) posts = await apiRes.json();
     } catch (e) {}
   }
 
   if (!posts) {
     try {
-      const ghRes = await fetch('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
+      const ghRes = await fetchWithTimeout('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
         headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-      });
+      }, 6000);
       if (ghRes.ok) posts = await ghRes.json();
     } catch (e) {}
   }
@@ -129,6 +139,19 @@ export default async function handler(req, res) {
     ? new Date(latestTs).toISOString().split('T')[0]
     : new Date().toISOString().split('T')[0];
 
+  const catEnc = encodeURIComponent('매물리스트');
+  const hubRegions = [
+    ['대구 수성구', '수성구'],
+    ['대구 중구', '중구'],
+    ['대구 달서구', '달서구'],
+    ['대구 동구', '동구'],
+    ['대구 북구', '북구'],
+    ['대구 서구', '서구'],
+    ['대구 남구', '남구'],
+    ['대구 달성군', '달성군'],
+    ['경산시', '경산']
+  ];
+
   const lines = [
     '# 최가네부동산공인중개사사무소 실시간 전체 공개 매물 카탈로그 (llms-full.txt)',
     '',
@@ -141,15 +164,7 @@ export default async function handler(req, res) {
     `- 실시간 공개 매물 수: 총 ${publicPosts.length}건 (최종 갱신일: ${updatedIso})`,
     '',
     '## 지역별 매물 바로가기 허브 (Regional Property Hubs)',
-    '- 대구 수성구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=수성구',
-    '- 대구 중구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=중구',
-    '- 대구 달서구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=달서구',
-    '- 대구 동구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=동구',
-    '- 대구 북구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=북구',
-    '- 대구 서구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=서구',
-    '- 대구 남구 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=남구',
-    '- 대구 달성군 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=달성군',
-    '- 경산시 상가·사무실: https://www.choi114.com/property-news?category=매물리스트&region=경산',
+    ...hubRegions.map(([label, r]) => `- ${label} 상가·사무실: ${BASE_URL}/property-news?category=${catEnc}&region=${encodeURIComponent(r)}`),
     '',
     '## 실시간 공개 매물 전체 요약 목록 (Active Public Listings)',
     ...publicPosts.map(p => summarizePostLine(p, BASE_URL))

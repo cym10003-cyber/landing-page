@@ -59,7 +59,7 @@ async function fetchFreeTierModels() {
     if (DEPRECATED_RE.test(sec)) continue;
 
     const standardTab = (sec.split('{% tab title="Standard" %}')[1] || sec).split('{% /tab %}')[0];
-    const inputRow = standardTab.match(/\* Input price\s*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i);
+    const inputRow = standardTab.match(/\* Input price[^\n]*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i);
     const freeVal = inputRow ? inputRow[1].trim() : '';
     const paidVal = inputRow ? inputRow[2].trim() : '';
     if (!/free of charge/i.test(freeVal)) continue;
@@ -78,21 +78,22 @@ async function fetchFreeTierModels() {
   return discovered.sort((a, b) => b.score - a.score);
 }
 
-function readExistingIds(apiSource) {
+function readExistingConfig(apiSource) {
   try {
     const sIdx = apiSource.indexOf(START_MARKER);
     const eIdx = apiSource.indexOf(END_MARKER);
-    if (sIdx < 0 || eIdx < 0) return { primaryId: '', fallbackId: '' };
+    if (sIdx < 0 || eIdx < 0) return { primaryId: '', fallbackId: '', labelsJson: '' };
     const block = apiSource.slice(sIdx + START_MARKER.length, eIdx);
     const jsonMatch = block.match(/=\s*(\{[\s\S]*\})\s*;/);
-    if (!jsonMatch) return { primaryId: '', fallbackId: '' };
+    if (!jsonMatch) return { primaryId: '', fallbackId: '', labelsJson: '' };
     const cfg = JSON.parse(jsonMatch[1]);
     return {
       primaryId: (cfg.primary && cfg.primary.id) || '',
-      fallbackId: (cfg.fallback && cfg.fallback.id) || ''
+      fallbackId: (cfg.fallback && cfg.fallback.id) || '',
+      labelsJson: JSON.stringify(cfg.labels || {})
     };
   } catch (_) {
-    return { primaryId: '', fallbackId: '' };
+    return { primaryId: '', fallbackId: '', labelsJson: '' };
   }
 }
 
@@ -117,8 +118,11 @@ async function main() {
     throw new Error(`Missing ${START_MARKER} / ${END_MARKER} markers in api/config.js`);
   }
 
-  const existing = readExistingIds(apiSource);
-  const changed = existing.primaryId !== primary.id || existing.fallbackId !== fallback.id;
+  const labels = {};
+  for (const m of models) labels[m.id] = m.label;
+
+  const existing = readExistingConfig(apiSource);
+  const changed = existing.primaryId !== primary.id || existing.fallbackId !== fallback.id || existing.labelsJson !== JSON.stringify(labels);
 
   console.log('[refresh-gemini-models] Discovered Free-Tier models (top 6):');
   models.slice(0, 6).forEach((m, i) => {
@@ -130,9 +134,6 @@ async function main() {
     console.log('[refresh-gemini-models] No newer Free-Tier model found. Config is already up to date.');
     return;
   }
-
-  const labels = {};
-  for (const m of models) labels[m.id] = m.label;
 
   const today = new Date().toISOString().slice(0, 10);
   const configObj = {

@@ -183,7 +183,7 @@
             <button id="tab-briefing-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px] text-amber-500">inventory_2</span>
                 <span>메모/브리핑</span>
-                <span id="briefing-count-badge" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">1</span>
+                <span id="briefing-count-badge" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-extrabold ml-0.5">0</span>
             </button>
             <button id="tab-suite-btn" class="py-3 px-2 font-bold text-sm sm:text-base rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-all">
                 <span class="material-symbols-outlined text-[20px] text-[#003891]">smart_toy</span>
@@ -1963,13 +1963,13 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261206_v280"></script>
+<script src="db.js?v=20261208_v282"></script>
 <script src="building-finder.js?v=20261206_v3"></script>
-<script src="law-finder.js?v=20261206_v7"></script>
-<script src="broker-suite.js?v=20261207_v9"></script>
-<script src="broker-automation.js?v=20261206_v6"></script>
-<script src="ai-pro-suite.js?v=20261207_v6"></script>
-<script src="content-studio.js?v=20261207_v2"></script>
+<script src="law-finder.js?v=20261208_v8"></script>
+<script src="broker-suite.js?v=20261208_v10"></script>
+<script src="broker-automation.js?v=20261208_v7"></script>
+<script src="ai-pro-suite.js?v=20261208_v7"></script>
+<script src="content-studio.js?v=20261208_v3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -2606,7 +2606,7 @@ function renderTopQueriesList(summary) {
                 barColor = 'bg-amber-500';
             }
             const propBadge = it.propNo
-                ? `<span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-black shrink-0">#${it.propNo}</span>`
+                ? `<span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-black shrink-0">#${escAdminHtml(it.propNo)}</span>`
                 : '';
 
             return `
@@ -2616,11 +2616,11 @@ function renderTopQueriesList(summary) {
                             <span class="w-6 h-6 rounded-full ${badgeClass} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
                             ${engBadge}
                             ${propBadge}
-                            <a href="/news-detail?id=${encodeURIComponent(it.id)}" target="_blank" class="font-bold text-ink hover:text-primary hover:underline truncate" title="${it.title}">
-                                ${it.title}
+                            <a href="/news-detail?id=${encodeURIComponent(it.id || '')}" target="_blank" class="font-bold text-ink hover:text-primary hover:underline truncate" title="${escAdminHtml(it.title)}">
+                                ${escAdminHtml(it.title)}
                             </a>
                         </div>
-                        <span class="text-sm font-extrabold text-primary shrink-0">${it.count}회</span>
+                        <span class="text-sm font-extrabold text-primary shrink-0">${Number(it.count) || 0}회</span>
                     </div>
                     <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
                         <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.max(pct, 4)}%"></div>
@@ -2644,9 +2644,9 @@ function renderTopQueriesList(summary) {
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span class="w-6 h-6 rounded-full ${badgeClass} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
                             ${srcBadge}
-                            <span class="font-bold text-ink truncate" title="${it.query}">"${it.query}"</span>
+                            <span class="font-bold text-ink truncate" title="${escAdminHtml(it.query)}">"${escAdminHtml(it.query)}"</span>
                         </div>
-                        <span class="text-sm font-extrabold text-primary shrink-0">${it.count}회</span>
+                        <span class="text-sm font-extrabold text-primary shrink-0">${Number(it.count) || 0}회</span>
                     </div>
                     <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
                         <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.max(pct, 4)}%"></div>
@@ -2683,33 +2683,35 @@ function renderReferrersList(summary) {
     }
 
     if (!refData || refData.length === 0) {
-        refContainer.innerHTML = `<div class="text-center py-md text-muted text-sm">${emptyMsg}</div>`;
+        refContainer.innerHTML = `<div class="text-center py-md text-muted text-sm">${escAdminHtml(emptyMsg)}</div>`;
         return;
     }
 
     const maxRef = refData[0].count || 1;
     refContainer.innerHTML = refData.map((r) => {
+        const srcText = String(r.source || '');
+        const pctVal = Math.max(0, Math.min(100, Number(r.pct) || 0));
         let iconName = 'language';
         let iconColor = 'text-slate-500';
-        if (r.source.includes('네이버')) { iconName = 'search'; iconColor = 'text-emerald-600'; }
-        else if (r.source.includes('구글')) { iconName = 'travel_explore'; iconColor = 'text-blue-600'; }
-        else if (r.source.includes('카카오') || r.source.includes('다음')) { iconName = 'chat_bubble'; iconColor = 'text-amber-600'; }
-        else if (r.source.includes('직접')) { iconName = 'touch_app'; iconColor = 'text-primary'; }
+        if (srcText.includes('네이버')) { iconName = 'search'; iconColor = 'text-emerald-600'; }
+        else if (srcText.includes('구글')) { iconName = 'travel_explore'; iconColor = 'text-blue-600'; }
+        else if (srcText.includes('카카오') || srcText.includes('다음')) { iconName = 'chat_bubble'; iconColor = 'text-amber-600'; }
+        else if (srcText.includes('직접')) { iconName = 'touch_app'; iconColor = 'text-primary'; }
 
         return `
             <div class="flex flex-col gap-1.5 text-sm sm:text-[15px] border-b border-hairline/50 pb-2">
                 <div class="flex justify-between items-center">
                     <div class="flex items-center gap-xs">
                         <span class="material-symbols-outlined text-[19px] ${iconColor}">${iconName}</span>
-                        <span class="font-bold text-ink">${r.source}</span>
+                        <span class="font-bold text-ink">${escAdminHtml(srcText)}</span>
                     </div>
                     <div class="flex items-center gap-xs">
-                        <span class="text-sm text-muted font-medium">(${r.pct}%)</span>
-                        <span class="text-sm font-bold text-primary">${r.count}회</span>
+                        <span class="text-sm text-muted font-medium">(${pctVal}%)</span>
+                        <span class="text-sm font-bold text-primary">${Number(r.count) || 0}회</span>
                     </div>
                 </div>
                 <div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-primary h-full rounded-full transition-all duration-500" style="width: ${r.pct}%"></div>
+                    <div class="bg-primary h-full rounded-full transition-all duration-500" style="width: ${pctVal}%"></div>
                 </div>
             </div>
         `;
@@ -3810,7 +3812,13 @@ window.handleDelete = handleDelete;
         };
 
         window.deleteSingleLead = async function(id) {
-            if (confirm('해당 손님 의뢰 건을 삭제하시겠습니까?')) {
+            if (!confirm('해당 손님 의뢰 건을 삭제하시겠습니까?')) return;
+            try {
+                const res = await fetch('/api/submit-lead?id=' + encodeURIComponent(String(id)), {
+                    method: 'DELETE',
+                    headers: { ...getAdminAuthHeaders() }
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const deletedIds = new Set(JSON.parse(localStorage.getItem('deleted_lead_ids') || '[]'));
                 deletedIds.add(String(id));
                 localStorage.setItem('deleted_lead_ids', JSON.stringify(Array.from(deletedIds)));
@@ -3819,21 +3827,21 @@ window.handleDelete = handleDelete;
                 leads = leads.filter(l => String(l.id) !== String(id));
                 _adminLeadsCache = leads;
                 localStorage.setItem('analytics_client_leads', JSON.stringify(leads));
-                try {
-                    const res = await fetch('/api/submit-lead?id=' + encodeURIComponent(String(id)), {
-                        method: 'DELETE',
-                        headers: { ...getAdminAuthHeaders() }
-                    });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                } catch(e) {
-                    alert('서버 삭제 실패 (인증 또는 네트워크 확인): ' + e.message);
-                }
                 renderFilteredLeads();
+                if (typeof showToast === 'function') showToast('🗑️ 의뢰 건이 서버에서 삭제되었습니다.');
+            } catch(e) {
+                alert('서버 삭제 실패로 로컬 목록을 유지했습니다 (인증 또는 네트워크 확인): ' + e.message);
             }
         };
 
         window.clearClientLeads = async function() {
-            if (confirm('접수된 손님 의뢰 목록을 모두 비우시겠습니까?')) {
+            if (!confirm('접수된 손님 의뢰 목록을 모두 비우시겠습니까?')) return;
+            try {
+                const res = await fetch('/api/submit-lead', {
+                    method: 'DELETE',
+                    headers: { ...getAdminAuthHeaders() }
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const currentLeads = JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
                 const deletedIds = new Set(JSON.parse(localStorage.getItem('deleted_lead_ids') || '[]'));
                 currentLeads.forEach(l => { if (l && l.id) deletedIds.add(String(l.id)); });
@@ -3841,16 +3849,10 @@ window.handleDelete = handleDelete;
 
                 _adminLeadsCache = [];
                 localStorage.removeItem('analytics_client_leads');
-                try {
-                    const res = await fetch('/api/submit-lead', {
-                        method: 'DELETE',
-                        headers: { ...getAdminAuthHeaders() }
-                    });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                } catch(e) {
-                    alert('서버 전체 삭제 실패 (인증 또는 네트워크 확인): ' + e.message);
-                }
                 renderFilteredLeads();
+                if (typeof showToast === 'function') showToast('🗑️ 전체 의뢰 목록이 서버에서 삭제되었습니다.');
+            } catch(e) {
+                alert('서버 전체 삭제 실패로 기존 목록을 유지했습니다 (인증 또는 네트워크 확인): ' + e.message);
             }
         };
 
@@ -3951,22 +3953,23 @@ async function renderTop50Table(summary = null) {
             rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white font-black text-sm shadow-xs" title="3위">🥉3</span>`;
         }
 
+        const safeId = encodeURIComponent(item.id || '');
         return `
             <tr class="hover:bg-surface-container-low transition-colors text-sm sm:text-[15px]">
                 <td class="px-3 py-3.5 text-center whitespace-nowrap">${rankBadge}</td>
                 <td class="px-3 py-3.5 text-center whitespace-nowrap">
                     <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded font-black text-xs sm:text-sm">
-                        ${item.propNo}
+                        ${escAdminHtml(item.propNo)}
                     </span>
                 </td>
                 <td class="px-3 py-3.5">
-                    <a href="/news-detail?id=${item.id}" target="_blank" class="font-bold text-slate-900 dark:text-white hover:text-blue-600 line-clamp-1 no-underline">
-                        ${item.title}
+                    <a href="/news-detail?id=${safeId}" target="_blank" class="font-bold text-slate-900 dark:text-white hover:text-blue-600 line-clamp-1 no-underline">
+                        ${escAdminHtml(item.title)}
                     </a>
                 </td>
                 <td class="px-3 py-3.5 text-center whitespace-nowrap">
                     <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold">
-                        ${item.category}
+                        ${escAdminHtml(item.category)}
                     </span>
                 </td>
                 <td class="px-3 py-3.5 text-center whitespace-nowrap">
@@ -3982,7 +3985,7 @@ async function renderTop50Table(summary = null) {
                     ${item.views > 0 ? `${item.rate}%` : '-'}
                 </td>
                 <td class="px-3 py-3.5 text-center whitespace-nowrap">
-                    <a href="/news-detail?id=${item.id}" target="_blank" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-xs sm:text-sm font-bold no-underline inline-flex items-center gap-0.5 transition-all">
+                    <a href="/news-detail?id=${safeId}" target="_blank" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 text-xs sm:text-sm font-bold no-underline inline-flex items-center gap-0.5 transition-all">
                         <span>보기</span>
                         <span class="material-symbols-outlined text-[14px]">arrow_outward</span>
                     </a>
@@ -4015,16 +4018,16 @@ function renderRecentLikesTable(summary) {
         
         return `
             <tr class="hover:bg-surface-container-low transition-colors text-ink text-sm">
-                <td class="px-md py-3 text-muted whitespace-nowrap">${log.date || ''}</td>
+                <td class="px-md py-3 text-muted whitespace-nowrap">${escAdminHtml(log.date || '')}</td>
                 <td class="px-md py-3 text-center whitespace-nowrap">${devBadge}</td>
                 <td class="px-md py-3 text-center whitespace-nowrap">
                     <span class="bg-blue-50 dark:bg-blue-950 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded font-black text-xs sm:text-sm">
-                        ${log.propNumber || '-'}
+                        ${escAdminHtml(log.propNumber || '-')}
                     </span>
                 </td>
                 <td class="px-md py-3 font-bold text-ink truncate max-w-xs">
-                    <a href="/news-detail?id=${log.postId}" target="_blank" class="hover:text-primary no-underline text-ink">
-                        ${log.title || '매물 상세'}
+                    <a href="/news-detail?id=${encodeURIComponent(log.postId || '')}" target="_blank" class="hover:text-primary no-underline text-ink">
+                        ${escAdminHtml(log.title || '매물 상세')}
                     </a>
                 </td>
             </tr>
@@ -4854,7 +4857,7 @@ async function searchPostsForBriefing(showDefaultRecent = false) {
 }
 window.searchPostsForBriefing = searchPostsForBriefing;
 
-async function addPostToCurrentBriefing(postId) {
+async function addPostToCurrentBriefing(postId, opts = {}) {
     try {
         if (!_allPostsForBriefing || _allPostsForBriefing.length === 0) {
             _allPostsForBriefing = await getPosts();
@@ -4868,8 +4871,8 @@ async function addPostToCurrentBriefing(postId) {
             });
         }
         if (!post) {
-            alert('해당 매물 정보를 찾을 수 없습니다.');
-            return;
+            if (!opts.silent) alert('해당 매물 정보를 찾을 수 없습니다.');
+            return false;
         }
 
         syncEditorInputsToMemory();
@@ -4877,19 +4880,29 @@ async function addPostToCurrentBriefing(postId) {
         if (parsedItem) {
             ensureItemFloorSplit(parsedItem);
             _editingBriefingItems.push(parsedItem);
-            renderBriefingEditorItems();
-            searchPostsForBriefing(true);
-            await saveCurrentBriefing(false, true);
-            if (typeof showToast === 'function') {
+            if (!opts.deferSave) {
+                renderBriefingEditorItems();
+                searchPostsForBriefing(true);
+                await saveCurrentBriefing(false, true);
+            }
+            if (!opts.silent && typeof showToast === 'function') {
                 showToast(`[매물번호: ${parsedItem.propNo}] 매물이 브리핑 리스트(${_editingBriefingItems.length}번째)에 추가되었습니다!`);
             }
+            return true;
         }
+        return false;
     } catch (err) {
         console.error('addPostToCurrentBriefing error:', err);
-        alert('매물 추가 중 오류가 발생했습니다: ' + err.message);
+        if (!opts.silent) alert('매물 추가 중 오류가 발생했습니다: ' + err.message);
+        return false;
     }
 }
 window.addPostToCurrentBriefing = addPostToCurrentBriefing;
+window.finalizeBatchBriefingAdditions = async function() {
+    renderBriefingEditorItems();
+    searchPostsForBriefing(true);
+    await saveCurrentBriefing(false, true);
+};
 
 async function quickAddPostToBriefing(postId) {
     if (typeof window.showAdminTab === 'function') {
@@ -4936,7 +4949,7 @@ function addStealthBriefingItem() {
 }
 window.addStealthBriefingItem = addStealthBriefingItem;
 
-function choiAppendToActiveBriefingComment(text, label) {
+async function choiAppendToActiveBriefingComment(text, label) {
     const clean = String(text || '').trim();
     if (!clean) return;
     if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
@@ -4947,11 +4960,14 @@ function choiAppendToActiveBriefingComment(text, label) {
     const prev = String(targetItem.agentComment || '').trim();
     targetItem.agentComment = prev ? `${prev}\n\n${clean}` : clean;
     if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof saveCurrentBriefing === 'function') {
+        try { await saveCurrentBriefing(false, true); } catch (_) {}
+    }
     if (typeof window.showAdminTab === 'function') window.showAdminTab('briefing');
     const card = document.getElementById('briefing-editor-card');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (typeof showToast === 'function') {
-        showToast(`📌 [${label || 'AI 분석'}] 내용이 손님 브리핑 1번 매물 코멘트에 자동 추가되었습니다!`);
+        showToast(`📌 [${label || 'AI 분석'}] 내용이 손님 브리핑 1번 매물 코멘트에 자동 추가·저장되었습니다!`);
     }
 }
 window.choiAppendToActiveBriefingComment = choiAppendToActiveBriefingComment;
@@ -4970,7 +4986,7 @@ function pickTargetBriefingItemIdx(actionLabel) {
     return idx;
 }
 
-function choiAttachRealTradeToBriefing(payload) {
+async function choiAttachRealTradeToBriefing(payload) {
     const idx = pickTargetBriefingItemIdx('국토부 실거래가 섹션 넣기');
     if (idx < 0) return;
     const item = _editingBriefingItems[idx];
@@ -4983,16 +4999,19 @@ function choiAttachRealTradeToBriefing(payload) {
     const gCk = document.getElementById('bf-show-realtrade');
     if (gCk) gCk.checked = true;
     if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof saveCurrentBriefing === 'function') {
+        try { await saveCurrentBriefing(false, true); } catch (_) {}
+    }
     if (typeof window.showAdminTab === 'function') window.showAdminTab('briefing');
     const el = document.getElementById(`bf-item-${idx}-pro-blocks`) || document.getElementById('briefing-editor-card');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (typeof showToast === 'function') {
-        showToast(`📊 [${idx + 1}번 매물]에 국토부 실거래가 섹션을 넣었습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
+        showToast(`📊 [${idx + 1}번 매물]에 국토부 실거래가 섹션을 넣고 저장했습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
     }
 }
 window.choiAttachRealTradeToBriefing = choiAttachRealTradeToBriefing;
 
-function choiAttachCommercialToBriefing(payload) {
+async function choiAttachCommercialToBriefing(payload) {
     const idx = pickTargetBriefingItemIdx('반경 상권·공백업종 섹션 넣기');
     if (idx < 0) return;
     const item = _editingBriefingItems[idx];
@@ -5005,11 +5024,14 @@ function choiAttachCommercialToBriefing(payload) {
     const gCk = document.getElementById('bf-show-commercial');
     if (gCk) gCk.checked = true;
     if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    if (typeof saveCurrentBriefing === 'function') {
+        try { await saveCurrentBriefing(false, true); } catch (_) {}
+    }
     if (typeof window.showAdminTab === 'function') window.showAdminTab('briefing');
     const el = document.getElementById(`bf-item-${idx}-pro-blocks`) || document.getElementById('briefing-editor-card');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (typeof showToast === 'function') {
-        showToast(`🗺️ [${idx + 1}번 매물]에 상권·공백업종 섹션을 넣었습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
+        showToast(`🗺️ [${idx + 1}번 매물]에 상권·공백업종 섹션을 넣고 저장했습니다. 언제든 체크박스로 빼거나 수정할 수 있습니다.`);
     }
 }
 window.choiAttachCommercialToBriefing = choiAttachCommercialToBriefing;
@@ -5472,14 +5494,20 @@ function syncEditorInputsToMemory() {
 
         const premium = getVal('premium');
         if (premium !== null) {
-            item.premium = parseFloat(premium) || 0;
-            item.autoSyncPost = false;
+            const nextPrem = parseFloat(premium) || 0;
+            if (nextPrem !== (Number(item.premium) || 0)) {
+                item.premium = nextPrem;
+                item.autoSyncPost = false;
+            }
         }
 
         const premiumText = getVal('premiumText');
         if (premiumText !== null) {
-            item.premiumText = premiumText.trim();
-            item.autoSyncPost = false;
+            const nextPremTxt = premiumText.trim();
+            if (nextPremTxt !== String(item.premiumText || '').trim()) {
+                item.premiumText = nextPremTxt;
+                item.autoSyncPost = false;
+            }
         }
 
         const salePrice = getVal('salePrice');
@@ -7696,6 +7724,24 @@ async function saveMemoFromModal() {
 }
 window.saveMemoFromModal = saveMemoFromModal;
 
+function sanitizeMemoHtml(rawHtml) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(rawHtml || '');
+    tmp.querySelectorAll('script,style,iframe,object,embed,svg,math,form,input,button,textarea,link,meta').forEach(el => el.remove());
+    tmp.querySelectorAll('*').forEach(el => {
+        Array.from(el.attributes).forEach(attr => {
+            const n = attr.name.toLowerCase();
+            const v = String(attr.value || '').trim();
+            if (n.startsWith('on') || n === 'srcdoc') {
+                el.removeAttribute(attr.name);
+            } else if ((n === 'href' || n === 'src') && !/^(https?:\/\/|\/|#|mailto:|tel:)/i.test(v)) {
+                el.removeAttribute(attr.name);
+            }
+        });
+    });
+    return tmp.innerHTML;
+}
+
 function renderMemoWarehouseGrid() {
     const grid = document.getElementById('memo-warehouse-grid');
     if (!grid) return;
@@ -7713,12 +7759,13 @@ function renderMemoWarehouseGrid() {
     }
 
     if (q) {
-        list = list.filter(m =>
-            (m.title || '').toLowerCase().includes(q) ||
-            (m.content || '').toLowerCase().includes(q) ||
-            (m.plainText || '').toLowerCase().includes(q) ||
-            (m.category || '').toLowerCase().includes(q)
-        );
+        list = list.filter(m => {
+            const strippedContent = String(m.content || '').replace(/<[^>]+>/g, ' ').toLowerCase();
+            return (m.title || '').toLowerCase().includes(q) ||
+                strippedContent.includes(q) ||
+                (m.plainText || '').toLowerCase().includes(q) ||
+                (m.category || '').toLowerCase().includes(q);
+        });
     }
 
     if (list.length === 0) {
@@ -7727,9 +7774,9 @@ function renderMemoWarehouseGrid() {
     }
 
     grid.innerHTML = list.map(m => {
-        // Content rendering (HTML rich format vs plain text)
+        // Content rendering (sanitized HTML rich format vs plain text)
         const isHtml = /<[a-z][\s\S]*>/i.test(m.content || '');
-        const bodyHtml = isHtml ? m.content : escAdminHtml(m.content || '').replace(/\n/g, '<br>');
+        const bodyHtml = isHtml ? sanitizeMemoHtml(m.content) : escAdminHtml(m.content || '').replace(/\n/g, '<br>');
 
         // Photos thumbnail bar
         const photos = Array.isArray(m.photos) ? m.photos : [];
@@ -7977,8 +8024,17 @@ async function fetchDailyRealEstateNews(showNotice = false, customQuery = '') {
         }
     } catch (e) {}
 
+    let usedFallback = false;
     if (!_dailyNewsItems || _dailyNewsItems.length === 0) {
         _dailyNewsItems = [..._dailyNewsManualItems, ...DAILY_NEWS_FALLBACK_ITEMS];
+        usedFallback = true;
+    }
+
+    if (badge && usedFallback) {
+        badge.textContent = '⚠️ 실시간 수집 지연 — 기본 참고 브리핑 표시 중';
+        badge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+    } else if (badge && !usedFallback) {
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
     }
 
     if (_dailyNewsSelectedIds.size === 0 && _dailyNewsItems.length > 0) {
@@ -8529,8 +8585,16 @@ function openMobileSmsWithDailyNews() {
         alert('전송할 브리핑 문구가 없습니다.');
         return;
     }
-    const body = encodeURIComponent(textarea.value);
     const ua = navigator.userAgent || '';
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    if (!isMobile) {
+        copyDailyNewsBriefingMsg();
+        if (typeof showToast === 'function') {
+            showToast('📋 PC 환경이라 브리핑 문구를 클립보드에 복사했습니다. 카톡·문자 프로그램에 바로 붙여넣으세요.');
+        }
+        return;
+    }
+    const body = encodeURIComponent(textarea.value);
     const sep = /iPad|iPhone|iPod/i.test(ua) ? '&' : '?';
     window.location.href = `sms:${sep}body=${body}`;
 }

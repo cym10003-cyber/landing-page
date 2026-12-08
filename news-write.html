@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta name="robots" content="noindex, nofollow"><script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><title>소식 작성/수정 - 관리자 전용 - 최가네부동산공인중개사사무소</title><link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><style>html,body,input,select,textarea,button,table,th,td,div,p,span,a,li{font-family:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,system-ui,Roboto,"Malgun Gothic",sans-serif;letter-spacing:-0.02em;}body,p{font-weight:400;letter-spacing:-0.02em;}h1,h2,h3,h4{font-weight:700;letter-spacing:-0.02em;}.material-symbols-outlined{font-family:'Material Symbols Outlined'!important;letter-spacing:normal!important;}</style><script id="tailwind-config">try{
+<!DOCTYPE html><html lang="ko"><head><meta name="robots" content="noindex, nofollow"><script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><title>소식 작성/수정 - 관리자 전용 - 최가네부동산공인중개사사무소</title><link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><style>html,body,input,select,textarea,button,table,th,td,div,p,span,a,li{font-family:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,system-ui,Roboto,"Malgun Gothic",sans-serif;letter-spacing:-0.02em;}body,p{font-weight:400;letter-spacing:-0.02em;}h1,h2,h3,h4{font-weight:700;letter-spacing:-0.02em;}.material-symbols-outlined{font-family:'Material Symbols Outlined'!important;letter-spacing:normal!important;}</style><script id="tailwind-config">try{
         tailwind.config = {
             darkMode: "class",
             theme: {
@@ -69,7 +69,7 @@
                         "DEFAULT": "0.125rem",
                         "lg": "0.25rem",
                         "xl": "0.5rem",
-                        "full": "0.75rem"
+                        "full": "9999px"
                     },
                     "spacing": {
                         "xs": "4px",
@@ -471,7 +471,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261206_v280"></script>
+<script src="db.js?v=20261208_v282"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     requireAdmin();
@@ -1219,6 +1219,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const hasArea = /(?:전용\s*면적|공급\s*면적|연면적|대지\s*면적)\s*[:：]\s*\S+/.test(contentVal) || /\d+\s*평/.test(titleVal + ' ' + contentVal);
         const hasFloor = /해당\s*층\s*수?\s*[:：]\s*\S+/.test(contentVal) || /(?:\d+|지하\s*\d*|전)\s*층/.test(titleVal);
         const hasPrice = /(?:보증금|월세|매매가)\s*[:：]\s*\S+/.test(contentVal);
+        const hasSqmUnit = /(?:㎡|m²|제곱미터)/i.test(contentVal);
+        const hasApprovalDate = /사용\s*승인\s*일\s*[:：]?\s*\S+/.test(contentVal);
+        const hasDirection = /(?:방향|주\s*출입구\s*기준)\s*[:：]?\s*\S+|[동서남북]{1,2}향/.test(contentVal);
+        const hasUsage = /(?:건축물\s*용도|중개대상물\s*종류|주\s*용도|용도)\s*[:：]\s*\S+/.test(contentVal);
+        const hasParking = /(?:주차\s*대수|총\s*주차|주차)\s*[:：]\s*\S+/.test(contentVal);
+        const hasMgmtFee = /(?:관리비|공용관리비)\s*[:：]\s*\S+/.test(contentVal);
         const propMatch = (titleVal + ' ' + contentVal).match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
         const hasPropNo = Boolean(propMatch);
         const currentPropNo = propMatch ? propMatch[1] : '';
@@ -1231,6 +1237,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             })
             : null;
         window.__editorChosenCoords = chosenCoords;
+        window.__editorDuplicateProp = dupPost ? { no: currentPropNo, title: String(dupPost.title || '') } : null;
         const hasCoords = Array.isArray(chosenCoords) && chosenCoords.length === 2;
 
         const checks = isListing ? [
@@ -1238,9 +1245,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             { label: dupPost ? `⚠️ 중복 매물번호 #${currentPropNo}` : '매물번호', ok: hasPropNo && !dupPost },
             { label: hasStdAddr ? '표준 주소' : (addrVal ? '주소 비표준(시·구 보정 필요)' : '위치/주소'), ok: hasStdAddr },
             { label: '지도 좌표', ok: hasCoords },
-            { label: '면적(전용/연면적)', ok: hasArea },
+            { label: '면적·㎡ 법정단위', ok: hasArea && hasSqmUnit },
             { label: '해당 층수', ok: hasFloor },
             { label: '가격(보증금·월세/매매가)', ok: hasPrice },
+            { label: '사용승인일(법정)', ok: hasApprovalDate },
+            { label: '방향(법정)', ok: hasDirection },
+            { label: '건축물용도(법정)', ok: hasUsage },
+            { label: '주차대수(법정)', ok: hasParking },
+            { label: '관리비(법정)', ok: hasMgmtFee },
             { label: `사진 ${imgCount}장`, ok: imgCount >= 1 }
         ] : [
             { label: `제목 (${titleVal.length}자)`, ok: titleVal.length >= 8 },
@@ -1504,14 +1516,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            const imageMatches = content.match(/!\[.*?\]\((.*?)\)/g) || [];
+            const mdImageMatches = content.match(/!\[.*?\]\((.*?)\)/g) || [];
+            const htmlImgMatches = [];
+            const seenImgUrls = new Set(mdImageMatches.map(m => {
+                const um = m.match(/\(([^)]+)\)/);
+                return um ? um[1].trim() : '';
+            }));
+            const imgTagRe = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+            let im;
+            while ((im = imgTagRe.exec(content)) !== null) {
+                const src = (im[1] || '').trim();
+                if (src && !seenImgUrls.has(src)) {
+                    seenImgUrls.add(src);
+                    htmlImgMatches.push(`![매물 사진](${src})`);
+                }
+            }
+            const imageMatches = [...mdImageMatches, ...htmlImgMatches];
             
             let cleanText = content
                 .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+                .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+                .replace(/!\[.*?\]\(.*?\)/g, '')
                 .replace(/<[^>]+>/g, '\n')
                 .split('\n')
                 .map(l => l.trim())
-                .filter(l => l.length > 0 && !l.startsWith('!') && !l.includes('http://') && !l.includes('https://'))
+                .filter(l => l.length > 0 && !l.startsWith('!['))
                 .join('\n\n');
 
             let finalContent = '';
@@ -1527,7 +1556,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const htmlSection = document.getElementById('html-preview-section');
             if (htmlSection) htmlSection.classList.add('hidden');
 
-            alert('HTML 전단지 양식이 깨끗하게 삭제되었습니다!\n아래 [저장 완료] 버튼을 누르시면 최종 적용됩니다.');
+            alert('HTML 전단지 양식이 깨끗하게 삭제되었습니다!\n(첨부 사진과 참고 링크는 보존했습니다. 아래 [저장 완료] 버튼을 눌러 반영해 주세요.)');
         });
     }
 
@@ -1622,7 +1651,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 let styleBlocks = '';
                 const styleMatches = rawText.match(/<style[\s\S]*?>[\s\S]*?<\/style>/gi);
                 if (styleMatches) {
-                    styleBlocks = styleMatches.join('\n');
+                    styleBlocks = styleMatches.join('\n').replace(/expression\s*\(|javascript:/gi, '');
                 }
                 
                 // Extract body content if whole HTML document was uploaded
@@ -1632,13 +1661,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (match) bodyContent = match[1];
                 }
                 
-                // Clean standalone doctype, html, head tags
+                // Clean standalone doctype, html, head tags AND strip unsafe scripts/inline JS handlers
                 bodyContent = bodyContent
                     .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
                     .replace(/<\/?html[\s\S]*?>/gi, '')
                     .replace(/<head[\s\S]*?>[\s\S]*?<\/head>/gi, '')
                     .replace(/<\/?body[\s\S]*?>/gi, '')
                     .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+                    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+                    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"')
                     .trim();
 
                 // Combine style blocks with body content so design is 100% preserved
@@ -1828,6 +1860,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             errDiv.innerText = "제목과 본문을 모두 입력해 주세요.";
             errDiv.classList.remove('hidden');
             return;
+        }
+
+        if (!isPrivate && window.__editorDuplicateProp && window.__editorDuplicateProp.no) {
+            const dup = window.__editorDuplicateProp;
+            const proceed = confirm(
+                `⚠️ 중복 매물번호 감지 (#${dup.no})\n\n이미 공개 중인 매물("${dup.title.slice(0, 40)}")과 같은 매물번호입니다.\n중복 매물번호로 그대로 저장하시겠습니까? (취소 후 번호를 변경하는 것을 권장합니다.)`
+            );
+            if (!proceed) return;
         }
 
         const finalContent = (loadedStyleBlock ? loadedStyleBlock + '\n' : '') + userContent;

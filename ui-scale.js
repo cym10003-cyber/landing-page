@@ -139,6 +139,7 @@
     }
 
     function mountWidget() {
+        if (/\/briefing(\.html)?$/i.test(path)) return;
         if (document.getElementById('ui-fs-widget') || !document.body) return;
         var wrap = document.createElement('div');
         wrap.id = 'ui-fs-widget';

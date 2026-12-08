@@ -775,7 +775,12 @@
         else if (parsed.maxPyeong) qParts.push(`${parsed.maxPyeong}평 이하`);
         if (parsed.maxDeposit) qParts.push(`보증금 ${parsed.maxDeposit}만 이하`);
         if (parsed.maxRent) qParts.push(`월세 ${parsed.maxRent}만 이하`);
-        if (parsed.maxSale) qParts.push(`매매가 ${Math.round(parsed.maxSale / 10000)}억 이하`);
+        if (parsed.maxSale) {
+            const saleLabel = parsed.maxSale >= 10000
+                ? `${Number((parsed.maxSale / 10000).toFixed(1))}억 이하`
+                : `${parsed.maxSale.toLocaleString()}만원 이하`;
+            qParts.push(`매매가 ${saleLabel}`);
+        }
         if (parsed.floorReq === '1f') qParts.push('1층');
         if (parsed.traits.length) qParts.push(parsed.traits.slice(0, 4).join(' '));
         const searchQuery = qParts.join(' ').trim() || flat.slice(0, 60);
@@ -982,6 +987,8 @@
         }
     };
 
+    let _voiceLastTotalPool = 0;
+
     window.baRunVoiceConsultationAnalysis = async function () {
         const ta = document.getElementById('ba-voice-transcript');
         const out = document.getElementById('ba-voice-output');
@@ -1000,14 +1007,48 @@
             matched = await window.matchBrokerProperties(analysis.searchQuery, includePriv);
         }
         _voiceMatchedResults = matched.results || [];
+        _voiceLastTotalPool = matched.totalPool || 0;
         _voiceSelectedIds.clear();
         _voiceMatchedResults.slice(0, 3).filter(r => r.pct >= 55).forEach(r => _voiceSelectedIds.add(r.meta.id));
 
         if (out) {
             out.classList.remove('hidden');
-            renderVoiceAnalysisOutput(analysis, matched.totalPool || 0);
+            renderVoiceAnalysisOutput(analysis, _voiceLastTotalPool);
         }
     };
+
+    function buildVoiceMatchCardsHtml() {
+        if (_voiceMatchedResults.length === 0) {
+            return '<div class="text-center py-6 text-slate-500 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-300">추출된 조건에 바로 일치하는 공개 매물이 적습니다. [비공개 매물 포함]을 체크하거나 조건을 조금 넓혀 다시 분석해 보세요.</div>';
+        }
+        return _voiceMatchedResults.slice(0, 10).map(r => {
+            const m = r.meta;
+            const checked = _voiceSelectedIds.has(m.id);
+            const priceTxt = m.isSale
+                ? `매매 ${baFormatManwon(m.salePrice)}`
+                : `보 ${baFormatManwon(m.deposit)} / 월 ${baFormatManwon(m.rent)}`;
+            return `
+                <div onclick="baToggleVoiceMatchSelect('${baEsc(m.id)}')" class="p-3 rounded-xl border ${checked ? 'border-[#003891] bg-blue-50/40 ring-1 ring-[#003891]/20' : 'border-slate-200 bg-white hover:border-slate-400'} cursor-pointer transition flex items-start gap-3">
+                    <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); baToggleVoiceMatchSelect('${baEsc(m.id)}')" class="mt-1 w-4 h-4 rounded text-[#003891] shrink-0 cursor-pointer" />
+                    <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded bg-[#0B2545] text-white text-[10px] font-black">적합도 ${r.pct}%</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-extrabold border border-slate-200">NO.${baEsc(m.propNo)}</span>
+                            ${m.isPrivate ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">🔒 비공개</span>' : ''}
+                            <span class="text-xs font-black text-[#003891]">${baEsc(priceTxt)}</span>
+                            ${m.primaryPyeong ? `<span class="text-xs font-extrabold text-slate-700">· ${m.primaryPyeong}평</span>` : ''}
+                        </div>
+                        <div class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${baEsc(m.title)}</div>
+                        <div class="text-[11px] text-slate-500 truncate">${baEsc(m.address || '')} ${m.currentFloor ? `· ${baEsc(m.currentFloor)}` : ''}</div>
+                        <div class="flex flex-wrap gap-1 pt-0.5">
+                            ${(r.reasons || []).map(rs => `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">✓ ${baEsc(rs)}</span>`).join('')}
+                            ${(r.warnings || []).map(w => `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">△ ${baEsc(w)}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
 
     function renderVoiceAnalysisOutput(analysis, totalPool) {
         const out = document.getElementById('ba-voice-output');
@@ -1028,35 +1069,7 @@
         if (p.floorReq) specChips.push({ k: '층수', v: p.floorReq === '1f' ? '1층' : p.floorReq === 'low' ? '저층' : p.floorReq === 'high' ? '고층' : '지하' });
         if (p.traits && p.traits.length) specChips.push({ k: '필수 조건', v: p.traits.join(' · ') });
 
-        const cardsHtml = _voiceMatchedResults.length > 0
-            ? _voiceMatchedResults.slice(0, 10).map(r => {
-                const m = r.meta;
-                const checked = _voiceSelectedIds.has(m.id);
-                const priceTxt = m.isSale
-                    ? `매매 ${baFormatManwon(m.salePrice)}`
-                    : `보 ${baFormatManwon(m.deposit)} / 월 ${baFormatManwon(m.rent)}`;
-                return `
-                    <div onclick="baToggleVoiceMatchSelect('${baEsc(m.id)}')" class="p-3 rounded-xl border ${checked ? 'border-[#003891] bg-blue-50/40 ring-1 ring-[#003891]/20' : 'border-slate-200 bg-white hover:border-slate-400'} cursor-pointer transition flex items-start gap-3">
-                        <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); baToggleVoiceMatchSelect('${baEsc(m.id)}')" class="mt-1 w-4 h-4 rounded text-[#003891] shrink-0 cursor-pointer" />
-                        <div class="flex-1 min-w-0 space-y-1">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded bg-[#0B2545] text-white text-[10px] font-black">적합도 ${r.pct}%</span>
-                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-extrabold border border-slate-200">NO.${baEsc(m.propNo)}</span>
-                                ${m.isPrivate ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">🔒 비공개</span>' : ''}
-                                <span class="text-xs font-black text-[#003891]">${baEsc(priceTxt)}</span>
-                                ${m.primaryPyeong ? `<span class="text-xs font-extrabold text-slate-700">· ${m.primaryPyeong}평</span>` : ''}
-                            </div>
-                            <div class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${baEsc(m.title)}</div>
-                            <div class="text-[11px] text-slate-500 truncate">${baEsc(m.address || '')} ${m.currentFloor ? `· ${baEsc(m.currentFloor)}` : ''}</div>
-                            <div class="flex flex-wrap gap-1 pt-0.5">
-                                ${(r.reasons || []).map(rs => `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">✓ ${baEsc(rs)}</span>`).join('')}
-                                ${(r.warnings || []).map(w => `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">△ ${baEsc(w)}</span>`).join('')}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('')
-            : '<div class="text-center py-6 text-slate-500 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-300">추출된 조건에 바로 일치하는 공개 매물이 적습니다. [비공개 매물 포함]을 체크하거나 조건을 조금 넓혀 다시 분석해 보세요.</div>';
+        const cardsHtml = buildVoiceMatchCardsHtml();
 
         out.innerHTML = `
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1128,7 +1141,7 @@
                         🚀 선택한 ${_voiceSelectedIds.size}건으로 손님 브리핑 바로 만들기
                     </button>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
+                <div id="ba-voice-match-cards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
                     ${cardsHtml}
                 </div>
             </div>
@@ -1138,8 +1151,16 @@
     window.baToggleVoiceMatchSelect = function (id) {
         if (_voiceSelectedIds.has(id)) _voiceSelectedIds.delete(id);
         else _voiceSelectedIds.add(id);
-        if (_voiceLastAnalysis) {
-            renderVoiceAnalysisOutput(_voiceLastAnalysis, _voiceMatchedResults.length);
+        const cardsBox = document.getElementById('ba-voice-match-cards');
+        const sendBtn = document.getElementById('ba-voice-send-briefing-btn');
+        if (cardsBox) {
+            cardsBox.innerHTML = buildVoiceMatchCardsHtml();
+        }
+        if (sendBtn) {
+            const cnt = _voiceSelectedIds.size;
+            sendBtn.disabled = cnt === 0;
+            sendBtn.textContent = `🚀 선택한 ${cnt}건으로 손님 브리핑 바로 만들기`;
+            sendBtn.className = `px-4 py-2.5 rounded-xl ${cnt > 0 ? 'bg-[#003891] hover:bg-blue-800 text-white cursor-pointer shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-black text-xs sm:text-sm transition whitespace-nowrap`;
         }
     };
 
@@ -1190,8 +1211,11 @@
 
         for (const id of ids) {
             if (typeof window.addPostToCurrentBriefing === 'function') {
-                await window.addPostToCurrentBriefing(id);
+                await window.addPostToCurrentBriefing(id, { deferSave: true, silent: true });
             }
+        }
+        if (typeof window.finalizeBatchBriefingAdditions === 'function') {
+            await window.finalizeBatchBriefingAdditions();
         }
         const card = document.getElementById('briefing-editor-card');
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1620,12 +1644,17 @@
     window.baHumanizeReplyText = function () {
         const out = document.getElementById('ba-reply-output');
         if (!out || !out.value.trim()) return;
+        const orig = out.value;
         const cleaned = typeof window.humanizeBrokerText === 'function'
-            ? window.humanizeBrokerText(out.value)
-            : out.value;
+            ? window.humanizeBrokerText(orig)
+            : orig;
         out.value = cleaned;
         baUpdateReplyCharCount();
-        baToast('🧹 AI 상투어와 과장 표현을 담백한 실무 말투로 정리했습니다.');
+        if (cleaned !== orig) {
+            baToast('🧹 AI 상투어와 과장 표현을 담백한 실무 말투로 정리했습니다.');
+        } else {
+            baToast('✅ 이미 담백한 실무 말투로 작성되어 수정할 AI 상투어가 없습니다.');
+        }
     };
 
     window.baCopyReplyText = function () {
@@ -1642,6 +1671,11 @@
             return;
         }
         const ua = navigator.userAgent || '';
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+        if (!isMobile) {
+            baCopyText(msg, '📋 PC 환경이라 문자 문구를 클립보드에 복사했습니다. 카톡·문자 앱에 붙여넣으세요.');
+            return;
+        }
         const sep = /iPhone|iPad|iPod/i.test(ua) ? '&' : '?';
         window.location.href = `sms:${phone}${sep}body=${encodeURIComponent(msg)}`;
     };
@@ -1666,12 +1700,23 @@
             target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 14, 0, 0);
         } else {
             const dowMap = { '일': 0, '월': 1, '화': 2, '수': 3, '목': 4, '금': 5, '토': 6 };
-            const dm = text.match(/(다음\s*주\s*)?([일월화수목금토])요일/);
+            const dm = text.match(/(이번\s*주|다음\s*주)?\s*([일월화수목금토])요일/);
             if (dm) {
+                const prefix = (dm[1] || '').replace(/\s+/g, '');
                 const want = dowMap[dm[2]];
-                let diff = (want - now.getDay() + 7) % 7;
-                if (diff === 0) diff = 7;
-                if (dm[1]) diff += 7;
+                // Korean week starts on Monday (Mon=0 .. Sun=6)
+                const todayMonIdx = (now.getDay() + 6) % 7;
+                const wantMonIdx = (want + 6) % 7;
+                let diff;
+                if (prefix === '다음주') {
+                    diff = (7 - todayMonIdx) + wantMonIdx;
+                } else if (prefix === '이번주') {
+                    diff = wantMonIdx - todayMonIdx;
+                    if (diff < 0) diff += 7;
+                } else {
+                    diff = (want - now.getDay() + 7) % 7;
+                    if (diff === 0) diff = 7;
+                }
                 target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff, 14, 0, 0);
             }
         }

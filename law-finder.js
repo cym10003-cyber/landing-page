@@ -220,6 +220,15 @@
             .replace(/'/g, '&#39;');
     }
 
+    // Safely encode a JS string literal embedded inside a double-quoted HTML attribute (e.g., onclick="fn('...')")
+    function jsAttrArg(s) {
+        return esc(String(s == null ? '' : s)
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/\r/g, '\\r')
+            .replace(/\n/g, '\\n'));
+    }
+
     function fmtDate(d) {
         const s = String(d || '').trim();
         if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}`;
@@ -501,11 +510,11 @@
                 </blockquote>
                 ${isStatute && rawNo ? `
                 <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="window.__lfOpenThreeTier('${prefix}', '${esc(lawName)}', '${esc(rawNo)}')"
+                    <button type="button" onclick="window.__lfOpenThreeTier('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', '${jsAttrArg(rawNo)}')"
                         class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 font-extrabold text-xs cursor-pointer transition">⚖️ 시행령·시행규칙 3단 비교</button>
-                    <button type="button" onclick="window.__lfOpenPenalties('${prefix}', '${esc(lawName)}', '${esc(rawNo)}')"
+                    <button type="button" onclick="window.__lfOpenPenalties('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', '${jsAttrArg(rawNo)}')"
                         class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold text-xs cursor-pointer transition">🚨 이 조문 위반 시 과태료·벌칙</button>
-                    <button type="button" onclick="window.__lfOpenArticleList('${prefix}', '${esc(lawName)}')"
+                    <button type="button" onclick="window.__lfOpenArticleList('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}')"
                         class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition">📑 「${esc(lawName)}」 전체 목차</button>
                 </div>` : ''}
             </div>
@@ -1090,7 +1099,7 @@
                             ${list.map(it => {
                                 const parsed = parseArticleNo(it['조문']);
                                 const onclick = parsed
-                                    ? `window.__lfOpenArticle('${prefix}', '${esc(d['법령명'] || lawName)}', ${parsed.no}, '${esc(parsed.branch)}', '')`
+                                    ? `window.__lfOpenArticle('${jsAttrArg(prefix)}', '${jsAttrArg(d['법령명'] || lawName)}', ${parsed.no}, '${jsAttrArg(parsed.branch)}', '')`
                                     : '';
                                 return `<button type="button" ${onclick ? `onclick="${onclick}"` : ''}
                                     class="text-left px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200/80 hover:border-[#003891]/40 text-xs cursor-pointer transition">
@@ -1127,10 +1136,16 @@
                 state.hasList = list.length > 0 || Boolean(summary);
 
                 if (!summary && list.length === 0) {
-                    $('results').innerHTML = `<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">관련 법조문이 검색되지 않았습니다. 단어를 조금 바꾸거나 [법령·조문 직접조회] 탭을 이용해 보세요.</div>`;
+                    const warnBanner = payload.lawServerWarning
+                        ? `<div class="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold text-left">⚠️ 국가법령정보센터 연동 안내: ${esc(payload.lawServerWarning)}</div>`
+                        : '';
+                    $('results').innerHTML = `${warnBanner}<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">관련 법조문이 검색되지 않았습니다. 단어를 조금 바꾸거나 [법령·조문 직접조회] 탭을 이용해 보세요.</div>`;
                     return;
                 }
 
+                const serverWarnHtml = payload.lawServerWarning
+                    ? `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold leading-relaxed">⚠️ <strong>국가법령정보센터 실시간 원문 연동 경고:</strong> ${esc(payload.lawServerWarning)} (아래 요약의 조문 원문은 [법령·조문 직접조회]에서 다시 확인해 주세요.)</div>`
+                    : '';
                 const summaryHtml = renderSummaryCardHtml(summary, prefix);
                 const listHtml = list.length > 0 ? `
                     <div class="space-y-2.5 pt-1">
@@ -1158,16 +1173,16 @@
                                     </div>
                                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                         ${isForm ? `
-                                        <button type="button" onclick="window.__lfOpenForm('${prefix}', '${esc(lawName)}', '${esc(it['별표번호'] || '1')}')"
+                                        <button type="button" onclick="window.__lfOpenForm('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', '${jsAttrArg(it['별표번호'] || '1')}')"
                                             class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-[#0B2545] text-white font-extrabold text-xs cursor-pointer">📋 별표 전문 보기</button>
                                         ${it['원문PDF'] ? `<a href="${esc(it['원문PDF'])}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs">PDF</a>` : ''}`
                                         : `
-                                        <button type="button" onclick="window.__lfOpenArticle('${prefix}', '${esc(lawName)}', ${Number(no) || 1}, '${esc(br)}', '${esc(mst)}')"
+                                        <button type="button" onclick="window.__lfOpenArticle('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', ${Number(no) || 1}, '${jsAttrArg(br)}', '${jsAttrArg(mst)}')"
                                             class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-[#0B2545] text-white font-extrabold text-xs cursor-pointer">📖 전문 보기</button>
                                         ${rawNo && !/시행령|시행규칙/.test(lawName) ? `
-                                        <button type="button" onclick="window.__lfOpenThreeTier('${prefix}', '${esc(lawName)}', '${esc(rawNo)}')"
+                                        <button type="button" onclick="window.__lfOpenThreeTier('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', '${jsAttrArg(rawNo)}')"
                                             class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] font-bold text-xs cursor-pointer">3단 비교</button>
-                                        <button type="button" onclick="window.__lfOpenPenalties('${prefix}', '${esc(lawName)}', '${esc(rawNo)}')"
+                                        <button type="button" onclick="window.__lfOpenPenalties('${jsAttrArg(prefix)}', '${jsAttrArg(lawName)}', '${jsAttrArg(rawNo)}')"
                                             class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs cursor-pointer">과태료·벌칙</button>` : ''}`}
                                     </div>
                                 </div>
@@ -1176,7 +1191,7 @@
                         }).join('')}
                     </div>` : '';
 
-                $('results').innerHTML = summaryHtml + listHtml;
+                $('results').innerHTML = serverWarnHtml + summaryHtml + listHtml;
             } catch (e) {
                 showListError(e);
             }
@@ -1219,7 +1234,7 @@
                             ${list.map(it => {
                                 const parsed = parseArticleNo(it['조문']);
                                 const onclick = parsed
-                                    ? `window.__lfOpenArticle('${prefix}', '${esc(d['법령명'] || law)}', ${parsed.no}, '${esc(parsed.branch)}', '')`
+                                    ? `window.__lfOpenArticle('${jsAttrArg(prefix)}', '${jsAttrArg(d['법령명'] || law)}', ${parsed.no}, '${jsAttrArg(parsed.branch)}', '')`
                                     : '';
                                 return `<button type="button" ${onclick ? `onclick="${onclick}"` : ''}
                                     class="text-left p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-[#003891]/50 cursor-pointer transition flex items-center justify-between gap-2">
@@ -1260,7 +1275,7 @@
                                         <span class="text-sm font-black text-slate-900">${esc(it['법령명'] || '')}</span>
                                         <span class="text-xs text-slate-400 ml-1.5">시행 ${esc(fmtDate(it['시행일자']))} · ${esc(it['소관부처'] || '')}</span>
                                     </div>
-                                    <button type="button" onclick="window.__lfSelectLaw('${prefix}', '${esc(it['법령명'] || '')}')"
+                                    <button type="button" onclick="window.__lfSelectLaw('${jsAttrArg(prefix)}', '${jsAttrArg(it['법령명'] || '')}')"
                                         class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] font-extrabold text-xs cursor-pointer">목차 보기</button>
                                 </div>`).join('')}
                         </div>
@@ -1284,16 +1299,61 @@
             return `${yyyy}${mm}${dd}`;
         }
 
-        function renderPrecedentListView() {
-            const pState = state.prec;
-            if (!pState) return;
+        function renderPrecedentCardsHtml(pState) {
             const filterKw = (pState.filterText || '').trim().toLowerCase();
             const items = filterKw
                 ? pState.items.filter(it => `${it['법원명'] || ''} ${it['사건번호'] || ''} ${it['사건명'] || ''} ${it['사건종류'] || ''} ${it['선고일자'] || ''}`.toLowerCase().includes(filterKw))
                 : pState.items;
+            if (items.length === 0) {
+                return {
+                    filteredCount: 0,
+                    html: `<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">불러온 ${pState.items.length}건 중 "${esc(pState.filterText)}"에 일치하는 판례가 없습니다. 아래에서 다음 페이지를 더 불러와 보세요.</div>`
+                };
+            }
+            return {
+                filteredCount: items.length,
+                html: items.map((it, idx) => `
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-[#003891]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span class="text-slate-400 font-bold">#${((pState.pageOffset || 0) + idx + 1).toLocaleString()}</span>
+                                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-black">${esc(it['법원명'] || '')}</span>
+                                <span class="font-extrabold text-[#003891]">${esc(it['사건번호'] || '')}</span>
+                                <span class="text-slate-400 font-semibold">${esc(fmtDate(it['선고일자']))} 선고</span>
+                                ${it['사건종류'] ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">${esc(it['사건종류'])}</span>` : ''}
+                            </div>
+                            <div class="text-sm font-black text-slate-900">${esc(it['사건명'] || '')}</div>
+                        </div>
+                        <button type="button" onclick="window.__lfOpenPrecedent('${jsAttrArg(prefix)}', '${jsAttrArg(it['prec_id'] || '')}')"
+                            class="px-3.5 py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0">판결요지 보기</button>
+                    </div>`).join('')
+            };
+        }
+
+        function updatePrecedentFilteredListOnly() {
+            const pState = state.prec;
+            if (!pState) return;
+            const cardsEl = $('prec-cards');
+            const filterStatEl = $('prec-filter-stat');
+            if (!cardsEl) { renderPrecedentListView(); return; }
+            const { filteredCount, html } = renderPrecedentCardsHtml(pState);
+            cardsEl.innerHTML = html;
+            if (filterStatEl) {
+                const kw = (pState.filterText || '').trim();
+                filterStatEl.innerHTML = kw ? `<span class="text-emerald-700 ml-1">(필터 일치 ${filteredCount.toLocaleString()}건)</span>` : '';
+            }
+        }
+
+        function renderPrecedentListView() {
+            const pState = state.prec;
+            if (!pState) return;
+            const filterKw = (pState.filterText || '').trim();
             const total = pState.total || pState.items.length;
             const totalPages = Math.max(1, Math.ceil(total / PREC_PAGE_SIZE));
-            const hasMore = pState.loadedPages < totalPages && pState.items.length < total;
+            const endCursor = (pState.pageOffset || 0) + pState.items.length;
+            const remaining = Math.max(0, total - endCursor);
+            const hasMore = pState.loadedPages < totalPages && remaining > 0;
+            const { filteredCount, html: cardsHtml } = renderPrecedentCardsHtml(pState);
 
             // Build compact page-jump bar around current page
             const curP = pState.currentPage || 1;
@@ -1308,13 +1368,13 @@
 
             const pageBarHtml = totalPages > 1 ? `
                 <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                    <button type="button" ${curP <= 1 ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${prefix}', ${curP - 1})"
+                    <button type="button" ${curP <= 1 ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${jsAttrArg(prefix)}', ${curP - 1})"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-xs font-bold cursor-pointer">◀ 이전</button>
                     ${pageNums.map(pn => pn === '…'
                         ? `<span class="px-1 text-xs text-slate-400">…</span>`
-                        : `<button type="button" onclick="window.__lfPrecGotoPage('${prefix}', ${pn})"
+                        : `<button type="button" onclick="window.__lfPrecGotoPage('${jsAttrArg(prefix)}', ${pn})"
                             class="px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${pn === curP ? 'bg-[#0B2545] text-white' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'}">${pn}</button>`).join('')}
-                    <button type="button" ${curP >= totalPages ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${prefix}', ${curP + 1})"
+                    <button type="button" ${curP >= totalPages ? 'disabled' : ''} onclick="window.__lfPrecGotoPage('${jsAttrArg(prefix)}', ${curP + 1})"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-xs font-bold cursor-pointer">다음 ▶</button>
                     <span class="text-xs text-slate-500 font-semibold ml-1">(${curP} / ${totalPages.toLocaleString()} 페이지)</span>
                 </div>` : '';
@@ -1323,8 +1383,8 @@
                 <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="text-sm font-extrabold text-slate-700">
                         총 <span class="text-[#003891]">${total.toLocaleString()}건</span> 중
-                        <span class="text-[#0B2545]">${pState.items.length.toLocaleString()}건</span> 불러옴
-                        ${filterKw ? `<span class="text-emerald-700 ml-1">(필터 일치 ${items.length.toLocaleString()}건)</span>` : ''}
+                        <span class="text-[#0B2545]">${((pState.pageOffset || 0) + 1).toLocaleString()}~${endCursor.toLocaleString()}번</span> (${pState.items.length.toLocaleString()}건)
+                        <span id="${prefix}-prec-filter-stat">${filterKw ? `<span class="text-emerald-700 ml-1">(필터 일치 ${filteredCount.toLocaleString()}건)</span>` : ''}</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <input type="text" id="${prefix}-prec-filter" value="${esc(pState.filterText || '')}"
@@ -1332,29 +1392,13 @@
                             class="w-full sm:w-64 rounded-lg border-slate-300 bg-slate-50 focus:bg-white text-xs font-bold py-1.5 px-2.5" />
                     </div>
                 </div>
-                ${items.length === 0
-                    ? `<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-500">불러온 ${pState.items.length}건 중 "${esc(pState.filterText)}"에 일치하는 판례가 없습니다. 아래에서 다음 페이지를 더 불러와 보세요.</div>`
-                    : items.map((it, idx) => `
-                        <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-[#003891]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
-                            <div class="space-y-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                    <span class="text-slate-400 font-bold">#${((pState.pageOffset || 0) + idx + 1).toLocaleString()}</span>
-                                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-black">${esc(it['법원명'] || '')}</span>
-                                    <span class="font-extrabold text-[#003891]">${esc(it['사건번호'] || '')}</span>
-                                    <span class="text-slate-400 font-semibold">${esc(fmtDate(it['선고일자']))} 선고</span>
-                                    ${it['사건종류'] ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">${esc(it['사건종류'])}</span>` : ''}
-                                </div>
-                                <div class="text-sm font-black text-slate-900">${esc(it['사건명'] || '')}</div>
-                            </div>
-                            <button type="button" onclick="window.__lfOpenPrecedent('${prefix}', '${esc(it['prec_id'] || '')}')"
-                                class="px-3.5 py-2 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs cursor-pointer shrink-0">판결요지 보기</button>
-                        </div>`).join('')}
+                <div id="${prefix}-prec-cards" class="space-y-2.5">${cardsHtml}</div>
                 <div class="space-y-2.5 pt-2">
                     ${hasMore ? `
                     <div class="text-center">
-                        <button type="button" id="${prefix}-prec-load-more" onclick="window.__lfPrecLoadMore('${prefix}')"
+                        <button type="button" id="${prefix}-prec-load-more" onclick="window.__lfPrecLoadMore('${jsAttrArg(prefix)}')"
                             class="px-6 py-2.5 rounded-xl bg-[#003891] hover:bg-[#0B2545] text-white font-black text-sm shadow-xs cursor-pointer transition">
-                            ➕ 다음 ${Math.min(PREC_PAGE_SIZE, total - pState.items.length)}건 더 불러오기 (현재 ${pState.items.length.toLocaleString()} / 전체 ${total.toLocaleString()}건)
+                            ➕ 다음 ${Math.min(PREC_PAGE_SIZE, remaining)}건 더 불러오기 (${endCursor.toLocaleString()} / 전체 ${total.toLocaleString()}건)
                         </button>
                     </div>` : ''}
                     ${pageBarHtml}
@@ -1364,13 +1408,7 @@
             if (filterInput) {
                 filterInput.addEventListener('input', (e) => {
                     state.prec.filterText = e.target.value || '';
-                    const pos = e.target.selectionStart;
-                    renderPrecedentListView();
-                    const reFocus = $(`prec-filter`);
-                    if (reFocus) {
-                        reFocus.focus();
-                        try { reFocus.setSelectionRange(pos, pos); } catch (_) {}
-                    }
+                    updatePrecedentFilteredListOnly();
                 });
             }
         }
@@ -1490,12 +1528,12 @@
                             </div>
                             <div class="text-sm font-black text-slate-900">${esc(it['자치법규명'] || '')}</div>
                         </div>
-                        <button type="button" onclick="window.__lfOpenOrdinance('${prefix}', '${esc(it['자치법규일련번호'] || '')}')"
+                        <button type="button" onclick="window.__lfOpenOrdinance('${jsAttrArg(prefix)}', '${jsAttrArg(it['자치법규일련번호'] || '')}')"
                             class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs cursor-pointer shrink-0">조례 전문 보기</button>
                     </div>`).join('')}
                 ${hasMore ? `
                 <div class="text-center pt-2">
-                    <button type="button" id="${prefix}-ord-load-more" onclick="window.__lfOrdLoadMore('${prefix}')"
+                    <button type="button" id="${prefix}-ord-load-more" onclick="window.__lfOrdLoadMore('${jsAttrArg(prefix)}')"
                         class="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer transition">
                         ➕ 다음 ${Math.min(ORD_PAGE_SIZE, total - oState.items.length)}건 더 불러오기 (${oState.items.length.toLocaleString()} / ${total.toLocaleString()}건)
                     </button>

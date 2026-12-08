@@ -34,8 +34,12 @@ function getKstNow() {
 }
 
 function parsePostTimestamp(p) {
-  const upd = Number(p.updatedAt);
-  if (Number.isFinite(upd) && upd > 1e11) return upd;
+  if (p.updatedAt) {
+    const updNum = Number(p.updatedAt);
+    if (Number.isFinite(updNum) && updNum > 1e11) return updNum;
+    const updDate = Date.parse(String(p.updatedAt));
+    if (!Number.isNaN(updDate) && updDate > 1e11) return updDate;
+  }
   const s = String(p.date || '').trim();
   const m = s.match(/(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})/);
   if (m) {
@@ -62,21 +66,29 @@ function extractPostImages(p) {
   return [...new Set([...extra, ...md, ...ht])];
 }
 
-function extractAssetsRepoRelPath(urlStr) {
+// Supports BOTH landing-page-assets AND legacy landing-page repo image URLs (fixes 102 false-positive 403s!)
+function extractRepoImageRef(urlStr) {
   const u = String(urlStr || '').trim();
-  let m = u.match(/^https?:\/\/cdn\.jsdelivr\.net\/gh\/cym10003-cyber\/landing-page-assets(?:@[^/]+)?\/(.+)$/i);
-  if (m) return decodeURIComponent(m[1].split('?')[0]);
-  m = u.match(/^https?:\/\/raw\.githubusercontent\.com\/cym10003-cyber\/landing-page-assets\/[^/]+\/(.+)$/i);
-  if (m) return decodeURIComponent(m[1].split('?')[0]);
+  let m = u.match(/^https?:\/\/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/cym10003-cyber\/(landing-page-assets|landing-page)(?:@[^/]+)?\/(.+)$/i);
+  if (m) return { repo: m[1].toLowerCase(), rel: decodeURIComponent(m[2].split('?')[0]) };
+  m = u.match(/^https?:\/\/raw\.githubusercontent\.com\/cym10003-cyber\/(landing-page-assets|landing-page)\/[^/]+\/(.+)$/i);
+  if (m) return { repo: m[1].toLowerCase(), rel: decodeURIComponent(m[2].split('?')[0]) };
   return null;
 }
 
 async function fetchJsonSafe(url, headers = {}) {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'choi114-weekly-patrol/1.0', ...headers }
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return await res.json();
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'choi114-weekly-patrol/2.0', ...headers },
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return await res.json();
+  } finally {
+    clearTimeout(tid);
+  }
 }
 
 async function checkUrlHead(url, timeoutMs = 8000) {
@@ -87,18 +99,17 @@ async function checkUrlHead(url, timeoutMs = 8000) {
       const res = await fetch(url, {
         method: 'HEAD',
         redirect: 'follow',
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; choi114-patrol/1.0)' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; choi114-patrol/2.0)' },
         signal: controller.signal
       });
       clearTimeout(tid);
       if (res.ok) return { ok: true, status: res.status };
       if (res.status === 405) {
-        // Some servers reject HEAD -> fallback to minimal Range GET
         const c2 = new AbortController();
         const t2 = setTimeout(() => c2.abort(), timeoutMs);
         const r2 = await fetch(url, {
           method: 'GET',
-          headers: { Range: 'bytes=0-1023', 'User-Agent': 'Mozilla/5.0 (compatible; choi114-patrol/1.0)' },
+          headers: { Range: 'bytes=0-1023', 'User-Agent': 'Mozilla/5.0 (compatible; choi114-patrol/2.0)' },
           signal: c2.signal
         });
         clearTimeout(t2);
@@ -106,14 +117,14 @@ async function checkUrlHead(url, timeoutMs = 8000) {
         return { ok: false, status: r2.status };
       }
       if (attempt === 1 && (res.status === 429 || res.status >= 500 || res.status === 403)) {
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, 800));
         continue;
       }
       return { ok: false, status: res.status };
     } catch (err) {
       clearTimeout(tid);
       if (attempt === 1) {
-        await new Promise(r => setTimeout(r, 400));
+        await new Promise(r => setTimeout(r, 500));
         continue;
       }
       return { ok: false, status: err.name === 'AbortError' ? 'TIMEOUT' : 'ERR' };
@@ -158,7 +169,7 @@ async function sendEmailReport({ subject, htmlBody }) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: '최가네부동산 주간순찰 <onboarding@resend.dev>',
+          from: process.env.RESEND_FROM_EMAIL || '최가네부동산 주간순찰 <onboarding@resend.dev>',
           to: [TARGET_EMAIL],
           subject,
           html: htmlBody
@@ -183,11 +194,17 @@ async function main() {
     ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
     : {};
 
-  const [posts, briefingStore, treeData] = await Promise.all([
+  const MAIN_TREE_API = 'https://api.github.com/repos/cym10003-cyber/landing-page/git/trees/main?recursive=1';
+
+  const [posts, briefingStore, assetsTreeData, mainTreeData] = await Promise.all([
     fetchJsonSafe(`${ASSETS_RAW}/posts.json?t=${nowTs}`),
     fetchJsonSafe(`${ASSETS_RAW}/briefings.json?t=${nowTs}`).catch(() => ({ briefings: [] })),
     fetchJsonSafe(ASSETS_TREE_API, ghHeaders).catch(err => {
-      console.warn('Git tree fetch fallback:', err.message);
+      console.warn('Assets git tree fetch fallback:', err.message);
+      return null;
+    }),
+    fetchJsonSafe(MAIN_TREE_API, ghHeaders).catch(err => {
+      console.warn('Main git tree fetch fallback:', err.message);
       return null;
     })
   ]);
@@ -196,16 +213,31 @@ async function main() {
   const publicPosts = allPosts.filter(p => !p.isPrivate);
   const privatePosts = allPosts.filter(p => p.isPrivate);
 
-  const assetFileSet = treeData && Array.isArray(treeData.tree)
-    ? new Set(treeData.tree.filter(n => n.type === 'blob').map(n => n.path))
+  // Only trust git tree completeness when not truncated by GitHub API
+  const assetFileSet = assetsTreeData && !assetsTreeData.truncated && Array.isArray(assetsTreeData.tree)
+    ? new Set(assetsTreeData.tree.filter(n => n.type === 'blob').map(n => n.path))
     : null;
+  const mainFileSet = mainTreeData && !mainTreeData.truncated && Array.isArray(mainTreeData.tree)
+    ? new Set(mainTreeData.tree.filter(n => n.type === 'blob').map(n => n.path))
+    : null;
+
+  const isInRepoTree = (ref) => {
+    if (!ref) return false;
+    if (ref.repo === 'landing-page-assets') return Boolean(assetFileSet && assetFileSet.has(ref.rel));
+    if (ref.repo === 'landing-page') {
+      if (mainFileSet && mainFileSet.has(ref.rel)) return true;
+      return fs.existsSync(ref.rel);
+    }
+    return false;
+  };
+  const hasCompleteTreeFor = (repo) => (repo === 'landing-page-assets' ? Boolean(assetFileSet) : Boolean(mainFileSet));
 
   // 1) Stale public listings (>= 30 days) + missing coordinates
   const staleAll = [];
   const missingCoordPosts = [];
   const noImagePosts = [];
   const missingRepoImgs = [];
-  const urlsToLiveCheck = new Map(); // url -> { kind, refLabel, postId }
+  const urlsToLiveCheck = new Map();
   let totalImagesChecked = 0;
 
   for (const p of publicPosts) {
@@ -231,33 +263,35 @@ async function main() {
     }
 
     imgs.forEach((url, idx) => {
-      const rel = extractAssetsRepoRelPath(url);
-      if (rel && assetFileSet && !assetFileSet.has(rel)) {
+      const ref = extractRepoImageRef(url);
+      const inTree = isInRepoTree(ref);
+      if (ref && hasCompleteTreeFor(ref.repo) && !inTree) {
         missingRepoImgs.push({
           scope: '매물',
           propNo,
           title: String(p.title || '').slice(0, 32),
           postId: p.id,
           url,
-          reason: `자산 저장소 파일 누락 (${rel})`
+          reason: `저장소(${ref.repo}) 파일 누락 (${ref.rel})`
         });
       }
-      // Live HTTP check for external/non-assets URLs + every primary thumbnail (when not already confirmed in repo tree)
-      if (!rel || idx === 0) {
+      // Live HTTP check only for truly external URLs or primary thumbnail (verified repo files don't need burst HEAD)
+      if (!ref || (!inTree && idx === 0)) {
         if (!urlsToLiveCheck.has(url)) {
           urlsToLiveCheck.set(url, {
-            scope: rel ? '매물 썸네일' : '외부 사진',
+            scope: ref ? '매물 썸네일' : '외부 사진',
             propNo,
             title: String(p.title || '').slice(0, 32),
             postId: p.id,
-            inRepoTree: Boolean(rel && assetFileSet && assetFileSet.has(rel))
+            ref,
+            inRepoTree: inTree
           });
         }
       }
     });
   }
 
-  // Also check all saved briefing photos!
+  // Also check all saved briefing photos (anonymized in public Issue)
   const realBriefings = (Array.isArray(briefingStore.briefings) ? briefingStore.briefings : [])
     .filter(b => !String(b.id || '').startsWith('sample_'));
   let totalBriefingPhotos = 0;
@@ -266,51 +300,50 @@ async function main() {
       const imgs = Array.isArray(it.images) ? it.images.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)) : [];
       totalBriefingPhotos += imgs.length;
       for (const url of imgs) {
-        const rel = extractAssetsRepoRelPath(url);
-        if (rel && assetFileSet && !assetFileSet.has(rel)) {
+        const ref = extractRepoImageRef(url);
+        const inTree = isInRepoTree(ref);
+        if (ref && hasCompleteTreeFor(ref.repo) && !inTree) {
           missingRepoImgs.push({
             scope: '브리핑',
             propNo: it.propNo || '-',
-            title: `${b.customerName || '고객'} / ${it.title || ''}`.slice(0, 36),
+            title: `브리핑 첨부 매물 (#${it.propNo || '-'})`,
             briefingId: b.id,
             url,
-            reason: `자산 저장소 파일 누락 (${rel})`
+            reason: `저장소(${ref.repo}) 파일 누락 (${ref.rel})`
           });
         }
-        if (!urlsToLiveCheck.has(url)) {
+        if (!ref && !urlsToLiveCheck.has(url)) {
           urlsToLiveCheck.set(url, {
-            scope: '브리핑 사진',
+            scope: '브리핑 외부사진',
             propNo: it.propNo || '-',
-            title: `${b.customerName || '고객'} / ${it.title || ''}`.slice(0, 36),
+            title: `브리핑 첨부 매물 (#${it.propNo || '-'})`,
             briefingId: b.id,
-            inRepoTree: Boolean(rel && assetFileSet && assetFileSet.has(rel))
+            ref: null,
+            inRepoTree: false
           });
         }
       }
     }
   }
 
-  // Run gentle live HTTP HEAD pool on external URLs + briefing photos + sample/unverified thumbnails
-  // (Repo-hosted images already verified in git tree are checked via raw fallback if jsDelivr rate-limits HEAD)
+  // Gentle live HTTP HEAD pool (concurrency 3) on external/unverified URLs with dual-repo raw fallback
   const liveTargets = [...urlsToLiveCheck.entries()].map(([url, meta]) => ({ url, ...meta }));
   let cdnFallbackRecovered = 0;
-  const liveResults = await runPool(liveTargets, 6, async target => {
+  const liveResults = await runPool(liveTargets, 3, async target => {
     const res = await checkUrlHead(target.url);
     if (!res.ok) {
-      const rel = extractAssetsRepoRelPath(target.url);
-      if (rel && target.inRepoTree) {
+      const ref = target.ref || extractRepoImageRef(target.url);
+      if (ref && target.inRepoTree) {
         cdnFallbackRecovered++;
         return { ...target, ok: true, status: 'TREE_OK' };
       }
-      let rawOk = false;
-      if (rel) {
-        const rawUrl = `https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/${rel.split('/').map(encodeURIComponent).join('/')}`;
+      if (ref) {
+        const rawUrl = `https://raw.githubusercontent.com/cym10003-cyber/${ref.repo}/main/${ref.rel.split('/').map(encodeURIComponent).join('/')}`;
         const r2 = await checkUrlHead(rawUrl);
-        rawOk = r2.ok;
-      }
-      if (rawOk) {
-        cdnFallbackRecovered++;
-        return { ...target, ok: true, status: 'RAW_OK' };
+        if (r2.ok) {
+          cdnFallbackRecovered++;
+          return { ...target, ok: true, status: 'RAW_OK' };
+        }
       }
       return { ...target, ok: false, status: res.status };
     }
@@ -318,7 +351,6 @@ async function main() {
   });
 
   const brokenLiveImgs = liveResults.filter(r => !r.ok);
-  // Deduplicate missingRepoImgs + brokenLiveImgs by URL
   const brokenMap = new Map();
   for (const item of missingRepoImgs) {
     brokenMap.set(item.url, { ...item, detail: item.reason });
@@ -338,6 +370,20 @@ async function main() {
   }
   const brokenPhotos = [...brokenMap.values()];
 
+  // Group broken photos by listing/briefing so 1 listing doesn't flood 30 table rows
+  const groupedBroken = [];
+  const groupIndex = new Map();
+  for (const b of brokenPhotos) {
+    const gKey = b.postId ? `post:${b.postId}` : (b.briefingId ? `br:${b.briefingId}:${b.propNo}` : b.url);
+    if (!groupIndex.has(gKey)) {
+      const entry = { ...b, count: 1, sampleUrl: b.url };
+      groupIndex.set(gKey, entry);
+      groupedBroken.push(entry);
+    } else {
+      groupIndex.get(gKey).count++;
+    }
+  }
+
   staleAll.sort((a, b) => b.ageDays - a.ageDays);
   const stale60 = staleAll.filter(x => x.ageDays >= 60);
   const stale30to59 = staleAll.filter(x => x.ageDays >= 30 && x.ageDays < 60);
@@ -350,17 +396,17 @@ async function main() {
       ).join('\n') + (staleAll.length > 20 ? `\n... 외 ${staleAll.length - 20}건 (전체 목록은 GitHub 주간 순찰 리포트 참조)` : '')
     : '30일 이상 경과된 공개 매물이 없습니다.';
 
-  const emailPhotoText = brokenPhotos.length > 0
-    ? brokenPhotos.slice(0, 15).map(b =>
-        `- [${b.scope}] #${b.propNo} ${b.title} — ${b.detail}`
+  const emailPhotoText = groupedBroken.length > 0
+    ? groupedBroken.slice(0, 15).map(b =>
+        `- [${b.scope}] #${b.propNo} ${b.title} (${b.count}장) — ${b.detail}`
       ).join('\n')
-    : `✅ 이상 없음! (공개 매물 사진 ${totalImagesChecked.toLocaleString()}장 트리 대조 + 대표 썸네일·브리핑 사진 ${liveTargets.length}건 실시간 점검 모두 정상)`;
+    : `✅ 이상 없음! (공개 매물 사진 ${totalImagesChecked.toLocaleString()}장 양대 저장소 파일트리 전수 대조 + 외부 사진 ${liveTargets.length}건 실시간 검증 모두 정상)`;
 
   const emailFields = {
     '점검 일시': kst.datetime,
     '매물 현황 요약': `전체 ${allPosts.length}건 (공개 ${publicPosts.length}건 / 비공개 ${privatePosts.length}건) · 브리핑 실사진 ${totalBriefingPhotos}장 포함`,
     '⏰ 30일 이상 경과 공개 매물': `총 ${staleAll.length}건 (60일 이상 초장기 ${stale60.length}건 / 30~59일 ${stale30to59.length}건)\n${emailStaleText}`,
-    '🖼️ 깨진 사진 · 누락 사진 순찰': `깨진 사진 ${brokenPhotos.length}건 / 사진 0장 매물 ${noImagePosts.length}건\n${emailPhotoText}`,
+    '🖼️ 깨진 사진 · 누락 사진 순찰': `깨진 사진 ${brokenPhotos.length}건 (${groupedBroken.length}개 매물) / 사진 0장 매물 ${noImagePosts.length}건\n${emailPhotoText}`,
     '🗺️ 지도 좌표 누락 공개 매물': missingCoordPosts.length > 0
       ? `${missingCoordPosts.length}건: ${missingCoordPosts.slice(0, 10).map(x => `#${x.propNo} ${String(x.p.title || '').slice(0, 22)}`).join(', ')}`
       : '✅ 모든 공개 매물에 지도 좌표가 정상 등록되어 있습니다.',
@@ -397,27 +443,27 @@ async function main() {
     `- **점검 일시**: ${kst.datetime}`,
     `- **이메일 발송**: ${emailBadge}`,
     `- **매물 DB 현황**: 전체 ${allPosts.length}건 (공개 **${publicPosts.length}건** / 비공개 ${privatePosts.length}건)`,
-    `- **사진 점검 범위**: 공개 매물 사진 **${totalImagesChecked.toLocaleString()}장** 파일트리 전수 대조 + 대표 썸네일·브리핑 사진 **${liveTargets.length}건** 실시간 HTTP 검증`,
+    `- **사진 점검 범위**: 공개 매물 사진 **${totalImagesChecked.toLocaleString()}장** (양대 저장소 파일트리 전수 대조) + 외부 URL **${liveTargets.length}건** 실시간 HTTP 검증`,
     '',
     '### 📌 순찰 결과 한눈에 보기',
     '| 점검 항목 | 결과 | 상태 |',
     '| :--- | :---: | :---: |',
     `| ⏰ 60일 이상 초장기 경과 공개 매물 | **${stale60.length}건** | ${stale60.length > 0 ? '🟡 계약·가격 재확인 권장' : '✅ 양호'} |`,
     `| 📅 30~59일 경과 공개 매물 | **${stale30to59.length}건** | ${stale30to59.length > 0 ? '🔵 순차 확인' : '✅ 양호'} |`,
-    `| 🖼️ 깨진 사진 / 파일 누락 | **${brokenPhotos.length}건** | ${brokenPhotos.length > 0 ? '❌ 수정 필요' : '✅ 전체 정상'} |`,
+    `| 🖼️ 깨진 사진 / 파일 누락 | **${brokenPhotos.length}건** (${groupedBroken.length}개 매물) | ${brokenPhotos.length > 0 ? '❌ 수정 필요' : '✅ 전체 정상'} |`,
     `| 📷 사진 0장 공개 매물 | **${noImagePosts.length}건** | ${noImagePosts.length > 0 ? '⚠️ 사진 등록 권장' : '✅ 전체 보유'} |`,
     `| 🗺️ 지도 좌표 누락 공개 매물 | **${missingCoordPosts.length}건** | ${missingCoordPosts.length > 0 ? '⚠️ 주소 확인 필요' : '✅ 전체 정상'} |`,
     '',
     '### 🖼️ 1. 깨진 사진 · 누락 사진 점검 결과',
-    ...(brokenPhotos.length > 0
+    ...(groupedBroken.length > 0
       ? [
-          '| 구분 | 매물번호 | 제목 | 오류 내용 | 확인 |',
-          '| :---: | :---: | :--- | :--- | :---: |',
-          ...brokenPhotos.slice(0, 30).map(b => {
+          '| 구분 | 매물번호 | 제목 | 건수 | 오류 내용 | 확인 |',
+          '| :---: | :---: | :--- | :---: | :--- | :---: |',
+          ...groupedBroken.slice(0, 30).map(b => {
             const link = b.postId
               ? `[매물보기](https://www.choi114.com/news-detail?id=${encodeURIComponent(String(b.postId))})`
-              : (b.briefingId ? `[브리핑](https://www.choi114.com/briefing?id=${encodeURIComponent(String(b.briefingId))}&preview=admin)` : '-');
-            return `| ${b.scope} | #${b.propNo} | ${String(b.title).replace(/\|/g, '/')} | ${b.detail} | ${link} |`;
+              : '[관리자 확인](https://www.choi114.com/admin.html)';
+            return `| ${b.scope} | #${b.propNo} | ${String(b.title).replace(/\|/g, '/')} | ${b.count}장 | ${b.detail} | ${link} |`;
           })
         ]
       : ['- ✅ **깨진 사진이 1건도 발견되지 않았습니다!** 모든 공개 매물 사진과 브리핑 사진이 정상입니다.']),

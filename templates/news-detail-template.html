@@ -79,7 +79,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
                         "DEFAULT": "0.125rem",
                         "lg": "0.25rem",
                         "xl": "0.5rem",
-                        "full": "0.75rem"
+                        "full": "9999px"
                     },
                     "spacing": {
                         "xs": "4px",
@@ -283,35 +283,39 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
     }
 }
 </style>
-</head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
+<script src="/ui-scale.js?v=20261208_v1"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
-<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto">
-<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/">홈</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/about">최가네부동산 소개</a>
-<a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news?category=매물리스트">매물리스트</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/map">매물지도</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-<a id="nav-news" class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
-<button onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
+<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto gap-2">
+<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center whitespace-nowrap shrink-0"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
+<div class="hidden md:flex gap-2 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/about">최가네부동산 소개</a>
+<a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news?category=매물리스트">매물리스트</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/map">매물지도</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
+<a id="nav-news" class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
+<button type="button" onclick="openDetailPropertyCalculator()" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">calculate</span> 계산기</button>
+<button type="button" onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
 <a class="bg-primary-container text-white px-2.5 py-1.5 lg:px-[25px] lg:py-[14px] rounded font-button text-xs lg:text-button shadow-button-strong hover:bg-blue-mid transition-colors hidden md:flex items-center gap-1 lg:gap-sm whitespace-nowrap shrink-0" href="tel:010-3548-4000">
 <span class="material-symbols-outlined text-[18px]">call</span>
                 010-3548-4000
             </a>
-<button class="md:hidden text-primary" id="mobile-menu-toggle">
+<button class="md:hidden text-primary" id="mobile-menu-toggle" aria-label="메뉴 열기">
 <span class="material-symbols-outlined">menu</span>
 </button>
 </div>
 </nav>
-<main class="max-w-4xl mx-auto px-lg py-[80px]">
+<main class="max-w-4xl mx-auto px-lg py-8 md:py-12">
     <div class="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 mb-md no-print">
         <a id="back-link" href="/property-news" class="inline-flex items-center gap-1 text-primary font-bold text-xs sm:text-sm hover:underline whitespace-nowrap py-1.5">
             <span class="material-symbols-outlined text-[18px]">arrow_back</span> 매물리스트로
         </a>
-        <div class="flex items-center gap-1.5 whitespace-nowrap flex-wrap sm:flex-nowrap">
+        <div class="flex items-center gap-1.5 whitespace-nowrap flex-wrap">
             <button id="detail-fav-btn" type="button" onclick="toggleFavoriteDetailPost()" title="관심 매물 찜하기" class="inline-flex items-center justify-center gap-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 hover:border-rose-400 hover:text-rose-600 px-2.5 sm:px-3 py-2 rounded-lg font-bold text-xs sm:text-sm shadow-xs transition-all h-9 whitespace-nowrap cursor-pointer active:scale-95">
                 <span id="detail-fav-icon" class="material-symbols-outlined text-[18px]">favorite</span>
                 <span id="detail-fav-text">관심 찜</span>
+            </button>
+            <button id="detail-calc-btn" type="button" onclick="openDetailPropertyCalculator()" title="이 매물의 월 고정비·환산보증금·중개보수·수익률 즉시 계산" class="inline-flex items-center justify-center gap-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 sm:px-3 py-2 rounded-lg font-extrabold text-xs sm:text-sm shadow-xs transition-all h-9 whitespace-nowrap cursor-pointer active:scale-95">
+                <span class="material-symbols-outlined text-[16px]">calculate</span> 비용·수익률 계산
             </button>
             <button id="kakao-briefing-btn" type="button" onclick="copyKakaoBriefing()" title="카카오톡 전송용 매물 브리핑 1초 복사" class="inline-flex items-center justify-center gap-1 bg-[#fee500] hover:bg-[#fdd835] text-[#191600] px-2.5 sm:px-3 py-2 rounded-lg font-bold text-xs sm:text-sm shadow-xs transition-all h-9 whitespace-nowrap cursor-pointer active:scale-95">
                 <span class="material-symbols-outlined text-[16px]">content_copy</span> 카톡 브리핑 복사
@@ -372,10 +376,10 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             </h3>
             <div id="map" class="w-full h-64 rounded-lg bg-surface-container mb-md relative z-10"></div>
             <div class="flex gap-sm">
-                <a id="naver-map-btn" href="#" target="_blank" class="flex-1 bg-surface border border-[#03c75a] text-[#03c75a] px-md py-sm rounded-lg font-button text-xs text-center hover:bg-[#03c75a]/5 transition-colors flex items-center justify-center gap-xs">
+                <a id="naver-map-btn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 bg-surface border border-[#03c75a] text-[#03c75a] px-md py-sm rounded-lg font-button text-xs text-center hover:bg-[#03c75a]/5 transition-colors flex items-center justify-center gap-xs">
                     네이버 지도로 보기
                 </a>
-                <a id="kakao-map-btn" href="#" target="_blank" class="flex-1 bg-surface border border-[#fee500] text-[#191600] px-md py-sm rounded-lg font-button text-xs text-center hover:bg-[#fee500]/10 transition-colors flex items-center justify-center gap-xs">
+                <a id="kakao-map-btn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 bg-surface border border-[#fee500] text-[#191600] px-md py-sm rounded-lg font-button text-xs text-center hover:bg-[#fee500]/10 transition-colors flex items-center justify-center gap-xs">
                     카카오 맵으로 보기
                 </a>
             </div>
@@ -400,7 +404,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
                             <span class="text-xs font-bold text-blue-900 dark:text-blue-300 whitespace-nowrap">1초 빠른 확인</span>
                         </div>
                         <h3 class="font-extrabold text-ink text-sm sm:text-base leading-snug break-keep">
-                            통화 시 <span class="text-[#003891] dark:text-blue-300 bg-amber-200/80 dark:bg-amber-900/60 px-1.5 py-0.5 rounded-md font-black">"매물번호 <span id="call-guide-pid">1684</span> 보고 전화드렸어요"</span>라고 말씀해 주세요!
+                            통화 시 <span class="text-[#003891] dark:text-blue-300 bg-amber-200/80 dark:bg-amber-900/60 px-1.5 py-0.5 rounded-md font-black">"매물번호 <span id="call-guide-pid">-</span> 보고 전화드렸어요"</span>라고 말씀해 주세요!
                         </h3>
                         <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed break-keep">
                             현재 계약 가능 여부, 권리금·월세 협의, 당일 현장 방문 예약까지 소장이 직접 빠르게 확인해 드립니다.
@@ -440,7 +444,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             </div>
         </div>
 
-        <!-- 10-Second Quick Callback Request Card (추천 #3: 밤늦은 시간·근무 중 간편 문의) -->
+        <!-- 10-Second Quick Callback Request Card (PIPA Compliant) -->
         <section id="quick-callback-card" aria-label="10초 간편 콜백 요청" class="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50/80 dark:from-slate-800 dark:to-slate-900 border-2 border-emerald-300 dark:border-emerald-700/60 shadow-sm no-print">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2 flex-wrap">
@@ -449,27 +453,37 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
                 </div>
                 <span class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">문자 먼저 요청 가능 · 무료 상담</span>
             </div>
-            <form id="quick-callback-form" onsubmit="submitQuickCallback(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <div class="sm:col-span-4">
-                    <input type="tel" id="quick-callback-phone" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="휴대폰 번호 (예: 010-1234-5678)" oninput="formatQuickCallbackPhone(this)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <form id="quick-callback-form" onsubmit="submitQuickCallback(event)" class="space-y-2.5">
+                <input type="text" id="quick-callback-hp" name="_hp" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div class="sm:col-span-4">
+                        <input type="tel" id="quick-callback-phone" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="휴대폰 번호 (예: 010-1234-5678)" oninput="formatQuickCallbackPhone(this)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+                    <div class="sm:col-span-3">
+                        <select id="quick-callback-time" class="w-full px-2.5 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="빠른 전화 희망">📞 빠른 전화 희망</option>
+                            <option value="문자 먼저 주세요">✉️ 문자 먼저 주세요</option>
+                            <option value="오전 (09~12시)">🌅 오전 (09~12시)</option>
+                            <option value="오후 (12~18시)">☀️ 오후 (12~18시)</option>
+                            <option value="저녁 (18시 이후)">🌙 저녁 (18시 이후)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <input type="text" id="quick-callback-note" maxlength="100" placeholder="문의 메모 (선택: 권리금·임대료 등)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <button type="submit" id="quick-callback-submit-btn" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95 whitespace-nowrap">
+                            콜백 요청
+                        </button>
+                    </div>
                 </div>
-                <div class="sm:col-span-3">
-                    <select id="quick-callback-time" class="w-full px-2.5 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        <option value="빠른 전화 희망">📞 빠른 전화 희망</option>
-                        <option value="문자 먼저 주세요">✉️ 문자 먼저 주세요</option>
-                        <option value="오전 (09~12시)">🌅 오전 (09~12시)</option>
-                        <option value="오후 (12~18시)">☀️ 오후 (12~18시)</option>
-                        <option value="저녁 (18시 이후)">🌙 저녁 (18시 이후)</option>
-                    </select>
-                </div>
-                <div class="sm:col-span-3">
-                    <input type="text" id="quick-callback-note" maxlength="100" placeholder="문의 메모 (선택: 권리금·임대료 등)" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-ink text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-                <div class="sm:col-span-2">
-                    <button type="submit" id="quick-callback-submit-btn" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95 whitespace-nowrap">
-                        콜백 요청
-                    </button>
-                </div>
+                <label class="flex items-start gap-2 text-[11px] text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-800/80 px-3 py-2 rounded-lg border border-emerald-200/80 cursor-pointer">
+                    <input type="checkbox" id="quick-callback-privacy" class="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 shrink-0" />
+                    <span class="leading-snug">
+                        <strong>[필수] 개인정보 수집·이용 동의</strong> — 수집항목: 휴대폰번호·희망시간·문의메모 / 목적: 매물 상담 및 연락 / 보유기간: 상담 완료 후 1년(법령상 보존 의무 시 해당 기간) · 동의 거부 시 콜백 요청이 제한됩니다.
+                        <button type="button" onclick="event.preventDefault(); openPrivacyModal();" class="underline font-bold text-emerald-700 ml-1 cursor-pointer bg-transparent border-0 p-0">전문보기</button>
+                    </span>
+                </label>
             </form>
             <div id="quick-callback-done" class="hidden mt-2 p-3 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2">
                 <span>✅ 콜백 요청이 최이명 소장에게 즉시 전송되었습니다! 요청하신 방식으로 빠르게 연락드리겠습니다.</span>
@@ -477,8 +491,8 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             </div>
         </section>
 
-        <!-- Representative Business Card Section (Printed at bottom) -->
-        <div id="print-business-card" class="mt-xl pt-lg border-t-2 border-[#003891] flex flex-col items-center justify-center text-center">
+        <!-- Representative Business Card Section (Print-only) -->
+        <div id="print-business-card" class="hidden mt-xl pt-lg border-t-2 border-[#003891] flex-col items-center justify-center text-center">
             <div class="text-xs text-slate-500 font-bold mb-2 tracking-wider uppercase flex items-center gap-1">
                 <span class="material-symbols-outlined text-[#003891] text-[16px]">badge</span> 최가네부동산 대표소장 명함
             </div>
@@ -493,15 +507,16 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             <div class="md:col-span-2">
                 <h2 class="font-subsection-h3 text-surface-container-lowest mb-md">최가네부동산공인중개사사무소</h2>
                 <div class="flex flex-col gap-2 font-body text-label-sm text-faint">
-                    <p class=""><span class="whitespace-nowrap">등록번호: 27260-2024-00085</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
-                    <p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구)</span></p>
-                    <p class=""><span class="whitespace-nowrap">이메일: cym10003@gmail.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p><div class="">대표소장 공인중개사: 최이명</div>
+                    <p class=""><span class="whitespace-nowrap">등록번호: 제27260-2024-00085호</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
+                    <p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구, 도보 3분)</span></p>
+                    <p class=""><span class="whitespace-nowrap">이메일: cym10003@naver.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p><div class="">대표소장 공인중개사: 최이명</div>
                 </div>
             </div>
             <div>
                 <h3 class="font-nav text-nav text-surface-container-lowest mb-md">Quick Links</h3>
                 <nav class="flex flex-col gap-2 font-body text-label-sm">
                     <a href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer" class="text-faint hover:text-surface-bright transition-colors">오시는 길</a>
+                    <button type="button" onclick="openDetailPropertyCalculator()" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">calculate</span> 상가 비용·중개보수 계산기</button>
                     <button onclick="showLeadForm('buyer')" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button>
                     <button type="button" onclick="openPrivacyModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">개인정보 처리방침</button>
                     <button type="button" onclick="openTermsModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">이용약관</button>
@@ -510,9 +525,9 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
             <div>
                 <h3 class="font-nav text-nav text-surface-container-lowest mb-md">Social</h3>
                 <div class="flex gap-md items-center whitespace-nowrap">
-                    <a href="https://blog.naver.com/freemo_co_kr" target="_blank" class="text-faint hover:text-surface-bright transition-colors">블로그</a>
+                    <a href="https://blog.naver.com/freemo_co_kr" target="_blank" rel="noopener noreferrer" class="text-faint hover:text-surface-bright transition-colors">블로그</a>
                     <a href="https://www.youtube.com/@auction-choi" target="_blank" rel="noopener noreferrer" class="text-faint hover:text-surface-bright transition-colors">유튜브</a>
-                    <a href="https://www.instagram.com/cym10003" target="_blank" class="text-faint hover:text-surface-bright transition-colors">인스타그램</a>
+                    <a href="https://www.instagram.com/cym10003" target="_blank" rel="noopener noreferrer" class="text-faint hover:text-surface-bright transition-colors">인스타그램</a>
                 </div>
             </div>
         </div>
@@ -531,9 +546,9 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
     <span class="material-symbols-outlined text-[20px]">map</span>
     <span class="text-[10px] font-medium">지도</span>
   </a>
-  <button type="button" onclick="copyKakaoBriefing()" title="카카오톡 브리핑 복사" class="flex flex-col items-center justify-center text-amber-700 hover:text-amber-800 w-11 h-11 border-0 bg-transparent cursor-pointer shrink-0">
-    <span class="material-symbols-outlined text-[20px] text-amber-600">content_copy</span>
-    <span class="text-[10px] font-bold text-amber-700">브리핑</span>
+  <button type="button" onclick="openDetailPropertyCalculator()" title="비용·수익률 계산기" class="flex flex-col items-center justify-center text-indigo-700 hover:text-indigo-800 w-11 h-11 border-0 bg-transparent cursor-pointer shrink-0">
+    <span class="material-symbols-outlined text-[20px] text-indigo-600">calculate</span>
+    <span class="text-[10px] font-bold text-indigo-700">계산기</span>
   </button>
   <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="prepareKakaoConsultation(event)" class="flex-1 flex items-center justify-center gap-1 bg-[#fee500] hover:bg-[#fdd835] text-[#191600] py-2.5 px-2 rounded-xl shadow-xs font-black text-xs active:scale-95 whitespace-nowrap">
     <span class="material-symbols-outlined text-[17px]">chat</span>
@@ -550,7 +565,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
   <div class="fixed right-0 top-0 bottom-0 w-64 bg-surface-container-lowest shadow-strong-elevated p-lg flex flex-col gap-lg transform translate-x-full transition-transform duration-300">
     <div class="flex justify-between items-center border-b border-hairline pb-sm">
       <span class="font-bold text-primary">메뉴</span>
-      <button id="mobile-drawer-close" class="text-muted hover:text-ink">
+      <button id="mobile-drawer-close" class="text-muted hover:text-ink" aria-label="메뉴 닫기">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
@@ -559,9 +574,10 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/about">최가네부동산 소개</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news?category=매물리스트">매물리스트</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/map">매물지도</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" target="_blank">오시는 길</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
+      <button type="button" onclick="openDetailPropertyCalculator()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 비용·중개보수 계산기</button>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
     </nav>
@@ -572,7 +588,7 @@ h1, h2, h3, h4, #post-title, #article-title, .main-title, .hero-title {
   </div>
 </div>
 <script>window.__SKIP_AUTO_PAGEVIEW__ = true;</script>
-<script src="db.js?v=20261204_v278"></script>
+<script src="db.js?v=20261208_v282"></script>
 <script>
 let currentLoadedPost = null;
 
@@ -765,11 +781,20 @@ function findNearestStation(lat, lon, title = '', content = '') {
     };
 }
 
+function escDetailHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function showToast(msg) {
     const toast = document.getElementById('toast-message');
     const toastText = document.getElementById('toast-text');
     if (!toast || !toastText) return;
-    toastText.innerHTML = msg;
+    toastText.textContent = String(msg == null ? '' : msg);
     toast.classList.remove('opacity-0', 'pointer-events-none');
     toast.classList.add('opacity-100');
     if (window._toastTimer) clearTimeout(window._toastTimer);
@@ -779,6 +804,52 @@ function showToast(msg) {
     }, 3500);
 }
 window.showToast = showToast;
+
+window.openDetailPropertyCalculator = function() {
+    if (typeof window.openCommercialCalculatorModal !== 'function') {
+        showToast('계산기를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');
+        return;
+    }
+    const meta = window.__INITIAL_POST_META__ || (currentLoadedPost && currentLoadedPost._meta) || {};
+    const post = currentLoadedPost || window.__INITIAL_POST__ || {};
+    const content = (post.content || '').normalize('NFC');
+    const title = (post.title || '').normalize('NFC');
+    const parseManFromText = (str) => {
+        if (!str) return 0;
+        const clean = String(str).replace(/,/g, '').replace(/\s+/g, '');
+        let total = 0;
+        const mEok = clean.match(/([0-9]+(?:\.[0-9]+)?)억/);
+        if (mEok) total += Math.round(parseFloat(mEok[1]) * 10000);
+        const afterEok = mEok ? clean.slice(clean.indexOf('억') + 1) : clean;
+        const mCheon = afterEok.match(/([0-9]+(?:\.[0-9]+)?)천/);
+        if (mCheon) total += Math.round(parseFloat(mCheon[1]) * 1000);
+        else {
+            const mMan = afterEok.match(/([0-9]+(?:\.[0-9]+)?)만?/);
+            if (mMan) {
+                const n = parseFloat(mMan[1]);
+                if (mEok || /만/.test(afterEok)) total += Math.round(n);
+            }
+        }
+        return total;
+    };
+    const depositMan = meta.depositWon ? Math.round(meta.depositWon / 10000) : parseManFromText((content.match(/보증금\s*:\s*([^\n<]+)/) || [])[1]);
+    const rentMan = meta.rentWon ? Math.round(meta.rentWon / 10000) : parseManFromText((content.match(/월세\s*:\s*([^\n<]+)/) || [])[1]);
+    const mgmtMan = parseManFromText((content.match(/(?:공용\s*)?관리비\s*:\s*([^\n<]+)/) || [])[1]);
+    const saleMan = meta.saleWon ? Math.round(meta.saleWon / 10000) : parseManFromText((content.match(/매매(?:가|가격|금액)\s*:\s*([^\n<]+)/) || [])[1]);
+    const pyeong = Number(meta.pyeong || 0) || parseFloat(((title + ' ' + content).match(/([0-9]+(?:\.[0-9]+)?)\s*평/) || [])[1] || '0') || 0;
+    const isSale = Boolean(meta.isSale || saleMan > 0 || /매매/.test(title));
+    const isGyeongsan = /경산/.test(`${post.address || ''} ${title}`);
+
+    window.openCommercialCalculatorModal({
+        tab: isSale ? 'yield' : 'monthly',
+        depositMan: depositMan || undefined,
+        rentMan: rentMan || undefined,
+        mgmtMan: mgmtMan || undefined,
+        saleMan: saleMan || undefined,
+        pyeong: pyeong || undefined,
+        region: isGyeongsan ? 'gyeongsan' : 'daegu'
+    });
+};
 
 window.handleDetailPrintOrPdf = function() {
     const ua = navigator.userAgent || '';
@@ -950,9 +1021,15 @@ window.submitQuickCallback = async function(e) {
     const phoneInput = document.getElementById('quick-callback-phone');
     const timeSelect = document.getElementById('quick-callback-time');
     const noteInput = document.getElementById('quick-callback-note');
+    const privacyInput = document.getElementById('quick-callback-privacy');
+    const hpInput = document.getElementById('quick-callback-hp');
     const submitBtn = document.getElementById('quick-callback-submit-btn');
     const form = document.getElementById('quick-callback-form');
     const done = document.getElementById('quick-callback-done');
+
+    if (hpInput && hpInput.value) {
+        return;
+    }
 
     const phone = String(phoneInput ? phoneInput.value : '').trim();
     if (phone.replace(/[^0-9]/g, '').length < 9) {
@@ -961,15 +1038,20 @@ window.submitQuickCallback = async function(e) {
         return;
     }
 
+    if (privacyInput && !privacyInput.checked) {
+        showToast('⚠️ 개인정보 수집·이용에 동의해 주세요.');
+        privacyInput.focus();
+        return;
+    }
+
     const post = currentLoadedPost || window.__INITIAL_POST__ || {};
     const propNo = (typeof getPropertyDisplayNumber === 'function' && post.id)
         ? getPropertyDisplayNumber(post)
-        : (document.getElementById('call-guide-pid')?.textContent || '').trim();
+        : (document.getElementById('call-guide-pid')?.textContent || '').replace('-', '').trim();
     const preferredTime = timeSelect ? timeSelect.value : '빠른 전화 희망';
     const isSms = preferredTime.includes('문자');
     const notes = String(noteInput ? noteInput.value : '').trim();
     const propTitle = post.title || document.title || '매물 상세 페이지';
-    const nowStr = new Date().toLocaleString('ko-KR');
 
     if (submitBtn) {
         submitBtn.disabled = true;
@@ -977,30 +1059,7 @@ window.submitQuickCallback = async function(e) {
     }
 
     try {
-        // 1. Direct browser FormSubmit dispatch to cym10003@naver.com (bypasses server datacenter IP blocks so Naver mail arrives reliably)
-        const reqLabel = isSms ? '✉️ [문자 상담 요청]' : '📲 [10초 콜백 요청]';
-        const emailSubject = `${reqLabel} ${propNo ? `#${propNo} ` : ''}${phone} (${preferredTime})`;
-        fetch('https://formsubmit.co/ajax/cym10003@naver.com', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                "_subject": emailSubject,
-                "의뢰구분": `${reqLabel}${propNo ? ` 매물번호 #${propNo}` : ''}`,
-                "연락처": phone,
-                "관심매물": propTitle,
-                "희망연락방식_시간": preferredTime,
-                "상담요청메모": notes || '-',
-                "매물링크": post.id ? `https://www.choi114.com/news-detail?id=${encodeURIComponent(String(post.id))}` : window.location.href,
-                "접수일시": nowStr,
-                "_template": "table",
-                "_captcha": "false"
-            })
-        }).catch(() => {});
-
-        // 2. Save lead to server (/api/submit-lead -> GitHub data/leads.json)
+        // Single canonical dispatch via /api/submit-lead (saves to GitHub + sends 1 email alert via Resend/FormSubmit)
         const res = await fetch('/api/submit-lead', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1013,7 +1072,9 @@ window.submitQuickCallback = async function(e) {
                 location: propTitle,
                 preferredTime,
                 budget: preferredTime,
-                notes
+                notes,
+                privacyAgreed: true,
+                _hp: hpInput ? hpInput.value : ''
             })
         });
         if (!res.ok) {
@@ -1021,7 +1082,7 @@ window.submitQuickCallback = async function(e) {
             throw new Error(errData.error || `HTTP ${res.status}`);
         }
 
-        // 3. Record inquiry conversion metric ('sms' for 문자 먼저 주세요, 'callback' for 전화 콜백)
+        // Record inquiry conversion metric ('sms' for 문자 먼저 주세요, 'callback' for 전화 콜백)
         if (typeof trackInquiryClick === 'function') {
             trackInquiryClick(isSms ? 'sms' : 'callback', post.id || 'general', propTitle, propNo);
         }
@@ -1148,6 +1209,39 @@ ${conditionBlock}
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Wire Mobile Drawer immediately so even 410 private-locked pages keep working navigation
+    const toggleBtn = document.getElementById('mobile-menu-toggle');
+    const drawer = document.getElementById('mobile-drawer');
+    const drawerClose = document.getElementById('mobile-drawer-close');
+    const drawerContent = drawer ? drawer.querySelector('.transform') : null;
+
+    if (toggleBtn && drawer && drawerClose && drawerContent) {
+      const openDrawer = () => {
+        drawer.classList.remove('hidden');
+        setTimeout(() => {
+          drawer.classList.remove('opacity-0');
+          drawerContent.classList.remove('translate-x-full');
+        }, 10);
+      };
+      const closeDrawer = () => {
+        drawer.classList.add('opacity-0');
+        drawerContent.classList.add('translate-x-full');
+        setTimeout(() => {
+          drawer.classList.add('hidden');
+        }, 300);
+      };
+      toggleBtn.addEventListener('click', openDrawer);
+      drawerClose.addEventListener('click', closeDrawer);
+      drawer.addEventListener('click', (e) => {
+        if (e.target === drawer) closeDrawer();
+      });
+    }
+
+    // Respect SSR private listing block (HTTP 410) for non-admin visitors
+    if (window.__PRIVATE_POST_BLOCKED__ && !(typeof isAdmin === 'function' && isAdmin())) {
+        return;
+    }
+
     const params = new URLSearchParams(window.location.search);
     const postId = params.get('id');
 
@@ -1203,7 +1297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             } catch(e) {}
         }
 
-        // 3. Try live getPosts()
+        // 5. Try live getPosts()
         if (!post) {
             try {
                 const posts = await getPosts();
@@ -1223,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
-        // 4. Retry after 800ms for brand new posts propagating on GitHub CDN
+        // 6. Retry after 800ms for brand new posts propagating on GitHub CDN
         if (!post) {
             await new Promise(r => setTimeout(r, 800));
             try {
@@ -1254,9 +1348,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div class="py-xxl text-center max-w-md mx-auto my-12 p-8 bg-surface-container-lowest border border-hairline rounded-xl shadow-card-soft">
                     <span class="material-symbols-outlined text-5xl text-muted mb-md">lock</span>
                     <h3 class="font-bold text-ink text-lg mb-xs">🔒 비공개 처리된 매물글입니다.</h3>
-                    <p class="text-muted text-sm mb-lg">현재 이 매물글은 관리자에 의해 비공개(임시보관) 상태로 전환되어 있습니다.</p>
+                    <p class="text-muted text-sm mb-lg">현재 이 매물글은 거래 완료 또는 보류로 비공개 상태입니다.</p>
                     <a href="/property-news?category=매물리스트" class="inline-flex items-center gap-xs bg-primary-container text-white px-md py-sm rounded-lg font-bold text-sm hover:bg-blue-mid transition-colors">
-                        <span class="material-symbols-outlined text-[16px]">arrow_back</span> 매물리스트로 돌아가기
+                        <span class="material-symbols-outlined text-[16px]">arrow_back</span> 진행 중인 실매물 보기
                     </a>
                 </div>
             `;
@@ -1299,8 +1393,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 mapLink.classList.remove('hidden');
             }
             if (navMaemul && navNews) {
-                navMaemul.className = "text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all";
-                navNews.className = "text-muted dark:text-on-surface-variant pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all";
+                navMaemul.className = "text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap";
+                navNews.className = "text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap";
             }
         } else {
             if (backLink) {
@@ -1311,13 +1405,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 mapLink.classList.add('hidden');
             }
             if (navMaemul && navNews) {
-                navMaemul.className = "text-muted dark:text-on-surface-variant pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all";
-                navNews.className = "text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all";
+                navMaemul.className = "text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap";
+                navNews.className = "text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap";
             }
         }
 
-        // Preserve authoritative SSR SEO tags (title, meta description, canonical, og:url, 3-graph JSON-LD)
-        // when api/news-detail.js already pre-rendered this exact post. Only run client fallback if SSR wasn't applied.
+        // Preserve authoritative SSR SEO tags when api/news-detail.js already pre-rendered this exact post.
         if (!ssrSeoAlreadyApplied) try {
             const content = post.content || '';
             const title = post.title || '';
@@ -1375,17 +1468,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (/매매/i.test(title) || /매매/i.test(content) || sale) trade = '매매';
             const fullType = `${pType} ${trade}`;
 
-            // Safe Dong/Gu extraction excluding brand/common nouns
             const fullLocText = `${cleanLoc} ${title}`.replace(/최가네부동산|부동산|공중동|변동/g, ' ');
             const mGu = fullLocText.match(/(달서구|수성구|중구|서구|북구|동구|남구|달성군|군위군)/);
             const mDong = fullLocText.match(/([가-힣]{1,5}(?:동[0-9]*가?|로[0-9]+가|읍|면))(?![가-힣])/);
             const guStr = mGu ? mGu[1] : '';
             const dongStr = mDong ? mDong[1] : '';
-
-            let mainCategory = '상가';
-            if (/병의원|병원|의원/i.test(title) || /병의원|병원|의원/i.test(content)) mainCategory = '병의원';
-            else if (/공장/i.test(title) || /공장/i.test(content)) mainCategory = '공장';
-            else if (/사무실/i.test(title) && !/상가/i.test(title)) mainCategory = '사무실';
 
             const propNoFallback = getPropertyDisplayNumber(post);
             const shortLoc = [guStr, dongStr].filter(Boolean).join(' ') || cleanLoc;
@@ -1452,7 +1539,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             ogImage.content = ogImageVal;
 
-            // Schema.org JSON-LD Script Update (valid Place inside Offer.itemOffered)
             let schemaScript = document.getElementById('schema-jsonld');
             if (!schemaScript) {
                 schemaScript = document.createElement('script');
@@ -1503,6 +1589,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         } catch (e) {
             console.error("Failed to update SEO tags dynamically", e);
         }
+
         // Split content by images at the beginning
         function splitContentByImages(content) {
             const sanitizedContent = (content || '').replace(/<style[\s\S]*?<\/style>/gi, '');
@@ -1529,7 +1616,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const postImagesEl = document.getElementById('post-images');
         if (splitResult.imagesMarkdown.trim()) {
             const propNoStr = getPropertyDisplayNumber(post);
-            const cleanBaseTitle = (post.title || '최가네부동산 매물').replace(/"/g, '&quot;');
+            const cleanBaseTitle = escDetailHtml(post.title || '최가네부동산 매물');
             const parsedImgs = [];
             const imgRegex = /!\[(.*?)\]\((.*?)\)/g;
             let mImg;
@@ -1553,8 +1640,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const resolvedUrl = (typeof resolveCachedPostImgUrl === 'function') ? resolveCachedPostImgUrl(url) : url;
                 const cleanedHumanAlt = rawAlt.replace(/\s*-\s*복사본\s*$/, '').trim();
                 const seoAlt = isRawImageAlt(cleanedHumanAlt)
-                    ? `${cleanBaseTitle} 현장사진 ${parsedImgs.length + 1} (매물번호 ${propNoStr})`
-                    : cleanedHumanAlt.replace(/"/g, '&quot;');
+                    ? `${cleanBaseTitle} 현장사진 ${parsedImgs.length + 1} (매물번호 ${escDetailHtml(propNoStr)})`
+                    : escDetailHtml(cleanedHumanAlt);
                 parsedImgs.push({ url: resolvedUrl, rawUrl: url, alt: seoAlt });
             }
 
@@ -1564,10 +1651,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const hero = parsedImgs[0];
                 const previewGrid = parsedImgs.slice(1, 5);
                 const extraGrid = parsedImgs.slice(5);
+                const safePostId = escDetailHtml(String(post.id));
 
                 const heroHtml = `
                     <div class="relative rounded-xl overflow-hidden shadow-card-soft bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(0)">
-                        <img data-gallery-idx="0" src="${hero.url}" alt="${hero.alt}" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                        <img data-gallery-idx="0" src="${escDetailHtml(hero.url)}" alt="${hero.alt}" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full max-h-[520px] object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         <div class="absolute top-3 right-3 bg-slate-900/75 backdrop-blur-sm text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md no-print">
                             <span class="material-symbols-outlined text-[15px]">photo_library</span>
                             <span>사진 총 ${total}장 · 클릭해 크게 보기</span>
@@ -1582,7 +1670,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             const isLastPreviewWithMore = (i === previewGrid.length - 1) && extraGrid.length > 0;
                             return `
                                 <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${idx})">
-                                    <img data-gallery-idx="${idx}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                    <img data-gallery-idx="${idx}" src="${escDetailHtml(img.url)}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                                     ${isLastPreviewWithMore ? `
                                         <div class="absolute inset-0 bg-slate-900/55 flex flex-col items-center justify-center text-white font-black text-sm sm:text-base no-print">
                                             <span>+${extraGrid.length}장 더보기</span>
@@ -1599,7 +1687,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div id="detail-extra-photos" class="hidden grid-cols-2 gap-2.5 mt-2.5">
                         ${extraGrid.map((img, i) => `
                             <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-surface-container border border-hairline cursor-pointer group" onclick="openDetailPhotoLightbox(${i + 5})">
-                                <img data-gallery-idx="${i + 5}" src="${img.url}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${post.id}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                <img data-gallery-idx="${i + 5}" src="${escDetailHtml(img.url)}" alt="${img.alt}" loading="lazy" onerror="handlePostImgError(this, '${safePostId}', { noStockFallback: true })" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             </div>
                         `).join('')}
                     </div>
@@ -1733,7 +1821,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (capEl) capEl.textContent = cur.alt;
             if (!imgEl) return;
 
-            // Prefer already-loaded working URL from gallery thumbnail or cached mirror map
             let bestUrl = (typeof resolveCachedPostImgUrl === 'function') ? resolveCachedPostImgUrl(cur.rawUrl || cur.url) : cur.url;
             if (!forceRawRetry) {
                 const thumbImg = document.querySelector(`#post-images img[data-gallery-idx="${idx}"]`);
@@ -1855,80 +1942,66 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error("Error loading article details:", e);
         document.getElementById('post-text-content').innerText = "내용을 불러오는데 실패했습니다: " + e.message;
     }
-    // Mobile Drawer Toggle
-    const toggleBtn = document.getElementById('mobile-menu-toggle');
-    const drawer = document.getElementById('mobile-drawer');
-    const drawerClose = document.getElementById('mobile-drawer-close');
-    const drawerContent = drawer ? drawer.querySelector('.transform') : null;
-
-    if (toggleBtn && drawer && drawerClose && drawerContent) {
-      const openDrawer = () => {
-        drawer.classList.remove('hidden');
-        setTimeout(() => {
-          drawer.classList.remove('opacity-0');
-          drawerContent.classList.remove('translate-x-full');
-        }, 10);
-      };
-      const closeDrawer = () => {
-        drawer.classList.add('opacity-0');
-        drawerContent.classList.add('translate-x-full');
-        setTimeout(() => {
-          drawer.classList.add('hidden');
-        }, 300);
-      };
-      toggleBtn.addEventListener('click', openDrawer);
-      drawerClose.addEventListener('click', closeDrawer);
-      drawer.addEventListener('click', (e) => {
-        if (e.target === drawer) closeDrawer();
-      });
-    }
 
     async function renderLinkPreviews() {
         const cards = document.querySelectorAll('.link-preview-card');
         cards.forEach(async (card) => {
-            const url = card.getAttribute('data-url');
-            if (!url) return;
+            const rawUrl = card.getAttribute('data-url');
+            if (!rawUrl) return;
+            let parsedUrl;
+            try {
+                parsedUrl = new URL(rawUrl);
+                if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') return;
+            } catch (_e) {
+                return;
+            }
+            const safeUrl = escDetailHtml(parsedUrl.href);
+            const safeHost = escDetailHtml(parsedUrl.hostname);
 
-            // Render loading state placeholder
             card.innerHTML = `
-                <a href="${url}" target="_blank" class="flex flex-col md:flex-row items-center border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="flex flex-col md:flex-row items-center border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
                     <div class="w-full md:w-40 aspect-video md:h-full bg-surface-container-high animate-pulse shrink-0 flex items-center justify-center text-muted">
                         <span class="material-symbols-outlined animate-spin text-[24px]">sync</span>
                     </div>
                     <div class="p-md flex-1 flex flex-col justify-between gap-xs min-w-0">
                         <div class="h-4 bg-surface-container-high rounded w-3/4 animate-pulse"></div>
                         <div class="h-3 bg-surface-container-high rounded w-full animate-pulse mt-xs"></div>
-                        <span class="text-[11px] text-primary font-semibold mt-sm truncate">${new URL(url).hostname}</span>
+                        <span class="text-[11px] text-primary font-semibold mt-sm truncate">${safeHost}</span>
                     </div>
                 </a>
             `;
 
             try {
-                const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(url)}`);
+                const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(parsedUrl.href)}`);
                 if (!res.ok) throw new Error("API failed");
                 const json = await res.json();
                 
                 if (json.status === 'success' && json.data) {
                     const data = json.data;
-                    const title = data.title || url;
-                    const description = data.description || '';
-                    const imageUrl = data.image ? data.image.url : null;
-                    const hostname = new URL(url).hostname;
+                    const safeTitle = escDetailHtml(data.title || parsedUrl.href);
+                    const safeDesc = escDetailHtml(data.description || '');
+                    let safeImg = '';
+                    if (data.image && data.image.url) {
+                        try {
+                            const iu = new URL(data.image.url);
+                            if (iu.protocol === 'http:' || iu.protocol === 'https:') safeImg = escDetailHtml(iu.href);
+                        } catch (_e) {}
+                    }
 
                     card.innerHTML = `
-                        <a href="${url}" target="_blank" class="flex flex-col md:flex-row items-stretch border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
-                            ${imageUrl ? `
+                        <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="flex flex-col md:flex-row items-stretch border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
+                            ${safeImg ? `
                             <div class="w-full md:w-40 aspect-video md:h-auto shrink-0 relative overflow-hidden bg-surface-container">
-                                <img src="${imageUrl}" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="preview" onerror="this.parentNode.remove()">
+                                <img src="${safeImg}" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="링크 미리보기" onerror="this.parentNode.remove()">
                             </div>
                             ` : ''}
                             <div class="p-md flex-1 flex flex-col justify-between gap-xs min-w-0">
                                 <div>
-                                    <h4 class="font-bold text-ink text-sm group-hover:text-primary transition-colors line-clamp-1 mb-xs">${title}</h4>
-                                    ${description ? `<p class="text-xs text-muted line-clamp-2 leading-relaxed">${description}</p>` : ''}
+                                    <h4 class="font-bold text-ink text-sm group-hover:text-primary transition-colors line-clamp-1 mb-xs">${safeTitle}</h4>
+                                    ${safeDesc ? `<p class="text-xs text-muted line-clamp-2 leading-relaxed">${safeDesc}</p>` : ''}
                                 </div>
                                 <span class="text-[11px] text-primary font-semibold mt-sm truncate flex items-center gap-xs">
-                                    <span class="material-symbols-outlined text-[12px]">link</span> ${hostname}
+                                    <span class="material-symbols-outlined text-[12px]">link</span> ${safeHost}
                                 </span>
                             </div>
                         </a>
@@ -1938,17 +2011,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             } catch (err) {
                 console.error("Link preview fetch failed:", err);
-                // Fallback preview card (text only)
-                const hostname = new URL(url).hostname;
                 card.innerHTML = `
-                    <a href="${url}" target="_blank" class="flex flex-col md:flex-row items-stretch border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="flex flex-col md:flex-row items-stretch border border-hairline rounded-xl overflow-hidden bg-surface-container-lowest hover:bg-surface-container-low hover:shadow-card-soft transition-all duration-300 group cursor-pointer text-current no-underline w-full min-h-[120px]">
                         <div class="p-md flex-1 flex flex-col justify-between gap-xs min-w-0">
                             <div>
-                                <h4 class="font-bold text-ink text-sm group-hover:text-primary transition-colors line-clamp-1 mb-xs">${url}</h4>
+                                <h4 class="font-bold text-ink text-sm group-hover:text-primary transition-colors line-clamp-1 mb-xs">${safeUrl}</h4>
                                 <p class="text-xs text-muted line-clamp-2 leading-relaxed">이 링크로 이동하려면 클릭해 주세요.</p>
                             </div>
                             <span class="text-[11px] text-primary font-semibold mt-sm truncate flex items-center gap-xs">
-                                <span class="material-symbols-outlined text-[12px]">link</span> ${hostname}
+                                <span class="material-symbols-outlined text-[12px]">link</span> ${safeHost}
                             </span>
                         </div>
                     </a>
@@ -2010,14 +2081,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 attribution: '© OpenStreetMap contributors'
             }).addTo(map);
 
+            const safeAddr = escDetailHtml(address || '매물 위치');
             if (found) {
                 L.marker([lat, lon]).addTo(map)
-                    .bindPopup(`<b>${address || '매물 위치'}</b><br>대략적인 위치입니다.`)
+                    .bindPopup(`<b>${safeAddr}</b><br>대략적인 위치입니다.`)
                     .openPopup();
             } else {
                 L.popup()
                     .setLatLng([lat, lon])
-                    .setContent(`위치를 찾을 수 없어 대구 중심을 표시합니다.<br>입력된 주소: <b>${address || ''}</b>`)
+                    .setContent(`위치를 찾을 수 없어 대구 중심을 표시합니다.<br>입력된 주소: <b>${safeAddr}</b>`)
                     .openOn(map);
             }
         } catch (err) {
@@ -2026,25 +2098,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div class="flex flex-col items-center justify-center h-full text-muted p-md text-center">
                     <span class="material-symbols-outlined text-3xl mb-xs">map</span>
                     <p class="text-xs">지도를 로드할 수 없습니다.</p>
-                    <p class="text-[10px] opacity-75">${err.message}</p>
+                    <p class="text-[10px] opacity-75">${escDetailHtml(err && err.message ? err.message : '')}</p>
                 </div>
             `;
         }
     }
-    // Share Functionality
-    function showToast(msg) {
-        const toast = document.getElementById('toast-message');
-        const toastText = document.getElementById('toast-text');
-        if (!toast || !toastText) return;
-        toastText.innerHTML = msg;
-        toast.classList.remove('opacity-0', 'pointer-events-none');
-        toast.classList.add('opacity-100');
-        setTimeout(() => {
-            toast.classList.remove('opacity-100');
-            toast.classList.add('opacity-0', 'pointer-events-none');
-        }, 2500);
-    }
 
+    // Share Functionality
     async function handleShare() {
         const title = (document.getElementById('post-title')?.innerText || '최가네부동산 매물 소식').trim();
         const url = window.location.href;

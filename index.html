@@ -79,7 +79,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
                         "DEFAULT": "0.125rem",
                         "lg": "0.25rem",
                         "xl": "0.5rem",
-                        "full": "0.75rem"
+                        "full": "9999px"
                     },
                     "spacing": {
                         "xs": "4px",
@@ -129,49 +129,53 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="/about">최가네부동산 소개</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="/property-news?category=매물리스트">매물리스트</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="/map">매물지도</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank" rel="noopener noreferrer">매물 정보</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="/property-news">부동산 소식</a>
 <a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 whitespace-nowrap shrink-0" href="https://naver.me/xTsFNLzT" target="_blank" rel="noopener noreferrer">오시는 길</a>
-<button onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
+<button type="button" onclick="openCommercialCalculatorModal()" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[16px]">calculate</span> 계산기</button>
+<button type="button" onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
 <a class="bg-primary-container text-white px-2.5 py-1.5 lg:px-[25px] lg:py-[14px] rounded font-button text-xs lg:text-button shadow-button-strong hover:bg-blue-mid transition-colors hidden md:flex items-center gap-1 lg:gap-sm whitespace-nowrap shrink-0" href="tel:010-3548-4000">
 <span class="material-symbols-outlined text-[18px]">call</span>
                 010-3548-4000
             </a>
-<button class="md:hidden text-primary" id="mobile-menu-toggle">
+<button class="md:hidden text-primary" id="mobile-menu-toggle" aria-label="메뉴 열기">
 <span class="material-symbols-outlined">menu</span>
 </button>
 </div>
 </nav>
 <!-- Hero Section -->
 <main>
-<section class="bg-corporate-navy text-white px-lg relative overflow-hidden border-b border-hairline py-[120px] py-xxl">
+<section class="bg-corporate-navy text-white px-lg relative overflow-hidden border-b border-hairline py-16 md:py-24">
 <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-xxl items-center relative z-10">
 <div class="flex flex-col items-start">
-<span class="bg-dark-chip text-white font-label-sm text-label-sm px-md py-xs rounded-full mb-lg uppercase tracking-wider">Premium Commercial Real Estate</span>
+<span class="bg-dark-chip text-white font-label-sm text-label-sm px-md py-xs rounded-full mb-lg uppercase tracking-wider">Daegu Commercial Real Estate</span>
 <h1 class="font-display-hero-mobile md:font-display-hero text-[30px] sm:text-display-hero-mobile md:text-display-hero leading-[1.3] mb-lg text-white">대구 전 지역<br/>사무실, 상가 전문 부동산<br/>최가네부동산</h1>
 <p class="font-body text-body text-inverse-on-surface opacity-90 max-w-xl mb-xl text-lg">수성구 및 달구벌대로 50~300평 중대형 매물 다량 확보중.<br/>공공기관 및 대형법인, 학원, 병의원, 보험사 사무실 등 중개이력 다수.<br/>대구 전 지역 사무실, 상가 매매 및 임대 전문 부동산.</p>
-<div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-xl w-full" style="display: flex; gap: 12px; margin-bottom: 32px;">
-    <button onclick="showLeadForm('buyer')" class="bg-blue-600 hover:bg-blue-500 text-white w-[250px] sm:w-auto px-4 sm:px-6 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg transition whitespace-nowrap h-12 cursor-pointer active:scale-95 flex-shrink-0">
+<div class="flex flex-wrap items-center gap-3 mb-xl w-full">
+    <button type="button" onclick="showLeadForm('buyer')" class="bg-blue-600 hover:bg-blue-500 text-white w-[250px] sm:w-auto px-4 sm:px-6 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg transition whitespace-nowrap h-12 cursor-pointer active:scale-95 flex-shrink-0">
         <span class="material-symbols-outlined text-[20px]">search</span> 매물 구하기 <span class="text-blue-200 text-xs font-normal">(손님/매수인)</span>
     </button>
-    <button onclick="showLeadForm('seller')" class="bg-primary-container hover:bg-blue-mid text-white w-[250px] sm:w-auto px-4 sm:px-6 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-button-strong transition-all whitespace-nowrap h-12 group border border-white/20 cursor-pointer active:scale-95 flex-shrink-0">
+    <button type="button" onclick="showLeadForm('seller')" class="bg-primary-container hover:bg-blue-mid text-white w-[250px] sm:w-auto px-4 sm:px-6 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-button-strong transition-all whitespace-nowrap h-12 group border border-white/20 cursor-pointer active:scale-95 flex-shrink-0">
         <span class="material-symbols-outlined text-[20px] text-amber-300 group-hover:scale-110 transition-transform">corporate_fare</span> 매물 내놓기 <span class="text-amber-200 text-xs font-normal">(건물주/임차인)</span>
+    </button>
+    <button type="button" onclick="openCommercialCalculatorModal()" class="bg-white/10 hover:bg-white/20 text-white w-[250px] sm:w-auto px-4 sm:px-5 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap h-12 border border-white/25 cursor-pointer active:scale-95 flex-shrink-0">
+        <span class="material-symbols-outlined text-[20px] text-amber-300">calculate</span> 임대료·수익률·복비 계산기
     </button>
 </div>
 </div>
-<div class="hidden lg:block relative h-[500px] w-full rounded-xl overflow-hidden shadow-2xl">
-<img alt="대구 수성구 달구벌대로 프리미엄 상가·사무실 빌딩 전경 - 최가네부동산공인중개사사무소" class="object-cover w-full h-full" data-alt="A highly detailed professional architectural photograph of a luxury high-rise apartment building in Suseong-gu, Daegu. The image is taken during golden hour, casting warm, sophisticated light on the sleek glass facade. The aesthetic is corporate, modern, and high-end, utilizing a balanced palette of deep architectural grays, crisp whites, and the subtle ambient blues of the sky reflection, perfectly aligning with a premium real estate brand identity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw"/>
+<div class="hidden lg:block relative h-[460px] w-full rounded-xl overflow-hidden shadow-2xl border border-white/10">
+<img alt="대구 수성구 달구벌대로 상가·사무실 중개 전문 최가네부동산공인중개사사무소" class="object-cover w-full h-full" src="/og_home.jpg" onerror="this.style.display='none'"/>
 </div>
 </div>
 <!-- Subtle Background Pattern -->
 <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 32px 32px;"></div>
 </section>
 <!-- Features Section -->
-<section class="px-lg bg-surface border-b border-hairline py-[120px] py-xxl">
+<section class="px-lg bg-surface border-b border-hairline py-16 md:py-24">
 <div class="max-w-7xl mx-auto">
 <div class="text-center mb-xxl">
 <h2 class="font-section-h2 text-section-h2 mb-[24px] text-ink">체계적인 전문 서비스</h2>
-<p class="font-body text-body text-muted max-w-2xl mx-auto">감각에만 의존하지 않는, 데이터 기반의 객관적인 분석을 제공합니다.</p>
+<p class="font-body text-body text-muted max-w-2xl mx-auto">감에만 의존하지 않고 실거래·건축물대장·현장 실사 기준으로 조건을 검토합니다.</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
 <!-- Feature 1 -->
@@ -179,35 +183,35 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 <div class="w-12 h-12 rounded bg-soft-blue flex items-center justify-center text-primary-container mb-lg">
 <span class="material-symbols-outlined text-2xl">analytics</span>
 </div>
-<h3 class="font-subsection-h3 text-xl mb-sm text-ink">전문 매물 분석</h3>
-<p class="font-body text-body text-muted">빅데이터 상권 분석과 입지·임대료 시세 비교를 통해 고객님의 업종과 예산에 가장 적합한 A급 상가·사무실을 선별합니다.</p>
+<h3 class="font-subsection-h3 text-xl mb-sm text-ink">현장 기반 입지·시세 비교</h3>
+<p class="font-body text-body text-muted">인근 임대료 시세, 주차 대수, 전용률, 동선까지 현장에서 직접 확인한 실매물만 비교해 안내합니다.</p>
 </div>
 <!-- Feature 2 -->
 <div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline flex flex-col items-start transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300 p-xxl">
 <div class="w-12 h-12 rounded bg-soft-blue flex items-center justify-center text-primary-container mb-lg">
 <span class="material-symbols-outlined text-2xl">gavel</span>
 </div>
-<h3 class="font-subsection-h3 text-xl mb-sm text-ink">권리 분석 시스템</h3>
-<p class="font-body text-body text-muted">복잡한 등기부등본 및 각종 대장들을 철저히 검토하여 고객님의 소중한 자산을 안전하게 보호합니다.</p>
+<h3 class="font-subsection-h3 text-xl mb-sm text-ink">권리·인허가 사전 검토</h3>
+<p class="font-body text-body text-muted">등기부등본, 건축물대장 용도·위반여부, 업종별 인허가 기준을 계약 전 미리 점검해 분쟁을 예방합니다.</p>
 </div>
 <!-- Feature 3 -->
 <div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline flex flex-col items-start transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300 p-xxl">
 <div class="w-12 h-12 rounded bg-soft-blue flex items-center justify-center text-primary-container mb-lg">
 <span class="material-symbols-outlined text-2xl">support_agent</span>
 </div>
-<h3 class="font-subsection-h3 text-xl mb-sm text-ink">1:1 맞춤 컨설팅</h3>
-<p class="font-body text-body text-muted">고객의 예산, 목적, 라이프스타일에 맞춘 프라이빗 상담을 통해 최상의 부동산 솔루션을 제안합니다.</p>
+<h3 class="font-subsection-h3 text-xl mb-sm text-ink">1:1 맞춤 브리핑 리포트</h3>
+<p class="font-body text-body text-muted">고객의 업종·면적·예산에 맞춘 후보 매물을 비교표와 지도가 담긴 전용 링크·PDF 브리핑으로 정리해 드립니다.</p>
 </div>
 </div>
 </div>
 </section>
 <!-- Agent Introduction Section -->
-<section class="px-lg bg-surface-container-lowest border-b border-hairline py-[100px] md:py-[120px]">
+<section class="px-lg bg-surface-container-lowest border-b border-hairline py-16 md:py-24">
 <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-xl md:gap-xxl items-center">
-<div class="relative h-[280px] w-full max-w-[210px] mx-auto md:ml-auto rounded-xl overflow-hidden bg-surface-container shadow-[0_8px_13px_rgba(159,176,199,0.3)]"><img alt="최가네부동산 대표 공인중개사" class="object-cover w-full h-full" src="agent.jpg"/></div>
+<div class="relative h-[280px] w-full max-w-[210px] mx-auto md:ml-auto rounded-xl overflow-hidden bg-surface-container shadow-[0_8px_13px_rgba(159,176,199,0.3)]"><img alt="최가네부동산 대표 공인중개사 최이명" class="object-cover w-full h-full" src="agent.jpg"/></div>
 <div>
-<h2 class="font-section-h2 text-section-h2 mb-[20px] text-ink">대구 전 지역 사무실, 상가 전문&nbsp;<div class="inline md:block">최가네부동산</div></h2>
-<p class="font-body text-body text-muted mb-lg text-lg">공공기관 및 대형법인을 다수 중개한 경험과 데이터 분석을 바탕으로, 단순한 매물 소개를 넘어 자산 가치 극대화를 위한 최적의 전략을 제안합니다.
+<h2 class="font-section-h2 text-section-h2 mb-[20px] text-ink">대구 전 지역 사무실, 상가 전문&nbsp;<span class="inline md:block">최가네부동산</span></h2>
+<p class="font-body text-body text-muted mb-lg text-lg">공공기관 및 대형법인·병의원·학원을 다수 중개한 현장 경험을 바탕으로, 조건 협상부터 계약·입주까지 책임 있게 안내합니다.
 </p>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-md mb-lg">
 <div class="flex items-center gap-sm">
@@ -415,7 +419,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 </section>
 <!-- Customer Reviews Section -->
-<section class="px-lg bg-surface border-b border-hairline py-[120px] py-xxl">
+<section class="px-lg bg-surface border-b border-hairline py-xxl md:py-[120px]">
 <div class="max-w-7xl mx-auto">
 <div class="text-center mb-xxl">
 <h2 class="font-section-h2 text-section-h2 mb-[24px] text-ink">고객이 증명하는 신뢰</h2>
@@ -443,12 +447,12 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 </section>
 <!-- latest-board-section (실시간 업데이트 추천 매물) -->
-<section id="latest-board-section" class="px-lg bg-surface-container-lowest border-b border-hairline py-[120px] py-xxl">
+<section id="latest-board-section" class="px-lg bg-surface-container-lowest border-b border-hairline py-xxl md:py-[120px]">
 <div class="max-w-7xl mx-auto">
 <div class="flex justify-between items-end mb-xl">
 <div>
 <h2 class="font-section-h2 text-section-h2 mb-[24px] text-ink">실시간 업데이트 추천 매물</h2>
-<p class="font-body text-body text-muted">현장 확인과 꼼꼼한 상권 분석을 마친 확실한 부동산 매물만 소개합니다.</p>
+<p class="font-body text-body text-muted">현장 확인과 꼼꼼한 상권 분석을 마친 최신 등록 실매물입니다.</p>
 </div>
 <a class="hidden md:flex text-primary-container font-button text-button hover:text-blue-deep items-center gap-xs font-bold" href="/property-news?category=매물리스트">
                     전체 매물 보기 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
@@ -494,58 +498,55 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 </div>
 </section>
 
-<!-- Featured Properties Section (프리미엄 추천 매물) -->
+<!-- Featured Properties Section (수성구 · 중대형 추천 실매물) -->
 <section class="px-lg bg-surface border-b border-hairline pt-xxl pb-[100px] md:pt-[120px] md:pb-[120px]">
 <div class="max-w-7xl mx-auto">
 <div class="flex justify-between items-end mb-xl">
 <div>
-<h2 class="font-section-h2 text-section-h2 mb-[24px] text-ink">프리미엄 추천 매물</h2>
-<p class="font-body text-body text-muted">엄선된 대구광역시 프리미엄 매물</p>
+<h2 class="font-section-h2 text-section-h2 mb-[24px] text-ink">수성구 · 중대형 추천 실매물</h2>
+<p class="font-body text-body text-muted">수성구 핵심 상권과 50평 이상 대형 상가·사무실·건물 실매물을 바로 확인하세요.</p>
 </div>
-<a class="hidden md:flex text-primary-container font-button text-button hover:text-blue-deep items-center gap-xs" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">
-                    전체 보기 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+<a class="hidden md:flex text-primary-container font-button text-button hover:text-blue-deep items-center gap-xs font-bold" href="/property-news?category=매물리스트&amp;region=수성구">
+                    수성구 전체 보기 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
 </a>
 </div>
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
-<!-- Property Card 1 -->
-<div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300">
-<div class="h-48 relative overflow-hidden bg-surface-container">
-<img alt="대구 수성구 범어동 신천시장 상가주택 매매 대표 이미지" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" data-alt="A bright, high-resolution interior photograph of a spacious modern apartment living room in Daegu. The room features floor-to-ceiling windows offering a panoramic city view. The aesthetic is clean, corporate-modern, utilizing a pristine white and neutral gray color palette with subtle deep blue accents in the modern furnishings. High-key, natural daytime lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuATgBAX931r9TNjhbVXOFT6UkZ2GzDa4ViYonOWp0V7SrueREqFDts-i_ubiGTjGwI8cSAaLzZCBVVCe7dtTN4kBhNJvjL19RStLX7rSAUNLI63oclXB-LLHPVzXQQ_c-oHmYeqoxH2ef-03Vu92-0BF43r3tU7FVfqnQ69MuM3YRbnv4oeyvwX_-ALP6vlA6eKW4rVpESlpG6BXQY88gijMIdQqreHK1JOVX2UKOMb2tsSSOA578wynqTiyO5rVVVzBZ03vIl3h3s" loading="lazy"/>
-<div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-md py-xs rounded">매매</div>
+<div id="featured-suseong-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
+    <a href="/property-news?category=매물리스트&amp;region=수성구" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300 no-underline">
+        <div class="h-48 relative overflow-hidden bg-surface-container">
+            <img alt="수성구 핵심 상가·사무실 실매물 모아보기" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" src="/og_home.jpg" loading="lazy"/>
+            <div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-md py-xs rounded">수성구 실매물</div>
+        </div>
+        <div class="p-lg flex-1 flex flex-col">
+            <h3 class="font-subsection-h3 text-lg mb-xs text-ink">수성구 범어·만촌·수성동 상가·사무실</h3>
+            <p class="font-body text-body text-muted mb-md flex-1">달구벌대로변과 역세권 위주의 현장 확인 실매물을 불러오는 중입니다.</p>
+            <div class="text-primary-container font-bold text-sm mt-auto border-t border-hairline pt-md flex items-center gap-1">바로 확인하기 <span class="material-symbols-outlined text-[16px]">arrow_forward</span></div>
+        </div>
+    </a>
+    <a href="/property-news?category=매물리스트" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300 no-underline">
+        <div class="h-48 relative overflow-hidden bg-surface-container">
+            <img alt="대구 50평 이상 대형 상가·사무실·병의원 매물" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" src="/og_home.jpg" loading="lazy"/>
+            <div class="absolute top-md left-md bg-primary text-white font-label-sm text-label-sm px-md py-xs rounded">중대형 전문</div>
+        </div>
+        <div class="p-lg flex-1 flex flex-col">
+            <h3 class="font-subsection-h3 text-lg mb-xs text-ink">50평~300평대 대형 사무실·병의원·학원</h3>
+            <p class="font-body text-body text-muted mb-md flex-1">넓은 전용면적과 주차 여건이 확인된 중대형 실매물을 비교해 보세요.</p>
+            <div class="text-primary-container font-bold text-sm mt-auto border-t border-hairline pt-md flex items-center gap-1">전체 리스트 보기 <span class="material-symbols-outlined text-[16px]">arrow_forward</span></div>
+        </div>
+    </a>
+    <a href="/map" class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300 no-underline">
+        <div class="h-48 relative overflow-hidden bg-surface-container">
+            <img alt="대구·경산 상가·사무실 매물지도로 찾기" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" src="/og_home.jpg" loading="lazy"/>
+            <div class="absolute top-md left-md bg-emerald-700 text-white font-label-sm text-label-sm px-md py-xs rounded">지도 검색</div>
+        </div>
+        <div class="p-lg flex-1 flex flex-col">
+            <h3 class="font-subsection-h3 text-lg mb-xs text-ink">대구 전 지역 · 경산 매물지도</h3>
+            <p class="font-body text-body text-muted mb-md flex-1">역세권·대로변 위치와 주변 상권을 지도에서 한눈에 확인하실 수 있습니다.</p>
+            <div class="text-primary-container font-bold text-sm mt-auto border-t border-hairline pt-md flex items-center gap-1">매물지도 열기 <span class="material-symbols-outlined text-[16px]">arrow_forward</span></div>
+        </div>
+    </a>
 </div>
-<div class="p-lg flex-1 flex flex-col">
-<h3 class="font-subsection-h3 text-lg mb-xs text-ink">범어동 신천시장 상가주택</h3>
-<p class="font-body text-body text-primary-container font-bold mb-md">7억 5,000만</p>
-<div class="flex items-center gap-md text-muted font-label-sm text-label-sm mt-auto border-t border-hairline pt-md"><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">straighten</span>74.74㎡</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">corporate_fare</span>상가주택</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">layers</span>1~2층 전체</span></div>
-</div>
-</div>
-<!-- Property Card 2 -->
-<div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300">
-<div class="h-48 relative overflow-hidden bg-surface-container">
-<img alt="대구 수성구 범어네거리 달구벌대로변 사무실 임대 대표 이미지" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" data-alt="A professional architectural photograph of a high-end commercial office space in Suseong-gu. The space features sleek glass partitions, polished concrete floors, and a minimalist design approach. The lighting is crisp, even, and professional. The color palette emphasizes corporate navies, crisp whites, and architectural steel grays, conveying order and clarity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw" loading="lazy"/>
-<div class="absolute top-md left-md bg-surface-container-lowest font-label-sm text-label-sm px-md py-xs rounded border border-hairline text-ink">월세</div>
-</div>
-<div class="p-lg flex-1 flex flex-col">
-<h3 class="font-subsection-h3 text-lg mb-xs text-ink">범어동 사무실 임대</h3>
-<p class="font-body text-body text-primary-container font-bold mb-md">보 6142만 / 월 633만</p>
-<div class="flex items-center gap-md text-muted font-label-sm text-label-sm mt-auto border-t border-hairline pt-md"><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">straighten</span>297.5㎡</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">store</span>사무실</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">location_on</span> 범어네거리 달구벌대로변</span></div>
-</div>
-</div>
-<!-- Property Card 3 -->
-<div class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300">
-<div class="h-48 relative overflow-hidden bg-surface-container">
-<img alt="대구 수성구 범어동 범어네거리 대형 메디컬 업무용 빌딩 매매 대표 이미지" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" data-alt="A highly detailed photo of a modern luxury townhouse exterior in Daegu during a clear day. The architecture features clean, geometric lines, a mix of white render and dark gray stone cladding. The driveway is immaculate. The visual style is structured, functionalist, and high-trust, utilizing a palette of deep corporate tones balanced against stark white, conveying stability and expert authority." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5Oy_UgGWGV80lCeLeOZp1osj4UoSxuKWLuDqmnHrgNmOFU_EPLzeVHpsskEmM9629Kn6GHD5FZ_77Sm0XykCXarmK3TqZpvVgyJkaBRRvAB-89oQubHAY9cZ6nsQJz0aVqWB8-2l4nmhpCQfuP2kMZaqVf4XvC9YttBiJTDhAXBUvXHSDxyhfacqB-r06jcwkc8DLgunTxfCYKqC8bLmvqk8lsGf7GnGP1vFJVtz9hz7Z9URHwWaID69CUecXVLIHlAtK529fFz4" loading="lazy"/>
-<div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-md py-xs rounded">매매</div>
-</div>
-<div class="p-lg flex-1 flex flex-col">
-<h3 class="font-subsection-h3 text-lg mb-xs text-ink">범어동 대형 업무용 빌딩</h3>
-<p class="font-body text-body text-primary-container font-bold mb-md">275억</p>
-<div class="flex items-center gap-md text-muted font-label-sm text-label-sm mt-auto border-t border-hairline pt-md"><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">straighten</span>883.4㎡</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">apartment</span>메디컬 업무용 빌딩</span><span class="flex items-center gap-xs"><span class="material-symbols-outlined text-[16px]">new_releases</span>범어네거리</span></div>
-</div>
-</div>
-</div>
-<a class="md:hidden mt-lg w-full bg-surface-container-low text-primary-container font-button text-button px-lg py-md rounded border border-hairline hover:bg-surface transition-colors flex items-center justify-center gap-xs cursor-pointer" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">
-                전체 보기 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+<a class="md:hidden mt-lg w-full bg-surface-container-low text-primary-container font-button text-button px-lg py-md rounded border border-hairline hover:bg-surface transition-colors flex items-center justify-center gap-xs cursor-pointer font-bold" href="/property-news?category=매물리스트&amp;region=수성구">
+                수성구 전체 보기 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
 </a>
 </div>
 </section>
@@ -608,9 +609,9 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
 <div class="md:col-span-2">
 <h2 class="font-subsection-h3 text-surface-container-lowest mb-md">최가네부동산공인중개사사무소</h2>
 <div class="flex flex-col gap-2 font-body text-label-sm text-faint">
-<p class=""><span class="whitespace-nowrap">등록번호: 27260-2024-00085</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
-<p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구)</span></p>
-<p class=""><span class="whitespace-nowrap">이메일: cym10003@gmail.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p>
+<p class=""><span class="whitespace-nowrap">등록번호: 제27260-2024-00085호</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
+<p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구, 도보 3분)</span></p>
+<p class=""><span class="whitespace-nowrap">이메일: cym10003@naver.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p>
 <div class="">대표소장 공인중개사: 최이명</div>
 </div>
 </div>
@@ -684,7 +685,7 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v278"></script>
+<script src="db.js?v=20261208_v282"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     // Image fallback is provided globally by db.js (window.handlePostImgError with 5-mirror + @commitSha support).
@@ -714,108 +715,155 @@ document.addEventListener('DOMContentLoaded', async () => {
         return fallbackImages[code % fallbackImages.length];
     }
 
-    function shuffleArray(arr) {
-        const array = [...arr];
-        for (let i = array.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [array[i], array[j]] = [array[j], array[i]];
+    function escIndexHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function buildIndexCardHtml(post, badgeOverride) {
+        const meta = (post && post._meta) ? post._meta : {};
+        let summary = '';
+        let featureIdx = -1;
+        let matchLength = 0;
+        if (post.content) {
+            const match = post.content.match(/^.*매물\s*특징.*$/m);
+            if (match) {
+                featureIdx = match.index;
+                matchLength = match[0].length;
+            }
         }
-        return array;
+        if (featureIdx !== -1) {
+            const afterFeatures = post.content.substring(featureIdx + matchLength);
+            const lines = afterFeatures.split('\n');
+            const featureLines = [];
+            for (let line of lines) {
+                const plainLine = line.replace(/<[^>]*>/g, '').trim();
+                if (plainLine.includes('매물정보') || plainLine.includes('중개') || plainLine.includes('이력') || (plainLine.startsWith('[') && plainLine.endsWith(']'))) {
+                    break;
+                }
+                if (plainLine) {
+                    const cleanLine = plainLine
+                        .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
+                        .trim();
+                    if (cleanLine) featureLines.push(cleanLine);
+                }
+                if (featureLines.length >= 2) break;
+            }
+            if (featureLines.length > 0) {
+                summary = featureLines.map(line => '• ' + line).join(' ');
+            }
+        }
+        if (!summary) {
+            let textOnly = (post.content || '').normalize('NFC');
+            const match = textOnly.match(/주요\s*중개\s*이력/);
+            if (match) textOnly = textOnly.substring(0, match.index);
+            const cleaned = markdownToText(textOnly)
+                .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            summary = cleaned ? (cleaned.slice(0, 68) + (cleaned.length > 68 ? '...' : '')) : '현장 확인을 마친 대구·경산 실매물입니다.';
+        }
+        const image = (typeof extractPostImage === 'function' ? extractPostImage(post) : (getFirstImage(post.content) || getFallbackImage(String(post.id))));
+        const safeId = escIndexHtml(String(post.id));
+        const safeTitle = escIndexHtml(post.title || '최가네부동산 매물');
+        const safeAlt = escIndexHtml(`${post.title || '최가네부동산 매물'} 대표 사진`);
+        const safeSummary = escIndexHtml(summary);
+        const detailHref = `/news-detail?id=${encodeURIComponent(String(post.id))}`;
+        const propNo = escIndexHtml(meta.propNo || (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(post.id)));
+        const badgeText = escIndexHtml(badgeOverride || (meta.isSale ? '매매' : (meta.gu ? `${meta.gu} 실매물` : (post.category || '실매물'))));
+        const priceText = meta.priceText ? escIndexHtml(meta.priceText) : '';
+        const specText = meta.specText ? escIndexHtml(meta.specText) : '';
+        const isFav = (typeof isFavoritePost === 'function' && isFavoritePost(post.id));
+
+        return `
+            <article class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300" onclick="location.href='${detailHref}'">
+                <div class="h-48 w-full relative overflow-hidden bg-surface-container">
+                    <a href="${detailHref}" class="block w-full h-full">
+                        <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="${escIndexHtml(image)}" alt="${safeAlt}" data-id="${safeId}" onerror="handlePostImgError(this, '${safeId}')" loading="lazy"/>
+                    </a>
+                    <div class="absolute top-md left-md flex items-center gap-1.5 pointer-events-none">
+                        <span class="bg-dark-chip text-white font-label-sm text-label-sm px-sm py-xs rounded font-bold">${badgeText}</span>
+                        ${meta.isNoPremium ? '<span class="bg-emerald-600 text-white font-label-sm text-label-sm px-sm py-xs rounded font-bold">무권리</span>' : ''}
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${safeId}')" class="fav-btn-${safeId} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기" aria-label="관심 매물 찜하기">
+                        <span class="material-symbols-outlined text-[19px] ${isFav ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${isFav ? 1 : 0};">favorite</span>
+                    </button>
+                </div>
+                <div class="p-lg flex-1 flex flex-col gap-sm">
+                    ${priceText ? `
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span class="text-sm font-black text-primary-container">${priceText}</span>
+                            ${specText ? `<span class="text-xs font-semibold text-muted">${specText}</span>` : ''}
+                        </div>
+                    ` : (specText ? `<div class="text-xs font-semibold text-muted">${specText}</div>` : '')}
+                    <h3 class="font-subsection-h3 text-lg mb-xs text-ink group-hover:text-primary-container transition-colors line-clamp-2"><a href="${detailHref}" class="text-inherit no-underline hover:text-primary-container">${safeTitle}</a></h3>
+                    <p class="font-body text-body text-muted line-clamp-2">${safeSummary}</p>
+                    <div class="pt-2.5 border-t border-hairline flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mt-auto" onclick="event.stopPropagation()">
+                        <span class="text-xs font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[14px]">tag</span> 매물번호: ${propNo}
+                        </span>
+                        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap">
+                            <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="if(typeof trackInquiryClick==='function') trackInquiryClick('kakao', '${safeId}', '${propNo}')" class="inline-flex items-center gap-1 bg-[#fee500] text-[#191600] hover:bg-[#fdd835] text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-xs border border-[#d4be00] transition-all active:scale-95 shrink-0 whitespace-nowrap">
+                                <span class="material-symbols-outlined text-[14px]">chat</span> 카톡
+                            </a>
+                            <a href="tel:010-3548-4000" onclick="event.stopPropagation(); if(typeof trackInquiryClick==='function') trackInquiryClick('tel', '${safeId}', '${propNo}')" class="inline-flex items-center gap-1 bg-[#003891] hover:bg-blue-800 text-white text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all active:scale-95 shrink-0 whitespace-nowrap">
+                                <span class="material-symbols-outlined text-[14px] text-amber-300">call</span> 전화
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        `;
     }
 
     function renderLatestBoardCards(posts) {
         const section = document.getElementById('latest-board-section');
         const container = document.getElementById('board-preview');
+        const featuredContainer = document.getElementById('featured-suseong-grid');
         if (!section || !container) return;
-        if (!posts || posts.length === 0) return;
-        const maemulPosts = posts.filter(p => p.category === '매물리스트' && !p.isPrivate);
+        if (!Array.isArray(posts) || posts.length === 0) return;
+
+        // Deterministic newest-first ordering (no random shuffle flicker on cache -> network hydration)
+        const maemulPosts = posts
+            .filter(p => p && p.category === '매물리스트' && !p.isPrivate)
+            .slice()
+            .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
         if (maemulPosts.length === 0) return;
-        const shuffled = shuffleArray(maemulPosts);
-        const latest = shuffled.slice(0, 3);
-        container.innerHTML = latest.map(post => {
-            let summary = '';
-            let featureIdx = -1;
-            let matchLength = 0;
-            if (post.content) {
-                const match = post.content.match(/^.*매물\s*특징.*$/m);
-                if (match) {
-                    featureIdx = match.index;
-                    matchLength = match[0].length;
+
+        const latest = maemulPosts.slice(0, 3);
+        container.innerHTML = latest.map(post => buildIndexCardHtml(post)).join('');
+
+        // Hydrate "수성구 · 중대형 추천 실매물" section with real clickable listings (deduped from latest 3)
+        if (featuredContainer) {
+            const latestIds = new Set(latest.map(p => String(p.id)));
+            const rest = maemulPosts.filter(p => !latestIds.has(String(p.id)));
+            const isSuseongOrLarge = (p) => {
+                const meta = p._meta || {};
+                const txt = `${p.title || ''} ${meta.gu || ''} ${meta.dong || ''}`;
+                return meta.gu === '수성구' || /수성구|범어동|만촌동|수성동|황금동|두산동|지산동|범물동|시지동/.test(txt) || (meta.pyeong && meta.pyeong >= 50);
+            };
+            const preferred = rest.filter(isSuseongOrLarge);
+            const featured = preferred.slice(0, 3);
+            if (featured.length < 3) {
+                for (const p of rest) {
+                    if (featured.length >= 3) break;
+                    if (!featured.some(f => String(f.id) === String(p.id))) featured.push(p);
                 }
             }
-            if (featureIdx !== -1) {
-                const afterFeatures = post.content.substring(featureIdx + matchLength);
-                const lines = afterFeatures.split('\n');
-                const featureLines = [];
-                for (let line of lines) {
-                    const plainLine = line.replace(/<[^>]*>/g, '').trim();
-                    if (plainLine.includes('매물정보') || plainLine.includes('중개') || plainLine.includes('이력') || (plainLine.startsWith('[') && plainLine.endsWith(']'))) {
-                        break;
-                    }
-                    if (plainLine) {
-                        let cleanLine = plainLine
-                            .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
-                            .trim();
-                        if (cleanLine) {
-                            featureLines.push(cleanLine);
-                        }
-                    }
-                    if (featureLines.length >= 3) {
-                        break;
-                    }
-                }
-                if (featureLines.length > 0) {
-                    summary = featureLines.map(line => '• ' + line).join(' ');
-                }
+            if (featured.length > 0) {
+                featuredContainer.innerHTML = featured.map(post => {
+                    const meta = post._meta || {};
+                    const tag = meta.gu === '수성구'
+                        ? (meta.isSale ? '수성구 매매' : '수성구 추천')
+                        : (meta.pyeong >= 50 ? `${Math.round(meta.pyeong)}평대 중대형` : (meta.isSale ? '건물 매매' : '추천 실매물'));
+                    return buildIndexCardHtml(post, tag);
+                }).join('');
             }
-            if (!summary) {
-                let textOnly = (post.content || '').normalize('NFC');
-                const match = textOnly.match(/주요\s*중개\s*이력/);
-                if (match) {
-                    textOnly = textOnly.substring(0, match.index);
-                }
-                summary = markdownToText(textOnly)
-                    .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
-                    .replace(/\s+/g, ' ')
-                    .trim()
-                    .slice(0, 60) + '...';
-            }
-            const image = (typeof extractPostImage === 'function' ? extractPostImage(post) : (getFirstImage(post.content) || getFallbackImage(post.id)));
-            const safeAlt = `${(post.title || '최가네부동산 매물').replace(/"/g, '&quot;')} 대표 사진`;
-            const detailHref = `/news-detail?id=${encodeURIComponent(String(post.id))}`;
-            return `
-                <article class="bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.02] duration-300" onclick="location.href='${detailHref}'">
-                    <div class="h-48 w-full relative overflow-hidden bg-surface-container">
-                        <a href="${detailHref}" class="block w-full h-full">
-                            <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="${image}" alt="${safeAlt}" data-id="${post.id}" onerror="handlePostImgError(this, '${post.id}')" loading="lazy"/>
-                        </a>
-                        <div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-sm py-xs rounded pointer-events-none">
-                            ${post.category || '일반'}
-                        </div>
-                        <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${post.id}')" class="fav-btn-${post.id} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기">
-                            <span class="material-symbols-outlined text-[19px] ${typeof isFavoritePost === 'function' && isFavoritePost(post.id) ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${typeof isFavoritePost === 'function' && isFavoritePost(post.id) ? 1 : 0};">favorite</span>
-                        </button>
-                    </div>
-                    <div class="p-lg flex-1 flex flex-col gap-sm">
-                        <h3 class="font-subsection-h3 text-lg mb-xs text-ink group-hover:text-primary-container transition-colors line-clamp-2"><a href="${detailHref}" class="text-inherit no-underline hover:text-primary-container">${post.title}</a></h3>
-                        <p class="font-body text-body text-muted line-clamp-2">${summary}</p>
-                        <div class="pt-2.5 border-t border-hairline flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mt-auto" onclick="event.stopPropagation()">
-                            <span class="text-xs font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap">
-                                <span class="material-symbols-outlined text-[14px]">tag</span> 매물번호: ${getPropertyDisplayNumber(post)}
-                            </span>
-                            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap">
-                                <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 bg-[#fee500] text-[#191600] hover:bg-[#fdd835] text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-xs border border-[#d4be00] transition-all active:scale-95 shrink-0 whitespace-nowrap">
-                                    <span class="material-symbols-outlined text-[14px]">chat</span> 카톡
-                                </a>
-                                <a href="tel:010-3548-4000" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 bg-[#003891] hover:bg-blue-800 text-white text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all active:scale-95 shrink-0 whitespace-nowrap">
-                                    <span class="material-symbols-outlined text-[14px] text-amber-300">call</span> 전화
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-            `;
-        }).join('');
+        }
     }
 
     // Instant 0ms cache render (prefer compact lite cache, fallback to full cache)

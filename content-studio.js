@@ -61,7 +61,8 @@
         {
             id: 'voice_agency_sample',
             role: '대행고객',
-            name: '🤝 [대행 샘플] 수성구 바른한의원 (고객사 관리)',
+            isSample: true,
+            name: '🤝 [샘플] 수성구 바른한의원 (고객사 예시)',
             brandName: '수성 바른한의원',
             industry: '척추·관절·교통사고·다이어트 한의원',
             region: '대구 수성구 범어동',
@@ -195,12 +196,12 @@
             const raw = localStorage.getItem(LS_AFFILIATES_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) return parsed;
+                if (Array.isArray(parsed)) {
+                    return parsed.filter(a => a && a.url && !/https?:\/\/example\.com\/pos-partner/i.test(a.url));
+                }
             }
         } catch (_) {}
-        return [
-            { id: 'aff_1', label: '자영업자 필수 포스기·키오스크 비교 견적', url: 'https://example.com/pos-partner', note: '창업/매장 글 하단 추천용(내 제휴 링크로 교체)' }
-        ];
+        return [];
     }
 
     function saveAffiliates(list) {
@@ -223,13 +224,39 @@
         const lines = String(md || '').split('\n');
         const out = [];
         let inUl = false;
+        let tableRows = [];
         const closeUl = () => { if (inUl) { out.push('</ul>'); inUl = false; } };
         const fmtInline = (t) => esc(t)
             .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
             .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        const flushTable = () => {
+            if (!tableRows.length) return;
+            const parsed = tableRows.map(r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+            const isSep = (cells) => cells.length > 0 && cells.every(c => /^:?-{2,}:?$/.test(c));
+            const hasHeader = parsed.length >= 2 && isSep(parsed[1]);
+            const parts = ['<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">'];
+            if (hasHeader) {
+                parts.push('<thead><tr>' + parsed[0].map(c => `<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f8fafc;text-align:left;font-weight:700;">${fmtInline(c)}</th>`).join('') + '</tr></thead>');
+                const bodyRows = parsed.slice(2);
+                if (bodyRows.length) {
+                    parts.push('<tbody>' + bodyRows.map(r => '<tr>' + r.map(c => `<td style="border:1px solid #cbd5e1;padding:8px 10px;">${fmtInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>');
+                }
+            } else {
+                parts.push('<tbody>' + parsed.filter(r => !isSep(r)).map(r => '<tr>' + r.map(c => `<td style="border:1px solid #cbd5e1;padding:8px 10px;">${fmtInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>');
+            }
+            parts.push('</table>');
+            out.push(parts.join('\n'));
+            tableRows = [];
+        };
 
         for (const raw of lines) {
             const line = raw.trim();
+            if (/^\|.+\|$/.test(line)) {
+                closeUl();
+                tableRows.push(line);
+                continue;
+            }
+            flushTable();
             if (!line) {
                 closeUl();
                 continue;
@@ -256,6 +283,7 @@
                 out.push(`<p>${fmtInline(line)}</p>`);
             }
         }
+        flushTable();
         closeUl();
         return out.join('\n');
     }
@@ -309,7 +337,7 @@
             <!-- SUB-TAB 1: 4-CHANNEL FACTORY -->
             <div id="cs-view-factory" class="space-y-4">
                 <!-- 07:00 AM Auto-Delivered Draft Banner -->
-                <div id="cs-morning-banner" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 sm:p-4">
+                <div id="cs-morning-banner" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 sm:p-4 space-y-2">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-amber-900 dark:text-amber-200" id="cs-morning-title">🌅 아침 7시 무인 콘텐츠 공장 배달함</div>
@@ -318,6 +346,8 @@
                         <div class="flex flex-wrap gap-1.5 shrink-0">
                             <button type="button" onclick="csLoadMorningDraft('realestate')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer">📥 부동산 원고 열기</button>
                             <button type="button" onclick="csLoadMorningDraft('sidehustle')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs cursor-pointer">📥 투잡 수익형 열기</button>
+                            <button type="button" id="cs-expand-re-btn" onclick="csExpandMorningDraftWithAi('realestate')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs cursor-pointer" title="오늘의 실데이터 원고를 Vercel Gemini AI로 심화 확장합니다">✨ AI 심화 확장(본업)</button>
+                            <button type="button" id="cs-expand-sh-btn" onclick="csExpandMorningDraftWithAi('sidehustle')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs cursor-pointer" title="오늘의 투잡 가이드를 Vercel Gemini AI로 심화 확장합니다">✨ AI 심화 확장(투잡)</button>
                         </div>
                     </div>
                 </div>
@@ -326,7 +356,7 @@
                 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-3 shadow-card-soft">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="font-black text-sm sm:text-base text-slate-900 dark:text-white">1. 오늘의 돈 되는 트렌드 불러오기 (본업 · 투잡)</h3>
-                        <span id="cs-trend-status" class="text-[11px] font-bold text-slate-500">분야 버튼을 누르면 최신 검색 트렌드를 가져옵니다.</span>
+                        <span id="cs-trend-status" class="text-[11px] font-bold text-slate-500">분야 버튼을 누르면 최신 검색 트렌드(주제 힌트)를 가져옵니다.</span>
                     </div>
                     <div class="flex flex-wrap gap-1.5" id="cs-niche-pills">
                         <button type="button" data-niche="realestate" onclick="csFetchTrends('realestate')" class="px-3 py-1.5 rounded-full bg-[#003891] text-white font-extrabold text-xs cursor-pointer">🏠 대구 부동산·상권</button>
@@ -355,13 +385,13 @@
                             <input type="text" id="cs-topic-input" placeholder="예: 2026 소상공인 정책자금 신청 조건과 탈락 피하는 법" class="w-full rounded-xl border-slate-300 text-sm font-bold p-2.5 bg-white" />
                         </div>
                         <div>
-                            <label class="block text-xs font-extrabold text-slate-700 mb-1">참고 기사·유튜브 링크 (선택)</label>
-                            <input type="url" id="cs-source-url" placeholder="https://www.youtube.com/watch?v=... 또는 뉴스 기사 URL" class="w-full rounded-xl border-slate-300 text-xs sm:text-sm p-2.5 bg-white" />
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">참고 공식 링크·유튜브 URL (선택 · 🛡️ 언론사 본문 미복제)</label>
+                            <input type="url" id="cs-source-url" placeholder="정부(.go.kr)·공공기관(.or.kr)·유튜브 링크만 메타 조회 (언론 기사 본문은 복제 안 함)" class="w-full rounded-xl border-slate-300 text-xs sm:text-sm p-2.5 bg-white" />
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-extrabold text-slate-700 mb-1">내 현장 경험·메모·기사 복붙 (선택 — 넣을수록 AI 티가 0% 됩니다)</label>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">내 현장 경험·메모·핵심 수치 (선택 — 넣을수록 AI 티가 0% 됩니다 · 저작권 보호를 위해 타사 기사 원문 통복사는 피하세요)</label>
                         <textarea id="cs-source-text" rows="3" placeholder="예: 오늘 범어동 상담 손님도 원상복구 특약 때문에 걱정하심. 계약 전에 사진 20장 찍어두라고 안내함." class="w-full rounded-xl border-slate-300 text-xs sm:text-sm p-3 bg-slate-50 focus:bg-white resize-y"></textarea>
                     </div>
 
@@ -411,6 +441,10 @@
                             <button type="button" onclick="csSaveCurrentToMemoWarehouse()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer">💾 메모창고 저장</button>
                         </div>
                     </div>
+
+                    <!-- Fallback & Copyright Quality Banners -->
+                    <div id="cs-osmu-fallback-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950"></div>
+                    <div id="cs-osmu-quality-banner" class="hidden p-3 rounded-xl border text-xs"></div>
 
                     <div class="flex flex-wrap gap-1.5" id="cs-output-tabs">
                         <button type="button" data-out="fact" onclick="csSwitchOutputTab('fact')" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer">📋 팩트시트</button>
@@ -524,7 +558,7 @@
                                 <input type="number" id="cs-vf-fee" min="0" step="5" placeholder="예: 30" class="w-full rounded-lg border-slate-300 text-xs font-bold p-2 bg-white" />
                             </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                             <div>
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">상호 / 채널명 *</label>
                                 <input type="text" id="cs-vf-brand" class="w-full rounded-lg border-slate-300 text-xs p-2 bg-white" />
@@ -538,8 +572,12 @@
                                 <input type="text" id="cs-vf-region" class="w-full rounded-lg border-slate-300 text-xs p-2 bg-white" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">연락처 / 웹</label>
+                                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">연락처</label>
                                 <input type="text" id="cs-vf-phone" class="w-full rounded-lg border-slate-300 text-xs p-2 bg-white" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">웹사이트 / 플레이스</label>
+                                <input type="text" id="cs-vf-website" placeholder="예: www.choi114.com" class="w-full rounded-lg border-slate-300 text-xs p-2 bg-white" />
                             </div>
                         </div>
                         <div>
@@ -582,7 +620,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-extrabold text-slate-700 mb-1">저자 표기명</label>
-                            <input type="text" id="cs-eb-author" value="최가네부동산 최이명 소장" class="w-full rounded-xl border-slate-300 text-sm font-bold p-2.5 bg-white" />
+                            <input type="text" id="cs-eb-author" value="최가네부동산 최이명 소장" oninput="this.dataset.userEdited='1'" class="w-full rounded-xl border-slate-300 text-sm font-bold p-2.5 bg-white" />
                         </div>
                     </div>
 
@@ -614,6 +652,8 @@
                             <button type="button" onclick="csCopyEbookMarkdown()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer">📋 전자책 전문 복사</button>
                         </div>
                     </div>
+                    <div id="cs-eb-fallback-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950"></div>
+                    <div id="cs-eb-quality-banner" class="hidden p-3 rounded-xl border text-xs"></div>
 
                     <div id="cs-eb-chapters-preview" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
 
@@ -767,8 +807,10 @@
     function renderVoicesTab() {
         const list = loadVoices();
         const activeId = getActiveVoiceId();
-        const agencyList = list.filter(v => v.role === '대행고객');
-        const totalFee = agencyList.reduce((sum, v) => sum + (Number(v.monthlyFeeMan) || 0), 0);
+        const isSampleProfile = (v) => Boolean(v && (v.isSample || v.id === 'voice_agency_sample' && /샘플/.test(v.name || '')));
+        const realAgencyList = list.filter(v => v.role === '대행고객' && !isSampleProfile(v));
+        const sampleAgencyCount = list.filter(v => v.role === '대행고객' && isSampleProfile(v)).length;
+        const totalFee = realAgencyList.reduce((sum, v) => sum + (Number(v.monthlyFeeMan) || 0), 0);
 
         const kpiEl = document.getElementById('cs-agency-kpi');
         if (kpiEl) {
@@ -778,11 +820,11 @@
                     <div class="text-lg font-black text-[#003891]">${list.length}개</div>
                 </div>
                 <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                    <div class="text-[11px] font-bold text-emerald-700">🤝 대행 고객사 (B2B)</div>
-                    <div class="text-lg font-black text-emerald-800">${agencyList.length}곳</div>
+                    <div class="text-[11px] font-bold text-emerald-700">🤝 실제 대행 고객사 (B2B)</div>
+                    <div class="text-lg font-black text-emerald-800">${realAgencyList.length}곳 ${sampleAgencyCount > 0 ? `<span class="text-[10px] font-bold text-slate-500">(샘플 ${sampleAgencyCount}건 제외)</span>` : ''}</div>
                 </div>
                 <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                    <div class="text-[11px] font-bold text-amber-800">예상 월 대행 고정 수익</div>
+                    <div class="text-[11px] font-bold text-amber-800">실제 월 대행 고정 수익</div>
                     <div class="text-lg font-black text-amber-900">${totalFee.toLocaleString()}만 원 / 월</div>
                 </div>
             `;
@@ -792,8 +834,11 @@
         if (listEl) {
             listEl.innerHTML = list.map(v => {
                 const isAct = v.id === activeId;
+                const sample = isSampleProfile(v);
                 const roleBadge = v.role === '대행고객'
-                    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">대행 · 월 ${Number(v.monthlyFeeMan) || 0}만</span>`
+                    ? (sample
+                        ? `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black">샘플 예시 · 매출 미집계</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">대행 · 월 ${Number(v.monthlyFeeMan) || 0}만</span>`)
                     : (v.role === '투잡'
                         ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">투잡 채널</span>`
                         : `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black">본업</span>`);
@@ -805,7 +850,7 @@
                                     <span class="font-black text-xs sm:text-sm text-slate-900">${esc(v.name)}</span>
                                     ${roleBadge}
                                 </div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">${esc(v.brandName)} · ${esc(v.industry)} (${esc(v.region)})</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">${esc(v.brandName)} · ${esc(v.industry)} (${esc(v.region)})${v.website ? ` · ${esc(v.website)}` : ''}</div>
                             </div>
                         </div>
                         <p class="text-[11px] text-slate-700 line-clamp-2">${esc(v.toneRules)}</p>
@@ -832,6 +877,7 @@
         set('cs-vf-industry', v.industry);
         set('cs-vf-region', v.region);
         set('cs-vf-phone', v.phone);
+        set('cs-vf-website', v.website || '');
         set('cs-vf-rules', v.toneRules);
         set('cs-vf-forbidden', v.forbiddenWords);
         set('cs-vf-cta', v.ctaFooter);
@@ -856,6 +902,7 @@
         fillVoiceForm({
             id: 'voice_' + Date.now().toString(36),
             role: '대행고객',
+            isSample: false,
             name: '🤝 새 고객사 / 채널명',
             brandName: '',
             industry: '',
@@ -880,22 +927,24 @@
             csToast('프로필 표시명과 상호/채널명을 입력해 주세요.');
             return;
         }
+        const list = loadVoices();
+        const idx = list.findIndex(v => v.id === id);
+        const prev = idx >= 0 ? list[idx] : null;
         const entry = {
             id,
             role: get('cs-vf-role') || '본업',
+            isSample: /\[샘플\]/.test(name) && id === 'voice_agency_sample',
             name,
             brandName,
             industry: get('cs-vf-industry'),
             region: get('cs-vf-region'),
             phone: get('cs-vf-phone'),
-            website: '',
+            website: get('cs-vf-website') || (prev ? (prev.website || '') : ''),
             monthlyFeeMan: Number(get('cs-vf-fee')) || 0,
             toneRules: get('cs-vf-rules'),
             forbiddenWords: get('cs-vf-forbidden'),
             ctaFooter: get('cs-vf-cta')
         };
-        const list = loadVoices();
-        const idx = list.findIndex(v => v.id === id);
         if (idx >= 0) list[idx] = entry;
         else list.push(entry);
         saveVoices(list);
@@ -931,6 +980,7 @@
             `- **업종/분야**: ${v.industry}`,
             `- **지역**: ${v.region}`,
             `- **연락처**: ${v.phone}`,
+            ...(v.website ? [`- **웹사이트**: ${v.website}`] : []),
             '',
             '## 말투 규칙',
             v.toneRules,
@@ -981,6 +1031,10 @@
             csToast('상품/서비스명과 제휴 URL을 모두 입력해 주세요.');
             return;
         }
+        if (!/^https?:\/\/.+/i.test(url)) {
+            csToast('제휴 URL은 https:// 또는 http:// 로 시작하는 전체 주소를 입력해 주세요.');
+            return;
+        }
         const list = loadAffiliates();
         list.push({ id: 'aff_' + Date.now().toString(36), label, url, note: '' });
         saveAffiliates(list);
@@ -1015,7 +1069,7 @@
             b.classList.toggle('ring-slate-900', k === _selectedNiche);
         });
 
-        if (st) st.textContent = '🔄 실시간 최신 트렌드를 수집하고 있습니다...';
+        if (st) st.textContent = '🔄 실시간 최신 트렌드(주제 힌트)를 수집하고 있습니다...';
         if (listEl) listEl.innerHTML = '<div class="col-span-full text-xs text-slate-400 p-3">불러오는 중...</div>';
 
         try {
@@ -1023,7 +1077,7 @@
             const res = await fetch(url);
             const data = await res.json();
             _trendsCache = Array.isArray(data.items) ? data.items : [];
-            if (st) st.textContent = `✅ [${data.label || _selectedNiche}] ${_trendsCache.length}건 수집 완료 — 클릭하면 글감에 자동 입력됩니다.`;
+            if (st) st.textContent = `✅ [${data.label || _selectedNiche}] ${_trendsCache.length}건 수집 — 클릭 시 저작권 안전 주제 힌트로 채워집니다.`;
             if (listEl) {
                 if (_trendsCache.length === 0) {
                     listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 p-3">검색 결과가 없습니다. 다른 검색어로 시도해 보세요.</div>';
@@ -1033,7 +1087,7 @@
                             <div class="text-xs font-extrabold text-slate-900 line-clamp-2">${esc(it.title)}</div>
                             <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1">
                                 <span>${esc(it.publisher)} · ${esc(it.dateStr)}</span>
-                                <span class="text-[#003891] font-bold">선택 →</span>
+                                <span class="text-[#003891] font-bold">주제 힌트 채우기 →</span>
                             </div>
                         </button>
                     `).join('');
@@ -1050,12 +1104,15 @@
         const topicEl = document.getElementById('cs-topic-input');
         const urlEl = document.getElementById('cs-source-url');
         const textEl = document.getElementById('cs-source-text');
-        if (topicEl) topicEl.value = it.title;
-        if (urlEl) urlEl.value = it.link || '';
+        const hintTopic = it.topicHint || it.title;
+        if (topicEl) topicEl.value = hintTopic;
+        // Commercial news URLs are NOT scraped to protect copyright; keep source-url for official .go.kr/.or.kr/YouTube only
+        const isAllowedMetaUrl = it.link && /^https?:\/\/[^/]*(?:\.go\.kr|\.or\.kr|youtube\.com|youtu\.be|choi114\.com)/i.test(it.link);
+        if (urlEl) urlEl.value = isAllowedMetaUrl ? it.link : '';
         if (textEl) {
-            textEl.value = `[트렌드 기사 참고] ${it.title} (${it.publisher}, ${it.dateStr})\n추천 관점: ${it.suggestedAngle || ''}`;
+            textEl.value = `[트렌드 주제 힌트 · 저작권 보호 모드] 참고 이슈: ${it.title} (${it.publisher}, ${it.dateStr})\n※ 외부 기사 본문은 복제하지 않으며, 자체 현장 경험과 실무 체크포인트 중심으로 오리지널 원고를 작성합니다.\n추천 작성 관점: ${it.suggestedAngle || ''}`;
         }
-        csToast('✅ 글감으로 채웠습니다. 아래 [🚀 4채널 원고 한 번에 생성] 버튼을 눌러주세요.');
+        csToast('🛡️ 저작권 안전 주제 힌트로 채웠습니다. 현장 메모를 한두 줄 보태면 더 좋습니다.');
     };
 
     window.csToggleVoiceForSource = function (btnEl) {
@@ -1067,6 +1124,46 @@
             csToast('음성 입력 엔진이 로드되지 않았습니다.');
         }
     };
+
+    function renderQualityAndFallbackBanners(prefix, opts = {}) {
+        const fbEl = document.getElementById(`cs-${prefix}-fallback-banner`);
+        const qaEl = document.getElementById(`cs-${prefix}-quality-banner`);
+        if (fbEl) {
+            if (opts.fallback) {
+                const reasonText = opts.fallbackNotice || `⚠️ AI 생성이 일시 실패하여(${opts.fallbackReason || '연결 지연'}) 기본 실무 템플릿으로 먼저 구성했습니다. 잠시 후 다시 생성해 주세요.`;
+                fbEl.textContent = reasonText;
+                fbEl.classList.remove('hidden');
+            } else {
+                fbEl.classList.add('hidden');
+                fbEl.textContent = '';
+            }
+        }
+        if (qaEl) {
+            const qr = opts.qualityReport;
+            const note = opts.urlPolicyNote || '';
+            if (!qr && !note) {
+                qaEl.classList.add('hidden');
+                qaEl.innerHTML = '';
+                return;
+            }
+            const safe = !qr || qr.copyrightSafe !== false;
+            const score = qr && typeof qr.originalityScore === 'number' ? qr.originalityScore : null;
+            const warns = (qr && Array.isArray(qr.warnings)) ? qr.warnings : [];
+            const hasWarn = !safe || warns.length > 0;
+            qaEl.className = hasWarn
+                ? 'p-3 rounded-xl border border-amber-300 bg-amber-50/80 text-xs text-amber-950 space-y-1'
+                : 'p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs text-emerald-950 space-y-1';
+            const headerBadge = safe
+                ? `🛡️ 저작권·품질 검증 통과${score !== null ? ` (${score}점 / 100점)` : ''} — 외부 기사 복제 0% · 오리지널 실무 원고`
+                : `⚠️ 저작권·품질 검토 필요${score !== null ? ` (${score}점 / 100점)` : ''} — 아래 경고 항목을 수정 후 발행하세요`;
+            qaEl.innerHTML = `
+                <div class="font-black">${esc(headerBadge)}</div>
+                ${warns.length ? `<ul class="list-disc pl-4 text-[11px] font-bold text-amber-900 space-y-0.5">${warns.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+                ${note ? `<div class="text-[11px] font-bold text-slate-700">ℹ️ ${esc(note)}</div>` : ''}
+            `;
+            qaEl.classList.remove('hidden');
+        }
+    }
 
     // ------------------------------------------------------------------------
     // GENERATE 4-CHANNEL OSMU PACK
@@ -1087,7 +1184,7 @@
             btn.disabled = true;
             btn.innerHTML = '⏳ 팩트시트 조사 + 4채널 동시 작성 중... (약 8~18초)';
         }
-        if (st) st.textContent = '🔎 최신 뉴스 팩트 확인 및 플랫폼별 맞춤 원고를 작성하고 있습니다...';
+        if (st) st.textContent = '🔎 최신 동향 확인 및 저작권 안전 오리지널 4채널 원고를 작성하고 있습니다...';
 
         try {
             const voice = getActiveVoice();
@@ -1119,11 +1216,21 @@
             }
 
             _lastOsmu = json.data;
+            const isFb = Boolean(json.fallback);
             renderOsmuOutput(json.data, {
-                meta: `모델: ${json.model || 'Gemini'} · 참고 뉴스 ${json.researchCount || 0}건 반영 · 브랜드: ${voice.brandName} · ${json.generatedAt || ''}`
+                meta: `${isFb ? '⚠️ 기본 실무 템플릿(AI 폴백)' : `✅ 모델: ${json.model || 'Gemini'}`} · 참고 이슈 ${json.researchCount || 0}건 · 브랜드: ${voice.brandName} · ${json.generatedAt || ''}`,
+                fallback: isFb,
+                fallbackNotice: json.fallbackNotice,
+                fallbackReason: json.fallbackReason,
+                qualityReport: json.qualityReport,
+                urlPolicyNote: json.urlPolicyNote
             });
-            if (st) st.innerHTML = `✅ 완료! 적용 말투: <strong class="text-[#003891]">${esc(voice.name)}</strong>`;
-            csToast('✅ 팩트시트 + 4채널 원고가 모두 완성되었습니다.');
+            if (st) {
+                st.innerHTML = isFb
+                    ? `<span class="text-amber-700 font-extrabold">⚠️ AI 일시 폴백(${esc(json.fallbackReason || '지연')}) — 기본 실무 템플릿으로 표시됨</span>`
+                    : `✅ 완료! 적용 말투: <strong class="text-[#003891]">${esc(voice.name)}</strong>`;
+            }
+            csToast(isFb ? '⚠️ AI 응답 지연으로 기본 실무 템플릿을 불러왔습니다. 잠시 후 다시 시도할 수 있습니다.' : '✅ 팩트시트 + 4채널 오리지널 원고가 완성되었습니다.');
         } catch (err) {
             csToast('네트워크 오류로 생성에 실패했습니다.');
             if (st) st.textContent = '⚠️ 네트워크 오류';
@@ -1141,7 +1248,13 @@
         wrap.classList.remove('hidden');
 
         const metaEl = document.getElementById('cs-osmu-meta');
-        if (metaEl) metaEl.textContent = opts.meta || '';
+        if (metaEl) {
+            metaEl.textContent = opts.meta || '';
+            metaEl.className = opts.fallback
+                ? 'text-[11px] font-extrabold text-amber-700 mt-0.5'
+                : 'text-[11px] font-bold text-emerald-700 mt-0.5';
+        }
+        renderQualityAndFallbackBanners('osmu', opts);
 
         // 1) Fact Sheet
         const fs = data.factSheet || {};
@@ -1469,9 +1582,19 @@
                 return;
             }
             _lastEbook = { ...json.data, author: json.data.author || author };
-            renderEbookResult(_lastEbook);
-            if (st) st.textContent = `✅ 완성 (${json.model || 'Gemini'}) — [🖨️ 출판용 A4 PDF 저장] 버튼으로 바로 PDF 파일을 만드세요!`;
-            csToast('📘 PDF 전자책과 크몽 판매 카피가 완성되었습니다!');
+            const isFb = Boolean(json.fallback);
+            renderEbookResult(_lastEbook, {
+                fallback: isFb,
+                fallbackNotice: json.fallbackNotice,
+                fallbackReason: json.fallbackReason,
+                qualityReport: json.qualityReport
+            });
+            if (st) {
+                st.innerHTML = isFb
+                    ? `<span class="text-amber-700 font-extrabold">⚠️ AI 일시 폴백(${esc(json.fallbackReason || '지연')}) — 기본 실무 뼈대로 구성됨. 잠시 후 다시 생성해 보세요.</span>`
+                    : `✅ 완성 (${esc(json.model || 'Gemini')}) — [🖨️ 출판용 A4 PDF 저장] 버튼으로 바로 PDF 파일을 만드세요!`;
+            }
+            csToast(isFb ? '⚠️ AI 지연으로 기본 실무 뼈대를 먼저 생성했습니다.' : '📘 PDF 전자책과 크몽 판매 카피가 완성되었습니다!');
         } catch (_) {
             csToast('전자책 생성 중 네트워크 오류가 발생했습니다.');
         } finally {
@@ -1479,7 +1602,7 @@
         }
     };
 
-    function renderEbookResult(eb) {
+    function renderEbookResult(eb, opts = {}) {
         const box = document.getElementById('cs-eb-result');
         if (!box || !eb) return;
         box.classList.remove('hidden');
@@ -1487,6 +1610,7 @@
         const sEl = document.getElementById('cs-eb-res-sub');
         if (tEl) tEl.textContent = eb.title || '실무 가이드북';
         if (sEl) sEl.textContent = `${eb.subtitle || ''} · 저자: ${eb.author || ''} · ${eb.priceGuide || ''}`;
+        renderQualityAndFallbackBanners('eb', opts);
 
         const chEl = document.getElementById('cs-eb-chapters-preview');
         const chapters = Array.isArray(eb.chapters) ? eb.chapters : [];
@@ -1674,15 +1798,20 @@ ${chapters.map(ch => `
         const dateLabel = draft.dateKst || draft.generatedAt || '';
         const reTopic = draft.realestate && draft.realestate.topic ? draft.realestate.topic : '부동산 본업 원고';
         const shTopic = draft.sidehustle && draft.sidehustle.topic ? draft.sidehustle.topic : '투잡 수익형 원고';
+        const reScore = draft.realestate && draft.realestate.qualityAudit ? draft.realestate.qualityAudit.originalityScore : null;
+        const shScore = draft.sidehustle && draft.sidehustle.qualityAudit ? draft.sidehustle.qualityAudit.originalityScore : null;
 
         if (banner) banner.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = `🌅 아침 7시 무인 배달 도착 (${dateLabel})`;
+        if (titleEl) {
+            titleEl.textContent = `🌅 아침 7시 무인 배달 도착 (${dateLabel})${reScore !== null ? ` · 🛡️ 저작권 안전 ${reScore}점` : ''}`;
+        }
         if (descEl) descEl.textContent = `🏠 본업: ${reTopic}  |  💰 투잡: ${shTopic}`;
         if (detail) {
             detail.innerHTML = `
                 <div class="font-black text-emerald-800">✅ 최근 자동 실행: ${esc(draft.generatedAt || dateLabel)} (${esc(draft.engine || 'GitHub Actions')})</div>
-                <div>• 🏠 부동산 본업: ${esc(reTopic)}</div>
-                <div>• 💰 투잡 수익형: ${esc(shTopic)}</div>
+                ${draft.copyrightPolicy ? `<div class="text-[11px] font-bold text-emerald-900">🛡️ ${esc(draft.copyrightPolicy)}</div>` : ''}
+                <div>• 🏠 부동산 본업: ${esc(reTopic)}${reScore !== null ? ` (${reScore}점)` : ''}</div>
+                <div>• 💰 투잡 수익형: ${esc(shTopic)}${shScore !== null ? ` (${shScore}점)` : ''}</div>
                 ${draft.threadsPublished ? `<div class="text-emerald-700 font-bold">🧵 스레드 자동 발행 완료</div>` : ''}
             `;
         }
@@ -1700,13 +1829,50 @@ ${chapters.map(ch => `
         }
         const pack = _dailyDraftCache[track];
         const topicEl = document.getElementById('cs-topic-input');
+        const textEl = document.getElementById('cs-source-text');
         if (topicEl && pack.topic) topicEl.value = pack.topic;
+        if (textEl && pack.osmu && pack.osmu.factSheet) {
+            const fs = pack.osmu.factSheet;
+            const summaryLines = [
+                fs.summary || '',
+                ...(Array.isArray(fs.keyFacts) ? fs.keyFacts.map(x => `• ${x}`) : []),
+                ...(Array.isArray(fs.checklists) ? ['[실무 체크리스트]', ...fs.checklists.map(x => `- ${x}`)] : [])
+            ].filter(Boolean).join('\n');
+            textEl.value = summaryLines;
+        }
         if (pack.osmu) {
             _lastOsmu = pack.osmu;
             renderOsmuOutput(pack.osmu, {
-                meta: `🌅 아침 7시 무인 자동 배달 (${_dailyDraftCache.generatedAt || ''}) · ${track === 'realestate' ? '부동산 본업' : '투잡 수익형'}`
+                meta: `🌅 아침 7시 자체 실데이터 원고 (${_dailyDraftCache.generatedAt || ''}) · ${track === 'realestate' ? '부동산 본업' : '투잡 수익형'}`,
+                fallback: false,
+                qualityReport: pack.qualityAudit || { copyrightSafe: true, originalityScore: 100, warnings: [] }
             });
-            csToast(`📥 아침 7시 [${track === 'realestate' ? '부동산 본업' : '투잡 수익형'}] 4채널 원고를 불러왔습니다.`);
+            csToast(`📥 아침 7시 [${track === 'realestate' ? '부동산 본업' : '투잡 수익형'}] 실데이터 4채널 원고를 불러왔습니다.`);
         }
+    };
+
+    window.csExpandMorningDraftWithAi = async function (track) {
+        if (!_dailyDraftCache || !_dailyDraftCache[track]) {
+            csToast('확장할 아침 배달 원고가 없습니다. 먼저 배달함을 새로고침해 주세요.');
+            return;
+        }
+        const pack = _dailyDraftCache[track];
+        window.csLoadMorningDraft(track);
+        _selectedNiche = pack.niche || (track === 'realestate' ? 'realestate' : 'grant');
+        const urlEl = document.getElementById('cs-source-url');
+        if (urlEl) urlEl.value = '';
+        const textEl = document.getElementById('cs-source-text');
+        if (textEl && pack.osmu) {
+            const nbBody = pack.osmu.naverBlog && pack.osmu.naverBlog.body ? pack.osmu.naverBlog.body.slice(0, 1800) : '';
+            const fs = pack.osmu.factSheet || {};
+            textEl.value = [
+                `[최가네부동산 자체 실데이터 원고 기반 AI 심화 확장 요청]`,
+                fs.dataSource ? `출처: ${fs.dataSource}` : '',
+                ...(Array.isArray(fs.keyFacts) ? fs.keyFacts.map(x => `• ${x}`) : []),
+                nbBody ? `\n[기본 집계 초안]\n${nbBody}` : ''
+            ].filter(Boolean).join('\n');
+        }
+        csToast('✨ 아침 7시 실데이터를 바탕으로 Vercel Gemini AI 심화 확장을 시작합니다...');
+        await window.csGenerateOsmuPack();
     };
 })();

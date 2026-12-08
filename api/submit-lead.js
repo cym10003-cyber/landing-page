@@ -76,38 +76,48 @@ export default async function handler(req, res) {
       if (typeof body === 'string') {
         try { body = JSON.parse(body); } catch (_) { body = {}; }
       }
-      const rawType = body.type || 'buyer';
+      // Honeypot bot guard
+      if (body._hp && String(body._hp).trim()) {
+        return res.status(200).json({ success: true, ignored: true });
+      }
+      const rawType = String(body.type || 'buyer').trim().slice(0, 24);
       const isCallback = rawType === 'callback';
-      const name = String(body.name || body.customerName || (isCallback ? '콜백 요청 고객' : '고객')).trim();
-      const phone = String(body.phone || body.customerPhone || '연락처 미기재').trim();
-      if (!name) {
-        return res.status(400).json({ error: 'Name is required' });
-      }
-      if (isCallback && (!phone || phone.replace(/[^0-9]/g, '').length < 8)) {
-        return res.status(400).json({ error: '유효한 연락처를 입력해 주세요.' });
-      }
-
-      const isBriefing = !isCallback && (
+      const isBriefingInput = !isCallback && (
         rawType === 'briefing' ||
-        (body.category && body.category.includes('브리핑')) ||
-        (body.propertyType && body.propertyType.includes('브리핑')) ||
-        (name && name.includes('브리핑'))
+        (body.category && String(body.category).includes('브리핑')) ||
+        (body.propertyType && String(body.propertyType).includes('브리핑')) ||
+        (body.name && String(body.name).includes('브리핑'))
       );
 
-      const type = isCallback ? 'callback' : (isBriefing ? 'briefing' : rawType);
-      const propNo = String(body.propNo || '').trim();
-      const postId = String(body.postId || '').trim();
-      const preferredTime = String(body.preferredTime || '').trim();
+      const rawName = String(body.name || body.customerName || '').trim().slice(0, 80);
+      const rawPhone = String(body.phone || body.customerPhone || '').trim().slice(0, 30);
+      const phoneDigits = rawPhone.replace(/[^0-9]/g, '');
+
+      if (!isCallback && !isBriefingInput && !rawName && phoneDigits.length < 8) {
+        return res.status(400).json({ error: '성함과 유효한 연락처를 입력해 주세요.' });
+      }
+      if (!isBriefingInput && phoneDigits.length < 8) {
+        return res.status(400).json({ error: '유효한 연락처(숫자 8자리 이상)를 입력해 주세요.' });
+      }
+
+      const name = rawName || (isCallback ? '콜백 요청 고객' : (isBriefingInput ? '브리핑 고객' : '고객'));
+      const phone = rawPhone || '브리핑보드접수';
+
+      const isBriefing = isBriefingInput;
+      const type = isCallback ? 'callback' : (isBriefing ? 'briefing' : (rawType === 'seller' ? 'seller' : 'buyer'));
+      const propNo = String(body.propNo || '').trim().slice(0, 20);
+      const postId = String(body.postId || '').trim().slice(0, 40);
+      const preferredTime = String(body.preferredTime || '').trim().slice(0, 80);
 
       const category = String(
         body.category || body.propertyType || body.propType ||
         (isCallback ? `📲 10초 콜백요청${propNo ? ` (#${propNo})` : ''}` : (isBriefing ? '🎯 브리핑 1순위 픽/상담' : '상가/사무실'))
-      ).trim();
-      const location = String(body.location || body.area || body.propTitle || body.address || '-').trim();
-      const floor = String(body.floor || ((isBriefing || isCallback) ? '-' : '전체층')).trim();
-      const pyeong = String(body.pyeong || '-').trim();
-      const budget = String(body.budget || body.price || body.pickType || preferredTime || '-').trim();
-      const notes = String(body.notes || body.memo || body.consultMemo || body.customerMemo || body.message || '').trim();
+      ).trim().slice(0, 120);
+      const location = String(body.location || body.area || body.propTitle || body.address || '-').trim().slice(0, 200);
+      const floor = String(body.floor || ((isBriefing || isCallback) ? '-' : '전체층')).trim().slice(0, 60);
+      const pyeong = String(body.pyeong || '-').trim().slice(0, 60);
+      const budget = String(body.budget || body.price || body.pickType || preferredTime || '-').trim().slice(0, 140);
+      const notes = String(body.notes || body.memo || body.consultMemo || body.customerMemo || body.message || '').trim().slice(0, 2000);
 
       const leadObj = {
         id: Date.now(),
@@ -130,7 +140,14 @@ export default async function handler(req, res) {
       const escEmail = (s) => String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-      // Send Email Notification to cym10003@naver.com & Telegram Notification
+      const fetchWithTimeout = (url, init, ms = 6000) => {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), ms);
+        return fetch(url, Object.assign({}, init, { signal: ctrl.signal })).finally(() => clearTimeout(tid));
+      };
+
+      // Send Email Notification (Resend primary; FormSubmit fallback only if Resend is unconfigured or fails) + Telegram
+      let emailSent = false;
       try {
         const targetEmail = process.env.ADMIN_NOTIFY_EMAIL || 'cym10003@naver.com';
         const leadTypeStr = isCallback
@@ -204,34 +221,10 @@ export default async function handler(req, res) {
           </div>
         `;
 
-        // Send via FormSubmit directly to cym10003@naver.com
-        await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-            'Referer': 'https://www.choi114.com/'
-          },
-          body: JSON.stringify({
-            "_subject": emailSubject,
-            "의뢰구분": leadTypeStr,
-            "성함_상호": leadObj.name || '-',
-            "연락처": leadObj.phone || '-',
-            "매물종류_업종": leadObj.category || '-',
-            "선택매물_위치": `${leadObj.location || '-'} ${leadObj.floor !== '-' ? `(${leadObj.floor}, ${leadObj.pyeong})` : ''}`,
-            "요청구분_예산": leadObj.budget || '-',
-            "상담요청메모": leadObj.notes || '-',
-            "접수일시": leadObj.date || new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
-            "_template": "table",
-            "_captcha": "false"
-          })
-        }).catch(() => {});
-
-        // Send via Resend API if key is present
-        const resendApiKey = process.env.RESEND_API_KEY;
+        // 1. Primary: Resend API (when configured)
+        const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
         if (resendApiKey) {
-          await fetch('https://api.resend.com/emails', {
+          const rs = await fetchWithTimeout('https://api.resend.com/emails', {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${resendApiKey}`,
@@ -243,10 +236,38 @@ export default async function handler(req, res) {
               subject: emailSubject,
               html: htmlBody
             })
-          }).catch(() => {});
+          }, 6000).catch(() => null);
+          if (rs && rs.ok) emailSent = true;
         }
 
-        // Also Telegram Notification (if token is available)
+        // 2. Fallback: FormSubmit only when Resend did not send (prevents duplicate emails!)
+        if (!emailSent) {
+          const fsRes = await fetchWithTimeout(`https://formsubmit.co/ajax/${targetEmail}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': 'choi114-lead-notifier/2.0',
+              'Referer': 'https://www.choi114.com/'
+            },
+            body: JSON.stringify({
+              "_subject": emailSubject,
+              "의뢰구분": leadTypeStr,
+              "성함_상호": leadObj.name || '-',
+              "연락처": leadObj.phone || '-',
+              "매물종류_업종": leadObj.category || '-',
+              "선택매물_위치": `${leadObj.location || '-'} ${leadObj.floor !== '-' ? `(${leadObj.floor}, ${leadObj.pyeong})` : ''}`,
+              "요청구분_예산": leadObj.budget || '-',
+              "상담요청메모": leadObj.notes || '-',
+              "접수일시": leadObj.date || new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+              "_template": "table",
+              "_captcha": "false"
+            })
+          }, 6000).catch(() => null);
+          if (fsRes && fsRes.ok) emailSent = true;
+        }
+
+        // 3. Telegram Notification (if configured)
         const text = isCallback
           ? `📲 [최가네부동산] 10초 콜백 요청 접수!\n\n` +
             `• 매물번호: ${propNo ? `#${propNo}` : '-'}\n` +
@@ -279,19 +300,20 @@ export default async function handler(req, res) {
               `📞 바로 전화걸기: ${leadObj.phone}\n` +
               `🌐 대시보드: https://www.choi114.com/admin.html`);
 
-        const botToken = process.env.TELEGRAM_BOT_TOKEN;
-        const chatId = process.env.TELEGRAM_CHAT_ID || '8970218844';
+        const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+        const chatId = (process.env.TELEGRAM_CHAT_ID || '8970218844').trim();
 
         if (botToken && chatId) {
-          await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          await fetchWithTimeout(`https://api.telegram.org/bot${botToken}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ chat_id: chatId, text })
-          }).catch(() => {});
+          }, 5000).catch(() => {});
         }
       } catch(e) {}
 
       // Persist lead to GitHub data/leads.json with 409 SHA conflict retry
+      let savedToGithub = false;
       if (token) {
         const writeUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
         const headers = {
@@ -306,7 +328,7 @@ export default async function handler(req, res) {
 
             for (const rName of [repo, legacyRepo]) {
               const readUrl = `https://api.github.com/repos/${owner}/${rName}/contents/${path}?t=${Date.now()}`;
-              const getRes = await fetch(readUrl, { headers });
+              const getRes = await fetchWithTimeout(readUrl, { headers }, 6000);
               if (getRes.ok) {
                 const data = await getRes.json();
                 if (rName === repo) sha = data.sha;
@@ -335,12 +357,15 @@ export default async function handler(req, res) {
             };
             if (sha) putBody.sha = sha;
 
-            const putRes = await fetch(writeUrl, {
+            const putRes = await fetchWithTimeout(writeUrl, {
               method: 'PUT',
               headers: { ...headers, 'Content-Type': 'application/json' },
               body: JSON.stringify(putBody)
-            });
-            if (putRes.ok) break;
+            }, 7000);
+            if (putRes.ok) {
+              savedToGithub = true;
+              break;
+            }
             if ((putRes.status === 409 || putRes.status === 422) && attempt < 3) {
               await new Promise(r => setTimeout(r, 250 * attempt));
               continue;
@@ -353,7 +378,10 @@ export default async function handler(req, res) {
         }
       }
 
-      return res.status(200).json({ success: true, lead: leadObj });
+      if (!savedToGithub && !emailSent) {
+        return res.status(502).json({ success: false, error: '접수 서버와 연결이 지연되고 있습니다. 잠시 후 다시 시도하거나 010-3548-4000으로 바로 연락해 주세요.' });
+      }
+      return res.status(200).json({ success: true, savedToGithub, emailSent, lead: leadObj });
     } catch(e) {
       return res.status(500).json({ error: e.message });
     }

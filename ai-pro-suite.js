@@ -810,7 +810,15 @@
         const d = extractPostDetails(p);
         const priceEl = document.getElementById('rt-my-price');
         const pyEl = document.getElementById('rt-my-pyeong');
-        if (priceEl) priceEl.value = d.salePrice || d.deposit || '';
+        const isRentCat = /_rent$/.test(_rtState.category || '');
+        if (isRentCat && d.rent > 0) {
+            if (priceEl) priceEl.value = '';
+            if (pyEl) pyEl.value = d.exclusivePyeong || '';
+            toast('⚠️ 선택하신 매물은 월세 매물입니다. 전세 보증금 중위값과 직접 비교하면 왜곡되므로, 전세 매물이거나 환산보증금을 직접 입력해 비교해 주세요.');
+            window._rtRenderComparison();
+            return;
+        }
+        if (priceEl) priceEl.value = isRentCat ? (d.deposit || '') : (d.salePrice || d.deposit || '');
         if (pyEl) pyEl.value = d.exclusivePyeong || '';
         window._rtRenderComparison();
     };
@@ -879,9 +887,10 @@
             }
         }
 
-        const dongMatch = q.match(/([가-힣]{2,4}(?:동|읍|면))/);
+        const NON_DONG_RE = /^(?:부동산|구동|자동|이동|변동|연동|활동|공동|동일|동시|동향|서면|정면|전면|이면|단면|측면|평면|방면|표면|입면|대면|국면|화면|도면|지면|수면|양면|후면|일면|반면)$/;
+        const dongMatches = Array.from(q.matchAll(/(?:^|\s)([가-힣]{2,4}(?:동|읍|면))(?=\s|$|[0-9,·])/g)).map(m => m[1]).filter(d => !NON_DONG_RE.test(d));
         const dongEl = document.getElementById('rt-dong');
-        if (dongEl) dongEl.value = (dongMatch && !/부동산|구동/.test(dongMatch[1])) ? dongMatch[1] : '';
+        if (dongEl) dongEl.value = dongMatches[0] || '';
 
         const isRent = /전세|월세|전월세|임대/.test(q);
         let cat = 'commercial_sale';
@@ -1002,7 +1011,8 @@
         const ymRange = Array.isArray(data.months) && data.months.length
             ? `${data.months[data.months.length - 1]}~${data.months[0]}`
             : '최근';
-        const modeTag = data.mode === 'live' ? '국토교통부 실거래가 공개시스템 기준' : '대구 기준 참고용 시세 자료';
+        const isLive = data.mode === 'live' && !data.isDemo;
+        const modeTag = isLive ? '국토교통부 실거래가 공개시스템 기준' : '⚠️ 체험 샘플 데이터 (고객 발송·브리핑 첨부 불가)';
 
         const lines = [
             `■ ${areaStr} ${data.categoryLabel} 실거래가 정리 (${modeTag})`,
@@ -1298,7 +1308,9 @@
             ${kpiCards}
             <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" onclick="window._rtCopyBriefing()" class="px-4 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer shadow-xs">📋 손님 카톡·브리핑 문구 복사</button>
-                <button type="button" onclick="window._rtPushToBriefing()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer shadow-xs">📌 손님 브리핑에 실거래 섹션 넣기 (ON/OFF 가능)</button>
+                ${(data.mode === 'live' && !data.isDemo)
+                    ? `<button type="button" onclick="window._rtPushToBriefing()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer shadow-xs">📌 손님 브리핑에 실거래 섹션 넣기 (ON/OFF 가능)</button>`
+                    : `<button type="button" onclick="window._rtPushToBriefing()" class="px-4 py-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-black text-sm cursor-not-allowed" title="체험 샘플 데이터는 손님 브리핑에 넣을 수 없습니다">🔒 체험 데이터 브리핑 첨부 차단됨 (실시간 API 필요)</button>`}
             </div>
             ${chartHtml}
             <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
@@ -1340,12 +1352,21 @@
 
     window._rtCopyBriefing = function () {
         if (!_rtState.lastResponse) return;
-        copyText(buildRealTradeBriefingText(_rtState.lastResponse), '실거래가 브리핑 문구가 복사되었습니다.');
+        const d = _rtState.lastResponse;
+        if (d.mode !== 'live' || d.isDemo) {
+            toast('⚠️ 체험 샘플 데이터는 고객에게 그대로 보내지 마시고, 공공데이터 API 연결 후 실시간 조회 결과를 복사해 주세요.');
+            return;
+        }
+        copyText(buildRealTradeBriefingText(d), '실거래가 브리핑 문구가 복사되었습니다.');
     };
 
     window._rtPushToBriefing = function () {
         if (!_rtState.lastResponse) return;
         const d = _rtState.lastResponse;
+        if (d.mode !== 'live' || d.isDemo) {
+            toast('🔒 체험(샘플) 데이터는 허위 시세 방지를 위해 손님 브리핑에 넣을 수 없습니다. 공공데이터 API 실시간 조회 결과를 사용해 주세요.');
+            return;
+        }
         const body = buildRealTradeBriefingText(d);
         const kwPart = d.keyword ? ` [${d.keyword}]` : '';
         const title = `${d.regionName}${kwPart} ${d.categoryLabel} 실거래가 시세 참고 (${(d.stats && d.stats.count) || 0}건)`;
@@ -1439,7 +1460,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm pt-1">
-                        <span class="font-extrabold text-slate-600">대구 핵심 상권 빠른선택:</span>
+                        <span class="font-extrabold text-slate-600">대구·경산 핵심 상권 빠른선택:</span>
                         ${DAEGU_HUBS.map((h, i) => `<button type="button" onclick="window._caPickHub(${i})" class="px-3 py-1.5 rounded-full bg-white hover:bg-blue-50 text-slate-800 border border-slate-300 font-bold cursor-pointer">${h.name}</button>`).join('')}
                     </div>
                 </div>
@@ -1503,13 +1524,14 @@
         const d = extractPostDetails(p);
         const addrEl = document.getElementById('ca-address');
         const noEl = document.getElementById('ca-propno-input');
-        if (addrEl) addrEl.value = `${d.address} (#${d.propNo} ${d.title.slice(0, 20)})`;
+        // Keep #ca-address clean so server geocoding isn't polluted by (#propNo title)
+        if (addrEl) addrEl.value = d.address;
         if (noEl) noEl.value = String(d.propNo || '');
         document.getElementById('ca-lat').value = d.lat;
         document.getElementById('ca-lng').value = d.lng;
         if (d.hasCoords) {
             _caUseAutoGeocode = false;
-            updateCommercialCoordStatus(`📍 등록 매물 #${d.propNo} 좌표 연동 완료 (${d.address})`, 'live');
+            updateCommercialCoordStatus(`📍 등록 매물 #${d.propNo} (${d.title.slice(0, 22)}) 좌표 연동 완료 · ${d.address}`, 'live');
         } else {
             _caUseAutoGeocode = true;
             updateCommercialCoordStatus(`📍 매물 #${d.propNo} 주소(${d.address})로 좌표를 자동 확인해 분석합니다.`, 'edit');
@@ -1524,11 +1546,13 @@
         const noEl = document.getElementById('ca-propno-input');
         if (sel) sel.value = '';
         if (noEl) noEl.value = '';
-        document.getElementById('ca-address').value = `대구 ${h.name}`;
+        const hubPrefix = /경산/.test(h.name) ? '경북 경산시 ' : '대구 ';
+        const cleanHubName = `${hubPrefix}${h.name.replace(/\s*\(경산시\)\s*/g, '')}`.trim();
+        document.getElementById('ca-address').value = cleanHubName;
         document.getElementById('ca-lat').value = h.lat;
         document.getElementById('ca-lng').value = h.lng;
         _caUseAutoGeocode = false;
-        updateCommercialCoordStatus(`📍 빠른선택 위치: 대구 ${h.name}`, 'live');
+        updateCommercialCoordStatus(`📍 빠른선택 위치: ${cleanHubName}`, 'live');
         window._caRunAnalysis();
     };
 
@@ -1596,7 +1620,8 @@
     };
 
     function buildCommercialBriefingText(data) {
-        const modeTag = data.mode === 'live' ? '소상공인시장진흥공단 상권정보 기준' : '대구 상권 기준 참고 자료';
+        const isLive = data.mode === 'live' && !data.isDemo;
+        const modeTag = isLive ? '소상공인시장진흥공단 상권정보 기준' : '⚠️ 체험 샘플 자료 (고객 발송·브리핑 첨부 불가)';
         const locTitle = data.resolvedAddress && !String(data.address || '').includes('#') ? data.resolvedAddress : data.address;
         const lines = [
             `■ ${locTitle} 반경 ${data.radius}m 주변 업종 현황 (${modeTag})`,
@@ -1637,7 +1662,8 @@
             ? `${data.address} → ${data.resolvedAddress}`
             : data.address;
 
-        const bannerHtml = data.mode === 'live'
+        const isLive = data.mode === 'live' && !data.isDemo;
+        const bannerHtml = isLive
             ? `<div class="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold leading-relaxed">✅ 소상공인시장진흥공단 실시간 상권정보 집계 완료 · ${esc(locLabel)} (반경 ${data.radius}m, ${countSummary})</div>`
             : `<div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm font-bold leading-relaxed">🧪 <b>체험 분석 표시 중</b>${data.resolvedAddress ? ` (확인 위치: ${esc(data.resolvedAddress)})` : ''} — ${esc(data.notice || '')}</div>`;
 
@@ -1670,7 +1696,9 @@
 
             <div class="flex flex-wrap gap-2.5">
                 <button type="button" onclick="window._caCopyBriefing()" class="px-4 py-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer shadow-xs">📋 상권·공백업종 문구 복사</button>
-                <button type="button" onclick="window._caPushToBriefing()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer shadow-xs">📌 손님 브리핑에 상권분석 섹션 넣기 (ON/OFF 가능)</button>
+                ${isLive
+                    ? `<button type="button" onclick="window._caPushToBriefing()" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer shadow-xs">📌 손님 브리핑에 상권분석 섹션 넣기 (ON/OFF 가능)</button>`
+                    : `<button type="button" onclick="window._caPushToBriefing()" class="px-4 py-3 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 font-black text-sm cursor-not-allowed" title="체험 샘플 데이터는 손님 브리핑에 넣을 수 없습니다">🔒 체험 데이터 브리핑 첨부 차단됨 (실시간 API 필요)</button>`}
             </div>
 
             <!-- Underserved TOP 3 -->
@@ -1738,14 +1766,24 @@
 
     window._caCopyBriefing = function () {
         if (!_caLastResponse) return;
-        copyText(buildCommercialBriefingText(_caLastResponse), '상권·공백업종 문구가 복사되었습니다.');
+        const d = _caLastResponse;
+        if (d.mode !== 'live' || d.isDemo) {
+            toast('⚠️ 체험 샘플 상권 데이터는 고객에게 바로 보내지 마시고, 공공데이터 API 연결 후 실시간 분석 결과를 복사해 주세요.');
+            return;
+        }
+        copyText(buildCommercialBriefingText(d), '상권·공백업종 문구가 복사되었습니다.');
     };
 
     window._caPushToBriefing = function () {
         if (!_caLastResponse) return;
         const d = _caLastResponse;
+        if (d.mode !== 'live' || d.isDemo) {
+            toast('🔒 체험(샘플) 상권 데이터는 손님 브리핑에 넣을 수 없습니다. 소상공인시장진흥공단 실시간 조회 결과를 사용해 주세요.');
+            return;
+        }
         const body = buildCommercialBriefingText(d);
-        const title = `${d.address} 반경 ${d.radius}m 상권 · 주변 공백업종 분석 (총 ${d.totalStores}곳)`;
+        const totalCnt = (d.reportedTotalCount || d.totalStores || 0).toLocaleString();
+        const title = `${d.address} 반경 ${d.radius}m 상권 · 주변 공백업종 분석 (총 ${totalCnt}곳)`;
         if (typeof window.choiAttachCommercialToBriefing === 'function') {
             window.choiAttachCommercialToBriefing({ title, body, address: d.address, radius: d.radius });
         } else {
@@ -1863,8 +1901,28 @@
                             <label class="block text-xs font-extrabold text-slate-600 mb-1">임차인/매수인 성명</label>
                             <input id="fm-tenant" oninput="window._fmRebuild()" placeholder="미입력 시 확인표시" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
                         </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">권리금 양도인 (현 임차인)</label>
+                            <input id="fm-transferor" oninput="window._fmRebuild()" placeholder="권리금 계약 시 현 세입자 성명" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">위반건축물 여부 (대장 확인)</label>
+                            <select id="fm-violation" onchange="window._fmRebuild()" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5">
+                                <option value="">미확인 (대장 열람 필요)</option>
+                                <option value="해당 없음 (건축물대장 확인)">해당 없음 (건축물대장 확인)</option>
+                                <option value="위반건축물 등재 (세부 내역 확인)">위반건축물 등재</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">등기부 권리관계 (근저당·신탁)</label>
+                            <input id="fm-rights" oninput="window._fmRebuild()" placeholder="예: 근저당 채권최고액 3억 / 신탁 없음" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">내부 시설·상태 / 입금계좌</label>
+                            <input id="fm-facility" oninput="window._fmRebuild()" placeholder="예: 수도·전기 정상 / 은행 계좌 기재" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
+                        </div>
                         <div class="col-span-2 sm:col-span-4">
-                            <label class="block text-xs font-extrabold text-slate-600 mb-1">추가 특약 (렌트프리, 인허가 조건부, 원상복구 등)</label>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">추가 특약 (렌트프리, 인허가 조건부, 원상복구, 제외 집기 등)</label>
                             <input id="fm-special" oninput="window._fmRebuild()" placeholder="예: 렌트프리 1개월 협의, 관할 구청 인허가 불가 시 계약금 전액 반환 조건" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold p-2.5" />
                         </div>
                     </div>
@@ -1948,7 +2006,8 @@
         const rent = Number(rentManwon) || 0;
         if (dealType === 'rent' && rent > 0) {
             let conv = base + rent * 100;
-            if (conv < 5000) conv = base + rent * 70;
+            // 공인중개사법 시행규칙 제20조: 5천만원 미만 ×70 환산은 주택·주거용 오피스텔 임대차에만 적용 (상가·비주거용은 항상 ×100)
+            if (propKind !== 'nonres' && conv < 5000) conv = base + rent * 70;
             base = conv;
         }
         if (base <= 0) return { base: 0, ratePct: 0, maxFee: 0, note: '거래금액 입력 시 자동 계산' };
@@ -2006,6 +2065,10 @@
             contractDate: g('fm-contract-date'),
             owner: g('fm-owner'),
             tenant: g('fm-tenant'),
+            transferor: g('fm-transferor'),
+            violation: g('fm-violation'),
+            rights: g('fm-rights'),
+            facility: g('fm-facility'),
             special: g('fm-special')
         };
     }
@@ -2053,20 +2116,20 @@
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 w-36 text-left border-r border-slate-300">소재지</th><td class="p-2.5" colspan="3">${fieldHtml(f.address, '지번/도로명')} ${f.floor ? '(' + esc(f.floor) + ')' : fieldHtml('', '층·호수')}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">건축물대장 용도</th><td class="p-2.5 border-r border-slate-300">${fieldHtml(f.usage, '건축물대장 확인')}</td><th class="bg-slate-100 p-2.5 w-32 text-left border-r border-slate-300">사용승인일</th><td class="p-2.5">${fieldHtml(f.approval, '사용승인일')}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">전용면적</th><td class="p-2.5 border-r border-slate-300">${fieldHtml(f.exclu, '전용면적')}</td><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">공급/연면적</th><td class="p-2.5">${fieldHtml(f.supply, '공급·연면적')}</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">주차 / 승강기</th><td class="p-2.5 border-r border-slate-300">${fieldHtml(f.parking, '주차대수·승강기')}</td><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">위반건축물 여부</th><td class="p-2.5">${fieldHtml('', '건축물대장 변동사항 열람')}</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">주차 / 승강기</th><td class="p-2.5 border-r border-slate-300">${fieldHtml(f.parking, '주차대수·승강기')}</td><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">위반건축물 여부</th><td class="p-2.5">${fieldHtml(f.violation, '건축물대장 변동사항 열람')}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">거래예정금액</th><td class="p-2.5" colspan="3">${priceSummaryHtml}</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">권리관계 (등기부)</th><td class="p-2.5" colspan="3">소유자: ${fieldHtml(f.owner, '등기부 갑구')} · 근저당/압류/신탁 여부: ${fieldHtml('', '계약 당일 등기부등본 열람 첨부')}</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">내부 시설·상태</th><td class="p-2.5" colspan="3">수도·전기·가스·소방·배수·누수·벽면 상태: ${fieldHtml('', '임대인(매도인) 고지 및 현장 육안 확인')}</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">권리관계 (등기부)</th><td class="p-2.5" colspan="3">소유자: ${fieldHtml(f.owner, '등기부 갑구')} · 근저당/압류/신탁 여부: ${fieldHtml(f.rights, '계약 당일 등기부등본 열람 첨부')}</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">내부 시설·상태</th><td class="p-2.5" colspan="3">수도·전기·가스·소방·배수·누수·벽면 상태: ${fieldHtml(f.facility, '임대인(매도인) 고지 및 현장 육안 확인')}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">법정 중개보수 안내</th><td class="p-2.5" colspan="3"><span class="font-bold text-[#003891]">${esc(fee.note)}</span><div class="text-xs text-slate-500 mt-1">※ 실제 중개보수는 법정 상한요율 범위 안에서 당사자 협의로 결정됩니다.</div></td></tr>
                             <tr><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">특약·전달사항</th><td class="p-2.5" colspan="3">${fieldHtml(f.special, '특약사항 기재')}</td></tr>
                         </tbody>
                     </table>
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                        <b>개업공인중개사:</b> 최가네부동산공인중개사사무소 | 대표 최이명 | 등록번호 제27260-2023-00018호 | 대구 수성구 달구벌대로 2342, 1층 | 010-3548-4000
+                        <b>개업공인중개사:</b> 최가네부동산공인중개사사무소 | 대표 최이명 | 등록번호 제27260-2024-00085호 | 대구광역시 수성구 수성동1가 72-3번지 | 010-3548-4000
                     </div>
                 </div>
             `;
-            plain = `${formKindTitle}\n작성일: ${today}\n\n1. 소재지: ${fieldPlain(f.address)} ${fieldPlain(f.floor, '층/호수')}\n2. 용도/승인일: ${fieldPlain(f.usage)} / ${fieldPlain(f.approval)}\n3. 면적: 전용 ${fieldPlain(f.exclu)} / 공급·연면적 ${fieldPlain(f.supply)}\n4. 주차/승강기: ${fieldPlain(f.parking)}\n5. 거래금액: ${priceSummaryPlain}\n6. 권리관계: 소유자 ${fieldPlain(f.owner)} / 근저당·신탁 [계약 당일 등기부 열람 첨부]\n7. 법정 중개보수 상한: ${fee.note}\n8. 특약사항: ${fieldPlain(f.special)}\n\n최가네부동산공인중개사사무소 (010-3548-4000)`;
+            plain = `${formKindTitle}\n작성일: ${today}\n\n1. 소재지: ${fieldPlain(f.address)} ${fieldPlain(f.floor, '층/호수')}\n2. 용도/승인일: ${fieldPlain(f.usage)} / ${fieldPlain(f.approval)}\n3. 면적: 전용 ${fieldPlain(f.exclu)} / 공급·연면적 ${fieldPlain(f.supply)}\n4. 주차/승강기: ${fieldPlain(f.parking)} / 위반건축물: ${fieldPlain(f.violation, '건축물대장 확인')}\n5. 거래금액: ${priceSummaryPlain}\n6. 권리관계: 소유자 ${fieldPlain(f.owner)} / ${fieldPlain(f.rights, '계약 당일 등기부 열람 첨부')}\n7. 내부 시설·상태: ${fieldPlain(f.facility, '현장 확인')}\n8. 법정 중개보수 상한: ${fee.note}\n9. 특약사항: ${fieldPlain(f.special)}\n\n최가네부동산공인중개사사무소 (제27260-2024-00085호 · 010-3548-4000)`;
         } else if (tpl === 'precontract') {
             html = `
                 <div class="space-y-4 text-sm text-slate-800 leading-relaxed max-w-[820px] mx-auto">
@@ -2082,7 +2145,7 @@
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 w-36 text-left border-r border-slate-300">목적물 표시</th><td class="p-2.5">${fieldHtml(f.address, '소재지')} ${fieldHtml(f.floor, '층/호수')} (전용 ${fieldHtml(f.exclu, '면적')})</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">거래 조건</th><td class="p-2.5">${priceSummaryHtml} ${f.premium ? ' / 권리금: ' + esc(f.premium) : ''}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">가계약금</th><td class="p-2.5 font-black text-[#003891]">${f.prepay > 0 ? fieldHtml(fmtManwon(f.prepay)) : fieldHtml('', '가계약금')} (본계약 체결 시 계약금의 일부로 충당)</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">입금 계좌</th><td class="p-2.5">소유자(${fieldHtml(f.owner, '소유자 성명')}) 명의 계좌: ${fieldHtml('', '은행명·계좌번호 확인 기재')}</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">입금 계좌</th><td class="p-2.5">소유자(${fieldHtml(f.owner, '소유자 성명')}) 명의 계좌: ${fieldHtml(f.facility, '은행명·계좌번호 확인 기재')}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">본계약 일시</th><td class="p-2.5">${fieldHtml(f.contractDate, '본계약 기한·장소')}</td></tr>
                         </tbody>
                     </table>
@@ -2099,7 +2162,7 @@
                     </div>
                 </div>
             `;
-            plain = `[최가네부동산 가계약금 안내 및 약정 정리]\n\n1. 목적물: ${fieldPlain(f.address)} ${fieldPlain(f.floor, '층/호수')} (전용 ${fieldPlain(f.exclu)})\n2. 거래조건: ${priceSummaryPlain}${f.premium ? ' / 권리금 ' + f.premium : ''}\n3. 가계약금: ${f.prepay > 0 ? fmtManwon(f.prepay) : '[현장 확인 필요]'} (본계약 시 계약금 일부 충당)\n4. 입금계좌: 소유자(${fieldPlain(f.owner)}) 명의 [은행·계좌번호 확인]\n5. 본계약 예정: ${fieldPlain(f.contractDate)}\n\n[가계약 해제·반환 약정]\n- 단순 변심으로 임차인(매수인) 포기 시 가계약금 미반환\n- 임대인(매도인) 일방 파기 시 배액 배상\n- 등기부 중대 하자·위반건축물·관청 인허가 불가 시 원금 전액 반환${f.special ? '\n- 추가 특약: ' + f.special : ''}\n\n위 내용 확인 후 입금 부탁드립니다.\n최가네부동산공인중개사사무소 (010-3548-4000)`;
+            plain = `[최가네부동산 가계약금 안내 및 약정 정리]\n\n1. 목적물: ${fieldPlain(f.address)} ${fieldPlain(f.floor, '층/호수')} (전용 ${fieldPlain(f.exclu)})\n2. 거래조건: ${priceSummaryPlain}${f.premium ? ' / 권리금 ' + f.premium : ''}\n3. 가계약금: ${f.prepay > 0 ? fmtManwon(f.prepay) : '[현장 확인 필요]'} (본계약 시 계약금 일부 충당)\n4. 입금계좌: 소유자(${fieldPlain(f.owner)}) 명의 ${fieldPlain(f.facility, '은행·계좌번호 확인')}\n5. 본계약 예정: ${fieldPlain(f.contractDate)}\n\n[가계약 해제·반환 약정]\n- 단순 변심으로 임차인(매수인) 포기 시 가계약금 미반환\n- 임대인(매도인) 일방 파기 시 배액 배상\n- 등기부 중대 하자·위반건축물·관청 인허가 불가 시 원금 전액 반환${f.special ? '\n- 추가 특약: ' + f.special : ''}\n\n위 내용 확인 후 입금 부탁드립니다.\n최가네부동산공인중개사사무소 (010-3548-4000)`;
         } else if (tpl === 'premium') {
             html = `
                 <div class="space-y-4 text-sm text-slate-800 leading-relaxed max-w-[820px] mx-auto">
@@ -2113,9 +2176,9 @@
                     <table class="w-full border-collapse border border-slate-300">
                         <tbody>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 w-36 text-left border-r border-slate-300">점포 소재지</th><td class="p-2.5">${fieldHtml(f.address, '소재지')} ${fieldHtml(f.floor, '층/호수')} (전용 ${fieldHtml(f.exclu, '면적')})</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">양도인 / 양수인</th><td class="p-2.5">양도인(현 임차인): ${fieldHtml(f.owner, '양도인 성명')} / 양수인(신규 임차인): ${fieldHtml(f.tenant, '양수인 성명')}</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">양도인 / 양수인</th><td class="p-2.5">양도인(현 임차인): ${fieldHtml(f.transferor, '권리금 양도인 성명')} / 양수인(신규 임차인): ${fieldHtml(f.tenant, '양수인 성명')}${f.owner ? ` <span class="text-xs text-slate-500">(건물 임대인: ${esc(f.owner)})</span>` : ''}</td></tr>
                             <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">권리금 총액</th><td class="p-2.5 font-black text-[#003891]">${fieldHtml(f.premium, '권리금 금액 기재')} (계약금 10% / 잔금 90% · 임대차 잔금일 동시이행)</td></tr>
-                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">양도 시설·집기</th><td class="p-2.5">현장 인테리어·냉난방기·설비 일체 현 상태 인계 (세부 비품 목록은 현장 사진 및 별지 첨부: ${fieldHtml('', '제외 집기·리스기기 유무 확인')})</td></tr>
+                            <tr class="border-b border-slate-300"><th class="bg-slate-100 p-2.5 text-left border-r border-slate-300">양도 시설·집기</th><td class="p-2.5">현장 인테리어·냉난방기·설비 일체 현 상태 인계 (제외 집기·리스기기 유무: ${fieldHtml(f.facility, '제외 집기·리스기기 유무 확인')})</td></tr>
                         </tbody>
                     </table>
                     <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
@@ -2127,7 +2190,7 @@
                     </div>
                 </div>
             `;
-            plain = `[권리금(시설·영업 양수도) 계약서 초안]\n작성일: ${today}\n\n1. 소재지: ${fieldPlain(f.address)} ${fieldPlain(f.floor)}\n2. 양도인 / 양수인: ${fieldPlain(f.owner)} / ${fieldPlain(f.tenant)}\n3. 권리금 총액: ${fieldPlain(f.premium, '권리금 금액')}\n4. 신규 임대차 조건: ${priceSummaryPlain}\n\n[필수 안전 특약]\n- 본 계약은 임대인과의 신규 임대차계약 체결을 조건으로 하며, 양수인 귀책 없이 미체결 시 권리금 계약금 전액 반환.\n- 잔금일 전 공과금·관리비·세금·리스기기 일체 양도인 정산 및 폐업/지위승계 협조.\n- 향후 원상복구 범위는 임대인과 사전 협의 후 신규 임대차계약서에 명시.${f.special ? '\n- 추가 특약: ' + f.special : ''}\n\n최가네부동산공인중개사사무소 (010-3548-4000)`;
+            plain = `[권리금(시설·영업 양수도) 계약서 초안]\n작성일: ${today}\n\n1. 소재지: ${fieldPlain(f.address)} ${fieldPlain(f.floor)}\n2. 양도인(현 임차인) / 양수인(신규 임차인): ${fieldPlain(f.transferor, '양도인 성명')} / ${fieldPlain(f.tenant, '양수인 성명')}\n3. 권리금 총액: ${fieldPlain(f.premium, '권리금 금액')}\n4. 양도 시설·제외집기: ${fieldPlain(f.facility, '제외 집기·리스기기 확인')}\n5. 신규 임대차 조건: ${priceSummaryPlain}\n\n[필수 안전 특약]\n- 본 계약은 임대인과의 신규 임대차계약 체결을 조건으로 하며, 양수인 귀책 없이 미체결 시 권리금 계약금 전액 반환.\n- 잔금일 전 공과금·관리비·세금·리스기기 일체 양도인 정산 및 폐업/지위승계 협조.\n- 향후 원상복구 범위는 임대인과 사전 협의 후 신규 임대차계약서에 명시.${f.special ? '\n- 추가 특약: ' + f.special : ''}\n\n최가네부동산공인중개사사무소 (010-3548-4000)`;
         } else {
             const items = [
                 ['① 공적장부 · 인허가', ['건축물대장 용도(1종/2종 근생·업무·주택)가 희망 업종과 맞는지', '위반건축물(무단증축·불법용도변경) 등재 여부', '관할 구청·보건소 인허가(장애인편의시설·정화조 용량·소방 완비증명) 가능 여부', '집합건물 관리규약상 동일업종 제한·간판 규격 확인']],
@@ -2536,7 +2599,7 @@
                     ]}
                 ],
                 faqs: [
-                    { q: '면세사업자인데 임대인이 일반과세자면 부가세를 꼭 내야 하나요?', a: '네, 부가세 과세 여부는 임차인이 아니라 임대인의 사업자 유형에 따라 결정됩니다. 그래서 면세 업종 원장님·원장님께서는 부가세 포함 총 월 지출액 기준으로 매물을 비교하시는 것이 안전합니다.' },
+                    { q: '면세사업자인데 임대인이 일반과세자면 부가세를 꼭 내야 하나요?', a: '네, 부가세 과세 여부는 임차인이 아니라 임대인의 사업자 유형에 따라 결정됩니다. 그래서 면세 업종 원장님·대표님께서는 부가세 포함 총 월 지출액 기준으로 매물을 비교하시는 것이 안전합니다.' },
                     { q: '입주 전 공실 기간이나 렌트프리 기간에도 관리비는 내야 하나요?', a: '통상 렌트프리 기간은 월세만 면제되고 실비 관리비와 공과금은 임차인이 부담하는 조건이 많습니다. 공사 기간 관리비 처리도 계약 전에 미리 협의해 특약에 적어두시는 게 좋습니다.' }
                 ],
                 closing: `월세 숫자만 보지 말고 부가세와 관리비까지 합친 '월 실제 고정비'로 비교하면 매물 판단이 훨씬 또렷해집니다. 궁금한 견적이 있으시면 편하게 계산해 드립니다.`
@@ -3380,7 +3443,7 @@
                 ],
                 sections: [
                     { heading: '1. 완벽한 100점 매물을 찾으려 하면 결정이 늦어집니다', paragraphs: [
-                        `현장에서 15년째 안내해 봐도 위치·주차·신축·넓은 평수·저렴한 월세 다섯 가지를 100점 다 갖춘 매물은 사실상 없습니다.`,
+                        `현장에서 수많은 매물을 안내해 봐도 위치·주차·신축·넓은 평수·저렴한 월세 다섯 가지를 100점 다 갖춘 매물은 사실상 없습니다.`,
                         `입지와 주차가 최고면 월세가 높고, 월세가 착하면 구축이거나 한 블록 안쪽인 법입니다. 그래서 투어 전에 "우리 업종은 주차랑 실평수가 1순위, 신축 여부는 2순위"처럼 우선순위를 먼저 정해두어야 흔들리지 않습니다.`
                     ]},
                     { heading: "2. 사진만 50장 찍지 말고 '구분 컷'을 남기세요", paragraphs: [
@@ -3556,7 +3619,130 @@
             })
         };
 
-        const picked = blueprints[day] || blueprints[((day - 1) % 30) + 1];
+        const mode = detectBlogMode(n);
+        const topicTitle = (topic && topic.title) || `${r} ${n} 실무 정리`;
+        const topicPillar = (topic && topic.pillar) || '실무 가이드';
+
+        let picked;
+        if (mode === 'residential') {
+            const isTaxOrLoan = /세금|취득세|양도|대출|LTV|DSR|금리|신생아|특례/.test(topicTitle);
+            const isRentSafety = /전세|월세|보증|확정일자|전입|깡통|보증보험|갱신|중도/.test(topicTitle);
+            picked = spec({
+                intro: [
+                    `${r}에서 ${n}을(를) 알아보시는 ${t}분들과 상담해 보면 '${topicTitle}' 관련 문의가 가장 많습니다. 인터넷 글마다 기준이 조금씩 달라 계약 전에 핵심만 딱 짚어드리고자 합니다.`,
+                    `실제 ${r} 주거 현장 계약에서 자주 나오는 확인 사항과 분쟁 예방 기준을 ${topicPillar} 관점으로 차분히 정리해 드립니다.`
+                ],
+                calloutTitle: `${shortR} 주거 계약 전 먼저 확인할 3가지`,
+                calloutPoints: isRentSafety ? [
+                    '등기부등본 근저당 채권최고액 + 선순위 보증금 합계가 시세 대비 안전한지 확인하세요.',
+                    '잔금 당일 전입신고·확정일자 접수와 전세보증보험(HUG·HF·SGI) 가입 가능 여부를 점검하세요.',
+                    '관리비 세부 항목(장기수선충당금 정산 포함)과 수선·원상복구 기준을 특약에 명시하세요.'
+                ] : (isTaxOrLoan ? [
+                    '매수 전 보유 주택 수·조정대상 여부·취득세율 구간을 세무 기준에 맞춰 미리 확인하세요.',
+                    '은행별 주담대 한도(LTV·DSR)와 중도상환수수료 조건을 가계약 전 사전 심사받으세요.',
+                    '잔금일 전후 기존 주택 처분 기한이나 임대차 승계 조건을 계약서에 명확히 적으세요.'
+                ] : [
+                    `${shortR} 실거래가는 최근 3~6개월 동일 평형·층수 기준으로 비교하는 것이 정확합니다.`,
+                    '향·채광·주차 대수·단지 내 동별 위치에 따라 같은 단지라도 체감 가치가 크게 다릅니다.',
+                    '누수·결로·샷시·보일러 연식 등 수리 비용을 매매가·보증금에 함께 반영해 비교하세요.'
+                ]),
+                tableTitle: `${shortR} ${n} 핵심 체크표`,
+                tableRows: isRentSafety ? [
+                    ['핵심 점검', '등기부 근저당·선순위 보증금'],
+                    ['권리 보호', '전입신고 + 확정일자 (익일 0시)'],
+                    ['보증 안전', 'HUG·HF 보증보험 가입요건'],
+                    ['비용 정산', '관리비·장기수선충당금 정산'],
+                    ['특약 필수', '잔금 익일까지 권리변동 금지']
+                ] : [
+                    ['시세 기준', '최근 3~6개월 동일 평형 실거래'],
+                    ['입지 체크', '학군·교통·생활 인프라·주차'],
+                    ['상태 확인', '누수·결로·보일러·샷시 연식'],
+                    ['권리 점검', '등기부등본·건축물대장(위반여부)'],
+                    ['자금 계획', '취득세·중개보수·수리비 포함']
+                ],
+                sections: [
+                    {
+                        heading: `1. ${topicTitle}, 현장에서 가장 먼저 보는 기준`,
+                        paragraphs: [
+                            `${r} 주거 시장은 같은 생활권 안에서도 단지 연식, 학군 배정, 지하철 접근성, 주차 여건에 따라 실거래 흐름이 뚜렷하게 나뉩니다. 호가만 비교하기보다 최근 3개월 실거래 중위값과 매물 컨디션을 나란히 놓고 보시는 것이 안전합니다.`,
+                            `특히 ${t} 입장에서는 당장 눈에 보이는 인테리어보다 등기부 권리관계, 관리비 구조, 향후 환금성을 먼저 확인하시는 편이 후회가 적습니다.`
+                        ]
+                    },
+                    {
+                        heading: '2. 계약서 작성 전 놓치기 쉬운 실무 체크포인트',
+                        paragraphs: [
+                            isRentSafety
+                                ? `전월세 계약에서는 임대인의 국세·지방세 완납 여부 확인, 잔금 지급 다음 날까지 추가 근저당 설정 금지 특약, 그리고 하자 보수(보일러·누수·배관) 책임 구분이 가장 중요합니다.`
+                                : `매매·입주 계약에서는 매도인 잔금 상환(근저당 말소 동시이행) 절차와 누수·하자 담보책임 기간, 그리고 승계되는 임차인 조건(보증금·만기·갱신요구권 사용 여부)을 서류로 확인해야 합니다.`,
+                            `중개대상물 확인·설명서에 기재된 전용면적, 사용승인일, 위반건축물 여부를 현장 상태와 직접 대조해 두시면 잔금일 분쟁을 크게 줄일 수 있습니다.`
+                        ]
+                    },
+                    {
+                        heading: `3. ${shortR} 현장 투어 시 비교 요령`,
+                        paragraphs: [
+                            `후보 매물 2~3곳을 같은 날 연달아 보시면서 채광 시간대, 층간·외부 소음, 주차장 진입 동선을 체크표에 바로 메모해 두시면 결정이 훨씬 쉬워집니다.`,
+                            `예산 범위와 희망 입주 시기를 미리 정리해 두시면 조건에 맞는 ${shortR} 실매물과 최근 실거래가 자료를 한눈에 비교하실 수 있도록 안내해 드립니다.`
+                        ]
+                    }
+                ],
+                faqs: [
+                    { q: `${shortR} ${n} 시세는 어디서 가장 정확하게 확인하나요?`, a: '국토교통부 실거래가 공개시스템의 최근 3~6개월 거래 내역을 기준으로 보되, 해제거래와 직거래를 제외하고 동일 평형·유사 층수로 비교하시는 것이 가장 정확합니다.' },
+                    { q: '가계약금을 넣기 전에 꼭 확인해야 할 서류는 무엇인가요?', a: '당일 발급된 등기부등본(소유자 일치·근저당·압류·신탁 여부)과 건축물대장(위반건축물 여부)을 먼저 확인하고, 가계약금 반환 조건을 문자로 명확히 남겨두셔야 안전합니다.' }
+                ],
+                closing: `${r} ${n}은 가족의 생활과 큰 자금이 함께 걸린 결정입니다. 궁금하신 단지 실거래 흐름이나 계약 전 권리 점검이 필요하시면 편하게 문의해 주세요.`
+            });
+        } else if (mode === 'building') {
+            picked = spec({
+                intro: [
+                    `${r}에서 ${n}을(를) 검토하시는 ${t}분들께서 가장 자주 물어보시는 주제가 바로 '${topicTitle}'입니다. 수익형 건물 매매는 겉으로 보이는 수익률 숫자 하나만 보고 결정했다가 세금·명도·수선비에서 예상 밖의 변수를 만나는 경우가 적지 않습니다.`,
+                    `${r} 상가건물·통건물·꼬마빌딩 중개 실무에서 매수 전 반드시 짚고 넘어가는 숫자와 서류 기준을 ${topicPillar} 관점으로 정리해 드립니다.`
+                ],
+                calloutTitle: `${shortR} 건물·빌딩 매수 전 핵심 체크 3가지`,
+                calloutPoints: [
+                    '표면 수익률이 아니라 공실률·취득세(4.6%)·재산세·유지보수비를 뺀 실수익률(NOI)로 계산하세요.',
+                    '전체 임차인의 임대차계약서·보증금 합계·만기일·갱신요구권 잔여 기간을 1호실씩 대조하세요.',
+                    '건축물대장 위반건축물(이행강제금), 부설주차장 현황, 부가세 포괄양수도 요건을 사전 확인하세요.'
+                ],
+                tableTitle: `${shortR} 빌딩·상가주택 검토 기준표`,
+                tableRows: [
+                    ['수익성 검증', '실수익률(보증금·취득세·공실 반영)'],
+                    ['임대차 승계', '전 호실 계약서·보증금·만기 대조'],
+                    ['공적장부', '토지대장·건축물대장·위반건축물'],
+                    ['세무 체크', '취득세 4.6% · 건물분 부가세/포괄양수도'],
+                    ['시설·입지', '도로 접면·승강기·누수·주차 대수']
+                ],
+                sections: [
+                    {
+                        heading: `1. ${topicTitle}, 수익률 계산에서 놓치기 쉬운 항목`,
+                        paragraphs: [
+                            `건물 매매 광고에서 흔히 보는 수익률은 대부분 만실 기준 월세 합계를 단순 계산한 표면 수익률입니다. 실제 투자 판단을 하실 때는 매매가 외에 취득세·중개보수·등기비용, 그리고 건물 연식에 따른 방수·승강기·냉난방 보수 예비비를 반드시 포함해야 합니다.`,
+                            `또한 대출 레버리지를 활용하는 경우 현재 담보대출 금리와 임대소득 대비 이자상환비율(RTI)을 은행 사전 심사로 먼저 확인해야 잔금 일정이 꼬이지 않습니다.`
+                        ]
+                    },
+                    {
+                        heading: '2. 임차인 현황과 공적장부(토지·건축물) 정밀 점검',
+                        paragraphs: [
+                            `상가건물·상가주택은 매수인이 기존 임대차계약을 그대로 승계하는 것이 원칙입니다. 계약 전 모든 호실의 임대차계약서 원본, 실제 월세 입금 내역(연체 여부), 원상복구 특약 및 계약갱신요구권(최대 10년) 잔여 기간을 반드시 확인해야 합니다.`,
+                            `건축물대장에 위반건축물이 등재되어 있으면 이행강제금 부담과 대출 한도 축소로 이어질 수 있으므로, 매도인 원상복구 조건이나 매매가 조정을 특약에 분명히 담아야 합니다.`
+                        ]
+                    },
+                    {
+                        heading: `3. ${shortR} 입지 가치와 향후 매각(출구) 전략`,
+                        paragraphs: [
+                            `${r} 일대 건물은 도로 접면 폭, 코너 가시성, 자주식 주차 확보 여부에 따라 향후 임차 수요와 매각 환금성 차이가 크게 벌어집니다.`,
+                            `단기 임대수익과 중장기 토지 가치 중 어떤 비중을 더 둘지 목표를 정해두시면 ${shortR} 실거래가와 비교 매물을 훨씬 객관적으로 추려보실 수 있습니다.`
+                        ]
+                    }
+                ],
+                faqs: [
+                    { q: '상가건물 매매 시 건물분 부가가치세를 꼭 내야 하나요?', a: '일반과세자 간 사업의 동일성을 유지하며 포괄양수도 요건을 충족하는 경우 부가세 과세 대상에서 제외될 수 있습니다. 다만 간이과세자 여부나 용도 변경 계획에 따라 달라지므로 계약 전 세무사 확인이 필수입니다.' },
+                    { q: '매수 후 기존 세입자를 내보내고 직접 사옥으로 쓸 수 있나요?', a: '임차인의 계약 만기 및 상가임대차보호법상 10년 계약갱신요구권 잔여 기간을 확인해야 합니다. 명도 조건이 필요한 매물은 매매계약 전 매도인 책임 명도 특약이나 이사비 합의 여부를 먼저 정리하셔야 안전합니다.' }
+                ],
+                closing: `${r} ${n}은 한 번 매수하면 수년 이상 보유하는 자산인 만큼, 숫자 검증과 현장 실사가 무엇보다 중요합니다. 검토 중인 물건의 수익률·권리 점검이 필요하시면 편하게 연락 주세요.`
+            });
+        } else {
+            picked = blueprints[day] || blueprints[((day - 1) % 30) + 1];
+        }
 
         // If a real registered listing is linked, replace tableRows with verified listing facts!
         const finalTableRows = linked ? [
@@ -3568,7 +3754,6 @@
         ] : picked.tableRows;
 
         const cleanTag = (s) => '#' + String(s || '').replace(/[^가-힣a-zA-Z0-9]/g, '');
-        const mode = detectBlogMode(n);
         const modeTags = mode === 'residential'
             ? ['#대구아파트', '#수성구아파트', '#대구오피스텔', '#대구전월세']
             : (mode === 'building' ? ['#대구꼬마빌딩', '#대구건물매매', '#대구상가주택', '#대구수익형부동산'] : ['#대구상가임대', '#대구사무실임대', '#대구병의원임대', '#무권리상가']);
@@ -3813,7 +3998,7 @@
                     <div style="font-weight:900; font-size:16px; color:#facc15;">📞 ${esc(r)} ${esc(n)} 상담 및 현장 안내</div>
                     <div style="margin-top:6px; font-size:14px; line-height:1.75;">
                         최가네부동산공인중개사사무소 | 대표 공인중개사 최이명<br>
-                        등록번호: 제27260-2023-00018호 | 대구광역시 수성구 달구벌대로 2342, 1층<br>
+                        등록번호: 제27260-2024-00085호 | 대구광역시 수성구 수성동1가 72-3번지<br>
                         직통 연락처: <b>010-3548-4000</b> (안내 중일 때 문자 남겨주시면 확인하는 대로 연락드립니다)
                     </div>
                 </div>
@@ -3821,11 +4006,19 @@
             </div>
         `;
 
-        const plainText = richHtml
+        const decodeEntities = (str) => String(str || '')
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/&nbsp;/g, ' ');
+
+        const plainText = decodeEntities(richHtml
             .replace(/<br\s*\/?>/gi, '\n')
             .replace(/<\/(p|h2|h3|tr|div|blockquote)>/gi, '\n\n')
             .replace(/<\/th>/gi, ': ')
-            .replace(/<[^>]+>/g, '')
+            .replace(/<[^>]+>/g, ''))
             .split('\n')
             .map(l => l.replace(/[ \t]+/g, ' ').trim())
             .join('\n')
@@ -3836,10 +4029,15 @@
         _blogLastPlain = plainText;
 
         const prevEl = document.getElementById('b30-draft-preview');
-        if (prevEl) prevEl.innerHTML = richHtml;
+        if (prevEl) {
+            const fbNotice = (draftObj && draftObj.fallbackNotice)
+                ? `<div class="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm font-bold text-amber-950">${esc(draftObj.fallbackNotice)}</div>`
+                : '';
+            prevEl.innerHTML = fbNotice + richHtml;
+        }
         const cntEl = document.getElementById('b30-char-count');
         if (cntEl) {
-            const tag = statusNote || (draftObj.source === 'gemini' ? '맞춤 원고 작성 완료' : '주제별 실무 초안');
+            const tag = statusNote || (draftObj.source === 'gemini' ? '맞춤 원고 작성 완료' : '주제별 로컬 실무 초안');
             cntEl.textContent = `DAY ${topic.day} · 약 ${plainText.length.toLocaleString()}자 (${tag})`;
         }
 
@@ -3863,7 +4061,7 @@
 
         // 2) Immediately render this day's own unique topic-specific local draft (never identical across days!)
         const localDraft = buildLocalTopicDraft(topic, _blog30Data.region, _blog30Data.niche, _blog30Data.target, linked);
-        renderBlogDraftToPreview(topic, localDraft, '⏳ 맞춤 상세 원고 다듬는 중...');
+        renderBlogDraftToPreview(topic, localDraft, '⏳ AI 맞춤 상세 원고 다듬는 중...');
 
         // 3) Upgrade with live Gemini bespoke article in the background
         const reqId = ++_blogReqSeq;
@@ -3906,13 +4104,20 @@
                 topic.draft = aiDraft;
                 saveBlog30();
                 renderBlog30Calendar();
-                renderBlogDraftToPreview(topic, aiDraft, '주제별 맞춤 원고 완료');
+                renderBlogDraftToPreview(topic, aiDraft, '✅ Gemini 맞춤 원고 완료');
             } else {
-                renderBlogDraftToPreview(topic, localDraft, '주제별 실무 원고 완료');
+                const reason = (resp && (resp.fallbackReason || resp.error)) || 'AI 응답 지연';
+                const fbDraft = Object.assign({}, localDraft, {
+                    fallbackNotice: `⚠️ AI 맞춤 집필이 일시 지연되어(${reason}) 주제별 로컬 실무 초안을 표시했습니다. [🔄 이 주제 새로 쓰기] 버튼으로 다시 시도할 수 있습니다.`
+                });
+                renderBlogDraftToPreview(topic, fbDraft, `⚠️ 로컬 초안 (${reason})`);
             }
         } catch (_) {
             if (reqId === _blogReqSeq) {
-                renderBlogDraftToPreview(topic, localDraft, '주제별 실무 원고 완료');
+                const fbDraft = Object.assign({}, localDraft, {
+                    fallbackNotice: '⚠️ 네트워크 지연으로 주제별 로컬 실무 초안을 표시했습니다. [🔄 이 주제 새로 쓰기]로 AI 맞춤 집필을 재시도할 수 있습니다.'
+                });
+                renderBlogDraftToPreview(topic, fbDraft, '⚠️ 로컬 초안 (네트워크 지연)');
             }
         } finally {
             if (rwBtn && reqId === _blogReqSeq) {
@@ -4087,8 +4292,8 @@
                         <span>🎤 실시간 받아쓰기</span>
                     </button>
                     <label class="py-4 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-black text-base flex items-center justify-center gap-2 cursor-pointer transition">
-                        <span>📎 녹음파일 업로드</span>
-                        <input type="file" accept=".m4a,.mp3,.wav,.webm,.ogg,.txt,audio/*,text/plain" class="hidden" onchange="window._fvUploadAudio(this)" />
+                        <span>📎 녹음·자막파일 업로드 (4MB 이하)</span>
+                        <input type="file" accept=".m4a,.mp3,.wav,.webm,.ogg,.txt,.srt,.vtt,audio/*,text/plain" class="hidden" onchange="window._fvUploadAudio(this)" />
                     </label>
                 </div>
 
@@ -4147,10 +4352,27 @@
         if (!file) return;
         const st = document.getElementById('fv-status');
         const ta = document.getElementById('fv-transcript');
-        if (/\.txt$/i.test(file.name)) {
-            const txt = await file.text();
+        if (/\.(txt|srt|vtt)$/i.test(file.name)) {
+            let txt = await file.text();
+            if (/\.(srt|vtt)$/i.test(file.name)) {
+                txt = txt
+                    .replace(/^WEBVTT.*$/gm, '')
+                    .replace(/^\d+\s*$/gm, '')
+                    .replace(/\d{2}:\d{2}:\d{2}[.,]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[.,]\d{3}[^\n]*/g, '')
+                    .replace(/\n{2,}/g, '\n')
+                    .trim();
+            }
             if (ta) ta.value = txt;
-            if (st) st.textContent = `✅ 텍스트 파일(${file.name})을 불러왔습니다.`;
+            if (st) st.textContent = `✅ 텍스트/자막 파일(${file.name})을 불러왔습니다.`;
+            input.value = '';
+            return;
+        }
+        const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+        if (file.size > MAX_AUDIO_BYTES) {
+            const mb = (file.size / (1024 * 1024)).toFixed(1);
+            if (st) st.textContent = `⚠️ 음성 파일이 너무 큽니다 (${mb}MB). 4MB 이하 파일(약 3~4분)이나 .txt/.srt 텍스트로 올려주세요.`;
+            toast(`음성 파일은 4MB 이하만 업로드할 수 있습니다 (현재 ${mb}MB).`);
+            input.value = '';
             return;
         }
         if (st) st.textContent = `⏳ 녹음 파일(${file.name})을 글로 옮기는 중입니다...`;
@@ -4190,9 +4412,12 @@
 
     function parseFieldNoteLocally(raw) {
         const txt = String(raw || '').trim();
-        const regionM = txt.match(/(?:대구\s*)?(수성구|중구|동구|서구|남구|북구|달서구|달성군|군위군|경산시?)/);
+        const regionM = txt.match(/(?:대구\s*|경북\s*)?(수성구|중구|동구|서구|남구|북구|달서구|달성군|군위군|경산시?)/);
         const dongM = txt.match(/([가-힣]{2,4}(?:동|읍|면|네거리|역))/);
-        const address = [regionM ? '대구 ' + regionM[1] : '대구광역시', dongM ? dongM[1] : ''].filter(Boolean).join(' ').replace('대구 대구', '대구');
+        const regionPrefix = regionM
+            ? (/^경산/.test(regionM[1]) ? `경북 ${regionM[1] === '경산' ? '경산시' : regionM[1]}` : `대구 ${regionM[1]}`)
+            : '대구광역시';
+        const address = [regionPrefix, dongM ? dongM[1] : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 
         const isSale = /매매|통매매|빌딩\s*매매|억\s*(?:이하|대|짜리)?/.test(txt) && !/월세\s*[0-9]+/.test(txt);
         const floorM = txt.match(/(지하\s*\d+층|지상\s*\d+층|\d+층)/);
@@ -4298,51 +4523,97 @@
 
         if (btn) { btn.disabled = true; btn.textContent = '⏳ 4종 정리 중...'; }
         let structured = null;
-        let engineLabel = '즉시 정리 완료';
+        let engineLabel = '규칙 기반 로컬 정리';
+        let isFallback = true;
+        let fallbackReason = '';
 
         try {
             const resp = await postAdminApi('ai-field-note', { transcript: txt });
             if (resp && resp.ok && resp.mode === 'gemini' && resp.data) {
                 structured = resp.data;
-                engineLabel = '정밀 문맥 정리 완료';
+                engineLabel = 'Gemini 정밀 문맥 정리 완료';
+                isFallback = false;
+            } else if (resp && resp.fallbackReason) {
+                fallbackReason = resp.fallbackReason;
             }
-        } catch (_) {}
+        } catch (err) {
+            fallbackReason = (err && err.message) || '네트워크 지연';
+        }
 
         if (!structured) {
             structured = parseFieldNoteLocally(txt);
+            engineLabel = `로컬 빠른 정리 (${fallbackReason || 'AI 응답 지연'})`;
         }
 
         _fvLastResult = structured;
         saveFieldVoiceHistory(txt, structured);
-        renderFieldVoiceOutput(structured, engineLabel);
+        renderFieldVoiceOutput(structured, engineLabel, isFallback);
         renderFieldVoiceHistory();
         if (btn) { btn.disabled = false; btn.textContent = '⚡ 4종 실무 자료 한 번에 정리'; }
     };
 
-    function renderFieldVoiceOutput(d, engineLabel) {
+    function syncEditableFieldVoiceCards() {
+        if (!_fvLastResult) return;
+        const g = (id) => {
+            const el = document.getElementById(id);
+            return el ? String(el.value || '').trim() : null;
+        };
+        const pd = _fvLastResult.propertyDraft || (_fvLastResult.propertyDraft = {});
+        const cn = _fvLastResult.clientNeeds || (_fvLastResult.clientNeeds = {});
+        if (g('fv-pd-title') !== null) pd.title = g('fv-pd-title');
+        if (g('fv-pd-address') !== null) pd.address = g('fv-pd-address');
+        if (g('fv-pd-floor') !== null) pd.floor = g('fv-pd-floor');
+        if (g('fv-pd-area') !== null) pd.areaPyeong = parseFloat(g('fv-pd-area')) || 0;
+        if (g('fv-pd-price1') !== null) {
+            const n = parseFloat(g('fv-pd-price1')) || 0;
+            if (pd.tradeType === 'sale') pd.salePrice = n;
+            else pd.deposit = n;
+        }
+        if (g('fv-pd-rent') !== null) pd.rent = parseFloat(g('fv-pd-rent')) || 0;
+        if (g('fv-pd-premium') !== null) pd.premiumText = g('fv-pd-premium');
+        if (g('fv-pd-parking') !== null) pd.parking = g('fv-pd-parking');
+
+        if (g('fv-cn-name') !== null) cn.clientName = g('fv-cn-name');
+        if (g('fv-cn-region') !== null) cn.region = g('fv-cn-region');
+        if (g('fv-cn-biz') !== null) cn.businessType = g('fv-cn-biz');
+        if (g('fv-cn-area') !== null) cn.areaWanted = g('fv-cn-area');
+        if (g('fv-cn-budget') !== null) cn.budget = g('fv-cn-budget');
+        if (g('fv-cn-next') !== null) cn.nextAction = g('fv-cn-next');
+    }
+
+    function renderFieldVoiceOutput(d, engineLabel, isFallback) {
         const outEl = document.getElementById('fv-output');
         if (!outEl) return;
         const pd = d.propertyDraft || {};
         const cn = d.clientNeeds || {};
 
+        const bannerCls = isFallback
+            ? 'px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm font-black flex flex-wrap items-center justify-between gap-2'
+            : 'px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#003891] text-sm font-black flex flex-wrap items-center justify-between gap-2';
+
         outEl.innerHTML = `
-            <div class="px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#003891] text-sm font-black flex flex-wrap items-center justify-between gap-2">
-                <span>✅ 4종 실무 자료 정리 완료 (${esc(engineLabel)})</span>
-                <span class="text-xs sm:text-sm font-bold">각 카드는 수정·복사·브리핑 연동 가능</span>
+            <div class="${bannerCls}">
+                <span>${isFallback ? '⚡' : '✅'} 4종 실무 자료 정리 완료 (${esc(engineLabel)})</span>
+                <span class="text-xs sm:text-sm font-bold">1~4번 카드 모두 직접 수정 후 복사·브리핑 연동 가능</span>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div class="p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/30 space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="font-black text-base text-[#0B2545]">1️⃣ 매물 스펙 초안 카드</span>
+                        <span class="font-black text-base text-[#0B2545]">1️⃣ 매물 스펙 초안 카드 (수정 가능)</span>
                         <span class="px-2.5 py-0.5 rounded bg-[#003891] text-white text-xs font-black">${pd.tradeType === 'sale' ? '매매' : '임대'}</span>
                     </div>
-                    <div class="bg-white rounded-xl p-3.5 border border-blue-100 text-sm space-y-1.5">
-                        <div><b>제목:</b> ${esc(pd.title || '-')}</div>
-                        <div><b>소재지:</b> ${esc(pd.address || '-')} ${pd.floor ? '(' + esc(pd.floor) + ')' : ''}</div>
-                        <div><b>전용면적:</b> ${pd.areaPyeong ? `약 ${pd.areaPyeong}평 (${Math.round(pd.areaPyeong * 3.3058)}㎡)` : '현장 확인 필요'}</div>
-                        <div><b>금액:</b> ${pd.tradeType === 'sale' ? `매매 ${fmtManwon(pd.salePrice)}` : `보증금 ${fmtManwon(pd.deposit)} / 월세 ${pd.rent ? pd.rent + '만원' : '협의'}${pd.managementFee ? ' / 관리비 ' + pd.managementFee + '만원' : ''}`}</div>
-                        <div><b>권리금/주차:</b> ${esc(pd.premiumText || '-')} · ${esc(pd.parking || '확인 필요')}</div>
+                    <div class="bg-white rounded-xl p-3.5 border border-blue-100 text-xs sm:text-sm space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div class="sm:col-span-2"><label class="text-[11px] font-bold text-slate-500">제목</label><input id="fv-pd-title" value="${esc(pd.title || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">소재지</label><input id="fv-pd-address" value="${esc(pd.address || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">층수</label><input id="fv-pd-floor" value="${esc(pd.floor || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">전용평수 (평)</label><input id="fv-pd-area" type="number" step="0.1" value="${esc(pd.areaPyeong || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">${pd.tradeType === 'sale' ? '매매가 (만원)' : '보증금 (만원)'}</label><input id="fv-pd-price1" type="number" value="${esc(pd.tradeType === 'sale' ? (pd.salePrice || '') : (pd.deposit || ''))}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            ${pd.tradeType !== 'sale' ? `<div><label class="text-[11px] font-bold text-slate-500">월세 (만원)</label><input id="fv-pd-rent" type="number" value="${esc(pd.rent || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>` : ''}
+                            <div><label class="text-[11px] font-bold text-slate-500">권리금</label><input id="fv-pd-premium" value="${esc(pd.premiumText || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">주차</label><input id="fv-pd-parking" value="${esc(pd.parking || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                        </div>
                         <div class="flex flex-wrap gap-1.5 pt-1">${(pd.highlights || []).map(h => `<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#003891] text-xs font-extrabold">#${esc(h)}</span>`).join('')}</div>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -4353,15 +4624,18 @@
 
                 <div class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/30 space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="font-black text-base text-[#0B2545]">2️⃣ 고객 상담 니즈 요약</span>
+                        <span class="font-black text-base text-[#0B2545]">2️⃣ 고객 상담 니즈 요약 (수정 가능)</span>
                         <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white text-xs font-black">${esc(cn.clientName || '고객')}</span>
                     </div>
-                    <div class="bg-white rounded-xl p-3.5 border border-emerald-100 text-sm space-y-1.5">
-                        <div><b>희망 지역:</b> ${esc(cn.region || '-')}</div>
-                        <div><b>희망 업종/용도:</b> ${esc(cn.businessType || '-')}</div>
-                        <div><b>희망 면적 / 예산:</b> ${esc(cn.areaWanted || '-')} / ${esc(cn.budget || '-')}</div>
-                        <div><b>입주 시기:</b> ${esc(cn.moveIn || '협의')}</div>
-                        <div><b>다음 할 일:</b> <span class="font-extrabold text-emerald-800">${esc(cn.nextAction || '-')}</span></div>
+                    <div class="bg-white rounded-xl p-3.5 border border-emerald-100 text-xs sm:text-sm space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div><label class="text-[11px] font-bold text-slate-500">고객명</label><input id="fv-cn-name" value="${esc(cn.clientName || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">희망 지역</label><input id="fv-cn-region" value="${esc(cn.region || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">희망 업종/용도</label><input id="fv-cn-biz" value="${esc(cn.businessType || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div><label class="text-[11px] font-bold text-slate-500">희망 면적</label><input id="fv-cn-area" value="${esc(cn.areaWanted || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div class="sm:col-span-2"><label class="text-[11px] font-bold text-slate-500">예산</label><input id="fv-cn-budget" value="${esc(cn.budget || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-bold p-1.5 mt-0.5" /></div>
+                            <div class="sm:col-span-2"><label class="text-[11px] font-bold text-slate-500">다음 할 일</label><input id="fv-cn-next" value="${esc(cn.nextAction || '')}" class="w-full rounded-lg border-slate-200 text-xs sm:text-sm font-extrabold text-emerald-800 p-1.5 mt-0.5" /></div>
+                        </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="window._fvSearchInMatcher()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer">🔍 자연어 매물 매칭기 검색</button>
@@ -4393,6 +4667,7 @@
 
     window._fvCopyCard = function (num) {
         if (!_fvLastResult) return;
+        syncEditableFieldVoiceCards();
         const pd = _fvLastResult.propertyDraft || {};
         const cn = _fvLastResult.clientNeeds || {};
         if (num === 1) {
@@ -4408,6 +4683,7 @@
 
     window._fvAddToBriefingCard = function () {
         if (!_fvLastResult || !_fvLastResult.propertyDraft) return;
+        syncEditableFieldVoiceCards();
         const pd = _fvLastResult.propertyDraft;
         const comment = ((document.getElementById('fv-edit-comment') || {}).value || _fvLastResult.briefingComment || '').trim();
         if (typeof window.choiAddParsedItemToBriefing === 'function') {
@@ -4429,6 +4705,7 @@
 
     window._fvSearchInMatcher = function () {
         if (!_fvLastResult || !_fvLastResult.clientNeeds) return;
+        syncEditableFieldVoiceCards();
         const cn = _fvLastResult.clientNeeds;
         const q = `${cn.region || ''} ${cn.areaWanted || ''} ${cn.businessType || ''} ${cn.budget || ''}`.replace(/\s+/g, ' ').trim();
         if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('matcher');

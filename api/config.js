@@ -529,7 +529,28 @@ async function callLawMcpRaw(tool, args, timeoutMs = 20000) {
     if (!mcpRes.ok) {
       throw new Error(`국가법령정보센터 응답 오류 (HTTP ${mcpRes.status})`);
     }
-    const rpc = await mcpRes.json();
+    const contentType = String(mcpRes.headers.get('content-type') || '').toLowerCase();
+    let rpc = null;
+    if (contentType.includes('text/event-stream')) {
+      const sseText = await mcpRes.text();
+      const dataLines = sseText
+        .split(/\r?\n/)
+        .filter(line => line.startsWith('data:'))
+        .map(line => line.slice(5).trim())
+        .filter(line => line && line !== '[DONE]');
+      for (let i = dataLines.length - 1; i >= 0; i--) {
+        try {
+          const cand = JSON.parse(dataLines[i]);
+          if (cand && (cand.result || cand.error)) {
+            rpc = cand;
+            break;
+          }
+        } catch (_) {}
+      }
+      if (!rpc) throw new Error('국가법령정보센터 SSE 응답을 해석할 수 없습니다.');
+    } else {
+      rpc = await mcpRes.json();
+    }
     if (rpc.error) {
       throw new Error(rpc.error.message || '국가법령정보센터 호출 오류가 발생했습니다.');
     }
@@ -610,6 +631,48 @@ const GEMINI_MODEL_LABELS = Object.assign({
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite'
 }, (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.labels) || {});
 
+function getGeminiModelChain(preferFast = false, requestedModel = '') {
+  const chain = [];
+  const add = (id, thinking, timeout, retry503 = false) => {
+    const cleanId = String(id || '').trim();
+    if (!cleanId || /^gemini-2\./i.test(cleanId)) return;
+    if (chain.some(c => c.id === cleanId)) return;
+    chain.push({
+      id: cleanId,
+      thinking: thinking !== undefined ? thinking : (/lite/i.test(cleanId) ? null : 'LOW'),
+      timeout: timeout || 18000,
+      retry503
+    });
+  };
+  if (requestedModel && GEMINI_MODEL_LABELS[requestedModel]) {
+    add(requestedModel, /lite/i.test(requestedModel) ? null : 'LOW', 28000, true);
+  }
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  if (envModel) add(envModel, /lite/i.test(envModel) ? null : 'LOW', 20000, true);
+
+  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 20000 };
+  const fallbackCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback) || { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 14000 };
+  const labelIds = Object.keys(GEMINI_MODEL_LABELS);
+
+  if (preferFast) {
+    add(fallbackCfg.id, fallbackCfg.thinking ?? null, Math.min(24000, fallbackCfg.timeout || 16000), true);
+    for (const lid of labelIds) {
+      if (/flash/i.test(lid)) add(lid, /lite/i.test(lid) ? null : null, 18000, false);
+    }
+    add(primaryCfg.id, primaryCfg.thinking ?? 'LOW', Math.min(20000, primaryCfg.timeout || 20000), false);
+  } else {
+    add(primaryCfg.id, primaryCfg.thinking ?? 'LOW', Math.min(22000, primaryCfg.timeout || 20000), true);
+    for (const lid of labelIds) {
+      if (/flash/i.test(lid) && !/lite/i.test(lid)) add(lid, 'LOW', 18000, false);
+    }
+    add(fallbackCfg.id, fallbackCfg.thinking ?? null, Math.min(16000, fallbackCfg.timeout || 14000), false);
+    for (const lid of labelIds) {
+      if (/lite/i.test(lid)) add(lid, null, 14000, false);
+    }
+  }
+  return chain;
+}
+
 async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, timeoutMs) {
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), timeoutMs);
@@ -665,7 +728,7 @@ async function callSingleGeminiModel(apiKey, modelId, prompt, thinkingLevel, tim
   }
 }
 
-async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, requestedModel) {
+async function synthesizeWithGeminiIfConfigured(query, items, topicMetas, requestedModel, deadlineAt) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || items.length === 0) return null;
 
@@ -676,17 +739,18 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
     return `${head}\n${body}`;
   }).join('\n\n');
 
-  const curatedNotes = topicMeta
-    ? [
-        `[검증된 부동산 중개 실무 핵심 기준]`,
-        topicMeta.headline,
-        ...(topicMeta.points || []).map(p => `- ${p.label}: ${p.text}`),
-        topicMeta.caution || ''
-      ].filter(Boolean).join('\n')
+  const metaList = Array.isArray(topicMetas) ? topicMetas.filter(Boolean) : (topicMetas ? [topicMetas] : []);
+  const curatedNotes = metaList.length
+    ? metaList.map(tm => [
+        `[검증된 부동산 중개 실무 핵심 기준 — ${tm.title || ''}]`,
+        tm.headline,
+        ...(tm.points || []).map(p => `- ${p.label}: ${p.text}`),
+        tm.caution || ''
+      ].filter(Boolean).join('\n')).join('\n\n')
     : '';
 
   const prompt = [
-    '당신은 대한민국 20년 경력의 베테랑 공인중개사·부동산 행정 전문 자문가입니다.',
+    '당신은 대한민국 부동산 실무·인허가·임대차 법령 전문 자문가입니다.',
     '내부 추론은 최소한으로 짧게 마치고, 대표님이 손님 상담·계약에 바로 쓸 수 있는 **구체적이고 밀도 높은 실무 브리핑**을 즉시 JSON으로 출력하세요.',
     '',
     '[작성 원칙]',
@@ -706,34 +770,21 @@ async function synthesizeWithGeminiIfConfigured(query, items, topicMeta, request
     contextBlocks
   ].filter(Boolean).join('\n');
 
-  const reqModel = requestedModel && GEMINI_MODEL_LABELS[requestedModel] ? requestedModel : '';
-  const candidates = [];
-  if (reqModel) {
-    candidates.push({ id: reqModel, thinking: /lite/i.test(reqModel) ? null : 'LOW', timeout: 32000, retry503: true });
-  }
-  const customModel = (process.env.GEMINI_MODEL || '').trim();
-  if (customModel && !candidates.some(c => c.id === customModel)) {
-    candidates.push({ id: customModel, thinking: /lite/i.test(customModel) ? null : 'LOW', timeout: 20000, retry503: true });
-  }
-  const primaryCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary) || { id: 'gemini-4-hydrogen', thinking: 'LOW', timeout: 20000 };
-  const fallbackCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback) || { id: 'gemini-3.5-flash-lite', thinking: null, timeout: 12000 };
-  const defaults = [
-    Object.assign({ retry503: true }, primaryCfg, { timeout: primaryCfg.timeout || 20000 }),
-    Object.assign({ retry503: false }, fallbackCfg)
-  ];
-  for (const d of defaults) {
-    if (d && d.id && !candidates.some(c => c.id === d.id)) candidates.push(d);
-  }
+  const candidates = getGeminiModelChain(false, requestedModel).slice(0, 3);
+  const hardDeadline = deadlineAt || (Date.now() + 45000);
 
   let primaryFailedId = '';
   let primaryFailedLabel = '';
   for (let i = 0; i < candidates.length; i++) {
+    const remaining = hardDeadline - Date.now();
+    if (remaining < 4500) break;
     const cand = candidates[i];
-    let res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+    const effTimeout = Math.min(cand.timeout, remaining - 1500);
+    let res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, effTimeout);
     // Transient Google Free-Tier 503/429 that fails quickly (<6s) gets one immediate retry
-    if (!res.ok && cand.retry503 && (res.status === 503 || res.status === 429) && (res.ms || 0) < 6000) {
-      await new Promise(r => setTimeout(r, 1000));
-      res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, cand.timeout);
+    if (!res.ok && cand.retry503 && (res.status === 503 || res.status === 429) && (res.ms || 0) < 6000 && (hardDeadline - Date.now()) > 8000) {
+      await new Promise(r => setTimeout(r, 900));
+      res = await callSingleGeminiModel(apiKey, cand.id, prompt, cand.thinking, Math.min(cand.timeout, hardDeadline - Date.now() - 1500));
     }
     if (res.ok) {
       const { parsed, modelId } = res;
@@ -768,39 +819,53 @@ async function handleLawBrief(req, res, body) {
     return res.status(400).json({ ok: false, error: '검색어를 입력해 주세요.' });
   }
 
+  const deadlineAt = Date.now() + 48000;
   try {
-    const matchedTopic = BROKER_TOPICS.find(t => t.re.test(query)) || null;
+    const matchedTopics = BROKER_TOPICS.filter(t => t.re.test(query)).slice(0, 2);
+    const matchedTopic = matchedTopics[0] || null;
     const curatedItems = [];
 
-    // 1. Run curated multi-law fetches (if real-estate topic matched) + live search_situation in parallel
+    // 1. Run curated multi-law fetches (up to 2 matched topics) + live search_situation in parallel
     const tasks = [];
-    if (matchedTopic) {
-      for (const spec of matchedTopic.fetches) {
+    const seenFetchSpec = new Set();
+    for (const topic of matchedTopics) {
+      for (const spec of topic.fetches) {
+        const specKey = `${spec.kind}|${spec.law_name}|${spec.no}|${spec.branch || ''}`;
+        if (seenFetchSpec.has(specKey)) continue;
+        seenFetchSpec.add(specKey);
         if (spec.kind === 'article') {
           tasks.push(
             callLawMcpRaw('get_article', {
               law_name: spec.law_name,
               no: spec.no,
               branch: spec.branch || undefined
-            }, 15000).then(r => ({ spec, r })).catch(() => null)
+            }, 13000).then(r => ({ spec, r })).catch(err => ({ spec, err }))
           );
         } else if (spec.kind === 'form') {
           tasks.push(
             callLawMcpRaw('get_attached_form', {
               law_name: spec.law_name,
               no: spec.no
-            }, 15000).then(r => ({ spec, r })).catch(() => null)
+            }, 13000).then(r => ({ spec, r })).catch(err => ({ spec, err }))
           );
         }
       }
     }
 
-    const sitTask = callLawMcpRaw('search_situation', { query }, 18000).catch(() => null);
+    let sitError = '';
+    const sitTask = callLawMcpRaw('search_situation', { query }, 15000).catch(err => {
+      sitError = (err && err.message) || '연결 오류';
+      return null;
+    });
     const [settledCurated, sitResult] = await Promise.all([Promise.all(tasks), sitTask]);
 
+    let curatedFailCount = 0;
     // Format curated items
     for (const entry of settledCurated) {
-      if (!entry || !entry.r || !entry.r.ok || !entry.r.data) continue;
+      if (!entry || entry.err || !entry.r || !entry.r.ok || !entry.r.data) {
+        if (entry && entry.err) curatedFailCount++;
+        continue;
+      }
       const { spec, r } = entry;
       const d = r.data;
       if (spec.kind === 'article' && d['조문']) {
@@ -859,16 +924,23 @@ async function handleLawBrief(req, res, body) {
       addedSit++;
     }
 
+    const lawServerWarning = (mergedItems.length === 0 && (sitError || curatedFailCount > 0))
+      ? `국가법령정보센터 실시간 조회 서버 응답이 일시적으로 지연되었습니다(${sitError || '일부 조문 연결 실패'}). 잠시 후 다시 조회하시거나 아래 핵심 실무 요약과 국가법령정보센터(law.go.kr) 원문을 병행 확인해 주세요.`
+      : '';
+
     // 2. Build AI summary (Live Gemini if GEMINI_API_KEY is set, else grounded curated/auto summary)
     const reqModel = body && typeof body.model === 'string' ? body.model.trim() : '';
-    let summary = await synthesizeWithGeminiIfConfigured(query, mergedItems, matchedTopic, reqModel);
+    let summary = await synthesizeWithGeminiIfConfigured(query, mergedItems, matchedTopics, reqModel, deadlineAt);
     if (!summary) {
       if (matchedTopic) {
+        const mergedPoints = matchedTopics.length > 1
+          ? [...(matchedTopics[0].points || []).slice(0, 4), ...(matchedTopics[1].points || []).slice(0, 3)]
+          : matchedTopic.points;
         summary = {
           engine: 'broker-curated',
-          title: matchedTopic.title,
+          title: matchedTopics.length > 1 ? `${matchedTopics[0].title} · ${matchedTopics[1].title}` : matchedTopic.title,
           headline: matchedTopic.headline,
-          points: matchedTopic.points,
+          points: mergedPoints,
           caution: matchedTopic.caution
         };
       } else if (mergedItems.length > 0) {
@@ -882,8 +954,10 @@ async function handleLawBrief(req, res, body) {
       ok: true,
       query,
       topicId: matchedTopic ? matchedTopic.id : null,
+      topicIds: matchedTopics.map(t => t.id),
       aiPowered: Boolean(summary && summary.engine === 'gemini-ai'),
       aiModel: (summary && summary.model) || null,
+      lawServerWarning: lawServerWarning || undefined,
       summary,
       count: mergedItems.length,
       items: mergedItems
@@ -945,10 +1019,10 @@ async function handleTranscribeAudio(req, res, body) {
   if (!audioBase64) {
     return res.status(400).json({ ok: false, error: '전사할 음성 파일 데이터가 비어 있습니다.' });
   }
-  if (audioBase64.length > 5_500_000) {
+  if (audioBase64.length > 4_200_000) {
     return res.status(413).json({
       ok: false,
-      error: '음성 파일 용량이 너무 큽니다(약 4MB 이하 권장). 길이가 긴 녹음은 클로바노트/갤럭시AI 요약 텍스트를 붙여넣어 주세요.'
+      error: '음성 파일 용량이 서버 한도(약 3MB 원본 / Base64 4.2MB)를 초과했습니다. 길이가 긴 녹음은 클로바노트·갤럭시AI 텍스트를 붙여넣거나 구간을 나누어 업로드해 주세요.'
     });
   }
 
@@ -965,16 +1039,20 @@ async function handleTranscribeAudio(req, res, body) {
   ]);
   const safeMime = allowedMimes.has(normalizedMime) ? normalizedMime : 'audio/webm';
 
-  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
-  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
-  const audioModels = [...new Set([fallbackId, primaryId, 'gemini-2.5-flash'])];
+  const audioModels = getGeminiModelChain(true).slice(0, 3);
+  const deadlineAt = Date.now() + 45000;
 
   let lastErr = '음성 전사에 실패했습니다.';
-  for (const modelId of audioModels) {
+  for (const m of audioModels) {
+    const remaining = deadlineAt - Date.now();
+    if (remaining < 5000) break;
+    const modelId = m.id;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 35000);
+    const timeoutId = setTimeout(() => controller.abort(), Math.min(28000, remaining - 1500));
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const generationConfig = { maxOutputTokens: 4096 };
+      if (m.thinking) generationConfig.thinkingConfig = { thinkingLevel: m.thinking };
       const gemRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -992,7 +1070,8 @@ async function handleTranscribeAudio(req, res, body) {
                 text: '이 한국어 음성(부동산 중개 메모 또는 통화 녹음)을 들리는 그대로 정확하게 받아써 주세요.\n규칙:\n1. 지역명(대구·수성구·범어동 등), 평수, 보증금, 월세, 매매가, 무권리, 렌트프리, 요일·시간·일정 등 숫자와 고유명사를 정확히 표기하세요.\n2. 여러 사람이 대화하는 녹음이면 화자를 구분하고, 혼자 말한 메모면 자연스러운 문장으로만 적으세요.\n3. 인사말, 설명, 사과, 추가 의견은 절대 쓰지 말고 전사된 텍스트만 출력하세요.\n4. 사람의 말소리가 전혀 들리지 않으면 정확히 [NO_SPEECH] 만 출력하세요.'
               }
             ]
-          }]
+          }],
+          generationConfig
         }),
         signal: controller.signal
       });
@@ -1362,17 +1441,20 @@ function buildRealTradeStats(items, category) {
     { label: '월세 150만 이상', count: wolse.filter(x => x.monthlyRent >= 150).length }
   ].filter(b => b.count > 0);
 
+  const rentBaseDeposits = jeonseDeposits.length ? jeonseDeposits : allDeposits;
   return {
     dealKind: 'rent',
     count: sorted.length,
     jeonseCount: jeonse.length,
     wolseCount: wolse.length,
-    medianAmount: medianOf(jeonseDeposits.length ? jeonseDeposits : allDeposits),
-    avgAmount: avgOf(jeonseDeposits.length ? jeonseDeposits : allDeposits),
-    minAmount: allDeposits.length ? Math.min(...allDeposits) : 0,
-    maxAmount: allDeposits.length ? Math.max(...allDeposits) : 0,
+    medianAmount: medianOf(rentBaseDeposits),
+    avgAmount: avgOf(rentBaseDeposits),
+    minAmount: rentBaseDeposits.length ? Math.min(...rentBaseDeposits) : 0,
+    maxAmount: rentBaseDeposits.length ? Math.max(...rentBaseDeposits) : 0,
     medianDeposit: medianOf(wolseDeposits),
     avgDeposit: avgOf(wolseDeposits),
+    minWolseDeposit: wolseDeposits.length ? Math.min(...wolseDeposits) : 0,
+    maxWolseDeposit: wolseDeposits.length ? Math.max(...wolseDeposits) : 0,
     medianMonthlyRent: medianOf(wolseRents),
     avgMonthlyRent: avgOf(wolseRents),
     medianPerPyeong: medianOf(jeonsePP),
@@ -1560,8 +1642,8 @@ async function handleRealTrade(req, res, body) {
 
   const applyBaseFilters = (list) => list.filter(it => {
     if (dongFilter && !String(it.dong || '').includes(dongFilter)) return false;
-    if (minPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong < minPyeong) return false;
-    if (maxPyeong > 0 && it.areaPyeong > 0 && it.areaPyeong > maxPyeong) return false;
+    if (minPyeong > 0 && (!(it.areaPyeong > 0) || it.areaPyeong < minPyeong)) return false;
+    if (maxPyeong > 0 && (!(it.areaPyeong > 0) || it.areaPyeong > maxPyeong)) return false;
     return true;
   });
 
@@ -1600,6 +1682,7 @@ async function handleRealTrade(req, res, body) {
     return res.status(200).json({
       ok: true,
       mode: 'demo',
+      isDemo: true,
       needsApiKey: true,
       category,
       categoryLabel: meta.label,
@@ -1612,7 +1695,7 @@ async function handleRealTrade(req, res, body) {
       topNames,
       months: ymList,
       totalMatched: filtered.length,
-      notice: `공공데이터포털 인증키가 아직 연결되지 않아 체험용 예시 데이터로 표시 중입니다. 상단 [인증키 설정]에 키를 저장하거나 Vercel 환경변수(DATA_GO_KR_API_KEY) 설정 후 재배포하시면 국토교통부 실시간 자료가 바로 조회됩니다.`,
+      notice: `⚠️ [체험용 시뮬레이션 데이터 — 실제 실거래가 아님 · 손님 브리핑 첨부 불가] 공공데이터포털 인증키가 아직 연결되지 않아 가상 예시로 표시 중입니다. 상단 [인증키 설정]에 키를 저장하거나 Vercel 환경변수(DATA_GO_KR_API_KEY)를 설정하시면 국토교통부 실시간 자료가 조회됩니다.`,
       stats,
       items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 500)
     });
@@ -1631,7 +1714,7 @@ async function handleRealTrade(req, res, body) {
       }
       const parsed = parseMolitXmlItems(text, category);
       if (parsed.apiError) {
-        const tryNextUrl = /NO_OPENAPI_SERVICE|12/.test(parsed.apiError);
+        const tryNextUrl = /NO_OPENAPI_SERVICE|\b12\b/.test(parsed.apiError);
         return { items: [], error: parsed.apiError, isTransient: false, tryNextUrl };
       }
       return { items: parsed.items, error: '', isTransient: false, tryNextUrl: false };
@@ -1652,26 +1735,32 @@ async function handleRealTrade(req, res, body) {
     let lastError = '';
     let lastTransient = false;
     for (const baseUrl of meta.urls) {
-      let r = await fetchMonthOnce(baseUrl, ym, 16000);
+      let r = await fetchMonthOnce(baseUrl, ym, 15000);
       if (r.error && r.isTransient) {
-        r = await fetchMonthOnce(baseUrl, ym, 14000);
+        r = await fetchMonthOnce(baseUrl, ym, 13000);
       }
-      if (!r.error) return { items: r.items, error: '', isTransient: false };
+      if (!r.error) return { ym, items: r.items, error: '', isTransient: false };
       lastError = r.error;
       lastTransient = r.isTransient;
-      if (!r.tryNextUrl) return { items: [], error: lastError, isTransient: lastTransient };
+      if (!r.tryNextUrl) return { ym, items: [], error: lastError, isTransient: lastTransient };
     }
-    return { items: [], error: lastError, isTransient: lastTransient };
+    return { ym, items: [], error: lastError, isTransient: lastTransient };
   };
 
   const results = await Promise.all(ymList.map(fetchMonth));
   const allItems = [];
   const errors = [];
+  const partialErrors = [];
+  let isTruncated = false;
   let anyTransient = false;
   for (const r of results) {
-    if (r.items && r.items.length) allItems.push(...r.items);
+    if (r.items && r.items.length) {
+      allItems.push(...r.items);
+      if (r.items.length >= 500) isTruncated = true;
+    }
     if (r.error) {
       errors.push(r.error);
+      partialErrors.push(`${r.ym}: ${r.error}`);
       if (r.isTransient) anyTransient = true;
     }
   }
@@ -1702,6 +1791,7 @@ async function handleRealTrade(req, res, body) {
   return res.status(200).json({
     ok: true,
     mode: 'live',
+    isDemo: false,
     needsApiKey: false,
     category,
     categoryLabel: meta.label,
@@ -1715,6 +1805,8 @@ async function handleRealTrade(req, res, body) {
     months: ymList,
     totalBeforeFilter: allItems.length,
     totalMatched: filtered.length,
+    isTruncated: isTruncated || filtered.length > 500,
+    partialErrors: partialErrors.length ? partialErrors : undefined,
     stats,
     items: filtered.sort((a, b) => String(b.dealDate || '').localeCompare(String(a.dealDate || ''))).slice(0, 500)
   });
@@ -1724,15 +1816,16 @@ async function handleRealTrade(req, res, body) {
 // FEATURE 2: SEMAS Commercial Area & Underserved Business Analyzer
 // -----------------------------------------------------------------------------
 const COMMERCIAL_BENCHMARKS = [
-  { key: '음식점·식당', targetShare: 0.27, icon: '🍽️', pitch: '주변 직장인·거주 세대에 비해 식당 수가 적은 편이라 점심·저녁 장사 자리를 찾는 분께 권하기 좋습니다.' },
-  { key: '카페·디저트', targetShare: 0.11, icon: '☕', pitch: '인근 오피스·학군 규모 대비 카페가 덜 몰려 있어 테이크아웃이나 베이커리 카페 입점 여력이 있습니다.' },
-  { key: '병의원·약국', targetShare: 0.09, icon: '🏥', pitch: '반경 안에 병의원 수가 적은 구간이라 내과·정형외과·치과·한의원 등 1차 진료과 개원 자리로 괜찮습니다.' },
-  { key: '학원·교육', targetShare: 0.11, icon: '📚', pitch: '주거·학교 배후 대비 학원 밀도가 높지 않아 보습·예체능·어학원 수요를 받기 좋은 위치입니다.' },
-  { key: '뷰티·생활서비스', targetShare: 0.13, icon: '✂️', pitch: '미용·네일·피부관리·세탁 같은 생활 업종이 과밀하지 않아 동네 단골을 만들기 수월합니다.' },
-  { key: '소매·편의점', targetShare: 0.12, icon: '🏪', pitch: '생활소매·편의점 비중이 낮아 1층 근린상가 자리로 회전율을 내기 좋습니다.' },
+  { key: '음식점·식당', targetShare: 0.25, icon: '🍽️', pitch: '주변 직장인·거주 세대에 비해 식당 수가 적은 편이라 점심·저녁 장사 자리를 찾는 분께 권하기 좋습니다.' },
+  { key: '카페·디저트', targetShare: 0.10, icon: '☕', pitch: '인근 오피스·학군 규모 대비 카페가 덜 몰려 있어 테이크아웃이나 베이커리 카페 입점 여력이 있습니다.' },
+  { key: '병의원·약국', targetShare: 0.08, icon: '🏥', pitch: '반경 안에 병의원 수가 적은 구간이라 내과·정형외과·치과·한의원 등 1차 진료과 개원 자리로 괜찮습니다.' },
+  { key: '학원·교육', targetShare: 0.10, icon: '📚', pitch: '주거·학교 배후 대비 학원 밀도가 높지 않아 보습·예체능·어학원 수요를 받기 좋은 위치입니다.' },
+  { key: '뷰티·생활서비스', targetShare: 0.12, icon: '✂️', pitch: '미용·네일·피부관리·세탁 같은 생활 업종이 과밀하지 않아 동네 단골을 만들기 수월합니다.' },
+  { key: '소매·편의점', targetShare: 0.11, icon: '🏪', pitch: '생활소매·편의점 비중이 낮아 1층 근린상가 자리로 회전율을 내기 좋습니다.' },
   { key: '사무·전문직', targetShare: 0.08, icon: '🏢', pitch: '세무·법무·IT 등 사무실 비중이 적은 편이라 중대형 사무실 임차 수요를 노려볼 만합니다.' },
   { key: '스포츠·여가', targetShare: 0.05, icon: '🏋️', pitch: '필라테스·PT·스크린골프 같은 운동 시설이 적어 2~5층 중대형 공실에 맞추기 좋습니다.' },
-  { key: '부동산·금융', targetShare: 0.04, icon: '🏦', pitch: '금융·보험·상담 업종이 많지 않아 대로변 접근성을 살리기 좋습니다.' }
+  { key: '부동산·금융', targetShare: 0.04, icon: '🏦', pitch: '금융·보험·상담 업종이 많지 않아 대로변 접근성을 살리기 좋습니다.' },
+  { key: '기타·생활', targetShare: 0.07, icon: '📦', pitch: '숙박·운송·수리·기타 생활 업종 분포입니다.' }
 ];
 
 const MEDICAL_DEPTS = [
@@ -1753,17 +1846,32 @@ function classifySemasStore(store) {
   const m = String(store.indsMclsNm || '');
   const s = String(store.indsSclsNm || '');
   const nm = String(store.bizesNm || '');
-  const all = `${l} ${m} ${s} ${nm}`;
+  const codeText = `${l} ${m} ${s}`;
+  const all = `${codeText} ${nm}`;
 
-  if (/의원|병원|한의원|치과|약국|보건의료/.test(all)) return '병의원·약국';
-  if (/커피|카페|제과|베이커리|디저트|떡|도넛|아이스크림/.test(all)) return '카페·디저트';
-  if (/음식|식당|한식|중식|일식|양식|치킨|분식|호프|주점|고기/.test(all)) return '음식점·식당';
-  if (/학원|교습|교육|독서실|스터디카페|유치원|어린이집/.test(all)) return '학원·교육';
-  if (/미용|헤어|네일|피부관리|세탁|수선|이용|마사지|사진|반려/.test(all)) return '뷰티·생활서비스';
-  if (/헬스|필라테스|요가|골프|당구|볼링|스포츠|태권도|체육/.test(all)) return '스포츠·여가';
-  if (/부동산|공인중개|금융|보험|은행|세무|법무|회계/.test(all)) return '부동산·금융';
-  if (/사무|컨설팅|디자인|광고|인쇄|IT|소프트웨어|건축사/.test(all)) return '사무·전문직';
-  return '소매·편의점';
+  // Exclude veterinary clinics from human medical stats
+  if (/수의|동물병원|애완|반려동물/.test(all)) return '뷰티·생활서비스';
+
+  // 1) Official SEMAS category hierarchy takes strict precedence over business name
+  if (/보건의료|의원|병원|한의원|치과|약국/.test(codeText)) return '병의원·약국';
+  if (/비알코올|카페|커피|제과|제빵|베이커리|디저트|떡|도넛|아이스크림/.test(codeText)) return '카페·디저트';
+  if (/음식|식당|한식|중식|일식|서양식|치킨|분식|구내식당|주점|호프|패스트푸드/.test(codeText)) return '음식점·식당';
+  if (/교육|학원|교습|독서실|스터디|유치원|어린이집/.test(codeText)) return '학원·교육';
+  if (/미용|이용|네일|피부관리|세탁|수선|마사지|사진|욕탕/.test(codeText)) return '뷰티·생활서비스';
+  if (/스포츠|여가|헬스|체력단련|필라테스|요가|골프|당구|볼링|태권도|체육/.test(codeText)) return '스포츠·여가';
+  if (/부동산|공인중개|금융|보험|은행/.test(codeText)) return '부동산·금융';
+  if (/과학·기술|전문서비스|법무|회계|세무|광고|디자인|건축|엔지니어링|소프트웨어|사무/.test(codeText)) return '사무·전문직';
+  if (/소매|편의점|슈퍼|마트|잡화|의류|화장품|안경|문구|꽃|서점|가전|철물/.test(codeText)) return '소매·편의점';
+
+  // 2) Fallback to business name only when SEMAS category is vague/empty
+  if (/의원$|병원$|한의원|치과|약국/.test(nm)) return '병의원·약국';
+  if (/커피|카페|베이커리|디저트/.test(nm)) return '카페·디저트';
+  if (/식당|김밥|국밥|치킨|갈비|포차/.test(nm)) return '음식점·식당';
+  if (/학원|교습소|스터디카페/.test(nm)) return '학원·교육';
+  if (/미용실|헤어|네일|세탁/.test(nm)) return '뷰티·생활서비스';
+  if (/필라테스|헬스|골프|요가/.test(nm)) return '스포츠·여가';
+  if (/공인중개사|부동산/.test(nm)) return '부동산·금융';
+  return '기타·생활';
 }
 
 function summarizeCommercialAnalysis(categoryCounts, medicalCounts, totalStores, radius, lat, lng, address, mode) {
@@ -1787,11 +1895,12 @@ function summarizeCommercialAnalysis(categoryCounts, medicalCounts, totalStores,
   }).sort((a, b) => b.count - a.count);
 
   const opportunities = [...categories]
+    .filter(c => c.key !== '기타·생활')
     .sort((a, b) => a.saturationIdx - b.saturationIdx)
     .slice(0, 3);
 
   const saturated = [...categories]
-    .filter(c => c.saturationIdx >= 115)
+    .filter(c => c.key !== '기타·생활' && c.saturationIdx >= 115)
     .sort((a, b) => b.saturationIdx - a.saturationIdx)
     .slice(0, 2);
 
@@ -1804,6 +1913,7 @@ function summarizeCommercialAnalysis(categoryCounts, medicalCounts, totalStores,
   return {
     ok: true,
     mode,
+    isDemo: mode === 'demo',
     needsApiKey: mode === 'demo',
     address: address || `위도 ${lat}, 경도 ${lng}`,
     lat,
@@ -1866,7 +1976,7 @@ function generateDemoCommercialArea(lat, lng, radius, address) {
   });
 
   const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, sum, radius, lat, lng, address, 'demo');
-  out.notice = '현재 공공데이터포털 무료 인증키가 설정되지 않아 대구 상권 기준 [체험 분석 모델]로 표시됩니다. [소상공인시장진흥공단_상가(상권)정보_API] 활용신청 후 무료 인증키를 입력하면 반경 내 실제 영업 업소 수와 공백 업종을 실시간으로 집계합니다.';
+  out.notice = '⚠️ [체험용 시뮬레이션 모델 — 실제 상권 집계 아님 · 손님 브리핑 첨부 불가] 공공데이터포털 무료 인증키를 입력하면 소상공인시장진흥공단 실시간 영업 업소 수와 공백 업종이 집계됩니다.';
   return out;
 }
 
@@ -1966,10 +2076,10 @@ async function geocodeKoreanPlaceServer(rawQuery) {
   const hasAnySido = hasNonDaeguSido || /대구/.test(clean);
   const hasSpecificNum = /(?:동|가|리|로|길)\s*\d+(?:-\d+)?/.test(clean) || /\d+-\d+/.test(clean);
 
-  // 1) Quick exact landmark check when no specific lot/road number and no non-Daegu city/province
-  if (!hasSpecificNum && !hasNonDaeguSido) {
+  // 1) Quick landmark check only for concise landmark queries (avoids hijacking full building/street addresses)
+  if (!hasSpecificNum && !hasNonDaeguSido && clean.length <= 16) {
     for (const lm of DAEGU_QUICK_LANDMARKS) {
-      if (clean.includes(lm.kw)) {
+      if (clean === lm.kw || clean === `대구 ${lm.kw}` || clean.endsWith(` ${lm.kw}`) || clean === lm.label) {
         const resVal = { lat: lm.lat, lng: lm.lng, matchedAddress: lm.label, source: 'landmark' };
         _geoCache.set(clean, { ts: Date.now(), val: resVal });
         return resVal;
@@ -2034,6 +2144,7 @@ async function geocodeKoreanPlaceServer(rawQuery) {
 }
 
 async function handleCommercialArea(req, res, body) {
+  const deadlineAt = Date.now() + 45000;
   let lat = Number(body && body.lat) || 0;
   let lng = Number(body && body.lng) || 0;
   const radius = Math.max(200, Math.min(2000, Number(body && body.radius) || 500));
@@ -2083,10 +2194,14 @@ async function handleCommercialArea(req, res, body) {
   }
 
   const encodedKey = encodeDataGoKrKey(rawKey);
-  const fetchPage = async (pageNo, numRows = 1000, timeoutMs = 20000) => {
+  const fetchPage = async (pageNo, numRows = 1000, timeoutMs = 16000) => {
+    const remaining = deadlineAt - Date.now();
+    if (remaining < 3500) {
+      return { items: [], totalCount: 0, error: '응답 예산 초과', isTransient: true };
+    }
     const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=${numRows}&radius=${radius}&cx=${lng}&cy=${lat}&type=json`;
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), timeoutMs);
+    const tid = setTimeout(() => controller.abort(), Math.min(timeoutMs, remaining - 1500));
     try {
       const resp = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json,*/*' } });
       const text = await resp.text();
@@ -2116,13 +2231,13 @@ async function handleCommercialArea(req, res, body) {
     }
   };
 
-  // Attempt 1: 1,000 rows (18s); if SEMAS gateway stalls/times out, fast fallback with 500 rows (15s) then 250 rows (12s)
-  let p1 = await fetchPage(1, 1000, 18000);
+  // Attempt 1: 1,000 rows (16s); if SEMAS gateway stalls/times out, fast fallback with 500 rows (13s) then 250 rows (10s)
+  let p1 = await fetchPage(1, 1000, 16000);
   if (p1.error && p1.items.length === 0 && p1.isTransient) {
-    p1 = await fetchPage(1, 500, 15000);
+    p1 = await fetchPage(1, 500, 13000);
   }
   if (p1.error && p1.items.length === 0 && p1.isTransient) {
-    p1 = await fetchPage(1, 250, 12000);
+    p1 = await fetchPage(1, 250, 10000);
   }
 
   if (p1.error && p1.items.length === 0) {
@@ -2138,9 +2253,9 @@ async function handleCommercialArea(req, res, body) {
   }
 
   let allStores = [...p1.items];
-  // Fetch page 2 only when page 1 returned full 1,000 rows and more exist (short 12s timeout; ignore page 2 failure gracefully)
-  if (p1.totalCount > 1000 && allStores.length >= 1000) {
-    const p2 = await fetchPage(2, 1000, 12000);
+  // Fetch page 2 only when page 1 returned full 1,000 rows and more exist (short 10s timeout; ignore page 2 failure gracefully)
+  if (p1.totalCount > 1000 && allStores.length >= 1000 && (deadlineAt - Date.now()) > 6000) {
+    const p2 = await fetchPage(2, 1000, 10000);
     if (p2.items && p2.items.length) allStores.push(...p2.items);
   }
 
@@ -2154,7 +2269,6 @@ async function handleCommercialArea(req, res, body) {
       for (const d of MEDICAL_DEPTS) {
         if (d.re.test(text)) {
           medicalCounts[d.key] = (medicalCounts[d.key] || 0) + 1;
-          break;
         }
       }
     }
@@ -2163,7 +2277,7 @@ async function handleCommercialArea(req, res, body) {
   const totalEffective = Math.max(allStores.length, p1.totalCount || 0);
   const out = summarizeCommercialAnalysis(categoryCounts, medicalCounts, allStores.length, radius, lat, lng, address, 'live');
   out.reportedTotalCount = totalEffective;
-  out.partialFallback = totalEffective > allStores.length && allStores.length < 1000;
+  out.partialFallback = totalEffective > allStores.length;
   if (resolvedAddress) out.resolvedAddress = resolvedAddress;
   out.geocoded = geocoded;
   out.sampleStores = allStores.slice(0, 18).map(st => ({
@@ -2172,10 +2286,13 @@ async function handleCommercialArea(req, res, body) {
     address: st.rdnmAdr || st.lnoAdr || '',
     floor: st.flrNo ? `${st.flrNo}층` : ''
   }));
-  _semasCache.set(cacheKey, { ts: Date.now(), data: out });
-  if (_semasCache.size > 60) {
-    const oldestKey = _semasCache.keys().next().value;
-    if (oldestKey) _semasCache.delete(oldestKey);
+  // Never cache degraded partial responses so retries can fetch complete data
+  if (!out.partialFallback) {
+    _semasCache.set(cacheKey, { ts: Date.now(), data: out });
+    if (_semasCache.size > 60) {
+      const oldestKey = _semasCache.keys().next().value;
+      if (oldestKey) _semasCache.delete(oldestKey);
+    }
   }
   return res.status(200).json(out);
 }
@@ -2190,10 +2307,10 @@ async function handleAiFieldNote(req, res, body) {
   }
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!geminiKey) {
-    return res.status(200).json({ ok: true, mode: 'local-fallback' });
+    return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: 'GEMINI_API_KEY 미설정' });
   }
 
-  const prompt = `당신은 대구 최가네부동산공인중개사사무소의 15년 차 실무 담당자입니다.
+  const prompt = `당신은 대구 최가네부동산공인중개사사무소의 실무 담당자입니다.
 대표님이 현장에서 말한 아래 음성 메모를 읽고, **반드시 순수 JSON 객체 하나만** 출력하세요(코드블록/설명 금지).
 
 [절대 규칙 — AI 말투 금지]
@@ -2234,15 +2351,21 @@ ${transcript.slice(0, 4000)}
   "kakaoFollowup": "미팅/통화 직후 손님께 보내는 자연스럽고 정중한 카톡 후속 안내 (AI 말투·과한 이모지 금지, 최가네부동산 서명 포함)"
 }`;
 
-  const models = [GEMINI_MODEL_CONFIG.primary, GEMINI_MODEL_CONFIG.fallback].filter(Boolean);
+  const models = getGeminiModelChain(true).slice(0, 3);
+  const deadlineAt = Date.now() + 42000;
+  let lastReason = 'AI 응답 지연';
   for (const m of models) {
+    const remaining = deadlineAt - Date.now();
+    if (remaining < 4500) break;
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), Math.min(18000, m.timeout || 15000));
+    const tid = setTimeout(() => controller.abort(), Math.min(18000, m.timeout || 15000, remaining - 1500));
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const genCfg = { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 };
+      if (m.thinking) genCfg.thinkingConfig = { thinkingLevel: m.thinking };
       const payload = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+        generationConfig: genCfg
       };
       const resp = await fetch(url, {
         method: 'POST',
@@ -2250,22 +2373,27 @@ ${transcript.slice(0, 4000)}
         body: JSON.stringify(payload),
         signal: controller.signal
       });
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        lastReason = `${m.id} HTTP ${resp.status}`;
+        continue;
+      }
       const json = await resp.json();
       const parts = json?.candidates?.[0]?.content?.parts || [];
       const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
       const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const parsed = JSON.parse(cleaned);
+      const jsonSlice = (cleaned.match(/\{[\s\S]*\}/) || [cleaned])[0];
+      const parsed = JSON.parse(jsonSlice);
       if (parsed && typeof parsed === 'object' && parsed.propertyDraft) {
         return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, data: parsed });
       }
-    } catch (_) {
-      // fall through to next model or local fallback
+      lastReason = `${m.id} 응답 스키마 불일치`;
+    } catch (err) {
+      lastReason = (err && err.name === 'AbortError') ? `${m.id} 시간 초과` : `${m.id} 파싱/통신 오류`;
     } finally {
       clearTimeout(tid);
     }
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback' });
+  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: lastReason });
 }
 
 // -----------------------------------------------------------------------------
@@ -2286,14 +2414,14 @@ async function handleBlogDraft(req, res, body) {
   }
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!geminiKey) {
-    return res.status(200).json({ ok: true, mode: 'local-fallback' });
+    return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: 'GEMINI_API_KEY 미설정' });
   }
 
   const linkedBlock = linked
     ? `\n[연동된 실제 매물 정보 — 아래 사실만 사용하고 없는 수치는 지어내지 마세요]\n- 매물번호: #${linked.propNo || ''}\n- 제목: ${linked.title || ''}\n- 소재지: ${linked.address || ''}\n- 층/면적: ${linked.floor || '확인중'} / 전용 ${linked.exclusivePyeong ? linked.exclusivePyeong + '평' : '확인중'}\n- 거래조건: ${linked.priceSummary || '문의'}\n- 주차/특징: ${linked.parking || '확인중'} ${linked.premiumText || ''}\n`
     : '\n[매물 미연동 — 특정 매물 스펙을 지어내지 말고, 해당 주제에 집중한 현장 실무 경험·계산법·체크기준 글로 작성하세요.]\n';
 
-  const prompt = `당신은 대구 수성구에서 15년째 병의원·사무실·상가·꼬마빌딩·주거 매물을 중개하는 '최가네부동산공인중개사사무소' 대표 공인중개사 최이명입니다.
+  const prompt = `당신은 대구 수성구(수성동1가)에서 병의원·사무실·상가·꼬마빌딩·주거 매물을 중개하는 '최가네부동산공인중개사사무소' 대표 공인중개사 최이명입니다.
 아래 네이버 블로그 주제를 보고, **오직 이 주제 하나에만 완전히 집중한 독창적인 실무 블로그 원고**를 순수 JSON 객체로 작성하세요(코드블록/설명 금지).
 
 [글감 정보]
@@ -2312,7 +2440,7 @@ ${linkedBlock}
    - 실제 현장에서 손님과 마주 앉아 차분히 설명하는 톤으로 쓰세요. ("현장에서 안내하다 보면~", "막상 계약서 쓰기 직전에~", "실제로 많이 헷갈려 하시는 게~", "~하시는 편이 훨씬 안전합니다")
    - 문단은 2~4문장씩 호흡을 짧게 끊어 모바일 네이버 블로그에서 읽기 편하게 쓰세요.
    - 전체 분량은 한글 기준 약 1,600~2,300자 수준으로 충실하게 작성하세요.
-4. **허위 사실 금지**: 실존하지 않는 통계 출처나 가짜 매물 가격을 단정하지 마세요. 시장 예산 범위는 "대구 현장 체감 기준 대략 ~ 선"처럼 솔직하게 표현하세요.
+4. **허위 사실 금지**: 실존하지 않는 통계 출처나 가짜 매물 가격, 확인되지 않은 경력 연수("15년째", "20년 경력" 등)를 단정하지 마세요. 시장 예산 범위는 "대구 현장 체감 기준 대략 ~ 선"처럼 솔직하게 표현하세요.
 5. **요약표(tableRows) 길이 제한**: 1080×1080 요약 이미지 카드에도 그대로 들어가므로, 각 행의 [항목]은 7자 이내, [내용]은 22자 이내로 핵심만 또렷하게 쓰세요!
 
 [출력 JSON 스키마]
@@ -2363,18 +2491,16 @@ ${linkedBlock}
   "hashtags": ["#지역키워드", "#주제키워드", "#최가네부동산", "#대구부동산", "#키워드5", "#키워드6", "#키워드7", "#키워드8"]
 }`;
 
-  const models = [
-    GEMINI_MODEL_CONFIG.primary,
-    { id: 'gemini-3.8-flash', thinking: 'LOW', timeout: 18000 },
-    { id: 'gemini-3.6-flash', thinking: null, timeout: 16000 },
-    GEMINI_MODEL_CONFIG.fallback,
-    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 14000 }
-  ].filter(Boolean);
+  const models = getGeminiModelChain(false).slice(0, 4);
+  const deadlineAt = Date.now() + 45000;
+  let lastReason = 'AI 응답 지연';
 
   for (const m of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      const remaining = deadlineAt - Date.now();
+      if (remaining < 4500) break;
       const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), Math.min(24000, m.timeout || 18000));
+      const tid = setTimeout(() => controller.abort(), Math.min(22000, m.timeout || 18000, remaining - 1500));
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.id)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
         // Gemini 4 shares maxOutputTokens across thinking + final output; use 16384 without heavy responseSchema decoding
@@ -2395,7 +2521,8 @@ ${linkedBlock}
           signal: controller.signal
         });
         if (!resp.ok) {
-          if ((resp.status === 429 || resp.status === 503) && attempt === 0) {
+          lastReason = `${m.id} HTTP ${resp.status}`;
+          if ((resp.status === 429 || resp.status === 503) && attempt === 0 && (deadlineAt - Date.now()) > 8000) {
             clearTimeout(tid);
             await new Promise(r => setTimeout(r, 700));
             continue;
@@ -2417,9 +2544,11 @@ ${linkedBlock}
         ) {
           return res.status(200).json({ ok: true, mode: 'gemini', model: m.id, draft: parsed });
         }
+        lastReason = `${m.id} 응답 스키마 불일치`;
         break;
       } catch (err) {
-        if (attempt === 0 && !(err && err.name === 'AbortError')) {
+        lastReason = (err && err.name === 'AbortError') ? `${m.id} 시간 초과` : `${m.id} 파싱/통신 오류`;
+        if (attempt === 0 && !(err && err.name === 'AbortError') && (deadlineAt - Date.now()) > 8000) {
           clearTimeout(tid);
           continue;
         }
@@ -2429,7 +2558,7 @@ ${linkedBlock}
       }
     }
   }
-  return res.status(200).json({ ok: true, mode: 'local-fallback' });
+  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: lastReason });
 }
 
 function isSafePublicHttpUrl(urlStr) {
@@ -2446,8 +2575,20 @@ function isSafePublicHttpUrl(urlStr) {
   }
 }
 
+const CF_ADVERTORIAL_SPAM_RE = /(위기브|고향사랑기부|답례품|연예|아이돌|배우|열애|결혼설|화보|무료\s*특강|수강생\s*모집|협찬|할인\s*이벤트|사은품|경품|쿠폰\s*증정)/i;
+const CF_AI_CLICHE_RE = /(살펴보겠습니다|알아보겠습니다|주목할\s*만합니다|핵심\s*포인트는|최적의\s*솔루션|완벽한\s*가이드|압도적인|혁신적인|효율적으로\s*활용|결론적으로|마무리하며|엄선한|필수적입니다|놀라운\s*변화)/g;
+
+function isOfficialMetadataDomain(urlStr) {
+  try {
+    const host = new URL(urlStr).hostname.toLowerCase();
+    return host === 'choi114.com' || host.endsWith('.choi114.com') || host.endsWith('.go.kr') || host.endsWith('.or.kr');
+  } catch (_) {
+    return false;
+  }
+}
+
 async function fetchBriefResearchContext(topic, sourceUrl) {
-  const results = { newsHeadlines: [], urlExcerpt: '' };
+  const results = { newsHeadlines: [], urlExcerpt: '', urlPolicyNote: '' };
   const tasks = [];
 
   if (topic) {
@@ -2457,22 +2598,25 @@ async function fetchBriefResearchContext(topic, sourceUrl) {
       try {
         const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(topic + ' when:14d')}&hl=ko&gl=KR&ceid=KR:ko`;
         const r = await fetch(rssUrl, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ChoiRealEstateBot/1.0)' },
+          headers: { 'User-Agent': 'choi114-content-studio/2.0' },
           signal: ctrl.signal
         });
         if (!r.ok) return;
         const xml = await r.text();
         const itemRe = /<item>([\s\S]*?)<\/item>/g;
         let m;
-        while ((m = itemRe.exec(xml)) !== null && results.newsHeadlines.length < 6) {
+        while ((m = itemRe.exec(xml)) !== null && results.newsHeadlines.length < 5) {
           const block = m[1];
           const rawT = ((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '')
             .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-            .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
             .replace(/\s+/g, ' ').trim();
+          const cleanT = rawT.replace(/\s+-\s+[^-]+$/, '').trim();
+          if (!cleanT || CF_ADVERTORIAL_SPAM_RE.test(cleanT)) continue;
           const rawPub = ((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '').trim();
           const dStr = rawPub ? new Date(rawPub).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '';
-          if (rawT) results.newsHeadlines.push(dStr ? `[${dStr}] ${rawT}` : rawT);
+          results.newsHeadlines.push(dStr ? `[${dStr}] ${cleanT}` : cleanT);
         }
       } catch (_) {
       } finally {
@@ -2486,31 +2630,30 @@ async function fetchBriefResearchContext(topic, sourceUrl) {
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), 3500);
       try {
-        // For YouTube links, use official oEmbed for reliable title/author without scraping
+        // 1) YouTube: official oEmbed metadata only
         if (/youtube\.com\/watch|youtu\.be\//i.test(sourceUrl)) {
           const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(sourceUrl)}&format=json`, { signal: ctrl.signal });
           if (oe.ok) {
             const j = await oe.json();
-            results.urlExcerpt = `유튜브 영상 제목: ${j.title || ''} / 채널: ${j.author_name || ''}`;
+            results.urlExcerpt = `유튜브 영상 제목: ${j.title || ''} / 채널: ${j.author_name || ''} (저작권 보호를 위해 영상 제목 메타정보만 참고)`;
             return;
           }
         }
+        // 2) Only allow metadata (<title> + <meta description>) from official public domains (*.go.kr, *.or.kr, choi114.com)
+        if (!isOfficialMetadataDomain(sourceUrl)) {
+          results.urlPolicyNote = '언론사·외부 블로그 URL은 저작권 보호를 위해 본문을 스크래핑하지 않습니다. 핵심 사실만 직접 메모 칸에 요약해 입력해 주세요.';
+          return;
+        }
         const r = await fetch(sourceUrl, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ChoiRealEstateBot/1.0)' },
+          redirect: 'manual',
+          headers: { 'User-Agent': 'choi114-content-studio/2.0' },
           signal: ctrl.signal
         });
-        if (!r.ok) return;
-        const html = (await r.text()).slice(0, 60000);
-        const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim();
+        if (!r.ok || (r.status >= 300 && r.status < 400)) return;
+        const html = (await r.text()).slice(0, 40000);
+        const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
         const desc = ((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '').trim();
-        const bodyText = html
-          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 1200);
-        results.urlExcerpt = [title ? `제목: ${title}` : '', desc ? `요약: ${desc}` : '', bodyText ? `본문 발췌: ${bodyText}` : '']
+        results.urlExcerpt = [title ? `공식 페이지 제목: ${title}` : '', desc ? `공식 요약: ${desc}` : '']
           .filter(Boolean).join('\n');
       } catch (_) {
       } finally {
@@ -2521,6 +2664,84 @@ async function fetchBriefResearchContext(topic, sourceUrl) {
 
   await Promise.all(tasks);
   return results;
+}
+
+function tokenizeKoAudit(str) {
+  return String(str || '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[^가-힣a-zA-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map(w => w.trim().toLowerCase())
+    .filter(w => w.length >= 2);
+}
+
+function auditContentFactoryQuality(parsed, researchHeadlines, mode) {
+  const warnings = [];
+  const headlineTokensList = (Array.isArray(researchHeadlines) ? researchHeadlines : [])
+    .map(h => new Set(tokenizeKoAudit(h)))
+    .filter(s => s.size >= 3);
+
+  let primaryTitle = '';
+  let fullText = '';
+  if (mode === 'ebook') {
+    primaryTitle = String(parsed.title || '');
+    const chTexts = Array.isArray(parsed.chapters)
+      ? parsed.chapters.map(c => `${c.title || ''} ${c.lead || ''} ${(c.sections || []).map(s => `${s.heading || ''} ${s.body || ''}`).join(' ')}`).join(' ')
+      : '';
+    fullText = `${primaryTitle} ${parsed.subtitle || ''} ${chTexts}`;
+  } else {
+    primaryTitle = String((parsed.naverBlog && parsed.naverBlog.title) || (parsed.tistoryAdsense && parsed.tistoryAdsense.title) || '');
+    fullText = [
+      primaryTitle,
+      parsed.naverBlog && parsed.naverBlog.body,
+      parsed.tistoryAdsense && parsed.tistoryAdsense.bodyMarkdown,
+      Array.isArray(parsed.threads && parsed.threads.posts) ? parsed.threads.posts.join(' ') : '',
+      parsed.kakaoBrief || ''
+    ].filter(Boolean).join('\n');
+  }
+
+  let maxOverlapPct = 0;
+  const titleTokens = new Set(tokenizeKoAudit(primaryTitle));
+  if (titleTokens.size >= 2) {
+    for (const hSet of headlineTokensList) {
+      let overlap = 0;
+      for (const tok of titleTokens) {
+        if (hSet.has(tok)) overlap++;
+      }
+      const pct = Math.round((overlap / Math.min(titleTokens.size, hSet.size)) * 100);
+      if (pct > maxOverlapPct) maxOverlapPct = pct;
+    }
+  }
+  if (maxOverlapPct >= 60) {
+    warnings.push(`외부 뉴스 헤드라인과 제목 단어 중복률이 ${maxOverlapPct}%입니다. 고유 제목으로 수정해 주세요.`);
+  }
+
+  const clicheMatches = fullText.match(CF_AI_CLICHE_RE) || [];
+  const clicheCount = clicheMatches.length;
+  if (clicheCount >= 2) {
+    warnings.push(`AI 상투어 표현이 ${clicheCount}회 감지되었습니다(${[...new Set(clicheMatches)].slice(0, 3).join(', ')}).`);
+  }
+
+  if (CF_ADVERTORIAL_SPAM_RE.test(fullText)) {
+    warnings.push('광고성·협찬성 키워드가 포함되어 있습니다. 발행 전 제거해 주세요.');
+  }
+
+  const bodyLen = fullText.replace(/\s+/g, '').length;
+  if (bodyLen < 400) {
+    warnings.push('전체 원고 분량이 짧습니다. 실무 예시·체크포인트를 보강해 주세요.');
+  }
+
+  const score = Math.max(
+    0,
+    Math.min(100, 100 - (maxOverlapPct >= 60 ? 35 : Math.max(0, maxOverlapPct - 30)) - (clicheCount * 6) - (CF_ADVERTORIAL_SPAM_RE.test(fullText) ? 25 : 0) - (bodyLen < 400 ? 15 : 0))
+  );
+  return {
+    copyrightSafe: maxOverlapPct < 60 && !CF_ADVERTORIAL_SPAM_RE.test(fullText),
+    originalityScore: score,
+    titleOverlapPct: maxOverlapPct,
+    clicheCount,
+    warnings
+  };
 }
 
 function parseJsonSafelyFromGemini(rawText) {
@@ -2564,17 +2785,21 @@ async function handleContentFactory(req, res, body) {
     return res.status(400).json({ ok: false, error: '주제, 참고 메모, 또는 URL 중 하나 이상 입력해 주세요.' });
   }
 
+  const deadlineAt = Date.now() + 45000;
   const research = await fetchBriefResearchContext(topic || sourceText.slice(0, 60), sourceUrl);
   const todayKst = new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' });
 
-  const brandName = String(voice.brandName || '최가네부동산').trim();
-  const industry = String(voice.industry || '대구 상가·사무실·빌딩 중개').trim();
+  const isRealEstateNiche = niche === 'realestate' || niche === 'real_estate' || niche === 'brokerage';
+  const brandName = String(voice.brandName || (isRealEstateNiche ? '최가네부동산' : '실무 리포트')).trim();
+  const industry = String(voice.industry || (isRealEstateNiche ? '대구 상가·사무실·빌딩 중개' : '실무 정보·가이드')).trim();
   const region = String(voice.region || '대구광역시').trim();
   const phone = String(voice.phone || '010-3548-4000').trim();
   const website = String(voice.website || 'www.choi114.com').trim();
   const toneRules = String(voice.toneRules || '현장 전문가가 실무자에게 설명하듯 담백하고 자연스러운 합니다/습니다 체. 과장·감탄사·느낌표 남발 금지.').trim();
   const forbidden = String(voice.forbiddenWords || '엄선한, 살펴보겠습니다, 압도적, 완벽한, 최적화되어 있습니다, 물론입니다!, 늘 든든한, 책임 협상').trim();
-  const ctaFooter = String(voice.ctaFooter || `${brandName} (${phone}${website ? ' / ' + website : ''})`).trim();
+  const ctaFooter = isRealEstateNiche
+    ? String(voice.ctaFooter || `${brandName} (${phone}${website ? ' / ' + website : ''})`).trim()
+    : String(voice.ctaFooter || `${brandName}${website ? ' (' + website + ')' : ''}`).trim();
 
   const affiliateBlock = includeAffiliate
     ? `\n[수익화 제휴 링크 목록 — 글 흐름상 자연스러운 위치에 추천 박스/문구로 배치하고, 하단에 "이 포스팅은 제휴 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다." 공정위 고지 포함]\n` +
@@ -2584,14 +2809,14 @@ async function handleContentFactory(req, res, body) {
   const contextBlock = [
     `작성 기준일: ${todayKst}`,
     `주제: ${topic || '(참고자료 기반 자동 주제 선정)'}`,
-    `분야(Niche): ${niche}`,
+    `분야(Niche): ${niche} (${isRealEstateNiche ? '본업 부동산' : '투잡/비부동산 수익형 — 부동산 용어·건축물대장·#최가네부동산 억지 삽입 금지'})`,
     `브랜드/작성자: ${brandName} (${industry} / ${region})`,
     `연락처/웹: ${ctaFooter}`,
     `말투 지침(voice.md): ${toneRules}`,
     `절대 금지 표현: ${forbidden}`,
-    research.newsHeadlines.length ? `[최신 뉴스 리서치 헤드라인]\n${research.newsHeadlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}` : '',
-    research.urlExcerpt ? `[URL 참고 내용]\n${research.urlExcerpt}` : '',
-    sourceText ? `[사용자 제공 메모/자료]\n${sourceText}` : '',
+    research.newsHeadlines.length ? `[최근 이슈 키워드 참고 — 저작권 보호: 아래 기사 제목이나 문장을 절대 그대로 복제·전재하지 말고, 완전히 새로운 실무 각도와 독자적 구조로 창작하세요]\n${research.newsHeadlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}` : '',
+    research.urlExcerpt ? `[공식 메타 참고]\n${research.urlExcerpt}` : '',
+    sourceText ? `[사용자 직접 작성 메모/자료]\n${sourceText}` : '',
     affiliateBlock
   ].filter(Boolean).join('\n\n');
 
@@ -2599,11 +2824,13 @@ async function handleContentFactory(req, res, body) {
   if (mode === 'ebook') {
     systemPrompt = [
       '당신은 한국 실무 전자책(PDF 가이드북) 전문 편집자입니다.',
-      '아래 참고자료와 브랜드 프로필을 바탕으로, 크몽·탈잉·스마트스토어에서 19,000~39,000원에 실제 판매할 수 있을 만큼 실전적이고 밀도 높은 PDF 전자책 구조 JSON을 작성하세요.',
-      '규칙:',
-      '1. 근거 없는 법 조항 번호나 허위 통계를 지어내지 말고, 지자체·시기별 변동 사항은 공식 기관(관할 구청, 소상공인시장진흥공단, 국세청 등) 사전 확인을 명시하세요.',
-      '2. AI 상투어("살펴보겠습니다", "엄선한", "완벽한", "압도적", "최적의")를 절대 쓰지 말고 담백한 실무체로 작성하세요.',
-      '3. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요(마크다운 코드블록 금지):',
+      '아래 참고자료와 브랜드 프로필을 바탕으로, 크몽·탈잉·스마트스토어에서 실제 판매할 수 있을 만큼 실전적이고 독창적인 PDF 전자책 구조 JSON을 작성하세요.',
+      '[저작권 및 품질 절대 규칙]',
+      '1. 대한민국 저작권법 준수: 외부 기사·블로그·유튜브의 제목이나 문장을 그대로 복사하거나 단순 말바꾸기(패러프레이징)하지 말고, 실무 계산식·비교표·단계별 체크리스트·FAQ 중심의 100% 창작 가이드로 집필하세요.',
+      '2. 분야(Niche) 일치: 부동산 분야가 아닌 주제(세무, 정책자금, AI 자동화, 부업 등)에는 건축물대장·등기부등본·#최가네부동산 등 무관한 부동산 문구를 넣지 마세요.',
+      '3. 근거 없는 법 조항 번호나 허위 통계를 지어내지 말고, 지자체·시기별 변동 사항은 공식 기관(관할 구청, 소상공인시장진흥공단, 국세청 등) 사전 확인을 명시하세요.',
+      '4. AI 상투어("살펴보겠습니다", "엄선한", "완벽한", "압도적", "최적의", "결론적으로")를 절대 쓰지 말고 담백한 실무체로 작성하세요.',
+      '5. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요(마크다운 코드블록 금지):',
       '{',
       '  "title": "전자책 메인 제목",',
       '  "subtitle": "부제목(독자가 얻는 구체적 이득)",',
@@ -2638,11 +2865,13 @@ async function handleContentFactory(req, res, body) {
       '당신은 한국 1인 기업·부동산·수익형 콘텐츠 전문 실무 에디터입니다.',
       '아래 자료와 voice.md 말투 지침을 바탕으로 ① 팩트시트, ② 네이버 블로그(SEO), ③ 티스토리/워드프레스(구글 애드센스 수익형), ④ 스레드 4연타 글, ⑤ 인스타 카드뉴스/캡션, ⑥ 카톡 안내문을 한 번에 JSON으로 작성하세요.',
       adsenseFocus ? '특히 티스토리/워드프레스 글은 구글 애드센스 고단가(CPC) 검색 유입에 맞게 명확한 H2/H3 소제목, 비교표/핵심요약, FAQ, 광고 삽입 권장 지점(<!-- ADSENSE_SLOT -->)을 포함하세요.' : '',
-      '규칙:',
-      '1. 사실 기반 팩트시트를 먼저 정리하고, 지어낸 통계나 확인 안 된 법조문은 절대 쓰지 마세요.',
-      '2. 절대 금지 표현(AI 상투어)과 느낌표 남발을 피하고, voice.md 지침에 맞춰 사람이 직접 쓴 것처럼 담백하고 자연스럽게 작성하세요.',
-      '3. 스레드 각 글은 반드시 420자 이내로 작성하고, 1번 글은 스크롤을 멈추는 현실적 훅으로 시작하세요.',
-      '4. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요:',
+      '[저작권 및 품질 절대 규칙]',
+      '1. 대한민국 저작권법 준수: 참고 뉴스 헤드라인이나 외부 글의 제목·문장을 절대로 그대로 옮기거나 이어붙이지 마세요. 오직 공개된 제도 기준·계산법·체크리스트·현장 실무 관점으로 100% 창작해 작성하세요.',
+      '2. 분야(Niche) 일치: 부동산 주제가 아닌 경우(세무·정책자금·창업·AI·부업 등) 무관한 부동산 용어(건축물대장 등)나 #최가네부동산 해시태그를 억지로 넣지 마세요.',
+      '3. 사실 기반 팩트시트를 먼저 정리하고, 지어낸 통계나 확인 안 된 법조문·경력 연수는 절대 쓰지 마세요.',
+      '4. 절대 금지 표현(AI 상투어)과 느낌표 남발을 피하고, voice.md 지침에 맞춰 사람이 직접 쓴 것처럼 담백하고 자연스럽게 작성하세요.',
+      '5. 스레드 각 글은 반드시 420자 이내로 작성하고, 1번 글은 스크롤을 멈추는 현실적 훅으로 시작하세요.',
+      '6. 반드시 아래 JSON 스키마만 순수 JSON으로 출력하세요:',
       '{',
       '  "factSheet": {',
       '    "summary": "핵심 배경 요약 2~3문장",',
@@ -2651,14 +2880,14 @@ async function handleContentFactory(req, res, body) {
       '    "caution": "주의사항 및 공식 확인 안내 1~2문장"',
       '  },',
       '  "naverBlog": {',
-      '    "title": "네이버 검색 최적화 제목(38자 내외)",',
-      '    "body": "도입-본론(소제목 3~4개)-실무체크-마무리 CTA까지 완성된 네이버 블로그 본문(1200~1800자, 가독성 줄바꿈 포함)",',
+      '    "title": "네이버 검색 최적화 독창 제목(38자 내외)",',
+      '    "body": "도입-본론(소제목 3~4개)-실무체크-마무리 CTA까지 완성된 네이버 블로그 본문(1300~1900자, 가독성 줄바꿈 포함)",',
       '    "tags": ["태그1", "태그2", "태그3", "태그4", "태그5", "태그6", "태그7", "태그8"]',
       '  },',
       '  "tistoryAdsense": {',
-      '    "title": "구글 SEO/애드센스 클릭 유도 제목",',
+      '    "title": "구글 SEO/애드센스 독창 제목",',
       '    "seoMeta": "메타 디스크립션 110자 내외",',
-      '    "bodyMarkdown": "H2(##), H3(###), 불릿, 요약표, <!-- ADSENSE_SLOT --> 2곳, FAQ 2개가 포함된 완성형 수익형 마크다운 본문(1400~2000자)",',
+      '    "bodyMarkdown": "H2(##), H3(###), 불릿, Markdown 요약표, <!-- ADSENSE_SLOT --> 2곳, FAQ 2개가 포함된 완성형 수익형 마크다운 본문(1500~2200자)",',
       '    "adPlacementTip": "이 글의 추천 고단가 키워드 및 애드센스·제휴 배치 팁 2줄",',
       '    "tags": ["키워드1", "키워드2", "키워드3", "키워드4", "키워드5"]',
       '  },',
@@ -2681,22 +2910,14 @@ async function handleContentFactory(req, res, body) {
     ].filter(Boolean).join('\n');
   }
 
-  const fallbackId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.fallback && GEMINI_MODEL_CONFIG.fallback.id) || 'gemini-3.5-flash-lite';
-  const primaryId = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.primary && GEMINI_MODEL_CONFIG.primary.id) || 'gemini-4-hydrogen';
-  const models = [
-    { id: fallbackId, thinking: null, timeout: 32000 },
-    { id: 'gemini-2.5-flash-lite', thinking: null, timeout: 22000 },
-    { id: 'gemini-2.5-flash', thinking: null, timeout: 24000 },
-    { id: 'gemini-3.1-flash-lite', thinking: null, timeout: 18000 },
-    { id: 'gemini-3.6-flash', thinking: null, timeout: 18000 },
-    { id: primaryId, thinking: 'LOW', timeout: 20000 }
-  ].filter((m, idx, arr) => m.id && arr.findIndex(x => x.id === m.id) === idx);
-
+  const models = getGeminiModelChain(true).slice(0, 4);
   let lastErr = 'AI 콘텐츠 생성에 실패했습니다.';
   for (const m of models) {
+    const remaining = deadlineAt - Date.now();
+    if (remaining < 5000) break;
     const modelId = m.id;
     const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), m.timeout);
+    const tid = setTimeout(() => ctrl.abort(), Math.min(26000, m.timeout || 20000, remaining - 1500));
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const genCfg = {
@@ -2719,7 +2940,7 @@ async function handleContentFactory(req, res, body) {
 
       if (!gemRes.ok) {
         const errTxt = await gemRes.text().catch(() => '');
-        lastErr = `AI 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 140)}`;
+        lastErr = `AI 엔진(${modelId}) 응답 오류 (HTTP ${gemRes.status}): ${errTxt.slice(0, 120)}`;
         continue;
       }
 
@@ -2729,33 +2950,64 @@ async function handleContentFactory(req, res, body) {
         : [];
       const rawText = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('\n').trim();
       const parsed = parseJsonSafelyFromGemini(rawText);
-      if (!parsed || typeof parsed !== 'object') {
-        lastErr = `AI 응답 JSON 파싱 실패(${modelId}). 다시 시도해 주세요.`;
+      const validSchema = mode === 'ebook'
+        ? Boolean(parsed && parsed.title && Array.isArray(parsed.chapters) && parsed.chapters.length >= 3)
+        : Boolean(parsed && parsed.naverBlog && parsed.naverBlog.body && parsed.threads && Array.isArray(parsed.threads.posts) && parsed.threads.posts.length >= 2);
+      if (!validSchema) {
+        lastErr = `AI 응답 구조 검증 실패(${modelId}).`;
         continue;
       }
 
+      const qualityReport = auditContentFactoryQuality(parsed, research.newsHeadlines, mode);
       return res.status(200).json({
         ok: true,
         mode,
+        fallback: false,
         model: modelId,
         generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
         researchCount: research.newsHeadlines.length,
         researchHeadlines: research.newsHeadlines,
+        urlPolicyNote: research.urlPolicyNote || undefined,
+        qualityReport,
         data: parsed
       });
     } catch (err) {
       lastErr = err && err.name === 'AbortError'
-        ? 'AI 생성 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.'
-        : `AI 콘텐츠 생성 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+        ? `AI 생성 시간 초과(${modelId})`
+        : `AI 생성 오류(${modelId}): ${err && err.message ? err.message : '알 수 없는 오류'}`;
     } finally {
       clearTimeout(tid);
     }
   }
 
-  // Graceful structured fallback when Gemini free-tier quota (HTTP 429) temporarily triggers
-  const cleanTitle = topic || '실무 핵심 가이드';
+  // Niche-aware honest structured fallback (never copies news headlines verbatim & never injects unrelated real-estate terms)
+  const cleanTitle = topic || (isRealEstateNiche ? '대구 상가·사무실 실무 체크 가이드' : '실무 핵심 정리 가이드');
   const noteLines = sourceText ? sourceText.split(/\n+/).map(x => x.trim()).filter(Boolean) : [];
-  const headlineFacts = research.newsHeadlines.length ? research.newsHeadlines.slice(0, 4) : (noteLines.length ? noteLines.slice(0, 4) : [`${cleanTitle} 핵심 기준 및 현장 체크포인트`]);
+  const nicheMeta = isRealEstateNiche
+    ? {
+        docCheck: '건축물대장(위반건축물·용도)·등기부등본(근저당·압류)·관리비 내역을 계약 전 직접 열람해 확인합니다.',
+        costCheck: '보증금·월세 외에 부가세(10%), 관리비, 권리금, 초기 시설비·원상복구 비용까지 월 실질 고정비로 합산합니다.',
+        docItem1: '건축물대장 용도·면적 및 위반건축물 여부 확인',
+        docItem2: '등기부등본 갑구·을구 권리제한 및 선순위 확인',
+        tags: ['대구상가임대', '대구사무실', '실무체크리스트', brandName.replace(/\s+/g, '')],
+        instaTags: ['#대구부동산', '#상가임대체크', '#실무가이드', `#${brandName.replace(/\s+/g, '')}`]
+      }
+    : {
+        docCheck: '공식 주관 기관(국세청 홈택스·소상공인24·법령정보센터 등)의 최신 공고문 원문과 신청 자격 요건을 직접 확인합니다.',
+        costCheck: '초기 투입 비용·고정비·세금(부가세·종소세)·수수료 구조를 표로 정리해 손익분기점(BEP)을 먼저 계산합니다.',
+        docItem1: '공식 기관 최신 공고문 및 자격·제외 대상 확인',
+        docItem2: '필수 증빙서류 발급 기한 및 제출 방식 점검',
+        tags: [cleanTitle.replace(/\s+/g, '').slice(0, 12), '실무가이드', '체크리스트', '자영업실무'],
+        instaTags: ['#실무가이드', '#체크리스트', '#1인사업자', '#수익구조']
+      };
+  const safeCorePoints = noteLines.length
+    ? noteLines.slice(0, 4)
+    : [
+        `${cleanTitle} 진행 전 공식 기준과 자격·예외 조건을 먼저 확인합니다.`,
+        nicheMeta.docCheck,
+        nicheMeta.costCheck,
+        '구두 설명 대신 문자·문서·체크표로 근거를 남겨 추후 분쟁과 누락을 줄입니다.'
+      ];
   const affText = includeAffiliate
     ? '\n\n[추천 참고 링크]\n' + affiliates.map(a => `• ${a.label}: ${a.url}`).join('\n') + '\n※ 이 포스팅은 제휴 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다.'
     : '';
@@ -2763,94 +3015,98 @@ async function handleContentFactory(req, res, body) {
   const fallbackData = mode === 'ebook'
     ? {
       title: cleanTitle,
-      subtitle: `${brandName} 현장 실무 기준으로 정리한 단계별 체크리스트와 핵심 가이드`,
+      subtitle: `${brandName} 기준으로 정리한 단계별 체크리스트와 실무 판단 가이드`,
       author: brandName,
-      targetReader: `${region} 및 전국 실무자·창업자·임대차 검토 고객`,
+      targetReader: isRealEstateNiche ? `${region} 예비 임차인·매수자·창업 준비자` : '실무자·개인사업자·1인 크리에이터',
       priceGuide: '19,900원~29,000원 / A4 PDF 실무서 + 점검 체크리스트',
       tableOfContents: [
         '1장. 시작 전 반드시 확인해야 할 핵심 기준',
         '2장. 서류·자격·조건 사전 검증 방법',
-        '3장. 현장에서 가장 자주 발생하는 실수와 예방책',
-        '4장. 비용·세무·조건 협상 실전 포인트',
-        '5장. 계약·신청 진행 단계별 체크리스트',
+        '3장. 실무에서 가장 자주 발생하는 실수와 예방책',
+        '4장. 비용·세무·조건 비교 및 계산 프레임',
+        '5장. 실행 단계별 체크리스트',
         '6장. 실행 후 관리와 리스크 대응'
       ],
       chapters: [
-        { number: 1, title: '시작 전 반드시 확인해야 할 핵심 기준', lead: `${cleanTitle} 진행 전 가장 먼저 기준을 잡아야 할 핵심 사항을 정리했습니다.`, sections: [{ heading: '목적과 우선순위 설정', body: `${cleanTitle}에서 실패를 줄이려면 예산, 일정, 법적·제도적 요건을 먼저 문서로 정리해 두어야 합니다. ${noteLines[0] || ''}`, checklist: ['핵심 예산 및 여유자금 상한선 확정', '공식 기관 최신 기준 확인', '진행 일정 역산표 작성'] }, { heading: '사전 정보 수집 경로', body: `관할 구청, 정부 공식 포털, 최신 보도자료를 교차 확인하면 잘못된 정보로 인한 손실을 줄일 수 있습니다.`, checklist: ['관할 기관 공고문 원본 확인', '최근 변경된 기준 체크', '유사 사례 비교'] }], tipBox: '구두 설명만 믿지 말고 공식 서류와 공고문 기준으로 확인하는 습관이 가장 안전합니다.' },
-        { number: 2, title: '서류·자격·조건 사전 검증 방법', lead: '계약이나 신청 직전에 반려·분쟁이 생기는 원인은 대부분 서류 확인 누락입니다.', sections: [{ heading: '필수 공적장부 및 증빙 체크', body: `건축물대장·등기부등본·사업자등록·완납증명서 등 기본 서류는 진행 전에 미리 발급받아 이상 여부를 점검해야 합니다. ${noteLines[1] || ''}`, checklist: ['건축물대장·용도·면적 일치 여부 확인', '권리관계 및 제한사항 확인', '필수 첨부서류 기한 체크'] }, { heading: '예외 조건과 지자체별 차이', body: '지역과 시기마다 세부 요건이 달라지므로 반드시 관할 지자체·담당 부서 기준을 확인해 두세요.', checklist: ['관할 구청·담당과 사전 문의', '중복 지원·허가 가능 여부 확인'] }], tipBox: '서류 발급일 유효기간(통상 1~3개월)을 미리 맞춰두면 일정이 꼬이지 않습니다.' },
-        { number: 3, title: '현장에서 자주 발생하는 실수와 예방책', lead: '실제 현장 사례에서 반복되는 함정을 미리 알면 불필요한 비용을 크게 줄일 수 있습니다.', sections: [{ heading: '대표적인 실수 유형', body: '조건을 구두로만 합의하거나 추가 비용(부가세·관리비·철거비·원상복구비 등)을 빠뜨리는 경우가 가장 많습니다.', checklist: ['총 월 고정비(부가세·관리비 포함) 계산', '초기 시설·원상복구 비용 사전 산정', '특약 사항 서면 명시'] }, { heading: '사전 사진·기록 확보', body: '진행 전 현장 상태와 합의 내용을 날짜가 남는 사진과 문자로 기록해 두면 추후 분쟁을 막을 수 있습니다.', checklist: ['현장 주요 부위 사진 촬영 및 보관', '협의 내용 문자·이메일 기록'] }], tipBox: '애매한 조항은 계약서 특약에 한 줄이라도 명확하게 적어두는 것이 안전합니다.' },
-        { number: 4, title: '비용·세무·조건 협상 실전 포인트', lead: '같은 조건이라도 협상 순서와 준비 자료에 따라 실질 부담액이 크게 달라집니다.', sections: [{ heading: '실질 비용 절감 체크', body: '표면 금액만 보지 말고 렌트프리, 세액공제, 부가세 환급, 정책자금 연계 여부까지 총비용으로 비교하세요.', checklist: ['실질 월 부담액 시뮬레이션', '세무·부가세 처리 방식 사전 확인', '대안 후보 2~3곳 비교표 작성'] }, { heading: '합리적 조건 조율 화법', body: '근거 없는 인하 요구보다 주변 시세·공사 기간·장기 계약 의사를 함께 제시하면 협의 성사율이 높아집니다.', checklist: ['주변 비교 시세 정리', '입주·계약 일정 구체화'] }], tipBox: '비교 대안을 2곳 이상 확보한 상태에서 협의하면 훨씬 유리합니다.' },
-        { number: 5, title: '진행 단계별 실행 체크리스트', lead: '준비부터 마무리까지 빠짐없이 챙길 수 있는 실전 순서표입니다.', sections: [{ heading: '1단계~2단계 실행 순서', body: '사전 검증 → 현장 실사 → 조건 협의 → 서면 확정 → 사후 점검 순으로 체크하며 진행하세요.', checklist: ['사전 서류 검증 완료', '현장 방문 및 체크표 작성', '최종 서면 조건 확인'] }, { heading: '마무리 서류 보관', body: '계약서, 영수증, 확인서, 현장 사진은 클라우드 폴더에 날짜별로 묶어 보관해 두세요.', checklist: ['스캔본 클라우드 백업', '갱신·마감 알림 캘린더 등록'] }], tipBox: '만기일·갱신 통보일·신고 마감일은 계약 당일 캘린더에 바로 등록해 두세요.' },
-        { number: 6, title: '실행 후 관리와 리스크 대응', lead: '시작 이후에도 주기적으로 점검해야 수익과 안정성을 유지할 수 있습니다.', sections: [{ heading: '정기 점검 루틴', body: '분기별 매출·고정비·세무 일정과 제도 변경 사항을 점검하면 갑작스러운 손실을 예방할 수 있습니다.', checklist: ['월 고정비 대비 매출 비중 점검', '세무 신고 일정 체크', '변경 정책·지원금 추가 확인'] }, { heading: '전문가 상담 활용', body: `중요한 의사결정 전에는 현장 경험이 있는 전문가(${brandName})와 조건을 교차 점검하는 것이 안전합니다.`, checklist: ['계약·세무 쟁점 사전 검토', '조건 변경 시 서면 확인'] }], tipBox: `${ctaFooter}` }
+        { number: 1, title: '시작 전 반드시 확인해야 할 핵심 기준', lead: `${cleanTitle} 진행 전 가장 먼저 기준을 잡아야 할 핵심 사항을 정리했습니다.`, sections: [{ heading: '목적과 우선순위 설정', body: `${cleanTitle}에서 시행착오를 줄이려면 예산, 일정, 공식 요건을 문서로 먼저 정리해 두어야 합니다. ${noteLines[0] || ''}`, checklist: ['핵심 예산 및 여유자금 상한선 확정', '공식 기관 최신 기준 확인', '진행 일정 역산표 작성'] }, { heading: '공식 정보 교차 확인', body: '정부·지자체·주관기관 공식 공고문 원본을 기준으로 확인하면 오래된 블로그 정보로 인한 손실을 줄일 수 있습니다.', checklist: ['주관기관 공고문 원본 확인', '최근 개정 기준 체크', '유사 사례 2건 이상 비교'] }], tipBox: '구두 설명이나 요약 글만 믿지 말고 공식 공고문과 숫자 기준으로 확인하는 습관이 안전합니다.' },
+        { number: 2, title: '서류·자격·조건 사전 검증 방법', lead: '진행 직전에 반려·분쟁이 생기는 원인은 대부분 사전 서류 확인 누락입니다.', sections: [{ heading: '필수 서류 및 요건 체크', body: `${nicheMeta.docCheck} ${noteLines[1] || ''}`, checklist: [nicheMeta.docItem1, nicheMeta.docItem2, '필수 첨부서류 유효기간 체크'] }, { heading: '예외 조건과 지역·시기별 차이', body: '지역과 연도별 예산·조례에 따라 세부 요건이 달라지므로 관할 기관 최신 기준을 함께 확인해야 합니다.', checklist: ['관할 기관·담당부서 사전 문의', '중복 적용·제한 사항 확인'] }], tipBox: '증빙 서류 유효기간(통상 1~3개월)을 미리 맞춰두면 일정이 꼬이지 않습니다.' },
+        { number: 3, title: '실무에서 자주 발생하는 실수와 예방책', lead: '반복되는 함정을 미리 알면 불필요한 비용과 시간을 크게 줄일 수 있습니다.', sections: [{ heading: '대표적인 누락 항목', body: `${nicheMeta.costCheck}`, checklist: ['숨은 고정비·부가세·수수료 합산', '초기 투입비용 및 예비비 확보', '핵심 합의사항 서면 기록'] }, { heading: '사전 증빙 기록 확보', body: '진행 전 상태와 합의 내용을 날짜가 남는 기록(문자·이메일·사진)으로 남겨두면 분쟁을 예방할 수 있습니다.', checklist: ['주요 증빙 자료 날짜별 폴더 보관', '협의 내용 서면 확인'] }], tipBox: '애매한 조건은 구두로 넘기지 말고 한 줄이라도 문서로 남겨두는 편이 안전합니다.' },
+        { number: 4, title: '비용·세무·조건 비교 및 계산 프레임', lead: '표면 금액만 보지 말고 총비용과 실질 수익 기준으로 비교해야 정확합니다.', sections: [{ heading: '실질 비용·수익 시뮬레이션', body: '월 고정비, 세금 처리 방식, 환급·공제 가능 여부를 함께 비교해야 실제 손익을 정확히 계산할 수 있습니다.', checklist: ['실질 월 부담액 시뮬레이션', '세무·부가세 처리 방식 사전 확인', '대안 후보 2~3개 비교표 작성'] }, { heading: '객관적 조건 비교 기준', body: '비교 대안을 2개 이상 표로 정리해 두면 감정적 판단이나 불리한 조건 수용을 피할 수 있습니다.', checklist: ['비교 기준표 작성', '일정·조건 우선순위 정리'] }], tipBox: '반드시 비교 대안을 2개 이상 확보한 상태에서 최종 결정하세요.' },
+        { number: 5, title: '실행 단계별 체크리스트', lead: '준비부터 마무리까지 빠짐없이 챙길 수 있는 순서표입니다.', sections: [{ heading: '단계별 진행 순서', body: '사전 검증 → 기준 비교 → 조건 확정 → 실행 → 사후 점검 5단계로 체크하며 진행합니다.', checklist: ['사전 서류 검증 완료', '비교표·비용 계산 완료', '최종 조건 서면 확정'] }, { heading: '완료 후 증빙 보관', body: '계약서·신청서·영수증·확인서는 클라우드에 연도·주제별 폴더로 묶어 보관합니다.', checklist: ['PDF 스캔본 백업', '갱신·신고 마감일 캘린더 등록'] }], tipBox: '마감일·갱신일·신고일은 확정 당일 캘린더에 바로 등록해 두세요.' },
+        { number: 6, title: '실행 후 관리와 리스크 대응', lead: '시작 이후에도 분기별 점검을 유지해야 안정적인 결과를 낼 수 있습니다.', sections: [{ heading: '정기 점검 루틴', body: '분기별로 비용·수익·세무 일정과 제도 변경 사항을 점검하면 갑작스러운 손실을 줄일 수 있습니다.', checklist: ['월 고정비 대비 성과 비중 점검', '세무·신고 일정 체크', '변경된 제도·지원 기준 확인'] }, { heading: '보완 및 리스크 관리', body: '중요한 결정 전에는 공식 기관 안내 또는 해당 분야 전문가와 조건을 교차 점검하는 것이 안전합니다.', checklist: ['주요 쟁점 사전 검토', '조건 변경 시 서면 업데이트'] }], tipBox: ctaFooter }
       ],
-      finalChecklist: ['공식 서류 및 최신 공고문 확인 완료', '총 초기비용과 월 고정비(부가세 포함) 산정', '특약 및 예외 조건 서면 기록', '현장 사진 및 증빙 자료 백업', '핵심 마감일·갱신일 캘린더 등록', '비교 후보 2곳 이상 교차 검토'],
+      finalChecklist: ['공식 공고문·기준 최신본 확인 완료', '총 초기비용과 월 고정비(부가세·세금 포함) 산정', '핵심 조건 및 예외사항 서면 기록', '증빙 자료 클라우드 백업', '마감일·갱신일 캘린더 등록', '비교 후보 2개 이상 교차 검토'],
       faq: [
-        { q: '처음 준비할 때 가장 먼저 확인할 항목은 무엇인가요?', a: '공부상 서류(건축물대장·공고문)와 총 필요 예산(예비비 포함)을 먼저 확인하시는 것이 가장 안전합니다.' },
-        { q: '지역마다 기준이 다를 수 있나요?', a: '네, 지자체 조례와 지원 예산은 지역·시기별로 달라지므로 관할 기관 최신 공고를 반드시 함께 확인하세요.' },
-        { q: '계약 전 특약은 꼭 넣어야 하나요?', a: '원상복구 범위, 시설 인수, 렌트프리, 중도해지 기준 등은 분쟁 빈도가 높으므로 반드시 서면으로 명시해야 합니다.' },
-        { q: '추가 실무 상담은 어떻게 받을 수 있나요?', a: `${ctaFooter}로 편하게 문의해 주세요.` }
+        { q: '처음 준비할 때 가장 먼저 확인할 항목은 무엇인가요?', a: '공식 최신 기준(공고문·장부)과 예비비를 포함한 총 필요 예산을 먼저 확인하는 것이 가장 안전합니다.' },
+        { q: '시기나 지역에 따라 기준이 달라질 수 있나요?', a: '네, 지자체 조례와 연도별 예산·세법 기준은 변동되므로 실행 전 관할 기관의 최신 안내를 반드시 함께 확인하세요.' },
+        { q: '서면으로 꼭 남겨야 할 사항은 무엇인가요?', a: '비용 부담 범위, 일정, 예외 조건, 해지·변경 기준은 분쟁 빈도가 높으므로 반드시 문자·문서로 남기는 것이 좋습니다.' },
+        { q: '추가 안내나 자료는 어디서 확인할 수 있나요?', a: `${ctaFooter}에서 관련 실무 가이드를 확인하실 수 있습니다.` }
       ],
       kmongSalesCopy: {
-        hookTitle: `[실전 가이드] ${cleanTitle} (체크리스트 포함 PDF)`,
-        targetPoints: ['처음 준비하면서 무엇부터 확인해야 할지 막막하신 분', '서류·특약·자격 조건 누락으로 손해를 피하고 싶은 분', '실무 현장에서 검증된 순서대로 빠르게 점검하고 싶은 분', '계약·신청 전 바로 써먹을 체크리스트가 필요하신 분'],
-        description: `${cleanTitle}를 현장 실무 기준으로 정리한 PDF 가이드북입니다.\n\n이론보다 실제 계약·신청 과정에서 가장 많이 놓치는 서류 검증, 비용 계산, 협상 포인트, 단계별 체크리스트 위주로 담았습니다.\n\n구매 즉시 PDF를 내려받아 실전에 바로 활용하실 수 있습니다.`
+        hookTitle: `[실무 가이드] ${cleanTitle} (단계별 체크리스트 PDF)`,
+        targetPoints: ['처음 준비하면서 무엇부터 확인해야 할지 정리된 순서표가 필요한 분', '서류·조건 누락으로 인한 시행착오와 비용 손실을 줄이고 싶은 분', '계산 기준과 최종 점검표를 한 번에 받아 실전에 바로 쓰고 싶은 분', '과장 없는 실무 기준 중심으로 빠르게 판단하고 싶은 분'],
+        description: `${cleanTitle}를 실무 기준으로 정리한 PDF 가이드북입니다.\n\n추상적인 이론 대신 실제 진행 과정에서 자주 놓치는 사전 검증, 비용 계산, 비교 기준, 단계별 체크리스트 위주로 구성했습니다.\n\n구매 즉시 PDF를 내려받아 실전에 바로 활용하실 수 있습니다.`
       },
       threadsPromos: [
-        `${cleanTitle} 준비하면서 가장 많이 놓치는 3가지.\n1) 서류 사전 검증\n2) 숨은 고정비 계산\n3) 서면 특약 정리\n실전 체크리스트 전체는 프로필 링크에 정리해 두었습니다.`,
-        `현장에서 상담하다 보면 똑같은 실수로 수백만 원 손해 보는 경우가 정말 많습니다.\n계약·신청 전에 딱 10분만 점검할 수 있게 ${cleanTitle} PDF로 묶었습니다.`,
-        `말로만 듣고 진행했다가 나중에 발목 잡히는 조건들만 모았습니다.\n${cleanTitle} 실무서 + 최종 점검표, 필요하신 분은 프로필 링크에서 확인해 보세요.`
+        `${cleanTitle} 준비할 때 가장 자주 놓치는 3가지.\n1) 공식 최신 기준 사전 검증\n2) 부가세·숨은 고정비 합산 계산\n3) 핵심 조건 서면 기록\n체크리스트 전체는 프로필 링크에 정리해 두었습니다.`,
+        `같은 조건인데 결과 차이가 나는 이유는 대부분 '사전 점검표' 유무입니다.\n진행 전 10분 만에 핵심만 점검할 수 있게 ${cleanTitle} PDF로 정리했습니다.`,
+        `감으로 진행했다가 나중에 비용이 새는 구간만 추렸습니다.\n${cleanTitle} 실무 가이드 + 최종 체크리스트, 필요하신 분은 참고해 보세요.`
       ]
     }
     : {
       factSheet: {
-        summary: `${todayKst} 기준 '${cleanTitle}' 핵심 이슈와 실무 확인사항을 정리했습니다.`,
-        keyFacts: headlineFacts,
-        checklists: ['공식 공고문·공적장부 기준 사전 확인', '총비용(부가세·관리비·추가비용) 합산 점검', '서면 특약 및 증빙 사진 확보', '마감일·갱신일 캘린더 등록'],
-        caution: '세부 조건은 시기·지자체별로 변동될 수 있으므로 실행 전 관할 기관의 최신 기준을 확인하세요.'
+        summary: `${todayKst} 기준 '${cleanTitle}' 진행 전 반드시 확인해야 할 핵심 기준과 실무 체크리스트를 독자적으로 정리했습니다.`,
+        keyFacts: safeCorePoints,
+        checklists: [nicheMeta.docItem1, nicheMeta.docItem2, '부가세·고정비 포함 실질 총비용 계산', '핵심 마감일·갱신일 캘린더 등록'],
+        caution: '세부 조건은 시기·기관별로 변동될 수 있으므로 실행 전 관할 공식 기관의 최신 기준을 확인하세요.'
       },
       naverBlog: {
-        title: `${cleanTitle} | 실무 핵심 정리와 체크리스트`,
-        body: `안녕하세요. ${brandName}입니다.\n\n오늘은 문의가 많은 '${cleanTitle}' 내용을 현장 기준으로 담백하게 정리했습니다.\n\n1. 핵심 배경과 최신 현황\n${headlineFacts.map(f => '• ' + f).join('\n')}\n\n2. 실행 전 꼭 확인할 실무 체크리스트\n• 공식 기준(공적장부·공고문)을 먼저 확인하세요.\n• 초기 비용과 월 고정비를 부가세·관리비까지 포함해 계산하세요.\n• 구두 합의 대신 특약·문자로 근거를 남겨두세요.\n\n3. 마무리\n실무 진행 중 궁금하신 점이 있으면 편하게 문의해 주세요.\n${ctaFooter}${affText}`,
-        tags: [cleanTitle.replace(/\s+/g, '').slice(0, 12), region.replace(/\s+/g, ''), '실무체크리스트', '현장가이드', brandName.replace(/\s+/g, '')].filter(Boolean)
+        title: `${cleanTitle} | 실무 핵심 기준과 체크리스트 정리`,
+        body: `안녕하세요. ${brandName}입니다.\n\n오늘은 실무에서 자주 확인해야 하는 '${cleanTitle}' 기준을 담백하게 정리했습니다.\n\n1. 시작 전 반드시 확인할 핵심 기준\n${safeCorePoints.map(f => '• ' + f).join('\n')}\n\n2. 실행 전 점검 체크리스트\n• ${nicheMeta.docItem1}\n• ${nicheMeta.docItem2}\n• 초기 비용과 월 고정비를 부가세·부대비용까지 포함해 계산합니다.\n• 구두 합의 대신 문자·문서로 근거를 남겨둡니다.\n\n3. 정리\n진행 전 체크리스트를 한 번만 점검해도 불필요한 시행착오를 크게 줄일 수 있습니다.\n${ctaFooter}${affText}`,
+        tags: nicheMeta.tags
       },
       tistoryAdsense: {
-        title: `${cleanTitle} 핵심 기준·신청/계약 전 체크리스트 총정리`,
-        seoMeta: `${cleanTitle} 관련 최신 현황, 필수 확인 기준과 실수 예방 체크리스트를 정리했습니다.`,
-        bodyMarkdown: `## ${cleanTitle} 핵심 요약\n${todayKst} 기준 실무에서 꼭 확인해야 할 핵심 기준만 간추렸습니다.\n\n<!-- ADSENSE_SLOT -->\n\n## 최신 현황 및 참고 포인트\n${headlineFacts.map(f => `- ${f}`).join('\n')}\n\n## 실전 체크리스트\n- 공식 서류 및 최신 기준 사전 확인\n- 부가세·관리비 포함 실질 총비용 계산\n- 조건 및 특약 서면 명시\n- 핵심 마감일·갱신일 일정 관리\n\n<!-- ADSENSE_SLOT -->\n\n## 자주 묻는 질문\n### Q. 세부 기준은 어디서 확인하나요?\n관할 구청, 공식 포털 또는 담당 부서의 최신 공고를 기준으로 확인하시는 것이 안전합니다.${affText}`,
-        adPlacementTip: '첫 요약 하단과 체크리스트 하단 2곳(<!-- ADSENSE_SLOT -->)에 반응형 광고를 배치하세요.',
-        tags: ['실무가이드', '체크리스트', cleanTitle.slice(0, 15)]
+        title: `${cleanTitle} 핵심 기준·실수 예방 체크리스트 정리`,
+        seoMeta: `${cleanTitle} 진행 전 꼭 확인할 공식 기준, 비용 계산법, 실수 예방 체크리스트와 FAQ를 정리했습니다.`,
+        bodyMarkdown: `## ${cleanTitle} 핵심 요약\n${todayKst} 기준 실무에서 바로 적용할 수 있는 핵심 확인 기준을 정리했습니다.\n\n| 점검 항목 | 핵심 확인 기준 |\n| :--- | :--- |\n| 사전 검증 | ${nicheMeta.docItem1} |\n| 서류 확인 | ${nicheMeta.docItem2} |\n| 비용 계산 | 부가세·관리비·수수료 포함 총비용 기준 |\n| 증빙 기록 | 핵심 조건 문자·문서 보관 |\n\n<!-- ADSENSE_SLOT -->\n\n## 핵심 실무 포인트\n${safeCorePoints.map(f => `- ${f}`).join('\n')}\n\n## 실행 전 최종 체크리스트\n- ${nicheMeta.docItem1}\n- ${nicheMeta.docItem2}\n- 부가세·부대비용 포함 실질 총비용 시뮬레이션\n- 마감일·갱신일 캘린더 등록\n\n<!-- ADSENSE_SLOT -->\n\n## 자주 묻는 질문\n### Q1. 세부 기준은 어디서 확인하는 것이 가장 정확한가요?\n관할 구청, 공식 정부 포털 또는 주관 기관의 최신 공고문 원문을 기준으로 확인하시는 것이 안전합니다.\n\n### Q2. 진행 전 가장 많이 놓치는 부분은 무엇인가요?\n표면 금액 외에 부가세·수수료·추가 비용과 예외 조항을 누락하는 경우가 가장 많으므로 체크표로 사전 합산해 두셔야 합니다.${affText}`,
+        adPlacementTip: '요약표 하단과 체크리스트 하단 2곳(<!-- ADSENSE_SLOT -->)에 반응형 광고를 배치하세요.',
+        tags: nicheMeta.tags.slice(0, 4)
       },
       threads: {
         posts: [
-          `오늘 꼭 챙겨두실 주제: "${cleanTitle}"\n현장에서 바로 써먹을 핵심만 4편으로 정리합니다.`,
-          `먼저 확인할 최근 흐름:\n${headlineFacts.slice(0, 2).map(f => '• ' + f).join('\n')}`,
-          `실전 체크 3가지:\n1. 공식 서류·공고문 기준 확인\n2. 숨은 고정비·부가세 포함 계산\n3. 구두 합의 대신 서면 기록`,
-          `${ctaFooter}\n필요하실 때 꺼내 보실 수 있게 저장해 두세요.`
+          `오늘 정리한 실무 주제: "${cleanTitle}"\n진행 전 꼭 따져봐야 할 핵심 기준만 4편으로 나눕니다.`,
+          `먼저 확인할 핵심 포인트:\n${safeCorePoints.slice(0, 2).map(f => '• ' + f).join('\n')}`,
+          `실전 체크 3가지:\n1. ${nicheMeta.docItem1}\n2. 부가세·숨은 고정비 포함 총비용 계산\n3. 구두 합의 대신 서면 기록`,
+          `${ctaFooter}\n필요할 때 꺼내 보실 수 있게 저장해 두세요.`
         ]
       },
       instagram: {
         slides: [
           { slideNo: 1, headline: cleanTitle.slice(0, 28), body: `${todayKst} 실무 핵심 정리` },
-          { slideNo: 2, headline: '최근 핵심 포인트', body: headlineFacts[0] || cleanTitle },
-          { slideNo: 3, headline: '필수 체크 1', body: '공식 서류·최신 기준 먼저 확인하기' },
-          { slideNo: 4, headline: '필수 체크 2', body: '부가세·관리비 포함 실질 비용 계산' },
+          { slideNo: 2, headline: '사전 검증 기준', body: nicheMeta.docItem1 },
+          { slideNo: 3, headline: '서류·조건 점검', body: nicheMeta.docItem2 },
+          { slideNo: 4, headline: '실질 비용 계산', body: '부가세·부대비용 포함 총비용 합산하기' },
           { slideNo: 5, headline: '저장 후 바로 활용', body: ctaFooter }
         ],
-        caption: `${cleanTitle}\n\n• 공식 기준 사전 확인\n• 실질 총비용 계산\n• 조건 서면 기록\n\n${ctaFooter}`,
-        hashtags: ['#실무가이드', '#체크리스트', '#창업준비', '#최가네부동산']
+        caption: `${cleanTitle}\n\n• ${nicheMeta.docItem1}\n• ${nicheMeta.docItem2}\n• 실질 총비용 계산 및 서면 기록\n\n${ctaFooter}`,
+        hashtags: nicheMeta.instaTags
       },
-      kakaoBrief: `[${todayKst}] ${cleanTitle}\n\n• ${headlineFacts[0] || cleanTitle}\n• 진행 전 서류·비용·특약 3가지를 먼저 확인해 두시면 안전합니다.\n\n${ctaFooter}`
+      kakaoBrief: `[${todayKst}] ${cleanTitle}\n\n• ${safeCorePoints[0]}\n• 진행 전 공식 기준·총비용·서면 기록 3가지를 먼저 점검해 두시면 안전합니다.\n\n${ctaFooter}`
     };
 
+  const qualityReport = auditContentFactoryQuality(fallbackData, research.newsHeadlines, mode);
   return res.status(200).json({
     ok: true,
     mode,
     fallback: true,
-    model: 'structured-fallback (Gemini 한도 일시 대기)',
-    fallbackNotice: '잠시 Gemini 분당 호출 한도에 도달해 최신 뉴스·메모 기반 실무 초안으로 먼저 구성했습니다. 1분 뒤 다시 누르시면 AI 심화 버전으로 재생성됩니다.',
+    fallbackReason: lastErr,
+    model: 'structured-fallback',
+    fallbackNotice: `⚠️ AI 생성이 일시 실패하여(${lastErr}) 기본 실무 템플릿으로 먼저 구성했습니다. 잠시 후 [다시 생성]을 눌러 AI 심화 버전을 받으세요.`,
     generatedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
     researchCount: research.newsHeadlines.length,
     researchHeadlines: research.newsHeadlines,
+    urlPolicyNote: research.urlPolicyNote || undefined,
+    qualityReport,
     data: fallbackData
   });
 }
@@ -2890,6 +3146,18 @@ async function handleThreadsPublish(req, res, body) {
     return res.status(400).json({ ok: false, error: '발행할 스레드 글 내용이 비어 있습니다.' });
   }
 
+  const fetchThreadsJson = async (url, init = {}, timeoutMs = 15000) => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+      const data = await resp.json().catch(() => ({}));
+      return { ok: resp.ok, status: resp.status, data };
+    } finally {
+      clearTimeout(tid);
+    }
+  };
+
   const publishedIds = [];
   let replyToId = '';
 
@@ -2902,30 +3170,40 @@ async function handleThreadsPublish(req, res, body) {
       });
       if (replyToId) createParams.set('reply_to_id', replyToId);
 
-      const createRes = await fetch(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads`, {
+      const createRes = await fetchThreadsJson(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: createParams.toString()
       });
-      const createData = await createRes.json().catch(() => ({}));
+      const createData = createRes.data || {};
       if (!createRes.ok || !createData.id) {
         const errMsg = (createData && createData.error && createData.error.message) || `컨테이너 생성 실패 (HTTP ${createRes.status})`;
         return res.status(200).json({ ok: false, error: `Threads API 오류 (${i + 1}번 글): ${errMsg}`, publishedIds });
       }
 
-      // Meta recommends short pause before publishing text container
-      await new Promise(r => setTimeout(r, 1200));
+      // Poll Threads container status until FINISHED (max 5 attempts)
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await new Promise(r => setTimeout(r, attempt === 0 ? 900 : 1200));
+        const stUrl = `https://graph.threads.net/v1.0/${encodeURIComponent(createData.id)}?fields=status,error_message&access_token=${encodeURIComponent(accessToken)}`;
+        const stRes = await fetchThreadsJson(stUrl, { method: 'GET' }, 10000).catch(() => null);
+        const st = String((stRes && stRes.data && stRes.data.status) || '').toUpperCase();
+        if (st === 'FINISHED' || st === 'PUBLISHED' || !st) break;
+        if (st === 'ERROR' || st === 'EXPIRED') {
+          const detail = (stRes && stRes.data && stRes.data.error_message) || st;
+          return res.status(200).json({ ok: false, error: `Threads 컨테이너 처리 오류 (${i + 1}번 글): ${detail}`, publishedIds });
+        }
+      }
 
       const pubParams = new URLSearchParams({
         creation_id: createData.id,
         access_token: accessToken
       });
-      const pubRes = await fetch(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads_publish`, {
+      const pubRes = await fetchThreadsJson(`https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads_publish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: pubParams.toString()
       });
-      const pubData = await pubRes.json().catch(() => ({}));
+      const pubData = pubRes.data || {};
       if (!pubRes.ok || !pubData.id) {
         const errMsg = (pubData && pubData.error && pubData.error.message) || `발행 실패 (HTTP ${pubRes.status})`;
         return res.status(200).json({ ok: false, error: `Threads 발행 오류 (${i + 1}번 글): ${errMsg}`, publishedIds });
@@ -2944,9 +3222,12 @@ async function handleThreadsPublish(req, res, body) {
         : '스레드 글이 공식 API로 발행되었습니다.'
     });
   } catch (err) {
-    return res.status(502).json({
+    const isTimeout = err && err.name === 'AbortError';
+    return res.status(isTimeout ? 504 : 502).json({
       ok: false,
-      error: `Threads API 통신 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`,
+      error: isTimeout
+        ? 'Threads API 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.'
+        : `Threads API 통신 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`,
       publishedIds
     });
   }

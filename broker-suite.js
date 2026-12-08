@@ -221,27 +221,35 @@
         const arrPhotos = Array.isArray(post.images) ? post.images : (Array.isArray(post.photos) ? post.photos : []);
         const photoCount = new Set([...mdPhotos, ...htmlPhotos, ...arrPhotos].filter(Boolean)).size;
 
-        // Post age in days
-        let ts = Number(post.updatedAt || post.timestamp || post.createdAt || 0);
-        if (!ts && post.date) {
-            const parsedD = Date.parse(String(post.date).replace(/\./g, '-').trim());
-            if (!isNaN(parsedD)) ts = parsedD;
-        }
+        // Post age in days (supports both numeric timestamps and ISO date strings)
+        const toTs = (v) => {
+            if (typeof v === 'number' && v > 100000000000) return v;
+            if (typeof v === 'string' && v.trim()) {
+                if (/^\d{13}$/.test(v.trim())) return Number(v.trim());
+                const parsed = Date.parse(v.trim().replace(/\./g, '-'));
+                if (!isNaN(parsed)) return parsed;
+            }
+            return 0;
+        };
+        let ts = toTs(post.updatedAt) || toTs(post.timestamp) || toTs(post.createdAt) || toTs(post.date);
         if (!ts && /^\d{13}$/.test(String(post.id || ''))) {
             ts = Number(post.id);
         }
         const ageDays = ts > 0 ? Math.max(0, Math.floor((Date.now() - ts) / 86400000)) : 0;
 
-        const isIntroPost = !infoM && (/소장\s*소개|대표\s*소장|인사말/.test(title) || /공지사항/.test(String(post.category || '')));
+        const catStr = String(post.category || '').trim();
+        const isNonListingCategory = /^(?:공지사항|부동산\s*뉴스|정책\s*뉴스|칼럼|시황|블로그|안내)$/.test(catStr);
+        const isIntroPost = !infoM && (/소장\s*소개|대표\s*소장|인사말/.test(title) || isNonListingCategory);
 
         return {
             post,
             id: String(post.id),
             propNo,
             title,
-            category: post.category || '',
+            category: catStr,
             isPrivate: Boolean(post.isPrivate),
             isIntroPost,
+            isNonListing: isIntroPost || isNonListingCategory,
             address,
             supplyRaw,
             exclusiveRaw,
@@ -441,15 +449,19 @@
         };
         if (!q) return parsed;
 
-        // 1. Locations (Daegu gus, major dongs, stations, landmarks)
+        // 1. Locations (Daegu gus, major dongs, stations, landmarks, Gyeongsan)
         const locCandidates = [
-            '수성구', '중구', '동구', '서구', '남구', '북구', '달서구', '달성군', '경산',
-            '범어동', '범어', '수성동', '만촌동', '만촌', '황금동', '황금', '지산동', '범물동', '두산동', '신매동', '시지',
-            '신천동', '신천', '효목동', '율하', '동대구역', '동대구', '벤처밸리',
-            '삼덕동', '대봉동', '봉산동', '동성로', '반월당', '남산동', '동인동', '계산동', '대신동',
-            '대명동', '봉덕동', '감삼동', '죽전동', '용산동', '이곡동', '성서', '상인동', '진천동', '월배', '본동', '두류동',
-            '침산동', '복현동', '칠곡', '산격동', '태전동', '평리동', '내당동', '사정동', '중산동', '정평동',
-            '범어역', '수성구청역', '대구은행역', '수성시장역', '만촌역', '반월당역', '경대병원역', '중앙로역', '명덕역', '죽전역', '감삼역', '두류역', '상인역', '진천역',
+            '수성구', '중구', '동구', '서구', '남구', '북구', '달서구', '달성군', '군위군', '경산시', '경산',
+            '범어동', '범어', '수성동', '만촌동', '만촌', '황금동', '황금', '지산동', '범물동', '두산동', '신매동', '신매', '시지동', '시지', '상동', '중동', '파동', '고산동', '욱수동', '매호동', '사월동',
+            '신천동', '신천', '신암동', '효목동', '율하동', '율하', '방촌동', '지저동', '불로동', '봉무동', '이시아폴리스', '각산동', '동호동', '안심', '동대구역', '동대구', '벤처밸리',
+            '삼덕동', '대봉동', '봉산동', '동성로', '반월당', '남산동', '동인동', '동산동', '계산동', '대신동', '포정동', '공평동', '종로',
+            '대명동', '봉덕동', '이천동',
+            '감삼동', '죽전동', '용산동', '이곡동', '성서', '상인동', '진천동', '월성동', '월배', '본동', '송현동', '대곡동', '두류동', '장기동', '본리동', '신당동',
+            '침산동', '복현동', '칠곡', '산격동', '태전동', '칠성동', '노원동', '대현동', '동천동', '구암동', '관음동', '읍내동', '학정동',
+            '평리동', '내당동', '비산동', '중리동', '원대동',
+            '다사읍', '다사', '화원읍', '화원', '옥포읍', '옥포', '유가읍', '현풍읍', '현풍', '테크노폴리스',
+            '사정동', '중산동', '정평동', '옥산동', '사동', '임당동', '중방동', '하양읍', '하양', '영남대역', '영남대',
+            '범어역', '수성구청역', '대구은행역', '수성시장역', '만촌역', '반월당역', '경대병원역', '중앙로역', '명덕역', '죽전역', '감삼역', '두류역', '상인역', '진천역', '월배역', '대곡역', '용산역',
             '달구벌대로', '동대구로', '국채보상로', '법원', '수성못'
         ];
         for (const loc of locCandidates) {
@@ -506,16 +518,17 @@
             parsed.maxPyeong = Math.round(p * 1.32);
         }
 
-        // 5. Budget (월세, 보증금, 매매가)
-        const rentM = q.match(/(?:월세|월|임대료)\s*([0-9.,억천만]+)\s*(?:만원|만|원)?\s*(?:이하|안쪽|이내|미만|까지|정도)?/);
+        // 5. Budget (월세, 보증금, 매매가) — guard against calendar dates like "3월 15일" matching "월 15"
+        const qNoDates = q.replace(/\b[0-9]{1,2}\s*월\s*[0-9]{1,2}\s*일/g, ' ').replace(/\b[0-9]{1,2}\s*월\s*(?:초|중순|말|입주|이전|까지|내)/g, ' ');
+        const rentM = qNoDates.match(/(?:월세|임대료|(?:^|[\s/])월)\s*([0-9.,억천만]+)\s*(?:만원|만|원)?\s*(?:이하|안쪽|이내|미만|까지|정도)?/);
         if (rentM) {
             parsed.maxRent = bsParseKoreanMoneyToManwon(rentM[1]);
         }
-        const depM = q.match(/보증금\s*([0-9.,억천만]+)\s*(?:만원|만|원)?\s*(?:이하|안쪽|이내|미만|까지|정도)?/);
+        const depM = qNoDates.match(/보증금\s*([0-9.,억천만]+)\s*(?:만원|만|원)?\s*(?:이하|안쪽|이내|미만|까지|정도)?/);
         if (depM) {
             parsed.maxDeposit = bsParseKoreanMoneyToManwon(depM[1]);
         }
-        const saleM = q.match(/(?:매매가?|매매)\s*([0-9.,]+)\s*억\s*(?:대|이하|안쪽|이내|미만)?/) || q.match(/([0-9.,]+)\s*억\s*(?:이하|안쪽|이내|대)\s*(?:빌딩|건물|상가주택|매매)/);
+        const saleM = qNoDates.match(/(?:매매가?|매매)\s*([0-9.,]+)\s*억\s*(?:대|이하|안쪽|이내|미만)?/) || qNoDates.match(/([0-9.,]+)\s*억\s*(?:이하|안쪽|이내|대)\s*(?:빌딩|건물|상가주택|매매)/);
         if (saleM) {
             parsed.maxSale = parseFloat(saleM[1]) * 10000;
             parsed.tradeType = 'sale';
@@ -544,49 +557,10 @@
         return parsed;
     }
 
-    async function runNaturalPropertyMatcher(customQuery) {
-        await ensureBrokerSuitePostsLoaded(false);
-        const input = document.getElementById('bs-matcher-input');
-        if (typeof customQuery === 'string' && input) {
-            input.value = customQuery;
-        }
-        const q = (input?.value || '').trim();
-        const includePrivate = document.getElementById('bs-matcher-include-private')?.checked === true;
-        const parsedBox = document.getElementById('bs-matcher-parsed-chips');
-        const resultsBox = document.getElementById('bs-matcher-results');
-        const countLabel = document.getElementById('bs-matcher-count-label');
-
-        if (!q) {
-            if (parsedBox) parsedBox.innerHTML = '';
-            if (resultsBox) {
-                resultsBox.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-300">위 검색창에 손님이 원하시는 조건을 한 줄로 입력해 보세요.</div>';
-            }
-            return;
-        }
-
+    function scoreBrokerListings(queryStr, includePrivate = false, limit = 20) {
+        const q = String(queryStr || '').trim();
         const p = parseNaturalPropertyQuery(q);
-
-        // Show parsed condition chips
-        const chips = [];
-        if (p.locations.length) chips.push(`📍 지역: ${p.locations.join(' · ')}`);
-        if (p.tradeType) chips.push(`📑 거래: ${p.tradeType === 'sale' ? '매매' : '임대(월세)'}`);
-        if (p.bizTypes.length) chips.push(`🏢 업종: ${p.bizTypes.join(', ')}`);
-        if (p.minPyeong && p.maxPyeong) chips.push(`📐 면적: ${p.minPyeong}~${p.maxPyeong}평`);
-        else if (p.minPyeong) chips.push(`📐 면적: ${p.minPyeong}평 이상`);
-        else if (p.maxPyeong) chips.push(`📐 면적: ${p.maxPyeong}평 이하`);
-        if (p.maxDeposit) chips.push(`💰 보증금: ${bsFormatManwon(p.maxDeposit)} 이하`);
-        if (p.maxRent) chips.push(`💵 월세: ${bsFormatManwon(p.maxRent)} 이하`);
-        if (p.maxSale) chips.push(`🏦 매매가: ${bsFormatManwon(p.maxSale)} 이하`);
-        if (p.floorReq) chips.push(`🪜 층수: ${p.floorReq === '1f' ? '1층' : p.floorReq === 'low' ? '저층(1~3층)' : p.floorReq === 'high' ? '고층(5층+)' : '지하'}`);
-        if (p.traits.length) chips.push(`✨ 조건: ${p.traits.join(', ')}`);
-
-        if (parsedBox) {
-            parsedBox.innerHTML = chips.length > 0
-                ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px]"><span class="font-black text-[#003891]">AI 조건 분석:</span>${chips.map(c => `<span class="px-2 py-0.5 rounded-md bg-blue-50 text-[#003891] border border-blue-200 font-bold">${bsEsc(c)}</span>`).join('')}</div>`
-                : `<div class="text-xs text-slate-500">키워드 통합 매칭 모드: <b>"${bsEsc(q)}"</b></div>`;
-        }
-
-        const pool = _bsAllPosts.filter(m => includePrivate || !m.isPrivate);
+        const pool = _bsAllPosts.filter(m => !m.isNonListing && (includePrivate || !m.isPrivate));
         const rawTokens = q.split(/\s+/).filter(w => w.length >= 2);
         const scored = [];
 
@@ -596,13 +570,11 @@
             const reasons = [];
             const warnings = [];
 
-            // Direct propNo boost
             if (p.freeKeywords.includes(m.propNo)) {
                 score += 100; maxScore += 100;
                 reasons.push(`매물번호 #${m.propNo} 일치`);
             }
 
-            // Location (weight 30)
             if (p.locations.length > 0) {
                 maxScore += 30;
                 const matchedLocs = p.locations.filter(loc => m.combined.includes(loc));
@@ -610,11 +582,10 @@
                     score += Math.min(30, 20 + matchedLocs.length * 5);
                     reasons.push(`지역 일치 (${matchedLocs.join(', ')})`);
                 } else {
-                    warnings.push(`지역 불일치`);
+                    warnings.push('지역 불일치');
                 }
             }
 
-            // Trade type (weight 20)
             if (p.tradeType) {
                 maxScore += 20;
                 if ((p.tradeType === 'sale' && m.isSale) || (p.tradeType === 'rent' && !m.isSale)) {
@@ -625,7 +596,6 @@
                 }
             }
 
-            // Business / property type (weight 18)
             if (p.bizTypes.length > 0) {
                 maxScore += 18;
                 let hitBiz = false;
@@ -640,13 +610,12 @@
                 }
                 if (hitBiz) {
                     score += 18;
-                    reasons.push(`업종 적합`);
+                    reasons.push('업종 적합');
                 } else {
                     warnings.push('업종 확인 필요');
                 }
             }
 
-            // Area (weight 20)
             if (p.minPyeong > 0 || p.maxPyeong > 0) {
                 maxScore += 20;
                 if (m.primaryPyeong > 0) {
@@ -664,7 +633,6 @@
                 }
             }
 
-            // Budget (weight 22 each)
             if (p.maxRent > 0) {
                 maxScore += 22;
                 if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent) {
@@ -673,16 +641,16 @@
                 } else if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent * 1.18) {
                     score += 10;
                     warnings.push(`월세 소폭 초과 (${bsFormatManwon(m.rent)})`);
-                } else if (m.rent > 0) {
+                } else if (!m.isSale && m.rent > 0) {
                     warnings.push(`월세 초과 (${bsFormatManwon(m.rent)})`);
                 }
             }
             if (p.maxDeposit > 0) {
                 maxScore += 18;
-                if (m.deposit > 0 && m.deposit <= p.maxDeposit) {
+                if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit) {
                     score += 18;
                     reasons.push(`보증금 예산 내 (${bsFormatManwon(m.deposit)})`);
-                } else if (m.deposit > 0 && m.deposit <= p.maxDeposit * 1.2) {
+                } else if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit * 1.2) {
                     score += 8;
                     warnings.push(`보증금 소폭 초과 (${bsFormatManwon(m.deposit)})`);
                 }
@@ -698,7 +666,6 @@
                 }
             }
 
-            // Floor (weight 15)
             if (p.floorReq) {
                 maxScore += 15;
                 const ok = (p.floorReq === '1f' && m.floorNum === 1)
@@ -713,7 +680,6 @@
                 }
             }
 
-            // Traits (weight 8 each)
             for (const tr of p.traits) {
                 maxScore += 8;
                 const hit = (tr === '무권리' && m.isNoPremium)
@@ -730,7 +696,6 @@
                 }
             }
 
-            // Fallback keyword match when no structured filters matched
             if (maxScore === 0) {
                 let hits = 0;
                 for (const tk of rawTokens) {
@@ -752,13 +717,56 @@
         }
 
         scored.sort((a, b) => (b.pct - a.pct) || (b.score - a.score) || (a.meta.ageDays - b.meta.ageDays));
-        _bsMatcherResults = scored.slice(0, 20);
+        return { parsed: p, totalPool: pool.length, results: scored.slice(0, limit) };
+    }
+
+    async function runNaturalPropertyMatcher(customQuery) {
+        await ensureBrokerSuitePostsLoaded(false);
+        const input = document.getElementById('bs-matcher-input');
+        if (typeof customQuery === 'string' && input) {
+            input.value = customQuery;
+        }
+        const q = (input?.value || '').trim();
+        const includePrivate = document.getElementById('bs-matcher-include-private')?.checked === true;
+        const parsedBox = document.getElementById('bs-matcher-parsed-chips');
+        const resultsBox = document.getElementById('bs-matcher-results');
+        const countLabel = document.getElementById('bs-matcher-count-label');
+
+        if (!q) {
+            if (parsedBox) parsedBox.innerHTML = '';
+            if (resultsBox) {
+                resultsBox.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-300">위 검색창에 손님이 원하시는 조건을 한 줄로 입력해 보세요.</div>';
+            }
+            return;
+        }
+
+        const { parsed: p, totalPool, results } = scoreBrokerListings(q, includePrivate, 20);
+
+        const chips = [];
+        if (p.locations.length) chips.push(`📍 지역: ${p.locations.join(' · ')}`);
+        if (p.tradeType) chips.push(`📑 거래: ${p.tradeType === 'sale' ? '매매' : '임대(월세)'}`);
+        if (p.bizTypes.length) chips.push(`🏢 업종: ${p.bizTypes.join(', ')}`);
+        if (p.minPyeong && p.maxPyeong) chips.push(`📐 면적: ${p.minPyeong}~${p.maxPyeong}평`);
+        else if (p.minPyeong) chips.push(`📐 면적: ${p.minPyeong}평 이상`);
+        else if (p.maxPyeong) chips.push(`📐 면적: ${p.maxPyeong}평 이하`);
+        if (p.maxDeposit) chips.push(`💰 보증금: ${bsFormatManwon(p.maxDeposit)} 이하`);
+        if (p.maxRent) chips.push(`💵 월세: ${bsFormatManwon(p.maxRent)} 이하`);
+        if (p.maxSale) chips.push(`🏦 매매가: ${bsFormatManwon(p.maxSale)} 이하`);
+        if (p.floorReq) chips.push(`🪜 층수: ${p.floorReq === '1f' ? '1층' : p.floorReq === 'low' ? '저층(1~3층)' : p.floorReq === 'high' ? '고층(5층+)' : '지하'}`);
+        if (p.traits.length) chips.push(`✨ 조건: ${p.traits.join(', ')}`);
+
+        if (parsedBox) {
+            parsedBox.innerHTML = chips.length > 0
+                ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px]"><span class="font-black text-[#003891]">AI 조건 분석:</span>${chips.map(c => `<span class="px-2 py-0.5 rounded-md bg-blue-50 text-[#003891] border border-blue-200 font-bold">${bsEsc(c)}</span>`).join('')}</div>`
+                : `<div class="text-xs text-slate-500">키워드 통합 매칭 모드: <b>"${bsEsc(q)}"</b></div>`;
+        }
+
+        _bsMatcherResults = results;
         _bsMatcherSelectedIds.clear();
-        // Auto-preselect top 3 matches >= 70%
         _bsMatcherResults.slice(0, 3).filter(r => r.pct >= 70).forEach(r => _bsMatcherSelectedIds.add(r.meta.id));
 
         if (countLabel) {
-            countLabel.textContent = `후보 매물 ${_bsMatcherResults.length}건 추천 (전체 ${pool.length}건 분석)`;
+            countLabel.textContent = `후보 매물 ${_bsMatcherResults.length}건 추천 (전체 ${totalPool}건 분석)`;
         }
         renderMatcherResults();
     }
@@ -769,90 +777,7 @@
     };
     window.matchBrokerProperties = async function(queryStr, includePrivate = false) {
         await ensureBrokerSuitePostsLoaded(false);
-        const q = String(queryStr || '').trim();
-        const p = parseNaturalPropertyQuery(q);
-        const pool = _bsAllPosts.filter(m => includePrivate || !m.isPrivate);
-        const rawTokens = q.split(/\s+/).filter(w => w.length >= 2);
-        const scored = [];
-        for (const m of pool) {
-            let score = 0;
-            let maxScore = 0;
-            const reasons = [];
-            const warnings = [];
-            if (p.freeKeywords.includes(m.propNo)) { score += 100; maxScore += 100; reasons.push(`매물번호 #${m.propNo} 일치`); }
-            if (p.locations.length > 0) {
-                maxScore += 30;
-                const matchedLocs = p.locations.filter(loc => m.combined.includes(loc));
-                if (matchedLocs.length > 0) { score += Math.min(30, 20 + matchedLocs.length * 5); reasons.push(`지역 일치 (${matchedLocs.join(', ')})`); }
-                else warnings.push('지역 불일치');
-            }
-            if (p.tradeType) {
-                maxScore += 20;
-                if ((p.tradeType === 'sale' && m.isSale) || (p.tradeType === 'rent' && !m.isSale)) score += 20;
-                else { score -= 25; warnings.push(m.isSale ? '매매 매물' : '임대 매물'); }
-            }
-            if (p.bizTypes.length > 0) {
-                maxScore += 18;
-                let hitBiz = false;
-                for (const bt of p.bizTypes) {
-                    if (bt === '사무실' && /사무실|오피스|사옥/.test(m.combined)) hitBiz = true;
-                    if (bt === '상가' && /상가|매장|점포|근린생활/.test(m.combined)) hitBiz = true;
-                    if (bt === '병의원' && /병원|의원|병의원|클리닉|치과|한의원|의료/.test(m.combined)) hitBiz = true;
-                    if (bt === '카페·식당' && /카페|커피|식당|음식점|근린생활|1층/.test(m.combined)) hitBiz = true;
-                    if (bt === '학원' && /학원|교습소|교육|필라테스|헬스/.test(m.combined)) hitBiz = true;
-                    if (bt === '뷰티' && /뷰티|미용|네일|피부|상가/.test(m.combined)) hitBiz = true;
-                    if (bt === '빌딩·건물' && /빌딩|건물|상가주택|통매매/.test(m.combined)) hitBiz = true;
-                }
-                if (hitBiz) { score += 18; reasons.push('업종 적합'); } else warnings.push('업종 확인 필요');
-            }
-            if (p.minPyeong > 0 || p.maxPyeong > 0) {
-                maxScore += 20;
-                if (m.primaryPyeong > 0) {
-                    const inMin = !p.minPyeong || m.primaryPyeong >= p.minPyeong;
-                    const inMax = !p.maxPyeong || m.primaryPyeong <= p.maxPyeong;
-                    if (inMin && inMax) { score += 20; reasons.push(`면적 적합 (${m.primaryPyeong}평)`); }
-                    else if ((!p.minPyeong || m.primaryPyeong >= p.minPyeong * 0.78) && (!p.maxPyeong || m.primaryPyeong <= p.maxPyeong * 1.25)) { score += 10; warnings.push(`면적 근접 (${m.primaryPyeong}평)`); }
-                    else warnings.push(`면적 차이 (${m.primaryPyeong}평)`);
-                }
-            }
-            if (p.maxRent > 0) {
-                maxScore += 20;
-                if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent) { score += 20; reasons.push(`월세 예산 내 (${bsFormatManwon(m.rent)})`); }
-                else if (!m.isSale && m.rent > 0 && m.rent <= p.maxRent * 1.18) { score += 10; warnings.push(`월세 소폭 초과 (${bsFormatManwon(m.rent)})`); }
-                else if (!m.isSale && m.rent > 0) warnings.push(`월세 초과 (${bsFormatManwon(m.rent)})`);
-            }
-            if (p.maxDeposit > 0) {
-                maxScore += 14;
-                if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit) { score += 14; reasons.push(`보증금 예산 내 (${bsFormatManwon(m.deposit)})`); }
-                else if (!m.isSale && m.deposit > 0 && m.deposit <= p.maxDeposit * 1.2) { score += 7; warnings.push(`보증금 소폭 초과`); }
-            }
-            if (p.maxSale > 0) {
-                maxScore += 22;
-                if (m.isSale && m.salePrice > 0 && m.salePrice <= p.maxSale) { score += 22; reasons.push(`매매가 예산 내 (${bsFormatManwon(m.salePrice)})`); }
-                else if (m.isSale && m.salePrice > 0 && m.salePrice <= p.maxSale * 1.15) { score += 10; warnings.push(`매매가 소폭 초과 (${bsFormatManwon(m.salePrice)})`); }
-            }
-            if (p.floorReq) {
-                maxScore += 15;
-                const ok = (p.floorReq === '1f' && m.floorNum === 1) || (p.floorReq === 'low' && m.floorNum >= 1 && m.floorNum <= 3) || (p.floorReq === 'high' && m.floorNum >= 5) || (p.floorReq === 'basement' && m.floorNum === -1);
-                if (ok) { score += 15; reasons.push(`층수 일치 (${m.currentFloor || `${m.floorNum}층`})`); } else warnings.push(`층수 상이 (${m.currentFloor || '-'})`);
-            }
-            for (const tr of p.traits) {
-                maxScore += 8;
-                const hit = (tr === '무권리' && m.isNoPremium) || (tr === '인테리어 완비' && m.hasInterior) || (tr === '주차 편리' && m.hasParking) || (tr === '역세권' && m.isStationNear) || (tr === '엘리베이터' && m.hasElevator) || (tr === '즉시입주' && m.isImmediate) || (tr === '대로변/코너' && m.isCornerRoad) || (tr === '렌트프리' && m.hasRentFree);
-                if (hit) { score += 8; reasons.push(tr); }
-            }
-            if (maxScore === 0) {
-                let hits = 0;
-                for (const tk of rawTokens) { if (m.combined.toLowerCase().includes(tk.toLowerCase())) hits++; }
-                if (hits > 0) { maxScore = rawTokens.length * 20; score = hits * 20; reasons.push(`키워드 ${hits}/${rawTokens.length}건 일치`); }
-            }
-            if (maxScore > 0 && score > 0) {
-                const pct = Math.max(1, Math.min(100, Math.round((score / maxScore) * 100)));
-                if (pct >= 35) scored.push({ meta: m, pct, score, reasons, warnings });
-            }
-        }
-        scored.sort((a, b) => (b.pct - a.pct) || (b.score - a.score) || (a.meta.ageDays - b.meta.ageDays));
-        return { parsed: p, totalPool: pool.length, results: scored.slice(0, 15) };
+        return scoreBrokerListings(queryStr, includePrivate, 15);
     };
 
     function toggleMatcherSelect(id) {
@@ -944,8 +869,11 @@
 
         for (const id of ids) {
             if (typeof window.addPostToCurrentBriefing === 'function') {
-                await window.addPostToCurrentBriefing(id);
+                await window.addPostToCurrentBriefing(id, { deferSave: true, silent: true });
             }
+        }
+        if (typeof window.finalizeBatchBriefingAdditions === 'function') {
+            await window.finalizeBatchBriefingAdditions();
         }
         const card = document.getElementById('briefing-editor-card');
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1063,8 +991,8 @@
         for (let i = 0; i < lines.length; i++) {
             const ln = lines[i];
             if (/채권최고액/.test(ln)) {
-                const block = [lines[Math.max(0, i - 1)] || '', ln, lines[i + 1] || '', lines[i + 2] || ''].join(' ');
-                const isCancelled = /말소|해지/.test(ln);
+                const block = [lines[Math.max(0, i - 1)] || '', ln, lines[i + 1] || '', lines[i + 2] || '', lines[i + 3] || ''].join(' ');
+                const isCancelled = /근저당권\s*말소|등기\s*말소|해지\s*말소|말소됨|말소\s*\(/.test(block);
                 const wonM = block.match(/채권최고액\s*금?\s*([0-9,]+)\s*원/);
                 const creditorM = block.match(/근저당권자\s+([가-힣A-Za-z0-9()주식회사\s]{2,26}?)(?:\s+[0-9]|\s+주소|\n|$)/);
                 if (wonM) {
@@ -1082,8 +1010,21 @@
             }
         }
 
-        // High-risk right keywords
+        // High-risk right keywords — ignore negated phrases like "압류 없음", "위반건축물 해당없음"
         const risks = [];
+        const NEG_SUFFIX_RE = /^\s*(?:[:：]?\s*)?(?:없음|해당\s*없음|미해당|무|기록\s*없음|등재\s*안\s*됨|말소됨)/;
+        const hasRealRisk = (re) => {
+            const gRe = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+            let m;
+            while ((m = gRe.exec(text)) !== null) {
+                const after = text.slice(m.index + m[0].length, m.index + m[0].length + 22);
+                const before = text.slice(Math.max(0, m.index - 10), m.index);
+                if (NEG_SUFFIX_RE.test(after)) continue;
+                if (/말소\s*$/.test(before)) continue;
+                return true;
+            }
+            return false;
+        };
         const riskDefs = [
             { label: '경매개시결정', re: /경매개시결정|임의경매|강제경매/, severity: 'high', desc: '경매 진행 중 — 계약 절대 주의(전문 권리분석 필수)' },
             { label: '압류 / 가압류', re: /(?:^|[^가])압류|가압류/, severity: 'high', desc: '세금 체납 또는 채권 분쟁 가능성 — 계약 전 말소 조건 필수' },
@@ -1094,7 +1035,7 @@
             { label: '전세권 / 임차권 설정', re: /전세권설정|지상권설정/, severity: 'warn', desc: '선순위 용익물권 존재 여부 및 말소/승계 조건 확인 필요' }
         ];
         for (const rd of riskDefs) {
-            if (rd.re.test(text)) {
+            if (hasRealRisk(rd.re)) {
                 risks.push(rd);
             }
         }
@@ -1135,10 +1076,13 @@
                 ? `<div class="p-3.5 rounded-xl bg-amber-50 border-2 border-amber-300 text-amber-950"><div class="font-black text-sm flex items-center gap-1.5">🟡 근저당/권리 설정 확인 필요 (채권최고액 합계 약 ${bsFormatManwon(totalMortgageManwon)})</div><p class="text-xs mt-1 font-semibold">선순위 채권최고액과 건물 시세 대비 담보 여력을 확인하시고, 필요 시 감액·말소 특약을 넣으세요.</p></div>`
                 : `<div class="p-3.5 rounded-xl bg-emerald-50 border-2 border-emerald-300 text-emerald-950"><div class="font-black text-sm flex items-center gap-1.5">🟢 추출된 텍스트 기준 특이 위험 권리 없음 (계약 당일 원본 재확인 권장)</div><p class="text-xs mt-1 font-semibold">서류에 없는 동일업종 제한·관리비 규약은 반드시 관리사무실에 별도 확인해 주세요.</p></div>`;
 
+        const legalVerifyNotice = `<div class="p-2.5 rounded-xl bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700 leading-relaxed">⚖️ <b>법적 확인 안내:</b> PDF 텍스트 추출 특성상 등기부등본의 <b>취소선(빨간 줄) 말소 여부</b>와 최신 변동 내역은 자동 분석만으로 100% 확정할 수 없습니다. 계약 전 반드시 인터넷등기소 원본 서류를 육안으로 교차 확인하세요.</div>`;
+
         if (resultBox) {
             resultBox.innerHTML = `
                 <div class="space-y-3">
                     ${safetyBanner}
+                    ${legalVerifyNotice}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5">
                             <div class="text-[11px] font-black text-[#003891] uppercase">📋 기본 정보 (${bsEsc(docType)})</div>
@@ -1172,7 +1116,7 @@
                     ` : ''}
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button type="button" onclick="copyBrokerDocSummary()" class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer">📋 손님 상담용 요약 복사</button>
-                        <button type="button" onclick="copyBrokerDocTo18Items()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer">📌 매물등록용 18항목 초안 복사</button>
+                        <button type="button" onclick="copyBrokerDocTo18Items()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer">📌 매물등록용 초안 복사</button>
                         <button type="button" onclick="switchBrokerSuiteSubTab('checklist')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs cursor-pointer">✅ 현장 실무 확인표로 이동</button>
                     </div>
                 </div>
@@ -1194,7 +1138,7 @@
             a.approvalDate ? `• 사용승인일: ${a.approvalDate}` : '',
             `• 근저당 채권최고액 합계: ${a.totalMortgageManwon > 0 ? `${bsFormatManwon(a.totalMortgageManwon)} (${a.activeMortgages.length}건, 원금추정 약 ${bsFormatManwon(a.estPrincipalManwon)})` : '없음'}`,
             a.risks.length ? `• 주의 권리: ${a.risks.map(r => r.label).join(', ')}` : '• 특이 권리제한(압류·가압류·신탁·경매): 확인되지 않음',
-            `※ 최종 계약 시 당일 원본 서류 및 관리사무실(업종제한) 확인을 함께 진행합니다.`
+            `※ 최종 계약 시 당일 원본 서류(취소선 말소 여부 포함) 및 관리사무실(업종제한) 확인을 함께 진행합니다.`
         ].filter(Boolean).join('\n');
         bsCopyText(lines, '📋 공적장부 핵심 요약이 복사되었습니다!');
     }
@@ -1204,17 +1148,22 @@
         const a = _bsLastDocAnalysis;
         if (!a) return;
         const firstArea = a.parsedAreas[0];
+        const secondArea = a.parsedAreas[1];
         const lines = [
             `🏢매물정보🏢`,
             ``,
-            `✅ 위치 : ${a.address || '입력 필요'}`,
-            `✅ 전용면적 : ${firstArea ? `약 ${firstArea.py}평 (${firstArea.m2}㎡)` : '입력 필요'}`,
-            `✅ 건축물용도 : ${a.usage || '제2종근린생활시설'}`,
-            `✅ 사용승인일 : ${a.approvalDate || '입력 필요'}`,
-            `✅ 주차 : ${a.parking || '입력 필요'}`,
-            `✅ 엘리베이터 : ${a.elevator || '입력 필요'}`
+            `✅ 위치 : ${a.address || '[확인 필요]'}`,
+            `✅ 전용면적 : ${firstArea ? `약 ${firstArea.py}평 (${firstArea.m2}㎡)` : '[확인 필요]'}`,
+            ...(secondArea ? [`✅ ${secondArea.label} : 약 ${secondArea.py}평 (${secondArea.m2}㎡)`] : []),
+            `✅ 건축물용도 : ${a.usage || '[건축물대장 확인 필요]'}`,
+            `✅ 사용승인일 : ${a.approvalDate || '[확인 필요]'}`,
+            `✅ 총층수 / 해당층수 : [확인 필요]`,
+            `✅ 방향 : [확인 필요]`,
+            `✅ 주차 : ${a.parking || '[확인 필요]'}`,
+            `✅ 엘리베이터 : ${a.elevator || '[확인 필요]'}`,
+            `✅ 거래형태 / 보증금 / 월세 / 관리비 : [입력 필요]`
         ].join('\n');
-        bsCopyText(lines, '📌 매물등록용 기본 항목이 복사되었습니다!');
+        bsCopyText(lines, '📌 매물등록용 기본 항목 초안이 복사되었습니다! [확인 필요] 항목을 채워주세요.');
     }
     window.copyBrokerDocTo18Items = copyBrokerDocTo18Items;
 
@@ -1226,6 +1175,7 @@
         const results = [];
 
         for (const m of _bsAllPosts) {
+            if (m.isNonListing) continue;
             const missingStatutory = [];
             const freshnessIssues = [];
             const mediaIssues = [];
@@ -1321,7 +1271,11 @@
             return;
         }
 
-        listBox.innerHTML = filtered.slice(0, 60).map(it => {
+        const truncNotice = filtered.length > 60
+            ? `<div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#003891] text-center">총 ${filtered.length}건 중 우선 점검 상위 60건을 표시 중입니다. 특정 매물은 위 검색창에서 번호·동명으로 찾아보세요.</div>`
+            : '';
+
+        listBox.innerHTML = truncNotice + filtered.slice(0, 60).map(it => {
             const m = it.meta;
             return `
                 <div class="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1456,7 +1410,7 @@
         setVal('bs-ct-type', m.isSale ? 'sale' : 'rent');
         setVal('bs-ct-address', m.address || '');
         setVal('bs-ct-floor', m.totalFloor ? `${m.currentFloor || '-'} (총 ${m.totalFloor})` : (m.currentFloor || ''));
-        setVal('bs-ct-usage', m.usage || '제2종근린생활시설');
+        setVal('bs-ct-usage', m.usage || '');
         const areaDisplay = (m.exclusivePyeong && m.supplyPyeong)
             ? `전용 약 ${m.exclusivePyeong}평 (${Math.round(m.exclusivePyeong * 3.3058 * 100) / 100}㎡) / 공급 약 ${m.supplyPyeong}평 (${Math.round(m.supplyPyeong * 3.3058 * 100) / 100}㎡)`
             : (m.primaryPyeong ? `약 ${m.primaryPyeong}평 (${Math.round(m.primaryPyeong * 3.3058 * 100) / 100}㎡)` : '');
@@ -1492,9 +1446,34 @@
         const downPay = Math.round(mainAmt * 0.1 * 10) / 10;
         const balancePay = Math.max(0, Math.round((mainAmt - downPay) * 10) / 10);
 
-        // Statutory brokerage fee ceiling (commercial real estate: up to 0.9%)
-        const dealBase = type === 'sale' ? mainAmt : (mainAmt + (rentAmt * 100));
-        const maxBrokerFeeManwon = Math.round(dealBase * 0.009 * 10) / 10;
+        // Statutory brokerage fee ceiling — residential vs commercial (non-residential: always ×100, up to 0.9%)
+        const usageStr = g('bs-ct-usage');
+        const isResidential = /주택|아파트|다세대|연립|다가구|빌라/.test(usageStr);
+        let dealBase = type === 'sale' ? mainAmt : (mainAmt + (rentAmt * 100));
+        if (type === 'rent' && isResidential && rentAmt > 0 && dealBase < 5000) {
+            dealBase = mainAmt + (rentAmt * 70);
+        }
+        let maxRate = 0.9;
+        let capManwon = 0;
+        if (isResidential) {
+            if (type === 'sale') {
+                if (dealBase < 5000) { maxRate = 0.6; capManwon = 25; }
+                else if (dealBase < 20000) { maxRate = 0.5; capManwon = 80; }
+                else if (dealBase < 90000) { maxRate = 0.4; }
+                else if (dealBase < 120000) { maxRate = 0.5; }
+                else if (dealBase < 150000) { maxRate = 0.6; }
+                else { maxRate = 0.7; }
+            } else {
+                if (dealBase < 5000) { maxRate = 0.5; capManwon = 20; }
+                else if (dealBase < 10000) { maxRate = 0.4; capManwon = 30; }
+                else if (dealBase < 60000) { maxRate = 0.3; }
+                else if (dealBase < 120000) { maxRate = 0.4; }
+                else if (dealBase < 150000) { maxRate = 0.5; }
+                else { maxRate = 0.6; }
+            }
+        }
+        let maxBrokerFeeManwon = Math.round(dealBase * (maxRate / 100) * 10) / 10;
+        if (capManwon > 0 && maxBrokerFeeManwon > capManwon) maxBrokerFeeManwon = capManwon;
 
         const selectedTerms = CONTRACT_SPECIAL_TERMS.filter(t => _bsSelectedTermIds.has(t.id)).map(t => t.text);
         const extraTerm = g('bs-ct-extra-terms');
@@ -1506,7 +1485,7 @@
             type,
             address: g('bs-ct-address') || '(소재지 입력)',
             floor: g('bs-ct-floor') || '(층수 입력)',
-            usage: g('bs-ct-usage') || '제2종근린생활시설',
+            usage: usageStr || '(건축물대장 용도 확인 필요)',
             area: g('bs-ct-area') || '(면적 입력)',
             mainAmt,
             rentAmt,
@@ -1517,6 +1496,7 @@
             period: g('bs-ct-period') || '인도일로부터 24개월',
             landlordName: g('bs-ct-landlord') || '(임대인/매도인 성명)',
             tenantName: g('bs-ct-tenant') || '(임차인/매수인 성명)',
+            maxRate,
             maxBrokerFeeManwon,
             selectedTerms
         };
@@ -1526,7 +1506,7 @@
         const d = getContractFormData();
         const feeEl = document.getElementById('bs-ct-fee-estimate');
         if (feeEl) {
-            feeEl.textContent = `법정 중개보수 상한 참고(0.9% 이내 협의): 최대 약 ${bsFormatManwon(d.maxBrokerFeeManwon)} (부가세 별도)`;
+            feeEl.textContent = `법정 중개보수 상한 참고(${d.maxRate}% 이내 협의): 최대 약 ${bsFormatManwon(d.maxBrokerFeeManwon)} (부가세 별도)`;
         }
         const previewEl = document.getElementById('bs-contract-preview');
         if (!previewEl) return;
@@ -1633,9 +1613,9 @@
         </head><body>
         <div class="no-print mb-4 flex justify-end gap-2"><button onclick="window.print()" style="background:#0B2545;color:#fff;padding:8px 16px;border-radius:8px;font-weight:800;cursor:pointer;">🖨️ A4 인쇄 / PDF 저장</button></div>
         ${previewHtml}
+        <script>window.addEventListener('load', function(){ setTimeout(function(){ try{ window.print(); }catch(e){} }, 350); });<\/script>
         </body></html>`);
         win.document.close();
-        setTimeout(() => { try { win.print(); } catch (e) {} }, 600);
     }
     window.printContractDraftA4 = printContractDraftA4;
 

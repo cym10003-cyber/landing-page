@@ -89,7 +89,7 @@ function getPropertyDisplayNumber(p) {
                         "DEFAULT": "0.125rem",
                         "lg": "0.25rem",
                         "xl": "0.5rem",
-                        "full": "0.75rem"
+                        "full": "9999px"
                     },
                     "spacing": {
                         "xs": "4px",
@@ -149,29 +149,37 @@ function getPropertyDisplayNumber(p) {
         font-family: 'Material Symbols Outlined' !important;
         letter-spacing: normal !important;
     }
-    /* Specific padding rules overriding Tailwind using IDs */
+    /* Balanced responsive spacing */
     #header-container {
         padding-top: 24px !important;
         padding-bottom: 24px !important;
     }
     #main-container {
         padding-top: 16px !important;
-        padding-bottom: 16px !important;
+        padding-bottom: 32px !important;
     }
     @media (min-width: 768px) {
         #header-container {
-            padding-top: 120px !important;
-            padding-bottom: 120px !important;
+            padding-top: 44px !important;
+            padding-bottom: 44px !important;
         }
         #main-container {
-            padding-top: 120px !important;
-            padding-bottom: 120px !important;
+            padding-top: 32px !important;
+            padding-bottom: 56px !important;
         }
     }
 
-    /* Hide category filter on mobile */
+    /* Mobile: horizontal scrollable pills when news sidebar is visible */
     #category-filter {
-        display: none !important;
+        display: flex !important;
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        gap: 6px !important;
+        padding-bottom: 4px !important;
+    }
+    #category-filter .category-btn {
+        flex-shrink: 0 !important;
+        width: auto !important;
     }
     @media (min-width: 768px) {
         #category-filter {
@@ -201,20 +209,21 @@ function getPropertyDisplayNumber(p) {
 <script src="/ui-scale.js?v=20261208_v1"></script></head><body class="bg-surface text-ink font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed pb-20 md:pb-0">
 <!-- TopNavBar Shared Component -->
 <nav class="bg-surface-container-lowest dark:bg-inverse-surface w-full top-0 sticky border-b border-hairline dark:border-outline-variant z-50 flat no-shadows">
-<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto">
-<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
-<div class="hidden md:flex gap-1.5 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/">홈</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/about">최가네부동산 소개</a>
-<a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news?category=매물리스트">매물리스트</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/map">매물지도</a>
-<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
-<a id="nav-news" class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
-<button onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all flex items-center gap-1 cursor-pointer"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
+<div class="flex justify-between items-center px-lg py-md max-w-7xl mx-auto gap-2">
+<div class="font-display-hero text-xl font-bold text-primary dark:text-primary-fixed flex items-center whitespace-nowrap shrink-0"><a href="/">최가네부동산<span class="inline md:hidden xl:inline">공인중개사사무소</span></a></div>
+<div class="hidden md:flex gap-2 lg:gap-3 xl:gap-lg items-center text-xs lg:text-sm font-semibold shrink-0 whitespace-nowrap"><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/">홈</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/about">최가네부동산 소개</a>
+<a id="nav-maemul" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news?category=매물리스트">매물리스트</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/map">매물지도</a>
+<a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
+<a id="nav-news" class="text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="/property-news">부동산 소식</a><a class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
+<button type="button" onclick="openCommercialCalculatorModal()" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">calculate</span> 계산기</button>
+<button type="button" onclick="showLeadForm('buyer')" class="text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button></div>
 <a class="bg-primary-container text-white px-2.5 py-1.5 lg:px-[25px] lg:py-[14px] rounded font-button text-xs lg:text-button shadow-button-strong hover:bg-blue-mid transition-colors hidden md:flex items-center gap-1 lg:gap-sm whitespace-nowrap shrink-0" href="tel:010-3548-4000">
 <span class="material-symbols-outlined text-[18px]">call</span>
                 010-3548-4000
             </a>
-<button class="md:hidden text-primary" id="mobile-menu-toggle">
+<button class="md:hidden text-primary" id="mobile-menu-toggle" aria-label="메뉴 열기">
 <span class="material-symbols-outlined">menu</span>
 </button>
 </div>
@@ -222,11 +231,17 @@ function getPropertyDisplayNumber(p) {
 <!-- Page Header -->
 <header id="header-container" class="w-full bg-corporate-navy relative overflow-hidden border-b border-hairline px-lg">
 <div class="max-w-7xl mx-auto text-center relative z-10">
-<h1 id="header-title" class="font-display-hero-mobile md:font-display-hero text-display-hero-mobile md:text-display-hero mb-lg text-white">부동산 뉴스 &amp; 소식</h1>
-<p id="header-description" class="font-body text-body text-inverse-on-surface opacity-90 max-w-2xl mx-auto text-lg">
+<h1 id="header-title" class="font-display-hero-mobile md:font-display-hero text-[26px] sm:text-display-hero-mobile md:text-[38px] mb-md text-white leading-tight">부동산 뉴스 &amp; 소식</h1>
+<p id="header-description" class="font-body text-body text-inverse-on-surface opacity-90 max-w-2xl mx-auto text-sm sm:text-base">
                 대구광역시의 최신 부동산 동향, 정부 정책 변화, 그리고 실생활에 유용한 부동산 상식을 빠르고 정확하게 전달해 드립니다.
             </p>
 <script>
+function formatRegionLabel(reg) {
+    if (!reg) return '대구 전 지역';
+    const r = String(reg).trim();
+    if (r === '경산' || r === '경산시') return '경북 경산시';
+    return r.startsWith('대구') ? r : `대구 ${r}`;
+}
 (function(){
     try {
         const sp = new URLSearchParams(window.location.search);
@@ -235,9 +250,10 @@ function getPropertyDisplayNumber(p) {
         if (cat) { try { cat = decodeURIComponent(cat); } catch(e){} }
         if (reg) { try { reg = decodeURIComponent(reg).trim(); } catch(e){} }
         if (reg || (cat && (cat === '매물리스트' || cat.includes('매물')))) {
-            const regTitle = reg ? `대구 ${reg} 상가·사무실 임대 및 건물 매매 실매물 리스트` : "대구 상가·사무실 임대 및 건물 매매 추천 리스트";
+            const regLabel = formatRegionLabel(reg);
+            const regTitle = reg ? `${regLabel} 상가·사무실 임대 및 건물 매매 실매물 리스트` : "대구 상가·사무실 임대 및 건물 매매 추천 리스트";
             const regDesc = reg
-                ? `대구 ${reg} 지역의 검증된 상가 임대, 사무실 임대, 무권리 상가, 수익형 빌딩·건물 매매 100% 실매물 정보를 실시간으로 제공합니다.`
+                ? `${regLabel} 지역의 검증된 상가 임대, 사무실 임대, 무권리 상가, 수익형 빌딩·건물 매매 100% 실매물 정보를 실시간으로 제공합니다.`
                 : "대구 전 지역 역세권 상가 임대, 사무실 임대, 무권리 상가, 수익형 상가 건물 매매 등 성공적인 창업과 투자를 위한 실시간 매물 정보를 제공합니다.";
             document.getElementById('header-title').textContent = regTitle;
             document.getElementById('header-description').textContent = regDesc;
@@ -246,8 +262,8 @@ function getPropertyDisplayNumber(p) {
             if (metaDesc) metaDesc.setAttribute('content', regDesc);
             const navM = document.getElementById('nav-maemul');
             const navN = document.getElementById('nav-news');
-            if (navM) { navM.className = 'text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all'; }
-            if (navN) { navN.className = 'text-muted dark:text-on-surface-variant pb-sm hover:text-primary-bright transition-colors duration-200 scale-95 active:opacity-80 transition-all'; }
+            if (navM) { navM.className = 'text-primary dark:text-primary-bright font-bold border-b-2 border-primary pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap'; }
+            if (navN) { navN.className = 'text-muted dark:text-on-surface-variant border-b-2 border-transparent pb-1 hover:text-primary-bright transition-colors duration-200 flex items-center gap-1 whitespace-nowrap'; }
         }
     } catch(e){}
 })();
@@ -260,40 +276,26 @@ function getPropertyDisplayNumber(p) {
 <main id="main-container" class="max-w-7xl mx-auto px-lg grid grid-cols-1 md:grid-cols-12 gap-lg items-start">
 <!-- Sidebar / Filters -->
 <aside id="sidebar-container" class="md:col-span-3 md:sticky md:top-[100px] w-full">
-<script>
-(function(){
-    try {
-        let cat = new URLSearchParams(window.location.search).get('category');
-        if (cat) { try { cat = decodeURIComponent(cat); } catch(e){} }
-        if (cat && (cat === '매물리스트' || cat.includes('매물'))) {
-            const side = document.getElementById('sidebar-container');
-            const area = document.getElementById('news-content-area');
-            if (side) side.classList.add('hidden');
-            if (area) { area.classList.remove('md:col-span-9'); area.classList.add('md:col-span-12'); }
-        }
-    } catch(e){}
-})();
-</script>
-<div class="hidden md:flex md:flex-col gap-sm w-full scrollbar-hide" id="category-filter">
-<button data-category="ALL" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded bg-soft-blue text-primary-container transition-colors category-btn whitespace-nowrap">
+<div class="flex md:flex-col gap-sm w-full scrollbar-hide" id="category-filter">
+<button data-category="ALL" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded bg-soft-blue text-primary-container transition-colors category-btn whitespace-nowrap cursor-pointer">
     전체 소식
 </button>
-<button data-category="매물리스트" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="매물리스트" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     매물리스트
 </button>
-<button data-category="수성구 소식" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="수성구 소식" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     수성구 소식
 </button>
-<button data-category="상업용 매물 가이드" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="상업용 매물 가이드" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     상업용 매물 가이드
 </button>
-<button data-category="부동산 뉴스" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="부동산 뉴스" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     부동산 뉴스
 </button>
-<button data-category="정부 정책" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="정부 정책" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     정부 정책
 </button>
-<button data-category="부동산 상식" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap">
+<button data-category="부동산 상식" class="w-auto md:w-full text-left font-button text-button px-md py-sm rounded hover:bg-surface-container-high text-muted transition-colors category-btn whitespace-nowrap cursor-pointer">
     부동산 상식
 </button>
 </div>
@@ -312,7 +314,7 @@ function getPropertyDisplayNumber(p) {
 <!-- News Content Area -->
 <div id="news-content-area" class="col-span-12 md:col-span-9 flex flex-col gap-lg">
 <div class="flex flex-col sm:flex-row gap-md justify-between items-center bg-surface-container-lowest p-md rounded-xl border border-hairline shadow-sm">
-    <div class="flex flex-col gap-xs w-full max-w-2xl">
+    <div class="flex flex-col gap-xs w-full max-w-3xl">
         <div class="flex flex-col sm:flex-row gap-2 sm:gap-sm items-stretch sm:items-center w-full">
             <div class="relative flex-1 min-w-0">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -331,12 +333,14 @@ function getPropertyDisplayNumber(p) {
                 매물지도로 보기
             </a>
         </div>
-        <div class="text-[12px] text-muted flex flex-wrap gap-x-2 gap-y-1 items-center px-1 pt-0.5">
-            <span class="font-bold text-primary dark:text-primary-bright">💡 검색 예시:</span>
-            <span class="bg-surface-container px-2 py-0.5 rounded text-[11px]">동 이름 (범어동, 월성동)</span>
-            <span class="bg-surface-container px-2 py-0.5 rounded text-[11px]">매물번호 (5201, 1667)</span>
-            <span class="bg-surface-container px-2 py-0.5 rounded text-[11px]">업종 (식당, 사무실)</span>
-            <span class="bg-surface-container px-2 py-0.5 rounded text-[11px]">특징 (무권리, 주차)</span>
+        <div class="text-[12px] text-muted flex flex-wrap gap-1.5 items-center px-1 pt-0.5">
+            <span class="font-bold text-primary dark:text-primary-bright">💡 빠른 검색:</span>
+            <button type="button" onclick="filterByQuickTag('범어동')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#범어동</button>
+            <button type="button" onclick="filterByQuickTag('동대구역')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#동대구역</button>
+            <button type="button" onclick="filterByQuickTag('사무실')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#사무실</button>
+            <button type="button" onclick="filterByQuickTag('무권리')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#무권리</button>
+            <button type="button" onclick="filterByQuickTag('병원')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#병의원</button>
+            <button type="button" onclick="filterByQuickTag('주차')" class="bg-surface-container hover:bg-soft-blue hover:text-primary px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border border-hairline/50 transition">#주차편리</button>
         </div>
     </div>
     <div id="admin-actions" class="hidden w-full sm:w-auto">
@@ -361,13 +365,23 @@ function getPropertyDisplayNumber(p) {
     <a href="/property-news?category=매물리스트&amp;region=달성군" data-region="달성군" class="region-hub-link px-2.5 py-1 rounded-lg bg-surface-container text-ink hover:bg-soft-blue hover:text-primary text-xs font-bold no-underline transition">달성군</a>
     <a href="/property-news?category=매물리스트&amp;region=경산" data-region="경산" class="region-hub-link px-2.5 py-1 rounded-lg bg-surface-container text-ink hover:bg-soft-blue hover:text-primary text-xs font-bold no-underline transition">경산시</a>
 </nav>
-<!-- 원클릭 스마트 필터 섹션 (매물리스트 전용) -->
+<!-- 원클릭 스마트 필터 & 정렬 섹션 (매물리스트 전용) -->
 <div id="smart-filter-section" class="hidden bg-surface-container-lowest p-md rounded-xl border border-hairline shadow-sm flex-col gap-2">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs sm:text-sm font-extrabold text-primary dark:text-primary-bright flex items-center gap-1.5">
             <span class="material-symbols-outlined text-[18px]">tune</span> 원클릭 스마트 필터
+            <span id="listing-result-count" class="text-xs font-bold text-muted"></span>
         </span>
-        <button id="smart-filter-reset-btn" type="button" class="text-xs text-muted hover:text-primary underline cursor-pointer border-0 bg-transparent hidden">초기화</button>
+        <div class="flex items-center gap-2">
+            <label for="sort-select" class="sr-only">정렬 기준</label>
+            <select id="sort-select" class="text-xs font-bold text-ink bg-surface border border-hairline rounded-lg px-2.5 py-1.5 focus:ring-primary focus:border-primary cursor-pointer">
+                <option value="newest">최신 등록순</option>
+                <option value="rent_asc">월세 낮은순</option>
+                <option value="sale_asc">매매가 낮은순</option>
+                <option value="area_desc">면적 넓은순</option>
+            </select>
+            <button id="smart-filter-reset-btn" type="button" class="text-xs text-muted hover:text-primary underline cursor-pointer border-0 bg-transparent hidden">초기화</button>
+        </div>
     </div>
     <div id="property-filter-chips" class="flex flex-wrap gap-1.5 pt-0.5"></div>
 </div>
@@ -424,7 +438,7 @@ function getPropertyDisplayNumber(p) {
 <div id="empty-state" class="hidden py-xxl text-center">
     <span class="material-symbols-outlined text-5xl text-muted mb-md">feed</span>
     <h3 class="font-bold text-ink text-lg mb-xs">등록된 게시글이 없습니다.</h3>
-    <p class="text-muted text-sm">새로운 소식을 준비 중입니다. 잠시만 기다려 주세요.</p>
+    <p class="text-muted text-sm">검색어나 필터 조건을 변경해 다시 확인해 보세요.</p>
 </div>
 </div>
 </main>
@@ -435,15 +449,16 @@ function getPropertyDisplayNumber(p) {
 <div class="md:col-span-2">
 <h2 class="font-subsection-h3 text-surface-container-lowest mb-md">최가네부동산공인중개사사무소</h2>
 <div class="flex flex-col gap-2 font-body text-label-sm text-faint">
-<p class=""><span class="whitespace-nowrap">등록번호: 27260-2024-00085</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
-<p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구)</span></p>
-<p class=""><span class="whitespace-nowrap">이메일: cym10003@gmail.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p><div class="">대표소장 공인중개사: 최이명</div>
+<p class=""><span class="whitespace-nowrap">등록번호: 제27260-2024-00085호</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">매수신청대리인 등록번호: 12-25-21</span></p>
+<p class="">주소: 대구광역시 수성구 수성동1가 72-3번지 <span class="whitespace-nowrap">(대구은행역 2번 출구, 도보 3분)</span></p>
+<p class=""><span class="whitespace-nowrap">이메일: cym10003@naver.com</span> <span class="text-outline-variant/40 mx-1">|</span> <span class="whitespace-nowrap">전화번호: 010-3548-4000</span></p><div class="">대표소장 공인중개사: 최이명</div>
 </div>
 </div>
 <div>
 <h3 class="font-nav text-nav text-surface-container-lowest mb-md">Quick Links</h3>
 <nav class="flex flex-col gap-2 font-body text-label-sm">
 <a class="text-faint hover:text-surface-bright transition-colors" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
+<button type="button" onclick="openCommercialCalculatorModal()" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">calculate</span> 상가 비용·중개보수 계산기</button>
 <button onclick="showLeadForm('buyer')" class="text-faint hover:text-surface-bright transition-colors flex items-center gap-1 cursor-pointer text-left"><span class="material-symbols-outlined text-[16px]">edit_note</span> 매물의뢰</button>
 <button type="button" onclick="openPrivacyModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">개인정보 처리방침</button>
 <button type="button" onclick="openTermsModal()" class="text-faint hover:text-surface-bright transition-colors text-left cursor-pointer">이용약관</button>
@@ -452,9 +467,9 @@ function getPropertyDisplayNumber(p) {
 <div>
 <h3 class="font-nav text-nav text-surface-container-lowest mb-md">Social</h3>
 <div class="flex gap-md items-center whitespace-nowrap">
-<a class="text-faint hover:text-surface-bright transition-colors" href="https://blog.naver.com/freemo_co_kr" target="_blank">블로그</a>
+<a class="text-faint hover:text-surface-bright transition-colors" href="https://blog.naver.com/freemo_co_kr" rel="noopener noreferrer" target="_blank">블로그</a>
 <a class="text-faint hover:text-surface-bright transition-colors" href="https://www.youtube.com/@auction-choi" rel="noopener noreferrer" target="_blank">유튜브</a>
-<a class="text-faint hover:text-surface-bright transition-colors" href="https://www.instagram.com/cym10003" target="_blank">인스타그램</a>
+<a class="text-faint hover:text-surface-bright transition-colors" href="https://www.instagram.com/cym10003" rel="noopener noreferrer" target="_blank">인스타그램</a>
 </div>
 </div>
 </div>
@@ -489,7 +504,7 @@ function getPropertyDisplayNumber(p) {
   <div class="fixed right-0 top-0 bottom-0 w-64 bg-surface-container-lowest shadow-strong-elevated p-lg flex flex-col gap-lg transform translate-x-full transition-transform duration-300">
     <div class="flex justify-between items-center border-b border-hairline pb-sm">
       <span class="font-bold text-primary">메뉴</span>
-      <button id="mobile-drawer-close" class="text-muted hover:text-ink">
+      <button id="mobile-drawer-close" class="text-muted hover:text-ink" aria-label="메뉴 닫기">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
@@ -498,9 +513,10 @@ function getPropertyDisplayNumber(p) {
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/about">최가네부동산 소개</a>
       <a id="mobile-nav-maemul" class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news?category=매물리스트">매물리스트</a>
       <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/map">매물지도</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" target="_blank">매물 정보</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://choiim83.neonet.co.kr/novo-agency-home/view/offerings/OfferingsList.neo?select_menu=A&amp;offer_gbn=M&amp;offerings_gbn=ST" rel="noopener noreferrer" target="_blank">매물 정보</a>
       <a id="mobile-nav-news" class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="/property-news">부동산 소식</a>
-      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" target="_blank">오시는 길</a>
+      <a class="text-muted hover:text-primary py-sm border-b border-hairline/50" href="https://naver.me/xTsFNLzT" rel="noopener noreferrer" target="_blank">오시는 길</a>
+      <button type="button" onclick="openCommercialCalculatorModal()" class="text-muted hover:text-primary py-sm border-b border-hairline/50 flex items-center gap-1 text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">calculate</span> 상가 비용·중개보수 계산기</button>
       <button onclick="showLeadForm('buyer')" class="text-primary hover:text-blue-700 py-sm flex items-center gap-1 font-bold text-left cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit_note</span> 매물의뢰</button>
 
     </nav>
@@ -510,7 +526,7 @@ function getPropertyDisplayNumber(p) {
     </a>
   </div>
 </div>
-<script src="db.js?v=20261204_v278"></script>
+<script src="db.js?v=20261208_v282"></script>
 <script>
 let allPosts = [];
 let selectedCategory = 'ALL';
@@ -704,45 +720,72 @@ function findNearestStation(lat, lon, title = '', content = '') {
     };
 }
 
+function escListHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function toPostSortTime(p) {
+    if (!p) return 0;
+    const rawId = Number(p.id);
+    if (Number.isFinite(rawId) && rawId > 1e11) return rawId;
+    if (p.updatedAt) {
+        const ts = typeof p.updatedAt === 'number' ? p.updatedAt : Date.parse(p.updatedAt);
+        if (Number.isFinite(ts)) return ts;
+    }
+    return Number.isFinite(rawId) ? rawId : 0;
+}
+
 function evaluatePropertyFilters(post) {
+    const meta = (post && post._meta) ? post._meta : {};
     const contentStr = (post.content || '').normalize('NFC');
     const titleStr = (post.title || '').normalize('NFC');
     const fullText = (titleStr + ' ' + contentStr).toLowerCase();
 
     // 1. 매매만
-    const isSale = titleStr.includes('매매') || (post.category && post.category.includes('매매')) || fullText.includes('거래형태 : 매매') || fullText.includes('거래형태: 매매') || fullText.includes('매매가') || fullText.includes('매매 금액');
+    const isSale = Boolean(meta.isSale) || titleStr.includes('매매') || (post.category && post.category.includes('매매')) || fullText.includes('거래형태 : 매매') || fullText.includes('거래형태: 매매') || fullText.includes('매매가') || fullText.includes('매매 금액');
 
     // 2. 무권리
-    const isMookwonri = fullText.includes('무권리') || fullText.includes('권리금 없음') || fullText.includes('권리금없음') || fullText.includes('권리금 0');
+    const isMookwonri = Boolean(meta.isNoPremium) || fullText.includes('무권리') || fullText.includes('권리금 없음') || fullText.includes('권리금없음') || fullText.includes('권리금 0');
 
     // 3. 1층 상가 (통건물/매매 매물 엄격히 제외, 1층 임대 상가만)
     let isFloor1 = false;
     if (!isSale) {
-        const floorMatch = contentStr.match(/해당\s*층수?\s*:\s*([^<\n|]+)/i);
-        if (floorMatch && floorMatch[1].includes('1층')) {
+        if (meta.floor && /1층/.test(String(meta.floor)) && !/지하|B1|전체|통건물|1~[2-9]|1-[2-9]/.test(String(meta.floor))) {
             isFloor1 = true;
-        } else if (titleStr.includes('1층') || /1층\s*(?:상가|점포|사무실)/.test(contentStr)) {
-            isFloor1 = true;
+        } else {
+            const floorMatch = contentStr.match(/해당\s*층수?\s*:\s*([^<\n|]+)/i);
+            if (floorMatch && floorMatch[1].includes('1층') && !/지하|B1|전체|1~[2-9]/.test(floorMatch[1])) {
+                isFloor1 = true;
+            } else if (titleStr.includes('1층') || /1층\s*(?:상가|점포|사무실)/.test(contentStr)) {
+                isFloor1 = true;
+            }
         }
     }
 
     // 4. 50평+ 대형
-    let maxPyeong = 0;
+    let maxPyeong = Number(meta.pyeong || 0) || 0;
     const titlePyeong = titleStr.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
     if (titlePyeong) {
         maxPyeong = Math.max(maxPyeong, parseFloat(titlePyeong[1]));
     }
-    const postLines = contentStr.split('\n');
-    for (let line of postLines) {
-        if (line.includes(':')) {
-            const parts = line.split(':');
-            const rawKey = parts[0].replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '').trim();
-            const val = parts.slice(1).join(':').trim();
-            if (['전용면적', '공급면적', '면적', '전용'].includes(rawKey)) {
-                const pm = val.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
-                if (pm) maxPyeong = Math.max(maxPyeong, parseFloat(pm[1]));
-                const m2 = val.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2)/);
-                if (m2) maxPyeong = Math.max(maxPyeong, parseFloat(m2[1]) / 3.30578);
+    if (maxPyeong < 50) {
+        const postLines = contentStr.split('\n');
+        for (let line of postLines) {
+            if (line.includes(':')) {
+                const parts = line.split(':');
+                const rawKey = parts[0].replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '').trim();
+                const val = parts.slice(1).join(':').trim();
+                if (['전용면적', '공급면적', '면적', '전용'].includes(rawKey)) {
+                    const pm = val.match(/([0-9]+(?:\.[0-9]+)?)\s*평/);
+                    if (pm) maxPyeong = Math.max(maxPyeong, parseFloat(pm[1]));
+                    const m2 = val.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:㎡|m2)/);
+                    if (m2) maxPyeong = Math.max(maxPyeong, parseFloat(m2[1]) / 3.30578);
+                }
             }
         }
     }
@@ -750,19 +793,27 @@ function evaluatePropertyFilters(post) {
 
     // 5. 주차편리 (5대 이상 또는 편의 강조)
     let isParkingConvenient = false;
-    const parkingLine = contentStr.match(/주차\s*:\s*([^\n<]+)/i);
-    if (parkingLine) {
-        const pCars = parkingLine[1].match(/(\d+)\s*대/g);
-        if (pCars) {
-            for (let pc of pCars) {
-                const num = parseInt(pc);
-                if (num >= 5) isParkingConvenient = true;
+    const parkingText = String(meta.parking || '');
+    if (parkingText) {
+        const pCarsMeta = parkingText.match(/(\d+)\s*대/g);
+        if (pCarsMeta && pCarsMeta.some(pc => parseInt(pc, 10) >= 5)) isParkingConvenient = true;
+        if (/편리|가능|고정|자주식|전용|넉넉/.test(parkingText)) isParkingConvenient = true;
+    }
+    if (!isParkingConvenient) {
+        const parkingLine = contentStr.match(/주차\s*:\s*([^\n<]+)/i);
+        if (parkingLine) {
+            const pCars = parkingLine[1].match(/(\d+)\s*대/g);
+            if (pCars) {
+                for (let pc of pCars) {
+                    const num = parseInt(pc, 10);
+                    if (num >= 5) isParkingConvenient = true;
+                }
             }
         }
-    }
-    const parkingKeywords = ['주차편리', '주차 편리', '고정주차', '고정 주차', '자주식', '전용주차', '전용 주차', '주차 매우', '주차공간 넉넉', '주차 용이', '주차용이', '주차 넉넉', '주차 공간 넉넉'];
-    if (parkingKeywords.some(kw => fullText.includes(kw))) {
-        isParkingConvenient = true;
+        const parkingKeywords = ['주차편리', '주차 편리', '고정주차', '고정 주차', '자주식', '전용주차', '전용 주차', '주차 매우', '주차공간 넉넉', '주차 용이', '주차용이', '주차 넉넉', '주차 공간 넉넉'];
+        if (parkingKeywords.some(kw => fullText.includes(kw))) {
+            isParkingConvenient = true;
+        }
     }
 
     // 6. 역세권 (대구 600m 이내)
@@ -790,13 +841,45 @@ function evaluatePropertyFilters(post) {
 }
 
 let currentSmartFilter = 'all';
+let currentSortMode = 'newest';
+
+function matchesListingSearchQuery(post, query) {
+    if (!query) return true;
+    const meta = (post && post._meta) ? post._meta : {};
+    const isPureDigits = /^\d+$/.test(query);
+    if (isPureDigits) {
+        if (meta.propNo && String(meta.propNo) === query) return true;
+        const regexPropNum = new RegExp('매물\\s*번호\\s*[:：]?\\s*' + query + '(?!\\d)');
+        const cleanContentNoImg = (post.content || '').normalize('NFC').replace(/!\[.*?\]\(.*?\)/g, '');
+        if (regexPropNum.test(post.title || '') || regexPropNum.test(cleanContentNoImg)) return true;
+    }
+    const keywords = query.split(/\s+/).filter(k => k.length > 0);
+    let searchableContent = (post.content || '').normalize('NFC');
+    searchableContent = searchableContent.replace(/!\[.*?\]\(.*?\)/g, '');
+    searchableContent = searchableContent.replace(/✨.*?✨/g, '');
+    searchableContent = searchableContent.replace(/😊.*?010-3548-4000/g, '');
+    searchableContent = searchableContent.replace(/📢.*?📢/g, '');
+    const matchHist = searchableContent.match(/(?:🏬\s*)?주요\s*중개\s*이력/);
+    if (matchHist) searchableContent = searchableContent.slice(0, matchHist.index);
+    const metaSearch = [meta.propNo, meta.gu, meta.dong, meta.priceText, meta.specText].filter(Boolean).join(' ');
+    const searchTarget = ((post.title || '') + ' ' + (post.address || '') + ' ' + metaSearch + ' ' + searchableContent).normalize('NFC').toLowerCase();
+    return keywords.every(kw => searchTarget.includes(kw));
+}
 
 function renderSmartFilterChips() {
     const container = document.getElementById('property-filter-chips');
     const resetBtn = document.getElementById('smart-filter-reset-btn');
     if (!container) return;
 
-    const maemulPosts = allPosts.filter(p => !p.isPrivate && (p.category === '매물리스트' || p.category === '매물'));
+    const searchInputEl = document.getElementById('search-input');
+    const activeQuery = searchInputEl ? searchInputEl.value.normalize('NFC').toLowerCase().trim() : '';
+
+    // Region/query-aware pool so chip counts match the active region or search keyword
+    const maemulPosts = allPosts.filter(p =>
+        !p.isPrivate &&
+        (p.category === '매물리스트' || p.category === '매물') &&
+        matchesListingSearchQuery(p, activeQuery)
+    );
     const evaluated = maemulPosts.map(p => ({
         post: p,
         filters: evaluatePropertyFilters(p)
@@ -834,7 +917,7 @@ function renderSmartFilterChips() {
     }).join('');
 
     if (resetBtn) {
-        if (currentSmartFilter === 'all') {
+        if (currentSmartFilter === 'all' && currentSortMode === 'newest') {
             resetBtn.classList.add('hidden');
         } else {
             resetBtn.classList.remove('hidden');
@@ -849,7 +932,7 @@ window.setSmartFilter = function(filterId) {
         currentSmartFilter = filterId;
     }
     renderSmartFilterChips();
-    renderList(true);
+    renderList();
 };
 
 // Image fallback is provided globally by db.js (window.handlePostImgError with 5-mirror + @commitSha support).
@@ -857,28 +940,35 @@ window.setSmartFilter = function(filterId) {
 window.prepareKakaoConsultationFromList = function(postId) {
     const post = (allPosts || []).find(p => String(p.id) === String(postId));
     if (!post) return;
+    const meta = post._meta || {};
     const content = (post.content || '').normalize('NFC');
     const title = (post.title || '').normalize('NFC');
-    const propNo = getPropertyDisplayNumber(post);
+    const propNo = meta.propNo || getPropertyDisplayNumber(post);
+
+    if (typeof trackInquiryClick === 'function') {
+        trackInquiryClick('kakao', post.id, title, propNo);
+    }
 
     const mDep = content.match(/보증금\s*:\s*([^\n<]+)/);
     const mRent = content.match(/월세\s*:\s*([^\n<]+)/);
     const mSale = content.match(/매매가\s*:\s*([^\n<]+)/);
-    let priceStr = '가격 협의';
-    if (mSale) {
-        priceStr = `매매 ${mSale[1].trim()}`;
-    } else if (mDep || mRent) {
-        priceStr = `보증금 ${mDep ? mDep[1].trim() : '-'} / 월세 ${mRent ? mRent[1].trim() : '-'}`;
+    let priceStr = meta.priceText || '가격 협의';
+    if (!meta.priceText) {
+        if (mSale) {
+            priceStr = `매매 ${mSale[1].trim()}`;
+        } else if (mDep || mRent) {
+            priceStr = `보증금 ${mDep ? mDep[1].trim() : '-'} / 월세 ${mRent ? mRent[1].trim() : '-'}`;
+        }
     }
 
     const mArea = content.match(/(?:전용면적|공급면적|면적|평수)\s*:\s*([^\n<]+)/i);
-    let areaStr = mArea ? mArea[1].trim() : '';
+    let areaStr = mArea ? mArea[1].trim() : (meta.pyeong ? `전용 약 ${meta.pyeong}평` : '');
     if (!areaStr) {
         const pm = (title + ' ' + content).match(/([0-9.]+\s*평)/);
         if (pm) areaStr = pm[1].trim();
     }
     const mFloor = content.match(/해당\s*층수?\s*:\s*([^\n<]+)/i);
-    const floorStr = mFloor ? mFloor[1].trim() : '';
+    const floorStr = mFloor ? mFloor[1].trim() : (meta.floor || '');
     const postUrl = `https://www.choi114.com/news-detail?id=${post.id}`;
 
     const inquiryText =
@@ -918,12 +1008,7 @@ window.prepareKakaoConsultationFromList = function(postId) {
     window._listKakaoToastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
 };
 
-const fallbackImages = [
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuB7T1E6cl0rIAlxbl18yLfhOQB4k3VKaWB3VtjbIYdLBUrTNQ4y0ON2qZUAzy-BhUUjXPaEppcFn_ufN6HtOAOv75HFW_AwcuuQPz2dEs7LFw7gyvcVwhbxZTYIdAHeiyoKWwNvPRkQg2acdcVJMhUJ5Ad2kp8h5-SpmtpVSySIdc2z-uYYgdn_WziLPNvWmLrDsR7FOQt2cLVbHHlRXuu3q1mET9_mIIY5pV1F5C3dyJcxGE4bJFlWWca1YKr-1LCUSqw3Bz3JAbA",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuDSPLN1-SGjcEvbjw9WnBsD6clfPaz-0RsQBNAzLGqKPoDXhrQ-j0UVR2O0Hbx5oPlmkKnIEeZqm8f9gBjahcMmLU9PyBfCBRuwZ6oq62qhPdy2oCCCPIpquntvosL7d_wCt0lmwcFnp_btQnN54oJTlojjqKAuV5vktthcAcSWZr1jmMDyixvnSqlSYJTp_qMsNfopnzjYpJCGf-YbCbS5S0P3P6XMAh-cu7xuwPalCbdUnaJDjoEvXFpwhqKYuuLgb5WBFdxvCew",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuBX-myFJEALqPkFc0UZCHTJBXA6awz2lb1x7CsHBsodkyWcOb4dFyIrQ7miBRsZzkCQsts2rpJQTJ_N47oxy9pqCPTEfNXS3NHKCMkRR70oJMLmv9PL22NpqPbHRPIKlHi-Qs7QQ7TknYmky-L46atqcY8lpca7UO2sMXud3m1jVI3hdBWoATZ_cU4-lSpj9kMOE_jCyevOxw6lK_GnvTrhScMpybyiamp8f-e7gNBHU232V9aXqK1Kl8B_O1atEmar0FARd4PHHPI"
-];
+const fallbackImages = ["/og_home.jpg"];
 
 function getFirstImage(markdown) {
     if (!markdown) return null;
@@ -939,7 +1024,8 @@ function getFirstImage(markdown) {
 }
 
 function getFallbackImage(id) {
-    const code = id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    const str = String(id || '0');
+    const code = str.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     return fallbackImages[code % fallbackImages.length];
 }
 
@@ -950,10 +1036,9 @@ function updateNavHighlight(category) {
     const mobileNews = document.getElementById('mobile-nav-news');
     
     const activeClasses = ['text-primary', 'dark:text-primary-bright', 'font-bold', 'border-b-2', 'border-primary'];
-    const inactiveClasses = ['text-muted', 'dark:text-on-surface-variant'];
+    const inactiveClasses = ['text-muted', 'dark:text-on-surface-variant', 'border-transparent'];
     
     if (category === '매물리스트') {
-        // Desktop
         if (desktopMaemul) {
             desktopMaemul.classList.remove(...inactiveClasses);
             desktopMaemul.classList.add(...activeClasses);
@@ -962,7 +1047,6 @@ function updateNavHighlight(category) {
             desktopNews.classList.remove(...activeClasses);
             desktopNews.classList.add(...inactiveClasses);
         }
-        // Mobile
         if (mobileMaemul) {
             mobileMaemul.classList.add('text-primary', 'font-bold');
             mobileMaemul.classList.remove('text-muted');
@@ -972,7 +1056,6 @@ function updateNavHighlight(category) {
             mobileNews.classList.add('text-muted');
         }
     } else {
-        // Desktop
         if (desktopMaemul) {
             desktopMaemul.classList.remove(...activeClasses);
             desktopMaemul.classList.add(...inactiveClasses);
@@ -981,7 +1064,6 @@ function updateNavHighlight(category) {
             desktopNews.classList.remove(...inactiveClasses);
             desktopNews.classList.add(...activeClasses);
         }
-        // Mobile
         if (mobileMaemul) {
             mobileMaemul.classList.remove('text-primary', 'font-bold');
             mobileMaemul.classList.add('text-muted');
@@ -1000,7 +1082,6 @@ function updateLayoutForCategory(category) {
     const smartFilterSec = document.getElementById('smart-filter-section');
     const newsToMaemulBanner = document.getElementById('news-to-maemul-banner');
     
-    // Hide 매물리스트 button from the news sidebar completely
     if (maemulBtn) {
         maemulBtn.classList.add('hidden');
     }
@@ -1047,27 +1128,21 @@ function updateSEOAndHeader(category) {
     if (category === '매물리스트') {
         if (titleEl) titleEl.textContent = maemulTitle;
         if (descEl) descEl.textContent = maemulDesc;
-        
         document.title = maemulMetaTitle;
         const metaDesc = document.querySelector('meta[name="description"]');
         if (metaDesc) metaDesc.setAttribute('content', maemulDesc);
-        
         const ogTitle = document.querySelector('meta[property="og:title"]');
         if (ogTitle) ogTitle.setAttribute('content', maemulMetaTitle);
-        
         const ogDesc = document.querySelector('meta[property="og:description"]');
         if (ogDesc) ogDesc.setAttribute('content', maemulDesc);
     } else {
         if (titleEl) titleEl.textContent = defaultTitle;
         if (descEl) descEl.textContent = defaultDesc;
-        
         document.title = defaultMetaTitle;
         const metaDesc = document.querySelector('meta[name="description"]');
         if (metaDesc) metaDesc.setAttribute('content', defaultMetaDesc);
-        
         const ogTitle = document.querySelector('meta[property="og:title"]');
         if (ogTitle) ogTitle.setAttribute('content', defaultTitle + " - 최가네부동산공인중개사사무소");
-        
         const ogDesc = document.querySelector('meta[property="og:description"]');
         if (ogDesc) ogDesc.setAttribute('content', defaultMetaDesc);
     }
@@ -1083,7 +1158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     const buttons = document.querySelectorAll('.category-btn');
     buttons.forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', () => {
             buttons.forEach(b => {
                 b.classList.remove('bg-soft-blue', 'text-primary-container');
                 b.classList.add('hover:bg-surface-container-high', 'text-muted');
@@ -1099,9 +1174,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
+    const sortSelect = document.getElementById('sort-select');
+    if (sortSelect) {
+        sortSelect.addEventListener('change', () => {
+            currentSortMode = sortSelect.value || 'newest';
+            renderSmartFilterChips();
+            renderList();
+        });
+    }
+
     const smartFilterResetBtn = document.getElementById('smart-filter-reset-btn');
     if (smartFilterResetBtn) {
         smartFilterResetBtn.addEventListener('click', () => {
+            currentSortMode = 'newest';
+            if (sortSelect) sortSelect.value = 'newest';
             window.setSmartFilter('all');
         });
     }
@@ -1112,6 +1198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (searchInput && searchInput.value) {
             recordSearchQuery(searchInput.value);
         }
+        if (selectedCategory === '매물리스트') renderSmartFilterChips();
         renderList();
     };
 
@@ -1173,8 +1260,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     updateSEOAndHeader(selectedCategory);
     if (regionParam) {
-        const regTitle = `대구 ${regionParam} 상가·사무실 임대 및 건물 매매 실매물 리스트`;
-        const regDesc = `대구 ${regionParam} 지역의 검증된 상가 임대, 사무실 임대, 무권리 상가, 수익형 빌딩·건물 매매 100% 실매물 정보를 실시간으로 제공합니다.`;
+        const regLabel = (typeof formatRegionLabel === 'function') ? formatRegionLabel(regionParam) : regionParam;
+        const regTitle = `${regLabel} 상가·사무실 임대 및 건물 매매 실매물 리스트`;
+        const regDesc = `${regLabel} 지역의 검증된 상가 임대, 사무실 임대, 무권리 상가, 수익형 빌딩·건물 매매 100% 실매물 정보를 실시간으로 제공합니다.`;
         const titleEl = document.getElementById('header-title');
         const descEl = document.getElementById('header-description');
         if (titleEl) titleEl.textContent = regTitle;
@@ -1215,17 +1303,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (emptyEl) emptyEl.classList.remove('hidden');
     }
 
-    // Browser Back/Forward navigation auto-refresh handler
-    window.addEventListener('pageshow', async (event) => {
-        try {
-            const rawPosts = await getPosts({ lite: true });
-            if (rawPosts && Array.isArray(rawPosts) && rawPosts.length > 0) {
-                allPosts = rawPosts.filter(p => !p.isPrivate);
-                if (selectedCategory === '매물리스트') renderSmartFilterChips();
-                renderList();
-            }
-        } catch (e) {}
-    });
     // Mobile Drawer Toggle
     const toggleBtn = document.getElementById('mobile-menu-toggle');
     const drawer = document.getElementById('mobile-drawer');
@@ -1255,15 +1332,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
-function shuffleArray(arr) {
-    const array = [...arr];
-    for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]];
-    }
-    return array;
-}
-
 const PAGE_BATCH_SIZE = 24;
 let currentDisplayPosts = [];
 let currentVisibleLimit = PAGE_BATCH_SIZE;
@@ -1282,6 +1350,7 @@ function renderCurrentBatch() {
 
     const batch = currentDisplayPosts.slice(0, currentVisibleLimit);
     container.innerHTML = batch.map(post => {
+        const meta = (post && post._meta) ? post._meta : {};
         let textSummary = '';
         let featureIdx = -1;
         let matchLength = 0;
@@ -1302,16 +1371,12 @@ function renderCurrentBatch() {
                     break;
                 }
                 if (plainLine) {
-                    let cleanLine = plainLine
+                    const cleanLine = plainLine
                         .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
                         .trim();
-                    if (cleanLine) {
-                        featureLines.push(cleanLine);
-                    }
+                    if (cleanLine) featureLines.push(cleanLine);
                 }
-                if (featureLines.length >= 3) {
-                    break;
-                }
+                if (featureLines.length >= 2) break;
             }
             if (featureLines.length > 0) {
                 textSummary = featureLines.map(line => '• ' + line).join(' ');
@@ -1323,38 +1388,51 @@ function renderCurrentBatch() {
             if (boilerplateIdx !== -1) {
                 textOnly = textOnly.substring(0, boilerplateIdx);
             }
-            textSummary = markdownToText(textOnly)
+            const cleaned = markdownToText(textOnly)
                 .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\s.,()\[\]{}~_\-+\*&%!?:;\/\\'"~`·•]/g, '')
                 .replace(/\s+/g, ' ')
-                .trim()
-                .slice(0, 100) + '...';
+                .trim();
+            textSummary = cleaned ? (cleaned.slice(0, 96) + (cleaned.length > 96 ? '...' : '')) : '현장 확인을 마친 대구·경산 실매물입니다.';
         }
-        const rawImage = (typeof extractPostImage === 'function' ? extractPostImage(post) : (getFirstImage(post.content) || getFallbackImage(post.id)));
-        const image = (rawImage && String(rawImage).trim()) ? String(rawImage).trim() : getFallbackImage(post.id);
+        const rawImage = (typeof extractPostImage === 'function' ? extractPostImage(post) : (getFirstImage(post.content) || getFallbackImage(String(post.id))));
+        const image = (rawImage && String(rawImage).trim()) ? String(rawImage).trim() : getFallbackImage(String(post.id));
         const isMaemul = post.category === '매물리스트' || post.category === '매물';
         const flags = isMaemul ? evaluatePropertyFilters(post) : null;
-        const propNo = getPropertyDisplayNumber(post);
-        const safeAlt = `${(post.title || '최가네부동산 매물').replace(/"/g, '&quot;')} 대표 사진`;
+        const propNo = escListHtml(meta.propNo || getPropertyDisplayNumber(post));
+        const safeId = escListHtml(String(post.id));
+        const safeTitle = escListHtml(post.title || '최가네부동산 매물');
+        const safeCat = escListHtml(post.category || '일반');
+        const safeSummary = escListHtml(textSummary);
+        const safeAlt = escListHtml(`${post.title || '최가네부동산 매물'} 대표 사진`);
+        const priceText = meta.priceText ? escListHtml(meta.priceText) : '';
+        const specText = meta.specText ? escListHtml(meta.specText) : '';
+        const isFav = (typeof isFavoritePost === 'function' && isFavoritePost(post.id));
 
         const detailHref = `/news-detail?id=${encodeURIComponent(String(post.id))}`;
         return `
             <article class="h-full bg-surface-container-lowest rounded-xl shadow-card-soft border border-hairline overflow-hidden group cursor-pointer flex flex-col transition-transform hover:-translate-y-1 hover:scale-[1.01] duration-300" onclick="location.href='${detailHref}'">
                 <div class="h-48 w-full relative overflow-hidden bg-surface-container shrink-0">
                     <a href="${detailHref}" class="block w-full h-full">
-                        <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="${image}" alt="${safeAlt}" data-id="${post.id}" onerror="handlePostImgError(this, '${post.id}')" loading="lazy"/>
+                        <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="${escListHtml(image)}" alt="${safeAlt}" data-id="${safeId}" onerror="handlePostImgError(this, '${safeId}')" loading="lazy"/>
                     </a>
                     <div class="absolute top-md left-md bg-dark-chip text-white font-label-sm text-label-sm px-sm py-xs rounded pointer-events-none">
-                        ${post.category || '일반'}
+                        ${safeCat}
                     </div>
-                    <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${post.id}')" class="fav-btn-${post.id} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기">
-                        <span class="material-symbols-outlined text-[19px] ${typeof isFavoritePost === 'function' && isFavoritePost(post.id) ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${typeof isFavoritePost === 'function' && isFavoritePost(post.id) ? 1 : 0};">favorite</span>
+                    <button type="button" onclick="event.stopPropagation(); toggleFavoriteById('${safeId}')" class="fav-btn-${safeId} absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all z-10 cursor-pointer border border-slate-200/60 dark:border-slate-700/60" title="관심 매물 찜하기" aria-label="관심 매물 찜하기">
+                        <span class="material-symbols-outlined text-[19px] ${isFav ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${isFav ? 1 : 0};">favorite</span>
                     </button>
                 </div>
                 <div class="p-lg flex-1 flex flex-col gap-sm">
                     <div class="flex flex-col gap-xs">
+                        ${priceText ? `
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-0.5">
+                                <span class="text-[15px] font-black text-primary-container">${priceText}</span>
+                                ${specText ? `<span class="text-xs font-semibold text-muted">${specText}</span>` : ''}
+                            </div>
+                        ` : (specText ? `<div class="text-xs font-semibold text-muted mb-0.5">${specText}</div>` : '')}
                         ${flags ? `
                             <div class="flex flex-wrap gap-1 items-center min-h-[24px] mb-1">
-                                ${flags.nearestStation && (flags.nearestStation.distance <= 600 || flags.nearestStation.fromText) ? `<span class="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 rounded text-[11px] font-bold">🚇 ${flags.nearestStation.name} 도보 ${flags.nearestStation.walkMin}분</span>` : ''}
+                                ${flags.nearestStation && (flags.nearestStation.distance <= 600 || flags.nearestStation.fromText) ? `<span class="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 rounded text-[11px] font-bold">🚇 ${escListHtml(flags.nearestStation.name)} 도보 ${flags.nearestStation.walkMin}분</span>` : ''}
                                 ${flags.isFloor1 ? `<span class="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 px-2 py-0.5 rounded text-[11px] font-bold">🏪 1층</span>` : ''}
                                 ${flags.isMookwonri ? `<span class="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 px-2 py-0.5 rounded text-[11px] font-bold">🎁 무권리</span>` : ''}
                                 ${flags.isParkingConvenient ? `<span class="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 px-2 py-0.5 rounded text-[11px] font-bold">🚗 주차편리</span>` : ''}
@@ -1362,18 +1440,18 @@ function renderCurrentBatch() {
                                 ${flags.isSale ? `<span class="bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/80 px-2 py-0.5 rounded text-[11px] font-bold">🏷️ 매매</span>` : ''}
                             </div>
                         ` : ''}
-                        <h2 class="font-subsection-h3 text-lg text-ink group-hover:text-primary-container transition-colors line-clamp-2 min-h-[3.25rem]"><a href="${detailHref}" class="text-inherit no-underline hover:text-primary-container">${post.title}</a></h2>
+                        <h2 class="font-subsection-h3 text-lg text-ink group-hover:text-primary-container transition-colors line-clamp-2 min-h-[3.25rem]"><a href="${detailHref}" class="text-inherit no-underline hover:text-primary-container">${safeTitle}</a></h2>
                     </div>
-                    <p class="font-body text-body text-muted line-clamp-2 min-h-[2.75rem]">${textSummary}</p>
+                    <p class="font-body text-body text-muted line-clamp-2 min-h-[2.75rem]">${safeSummary}</p>
                     <div class="pt-2.5 border-t border-hairline flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mt-auto" onclick="event.stopPropagation()">
                         <span class="text-xs font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap">
                             <span class="material-symbols-outlined text-[14px]">tag</span> 매물번호: ${propNo}
                         </span>
                         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap">
-                            <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); prepareKakaoConsultationFromList('${post.id}')" class="inline-flex items-center gap-1 bg-[#fee500] text-[#191600] hover:bg-[#fdd835] text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-xs border border-[#d4be00] transition-all active:scale-95 shrink-0 whitespace-nowrap">
+                            <a href="https://open.kakao.com/o/smt2j0Ri" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); prepareKakaoConsultationFromList('${safeId}')" class="inline-flex items-center gap-1 bg-[#fee500] text-[#191600] hover:bg-[#fdd835] text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-xs border border-[#d4be00] transition-all active:scale-95 shrink-0 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-[14px]">chat</span> 카톡
                             </a>
-                            <a href="tel:010-3548-4000" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 bg-[#003891] hover:bg-blue-800 text-white text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all active:scale-95 shrink-0 whitespace-nowrap">
+                            <a href="tel:010-3548-4000" onclick="event.stopPropagation(); if(typeof trackInquiryClick==='function') trackInquiryClick('call', '${safeId}', '${safeTitle}', '${propNo}')" class="inline-flex items-center gap-1 bg-[#003891] hover:bg-blue-800 text-white text-[12px] font-black px-2.5 sm:px-3 py-1.5 rounded-lg shadow-sm transition-all active:scale-95 shrink-0 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-[14px] text-amber-300">call</span> 전화
                             </a>
                         </div>
@@ -1402,56 +1480,59 @@ function renderSeoAllListingsDirectory(posts) {
     if (!linksWrap || !Array.isArray(posts) || posts.length === 0) return;
     const sorted = [...posts]
         .filter(p => p && p.id && !p.isPrivate)
-        .sort((a, b) => Number(b.updatedAt || b.id || 0) - Number(a.updatedAt || a.id || 0));
+        .sort((a, b) => toPostSortTime(b) - toPostSortTime(a));
     if (titleEl) {
         titleEl.textContent = `대구 전체 공개 실매물 빠른 번호별 목록 보기 (총 ${sorted.length}건)`;
     }
-    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     linksWrap.innerHTML = sorted.map(p => {
-        const propNo = getPropertyDisplayNumber(p);
-        const loc = (p.address || '대구').replace('대구광역시', '대구').trim();
-        return `<a href="/news-detail?id=${encodeURIComponent(String(p.id))}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface hover:bg-soft-blue text-ink hover:text-primary no-underline transition truncate"><span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black shrink-0">#${esc(propNo)}</span><span class="text-[11px] font-bold text-primary shrink-0">[${esc(loc)}]</span><span class="truncate">${esc(p.title || '')}</span></a>`;
+        const propNo = (p._meta && p._meta.propNo) || getPropertyDisplayNumber(p);
+        const loc = (p.address || (p._meta && (p._meta.gu || p._meta.dong)) || '대구').replace('대구광역시', '대구').trim();
+        return `<a href="/news-detail?id=${encodeURIComponent(String(p.id))}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface hover:bg-soft-blue text-ink hover:text-primary no-underline transition truncate"><span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black shrink-0">#${escListHtml(propNo)}</span><span class="text-[11px] font-bold text-primary shrink-0">[${escListHtml(loc)}]</span><span class="truncate">${escListHtml(p.title || '')}</span></a>`;
     }).join('');
 }
 
-function renderList(shouldShuffle = false) {
+function sortListingArray(list, mode) {
+    const arr = [...list];
+    if (mode === 'rent_asc') {
+        return arr.sort((a, b) => {
+            const ar = (a._meta && !a._meta.isSale && a._meta.rentWon > 0) ? a._meta.rentWon : Number.POSITIVE_INFINITY;
+            const br = (b._meta && !b._meta.isSale && b._meta.rentWon > 0) ? b._meta.rentWon : Number.POSITIVE_INFINITY;
+            if (ar !== br) return ar - br;
+            return toPostSortTime(b) - toPostSortTime(a);
+        });
+    }
+    if (mode === 'sale_asc') {
+        return arr.sort((a, b) => {
+            const as = (a._meta && a._meta.isSale && a._meta.saleWon > 0) ? a._meta.saleWon : Number.POSITIVE_INFINITY;
+            const bs = (b._meta && b._meta.isSale && b._meta.saleWon > 0) ? b._meta.saleWon : Number.POSITIVE_INFINITY;
+            if (as !== bs) return as - bs;
+            return toPostSortTime(b) - toPostSortTime(a);
+        });
+    }
+    if (mode === 'area_desc') {
+        return arr.sort((a, b) => {
+            const ap = (a._meta && a._meta.pyeong > 0) ? a._meta.pyeong : -1;
+            const bp = (b._meta && b._meta.pyeong > 0) ? b._meta.pyeong : -1;
+            if (ap !== bp) return bp - ap;
+            return toPostSortTime(b) - toPostSortTime(a);
+        });
+    }
+    return arr.sort((a, b) => toPostSortTime(b) - toPostSortTime(a));
+}
+
+function renderList() {
     const query = document.getElementById('search-input').value.normalize('NFC').toLowerCase().trim();
     const container = document.getElementById('news-list');
     const emptyState = document.getElementById('empty-state');
     const loadMoreWrap = document.getElementById('load-more-wrap');
+    const countBadge = document.getElementById('listing-result-count');
 
     renderSeoAllListingsDirectory(allPosts);
 
     let filtered = allPosts.filter(post => {
         const matchesCategory = selectedCategory === 'ALL' ? true : post.category === selectedCategory;
-        let matchesSearch = true;
-        if (query) {
-            const isPureDigits = /^\d+$/.test(query);
-            if (isPureDigits) {
-                const regexPropNum = new RegExp('매물번호\\s*:\\s*' + query + '(?!\\d)');
-                const cleanContentNoImg = (post.content || '').normalize('NFC').replace(/!\[.*?\]\(.*?\)/g, '');
-                const matchesExactNo = regexPropNum.test(post.title || '') || regexPropNum.test(cleanContentNoImg);
-                if (matchesExactNo) {
-                    return matchesCategory;
-                }
-            }
-
-            const keywords = query.split(/\s+/).filter(k => k.length > 0);
-            let searchableContent = (post.content || '').normalize('NFC');
-            searchableContent = searchableContent.replace(/!\[.*?\]\(.*?\)/g, '');
-            searchableContent = searchableContent.replace(/✨.*?✨/g, '');
-            searchableContent = searchableContent.replace(/😊.*?010-3548-4000/g, '');
-            searchableContent = searchableContent.replace(/📢.*?📢/g, '');
-
-            const matchHist = searchableContent.match(/(?:🏬\s*)?주요\s*중개\s*이력/);
-            if (matchHist) {
-                searchableContent = searchableContent.slice(0, matchHist.index);
-            }
-            const searchTarget = ((post.title || '') + ' ' + (post.address || '') + ' ' + searchableContent).normalize('NFC').toLowerCase();
-            matchesSearch = keywords.every(kw => searchTarget.includes(kw));
-        }
-        
-        return matchesCategory && matchesSearch;
+        if (!matchesCategory) return false;
+        return matchesListingSearchQuery(post, query);
     });
 
     // Smart Filter apply when selectedCategory is 매물리스트
@@ -1470,6 +1551,10 @@ function renderList(shouldShuffle = false) {
         });
     }
 
+    if (countBadge) {
+        countBadge.textContent = `(${filtered.length}건)`;
+    }
+
     if (filtered.length === 0) {
         currentDisplayPosts = [];
         container.innerHTML = '';
@@ -1486,10 +1571,12 @@ function renderList(shouldShuffle = false) {
             const aGuide = a.category !== '매물리스트' ? 1 : 0;
             const bGuide = b.category !== '매물리스트' ? 1 : 0;
             if (aGuide !== bGuide) return bGuide - aGuide;
-            return Number(b.updatedAt || b.id || 0) - Number(a.updatedAt || a.id || 0);
+            return toPostSortTime(b) - toPostSortTime(a);
         });
-    } else if (selectedCategory === '매물리스트' && (!query || shouldShuffle || currentSmartFilter !== 'all')) {
-        displayPosts = shuffleArray(filtered);
+    } else if (selectedCategory === '매물리스트') {
+        displayPosts = sortListingArray(filtered, currentSortMode);
+    } else {
+        displayPosts = [...filtered].sort((a, b) => toPostSortTime(b) - toPostSortTime(a));
     }
     currentDisplayPosts = displayPosts;
     currentVisibleLimit = PAGE_BATCH_SIZE;
@@ -1502,6 +1589,7 @@ function filterByQuickTag(tag) {
     const input = document.getElementById('search-input');
     if (input) {
         input.value = tag;
+        if (selectedCategory === '매물리스트') renderSmartFilterChips();
         renderList();
     }
 }

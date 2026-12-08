@@ -139,17 +139,35 @@ function extractArea(title, specBlock, isSale) {
 function parseKoreanPriceToWon(rawVal) {
   if (!rawVal) return 0;
   const s = String(rawVal).replace(/,/g, '').trim();
+  if (/협의|문의|별도/.test(s) && !/\d/.test(s)) return 0;
+  // Explicit small won-only string like "5000원" without 억/천/만
+  if (!/[억천만]/.test(s) && /원/.test(s)) {
+    const mWon = s.match(/([0-9]+(?:\.[0-9]+)?)\s*원/);
+    if (mWon) return Math.round(parseFloat(mWon[1]));
+  }
   let totalManwon = 0;
-  const eokMatch = s.match(/([0-9.]+)\s*억/);
-  if (eokMatch) totalManwon += parseFloat(eokMatch[1]) * 10000;
-  const cheonMatch = s.match(/([0-9.]+)\s*천/);
-  if (cheonMatch) totalManwon += parseFloat(cheonMatch[1]) * 1000;
-  const manMatch = s.match(/([0-9.]+)\s*만/);
+  const eokMatch = s.match(/([0-9]+(?:\.[0-9]+)?)\s*억/);
+  let rest = s;
+  if (eokMatch) {
+    totalManwon += parseFloat(eokMatch[1]) * 10000;
+    rest = s.slice(s.indexOf(eokMatch[0]) + eokMatch[0].length);
+  }
+  const cheonMatch = rest.match(/([0-9]+(?:\.[0-9]+)?)\s*천/);
+  if (cheonMatch) {
+    totalManwon += parseFloat(cheonMatch[1]) * 1000;
+    rest = rest.slice(rest.indexOf(cheonMatch[0]) + cheonMatch[0].length);
+  }
+  const manMatch = rest.match(/([0-9]+(?:\.[0-9]+)?)\s*만/);
   if (manMatch) {
     totalManwon += parseFloat(manMatch[1]);
-  } else if (!eokMatch && !cheonMatch) {
-    const pureNum = s.match(/([0-9.]+)/);
-    if (pureNum) totalManwon += parseFloat(pureNum[1]);
+  } else {
+    // Handle trailing bare digits like "1억 5000" (manwon) or plain "200" (manwon)
+    const pureNum = rest.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (pureNum) {
+      const n = parseFloat(pureNum[1]);
+      if (eokMatch && n > 0 && n < 10000) totalManwon += n;
+      else if (!eokMatch && !cheonMatch) totalManwon += n;
+    }
   }
   return Math.round(totalManwon * 10000);
 }
@@ -162,7 +180,8 @@ function formatCompactPriceVal(v) {
     .replace(/만원/g, '만')
     .replace(/억원/g, '억')
     .replace(/원/g, '')
-    .replace(/(\d)000만/g, '$1천')
+    .replace(/\b(\d+)0000만/g, '$1억')
+    .replace(/\b(\d)000만/g, '$1천')
     .replace(/\s+/g, '')
     .trim();
 }
@@ -203,7 +222,7 @@ function parsePostMeta(post, baseUrl = BASE_URL) {
   if (!loc) loc = '대구';
   const cleanLoc = loc.replace(/대구광역시/g, '대구').replace(/\s+/g, ' ').trim();
 
-  const mGu = `${cleanLoc} ${title} ${specBlock.slice(0, 300)}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시?)/);
+  const mGu = `${cleanLoc} ${title} ${specBlock.slice(0, 300)}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|군위|칠곡)군|경산시?)/);
   const guStr = mGu ? (mGu[1] === '경산' ? '경산시' : mGu[1]) : '';
   const dongStr = extractDong(cleanLoc, title, specBlock);
 
@@ -428,12 +447,13 @@ function parsePostMeta(post, baseUrl = BASE_URL) {
 
   let schemaGraph;
   if (isListing) {
+    const isSoldOut = /거래\s*완료|계약\s*완료|임대\s*완료|매매\s*완료/.test(`${title} ${specBlock.slice(0, 200)}`);
     const offerNode = {
       '@type': 'Offer',
       'priceCurrency': 'KRW',
       'description': priceStr || '상담 문의 (010-3548-4000)',
       'businessFunction': trade === '매매' ? 'http://purl.org/goodrelations/v1#Sell' : 'http://purl.org/goodrelations/v1#LeaseOut',
-      'availability': 'https://schema.org/InStock',
+      'availability': isSoldOut ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
       'url': postUrl,
       'seller': agentNode,
       'itemOffered': placeNode
@@ -544,16 +564,22 @@ function buildQuickSummary(post) {
     if (mLoc) loc = mLoc[1].trim();
   }
   const cleanLoc = (loc || '대구').replace(/대구광역시/g, '대구').trim();
-  const mGu = `${cleanLoc} ${title}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|칠곡)군|경산시?)/);
+  const mGu = `${cleanLoc} ${title} ${specBlock.slice(0, 300)}`.match(/((?:수성|달서|중|동|서|남|북)구|(?:달성|군위|칠곡)군|경산시?)/);
   const guStr = mGu ? (mGu[1] === '경산' ? '경산시' : mGu[1]) : '';
   const dongStr = extractDong(cleanLoc, title, specBlock);
 
   const mDep = specBlock.match(/보증금\s*[:：]\s*([^\n]+)/);
   const mRent = specBlock.match(/월세\s*[:：]\s*([^\n]+)/);
   const mSale = specBlock.match(/매매가\s*[:：]\s*([^\n]+)/);
+  const mMgmt = specBlock.match(/관리비\s*[:：]\s*([^\n]+)/);
+  const mPark = specBlock.match(/주차\s*[:：]\s*([^\n]+)/);
+  const mPrem = specBlock.match(/권리금(?:\([^)]*\))?\s*[:：]\s*([^\n]+)/);
   const deposit = mDep ? mDep[1].trim() : '';
   const rent = mRent ? mRent[1].trim() : '';
   const sale = mSale ? mSale[1].trim() : '';
+  const mgmt = mMgmt ? mMgmt[1].trim() : '';
+  const parking = mPark ? mPark[1].trim() : '';
+  const premium = mPrem ? mPrem[1].trim() : '';
 
   const trade = (/매매/i.test(title) || /매매가\s*[:：]/i.test(specBlock) || sale) ? '매매' : '임대';
   let mainCategory = '상가';
@@ -573,6 +599,10 @@ function buildQuickSummary(post) {
   if (rent) priceParts.push(`월 ${formatCompactPriceVal(rent)}`);
   if (sale) priceParts.push(`매매가 ${formatCompactPriceVal(sale)}`);
 
+  const fullHay = `${title} ${specBlock}`;
+  const isNoPremium = /무권리|권리금\s*[:：]?\s*(없음|무|0원?)/.test(fullHay) || (premium && /없음|무|0/.test(premium));
+  const hasInterior = /인테리어\s*완비|시설\s*완비|풀인테리어|룸\s*완비|에어컨\s*완비/.test(fullHay);
+
   return {
     isListing,
     propNo: extractPropertyNumber(post),
@@ -580,13 +610,34 @@ function buildQuickSummary(post) {
     guStr,
     dongStr,
     trade,
+    isSale: trade === '매매',
     mainCategory,
     pyeongNum: areaObj.pyeong,
+    floorStr,
+    deposit,
+    rent,
+    sale,
+    mgmt,
+    parking,
+    premium: isNoPremium ? '무권리' : premium,
+    isNoPremium: Boolean(isNoPremium),
+    hasInterior: Boolean(hasInterior),
+    depositWon: parseKoreanPriceToWon(deposit),
     rentWon: parseKoreanPriceToWon(rent),
     saleWon: parseKoreanPriceToWon(sale),
     specStr,
     priceStr: priceParts.join(' / ')
   };
+}
+
+async function fetchWithTimeout(url, init = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+  } finally {
+    clearTimeout(tid);
+  }
 }
 
 async function fetchPostsFast(postsPath) {
@@ -600,9 +651,9 @@ async function fetchPostsFast(postsPath) {
 
   // Tier 1: Direct raw.githubusercontent.com from landing-page-assets (no 1MB limit, fast, no API rate limit)
   try {
-    const rawRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
+    const rawRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
       headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-    });
+    }, 6000);
     if (rawRes.ok) {
       posts = await rawRes.json();
     }
@@ -611,14 +662,14 @@ async function fetchPostsFast(postsPath) {
   // Tier 2: GitHub REST API with raw media type (supports up to 100MB, real-time fallback)
   if (!posts && token) {
     try {
-      const apiRes = await fetch(`https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json`, {
+      const apiRes = await fetchWithTimeout(`https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json`, {
         headers: {
           'Accept': 'application/vnd.github.raw',
           'Authorization': `Bearer ${token}`,
           'User-Agent': 'Vercel-Serverless-Function'
         },
         cache: 'no-store'
-      });
+      }, 6000);
       if (apiRes.ok) {
         posts = await apiRes.json();
       }
@@ -628,9 +679,9 @@ async function fetchPostsFast(postsPath) {
   // Tier 3: Legacy repo raw fallback
   if (!posts) {
     try {
-      const legacyRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json`, {
+      const legacyRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json`, {
         headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-      });
+      }, 6000);
       if (legacyRes.ok) {
         posts = await legacyRes.json();
       }
@@ -678,8 +729,9 @@ function findPostByIdOrNumber(posts, id) {
   return null;
 }
 
-function compactPostForList(p) {
+function compactPostForList(p, cachedMeta) {
   const c = String(p.content || '');
+  const meta = cachedMeta || buildQuickSummary(p);
   const firstImgM = c.match(/!\[[^\]]*\]\(([^)]+)\)/) || c.match(/<img[^>]+src=['"]([^'"]+)['"]/i);
   const firstImg = firstImgM ? `![](${toCdnImgUrl(firstImgM[1])})` : '';
   let text = c
@@ -705,7 +757,27 @@ function compactPostForList(p) {
     isPrivate: false,
     updatedAt: p.updatedAt,
     content: compactContent,
-    _lite: true
+    _lite: true,
+    _meta: {
+      propNo: meta.propNo,
+      gu: meta.guStr,
+      dong: meta.dongStr,
+      deposit: meta.deposit,
+      rent: meta.rent,
+      salePrice: meta.sale,
+      mgmt: meta.mgmt,
+      depositWon: meta.depositWon,
+      rentWon: meta.rentWon,
+      saleWon: meta.saleWon,
+      pyeong: meta.pyeongNum,
+      floor: meta.floorStr,
+      isSale: meta.isSale,
+      isNoPremium: meta.isNoPremium,
+      hasInterior: meta.hasInterior,
+      parking: meta.parking,
+      priceText: meta.priceStr,
+      specText: meta.specStr
+    }
   };
 }
 
@@ -726,9 +798,9 @@ export default async function handler(req, res) {
   if (mode === 'list') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     try {
-      const { data: posts } = await fetchPostsFast(postsPath);
+      const { data: posts, metaMap } = await fetchPostsFast(postsPath);
       const list = Array.isArray(posts)
-        ? posts.filter(p => p && p.isPrivate !== true).map(compactPostForList)
+        ? posts.filter(p => p && p.isPrivate !== true).map(p => compactPostForList(p, metaMap.get(String(p.id))))
         : [];
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
@@ -763,16 +835,16 @@ export default async function handler(req, res) {
       if (!post) {
         // Real HTTP 404 + noindex to eliminate Soft 404 errors in Google Search Console & Naver
         const notFoundHtml = html
-          .replace(/<title>.*?<\/title>/i, '<title>매물을 찾을 수 없습니다 - 최가네부동산공인중개사사무소</title>')
-          .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, '<meta name="description" content="요청하신 매물이 거래 완료되었거나 삭제되었습니다. 최가네부동산에서 대구 전 지역 최신 상가·사무실 실매물을 확인해 보세요." />')
-          .replace('</head>', '\n<meta name="robots" content="noindex, nofollow" />\n</head>')
+          .replace(/<title>.*?<\/title>/i, () => '<title>매물을 찾을 수 없습니다 - 최가네부동산공인중개사사무소</title>')
+          .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => '<meta name="description" content="요청하신 매물이 거래 완료되었거나 삭제되었습니다. 최가네부동산에서 대구 전 지역 최신 상가·사무실 실매물을 확인해 보세요." />')
+          .replace('</head>', () => '\n<meta name="robots" content="noindex, nofollow" />\n</head>')
           .replace(
             /<h1 id="post-title"[^>]*>.*?<\/h1>/i,
-            '<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">거래 완료 또는 삭제된 매물입니다</h1>'
+            () => '<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">거래 완료 또는 삭제된 매물입니다</h1>'
           )
           .replace(
             '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-            `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-8 text-center">
+            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-8 text-center">
               <p class="mb-4 text-muted">요청하신 매물은 현재 거래가 완료되었거나 삭제된 상태입니다.</p>
               <a href="/property-news?category=${encodeURIComponent('매물리스트')}" class="inline-flex items-center gap-1 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">최신 매물리스트 보기 →</a>
             </div>`
@@ -791,58 +863,92 @@ export default async function handler(req, res) {
         pyeongNum, rentWon, saleWon, specStr, priceStr, parkingStr, premiumStr, propNo, faqItems
       } = meta;
 
+      const isPrivatePost = post.isPrivate === true;
+
+      // Never expose private/completed listing content, photos, or __INITIAL_POST__ to unauthenticated visitors
+      if (isPrivatePost) {
+        const regionQuery = guStr ? `&region=${encodeURIComponent(guStr === '경산시' ? '경산' : guStr)}` : '';
+        const regionLabel = guStr || '대구';
+        const privateTitle = `비공개(거래완료/보류) 매물 안내 (#${propNo}) - 최가네부동산`;
+        const privateDesc = '요청하신 매물은 현재 거래 완료 또는 비공개 전환된 상태입니다. 최가네부동산에서 동급 대체 실매물을 안내받으실 수 있습니다.';
+        const privateNotice = `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base py-10 text-center">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-600 mb-4"><span class="material-symbols-outlined text-3xl">lock</span></div>
+          <p class="text-lg font-bold text-ink mb-2">현재 비공개(거래완료 또는 조건 보류) 처리된 매물입니다.</p>
+          <p class="text-sm text-muted mb-6">매물번호 #${escHtml(propNo)}번과 유사한 ${escHtml(regionLabel)} 인근 대체 실매물을 바로 확인하거나 전화로 문의해 주세요.</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <a href="/property-news?category=${encodeURIComponent('매물리스트')}${regionQuery}" class="inline-flex items-center gap-1.5 bg-primary-container text-white px-5 py-2.5 rounded-lg font-bold no-underline">${escHtml(regionLabel)} 추천 실매물 보기 →</a>
+            <a href="tel:010-3548-4000" class="inline-flex items-center gap-1.5 bg-slate-900 text-white px-5 py-2.5 rounded-lg font-bold no-underline">📞 유사 매물 전화 문의</a>
+          </div>
+        </div>`;
+        const privateHtml = html
+          .replace(/<title>.*?<\/title>/i, () => `<title>${escHtml(privateTitle)}</title>`)
+          .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${escHtml(privateDesc)}" />`)
+          .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${escHtml(privateTitle)}" />`)
+          .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, () => `<meta property="og:description" content="${escHtml(privateDesc)}" />`)
+          .replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, () => `<meta property="og:image" content="${BASE_URL}/og_home.jpg" />`)
+          .replace('</head>', () => `\n<meta name="robots" content="noindex, nofollow" />\n<script>window.__PRIVATE_POST_BLOCKED__ = true; window.__INITIAL_POST__ = { id: ${JSON.stringify(String(post.id))}, title: ${JSON.stringify(`비공개 매물 안내 (#${propNo})`)}, category: "안내", isPrivate: true, _privateBlocked: true, content: "" };</script>\n</head>`)
+          .replace(/<span id="post-category"[^>]*>.*?<\/span>/i, () => '<span id="post-category" class="bg-slate-600 text-white px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap">비공개 · 거래완료</span>')
+          .replace(/<h1 id="post-title"[^>]*>.*?<\/h1>/i, () => `<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">비공개(거래완료/보류) 매물 안내 (#${escHtml(propNo)})</h1>`)
+          .replace(/<span id="call-guide-pid"[^>]*>.*?<\/span>/i, () => `<span id="call-guide-pid">${escHtml(propNo)}</span>`)
+          .replace(
+            '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
+            () => privateNotice
+          );
+
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        return res.status(410).send(privateHtml);
+      }
+
       const titleEscaped = escHtml(metaTitle);
       const descEscaped = escHtml(metaDesc);
       const imageEscaped = escHtml(ogImage);
       const urlEscaped = escHtml(postUrl);
       const keywordsEscaped = escHtml(metaKeywords);
 
-      const isPrivatePost = post.isPrivate === true;
-      const robotsDirective = isPrivatePost ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
+      const robotsDirective = 'index, follow, max-image-preview:large';
       const robotsMeta = `\n<meta name="robots" content="${robotsDirective}" />`;
       const keywordsMeta = `\n<meta name="keywords" content="${keywordsEscaped}" />`;
       const llmsLink = html.includes('llms.txt') ? '' : `\n<link rel="alternate" type="text/plain" title="LLMs.txt" href="${BASE_URL}/llms.txt" />`;
-      // Only emit JSON-LD for public posts (avoid leaking private listings in structured data)
-      const jsonLdScript = isPrivatePost
-        ? ''
-        : `\n<script type="application/ld+json" id="schema-jsonld">\n${JSON.stringify(schemaJsonLd, null, 2)}\n</script>`;
+      const jsonLdScript = `\n<script type="application/ld+json" id="schema-jsonld">\n${JSON.stringify(schemaJsonLd, null, 2)}\n</script>`;
       const safeInitialPostJson = JSON.stringify(post).replace(/<\/script/gi, '<\\/script');
-      const initialPostScript = `\n<script>\nwindow.__INITIAL_POST__ = ${safeInitialPostJson};\n</script>\n`;
+      const initialPostScript = `\n<script>\nwindow.__INITIAL_POST__ = ${safeInitialPostJson};\nwindow.__INITIAL_POST_META__ = ${JSON.stringify({ propNo, locDisplay, guStr, dongStr, trade, pyeongNum, depositWon: meta.depositWon, rentWon, saleWon, specStr, priceStr }).replace(/<\/script/gi, '<\\/script')};\n</script>\n`;
 
       html = html
-        .replace(/<meta name="geo\.placename" content="[^"]*"\s*\/?>/i, `<meta name="geo.placename" content="${escHtml(locDisplay)}" />`)
-        .replace(/<meta name="geo\.position" content="[^"]*"\s*\/?>/i, `<meta name="geo.position" content="${coords[0] || 35.8599};${coords[1] || 128.6146}" />`)
-        .replace(/<meta name="ICBM" content="[^"]*"\s*\/?>/i, `<meta name="ICBM" content="${coords[0] || 35.8599}, ${coords[1] || 128.6146}" />`)
-        .replace('</head>', `${robotsMeta}${keywordsMeta}${llmsLink}${jsonLdScript}${initialPostScript}</head>`);
+        .replace(/<meta name="geo\.placename" content="[^"]*"\s*\/?>/i, () => `<meta name="geo.placename" content="${escHtml(locDisplay)}" />`)
+        .replace(/<meta name="geo\.position" content="[^"]*"\s*\/?>/i, () => `<meta name="geo.position" content="${coords[0] || 35.8599};${coords[1] || 128.6146}" />`)
+        .replace(/<meta name="ICBM" content="[^"]*"\s*\/?>/i, () => `<meta name="ICBM" content="${coords[0] || 35.8599}, ${coords[1] || 128.6146}" />`)
+        .replace('</head>', () => `${robotsMeta}${keywordsMeta}${llmsLink}${jsonLdScript}${initialPostScript}</head>`);
 
       html = html
-        .replace(/<title>.*?<\/title>/i, `<title>${titleEscaped}</title>`)
-        .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${descEscaped}" />`)
-        .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${titleEscaped}" />`)
-        .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${descEscaped}" />`)
-        .replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${imageEscaped}" />`)
-        .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${urlEscaped}" />`)
-        .replace(/<link rel="image_src" href="[^"]*"\s*\/?>/i, `<link rel="image_src" href="${imageEscaped}" />`)
-        .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlEscaped}" />`)
-        .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${titleEscaped}" />`)
-        .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${descEscaped}" />`)
-        .replace(/<meta name="twitter:image" content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${imageEscaped}" />`);
+        .replace(/<title>.*?<\/title>/i, () => `<title>${titleEscaped}</title>`)
+        .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${descEscaped}" />`)
+        .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${titleEscaped}" />`)
+        .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, () => `<meta property="og:description" content="${descEscaped}" />`)
+        .replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, () => `<meta property="og:image" content="${imageEscaped}" />`)
+        .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, () => `<meta property="og:url" content="${urlEscaped}" />`)
+        .replace(/<link rel="image_src" href="[^"]*"\s*\/?>/i, () => `<link rel="image_src" href="${imageEscaped}" />`)
+        .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${urlEscaped}" />`)
+        .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:title" content="${titleEscaped}" />`)
+        .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:description" content="${descEscaped}" />`)
+        .replace(/<meta name="twitter:image" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:image" content="${imageEscaped}" />`);
 
       // Pre-render Title, Category, and Property Number
       html = html
         .replace(
           /<span id="post-category"[^>]*>.*?<\/span>/i,
-          `<span id="post-category" class="bg-dark-chip text-white px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap">${escHtml(post.category || '일반')}</span>`
+          () => `<span id="post-category" class="bg-dark-chip text-white px-2.5 py-1 rounded text-xs font-semibold whitespace-nowrap">${escHtml(post.category || '일반')}</span>`
         )
         .replace(
           /<h1 id="post-title"[^>]*>.*?<\/h1>/i,
-          `<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">${escHtml(post.title)}</h1>`
+          () => `<h1 id="post-title" class="font-display-hero-mobile md:font-subsection-h3 text-2xl md:text-3xl text-ink font-bold leading-snug">${escHtml(post.title)}</h1>`
         )
         .replace(
           /<span id="call-guide-pid"[^>]*>.*?<\/span>/i,
-          `<span id="call-guide-pid">${escHtml(propNo)}</span>`
+          () => `<span id="call-guide-pid">${escHtml(propNo)}</span>`
         )
-        .replace(/<span id="post-date"[^>]*>.*?<\/span>/i, '<span id="post-date" class="hidden"></span>');
+        .replace(/<span id="post-date"[^>]*>.*?<\/span>/i, () => '<span id="post-date" class="hidden"></span>');
 
       // Pre-render images & body content
       const isHtmlPost = /<\/?(div|p|span|table|tr|td|th|tbody|thead|style|img|iframe|h[1-6]|ul|ol|li|br|b|i|strong|em|u|a|section|article|header|footer)[\s>\/]/i.test(post.content || '');
@@ -883,27 +989,27 @@ export default async function handler(req, res) {
       if (preImages.length > 0) {
         html = html.replace(
           '<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base hidden">',
-          `<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base mb-6">\n${preImages.join('\n')}`
+          () => `<div id="post-images" class="text-ink leading-relaxed prose prose-blue max-w-none text-base mb-6">\n${preImages.join('\n')}`
         );
       }
 
       if (preText.length > 0) {
         html = html.replace(
           '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-          `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${preText.join('\n')}\n        </div>`
+          () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${preText.join('\n')}\n        </div>`
         );
       } else if (isHtmlPost) {
         const htmlBodyWithoutMdImgs = (post.content || '').replace(/!\[.*?\]\(.*?\)/g, '').trim();
         if (htmlBodyWithoutMdImgs) {
           html = html.replace(
             '<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n            내용을 불러오는 중입니다...\n        </div>',
-            `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${htmlBodyWithoutMdImgs}\n        </div>`
+            () => `<div id="post-text-content" class="text-ink leading-relaxed prose prose-blue max-w-none text-base">\n${htmlBodyWithoutMdImgs}\n        </div>`
           );
         }
       }
 
       // Fast pre-rendered Spec Summary + Visible AEO FAQ + Related Listings (using cached quick summaries)
-      if (!isPrivatePost) {
+      {
         const allOtherPublic = posts
           .filter(p => p && p.isPrivate !== true && String(p.id) !== String(post.id))
           .map(p => ({ p, cm: metaMap.get(String(p.id)) || buildQuickSummary(p) }))
@@ -1046,17 +1152,12 @@ export default async function handler(req, res) {
 
         html = html.replace(
           '<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print"></div>',
-          `<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print">${specSummarySection}${faqSection}${relatedSection}</div>`
+          () => `<div id="seo-geo-bottom-sections" class="mt-6 space-y-6 no-print">${specSummarySection}${faqSection}${relatedSection}</div>`
         );
       }
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      if (isPrivatePost) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      } else {
-        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-      }
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       return res.status(200).send(html);
     }
   } catch (err) {

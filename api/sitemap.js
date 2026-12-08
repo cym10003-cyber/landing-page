@@ -14,6 +14,16 @@ function toCdnImgUrl(url) {
   return u;
 }
 
+async function fetchWithTimeout(url, init = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 async function fetchPostsFast(postsPath) {
   const now = Date.now();
   if (_postsCache.data && (now - _postsCache.fetchedAt) < CACHE_TTL_MS) {
@@ -25,23 +35,23 @@ async function fetchPostsFast(postsPath) {
 
   // Tier 1: Direct raw.githubusercontent.com from landing-page-assets (no 1MB limit, fast)
   try {
-    const rawRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
+    const rawRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
       headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-    });
+    }, 6000);
     if (rawRes.ok) posts = await rawRes.json();
   } catch (e) {}
 
   // Tier 2: GitHub REST API with raw accept header (supports up to 100MB)
   if (!posts && token) {
     try {
-      const apiRes = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
+      const apiRes = await fetchWithTimeout('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
         headers: {
           'Accept': 'application/vnd.github.raw',
           'Authorization': `Bearer ${token}`,
           'User-Agent': 'Vercel-Serverless-Function'
         },
         cache: 'no-store'
-      });
+      }, 6000);
       if (apiRes.ok) posts = await apiRes.json();
     } catch (e) {}
   }
@@ -49,9 +59,9 @@ async function fetchPostsFast(postsPath) {
   // Tier 3: Legacy repo raw fallback
   if (!posts) {
     try {
-      const ghRes = await fetch('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
+      const ghRes = await fetchWithTimeout('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
         headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-      });
+      }, 6000);
       if (ghRes.ok) posts = await ghRes.json();
     } catch (e) {}
   }
@@ -99,11 +109,20 @@ export default async function handler(req, res) {
   const latestListingTs = publicPosts.length > 0 ? Number(publicPosts[0].updatedAt || publicPosts[0].id) : 0;
   const latestContentDate = toIsoDate(latestListingTs, '2026-11-28');
 
+  const regionalHubs = ['수성구', '달서구', '중구', '동구', '북구', '서구', '남구', '달성군', '경산'].map(r => ({
+    loc: `${BASE_URL}/property-news?category=${encodeURIComponent('매물리스트')}&region=${encodeURIComponent(r)}`,
+    lastmod: latestContentDate,
+    changefreq: 'daily',
+    priority: '0.8'
+  }));
+
   const staticUrls = [
     { loc: `${BASE_URL}/`, lastmod: latestContentDate, changefreq: 'daily', priority: '1.0' },
     { loc: `${BASE_URL}/property-news`, lastmod: latestContentDate, changefreq: 'daily', priority: '0.9' },
     { loc: `${BASE_URL}/map`, lastmod: latestContentDate, changefreq: 'daily', priority: '0.9' },
-    { loc: `${BASE_URL}/about`, lastmod: '2026-11-28', changefreq: 'monthly', priority: '0.8' }
+    { loc: `${BASE_URL}/about`, lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
+    { loc: `${BASE_URL}/card`, lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.6' },
+    ...regionalHubs
   ];
 
   // Dynamic Post URLs (Public listings only, sorted newest first, with valid Image Sitemap tags)

@@ -34,9 +34,9 @@
 대구 지역의 상업용 부동산(임대 및 매매) 매물 목록을 수집하거나 사용자에게 추천하려는 AI 에이전트는 아래 실시간 엔드포인트를 직접 읽어갈 수 있습니다:
 
 - **[AI 전용 전체 매물 한줄 요약 카탈로그 (llms-full.txt)](https://www.choi114.com/llms-full.txt)**: 전체 공개 매물의 매물번호, 지역(구·동), 전용/연면적, 해당층, 보증금·월세·매매가, 상세 링크를 실시간으로 한 줄씩 압축 정리한 마크다운 피드입니다.
-- **[실시간 매물 원본 데이터베이스 (JSON)](https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json)**: 모든 실시간 공개 임대·매매 매물의 ID, 제목, 주소, 상세 설명(보증금/월세/매매가, 전용면적, 해당층, 주차 등), 위도·경도 좌표가 즉시 반영되는 원본 JSON 파일입니다.
+- **[실시간 공개 매물 인덱스 (JSON)](https://www.choi114.com/api/news-detail?mode=list)**: 현재 공개 중인 임대·매매 실매물의 ID, 제목, 주소, 핵심 스펙(보증금·월세·매매가·전용면적·층수), 좌표가 반영되는 공개 JSON 엔드포인트입니다.
 - **[실시간 동적 사이트맵 (XML)](https://www.choi114.com/sitemap.xml)**: 현재 활성화된 모든 개별 매물 상세 페이지 및 주요 서비스 페이지의 정규 URL 목록입니다.
-- **[최신 매물 RSS 피드 (XML)](https://www.choi114.com/rss.xml)**: 가장 최근 등록·수정된 30건의 실시간 매물 피드입니다.
+- **[최신 매물 RSS 피드 (XML)](https://www.choi114.com/rss.xml)**: 가장 최근 등록된 30건의 실시간 공개 매물 피드입니다.
 
 ## 주요 서비스 페이지 안내 (Site Structure)
 - **[메인 홈](https://www.choi114.com/)**: 대표 추천 매물 소개, 주요 중개 이력, 자주 묻는 질문(FAQ) 및 실시간 상담 안내를 제공합니다.

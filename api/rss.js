@@ -18,6 +18,16 @@ function escapeXml(unsafe) {
   });
 }
 
+async function fetchWithTimeout(url, init = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 async function fetchPostsFast(postsPath) {
   const now = Date.now();
   if (_postsCache.data && (now - _postsCache.fetchedAt) < CACHE_TTL_MS) {
@@ -28,31 +38,31 @@ async function fetchPostsFast(postsPath) {
   const token = (process.env.GITHUB_TOKEN || '').trim();
 
   try {
-    const rawRes = await fetch(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
+    const rawRes = await fetchWithTimeout(`https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/posts.json?t=${Math.floor(now / 60000)}`, {
       headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-    });
+    }, 6000);
     if (rawRes.ok) posts = await rawRes.json();
   } catch (e) {}
 
   if (!posts && token) {
     try {
-      const apiRes = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
+      const apiRes = await fetchWithTimeout('https://api.github.com/repos/cym10003-cyber/landing-page-assets/contents/data/posts.json', {
         headers: {
           'Accept': 'application/vnd.github.raw',
           'Authorization': `Bearer ${token}`,
           'User-Agent': 'Vercel-Serverless-Function'
         },
         cache: 'no-store'
-      });
+      }, 6000);
       if (apiRes.ok) posts = await apiRes.json();
     } catch (e) {}
   }
 
   if (!posts) {
     try {
-      const ghRes = await fetch('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
+      const ghRes = await fetchWithTimeout('https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/posts.json', {
         headers: { 'User-Agent': 'Vercel-Serverless-Function' }
-      });
+      }, 6000);
       if (ghRes.ok) posts = await ghRes.json();
     } catch (e) {}
   }
@@ -102,16 +112,18 @@ export default async function handler(req, res) {
   const postsPath = path.join(process.cwd(), 'data', 'posts.json');
   const posts = await fetchPostsFast(postsPath);
 
-  // Sort strictly newest-first by updatedAt || id and take latest 30 public listings
+  // Sort strictly newest-first by creation id and take latest 30 public listings
   const publicPosts = posts
     .filter(p => p && p.id && p.isPrivate !== true)
-    .sort((a, b) => Number(b.updatedAt || b.id || 0) - Number(a.updatedAt || a.id || 0));
+    .sort((a, b) => Number(b.id || b.updatedAt || 0) - Number(a.id || a.updatedAt || 0));
   const latestPosts = publicPosts.slice(0, 30);
 
   const rssItems = latestPosts.map(post => {
     const postUrl = `${BASE_URL}/news-detail?id=${post.id}`;
     const plainText = buildCleanRssDescription(post);
-    const ts = Number(post.updatedAt || post.id);
+    const createdTs = Number(post.id);
+    const fallbackTs = Number(post.updatedAt);
+    const ts = (!isNaN(createdTs) && createdTs > 1000000000000) ? createdTs : fallbackTs;
     const pubDate = (!isNaN(ts) && ts > 1000000000000) ? new Date(ts).toUTCString() : new Date().toUTCString();
 
     return `

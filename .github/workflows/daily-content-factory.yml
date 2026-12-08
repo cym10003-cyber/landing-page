@@ -53,10 +53,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet data/daily-content-draft.json; then
+          if [ -n "$(git status --porcelain data/daily-content-draft.json)" ]; then
             git add data/daily-content-draft.json
-            git commit -m "chore(data): update daily 7AM content factory draft [skip ci]"
-            git pull --rebase origin main || true
+            git commit -m "chore(data): update daily 7AM original content draft [skip ci]"
+            git pull --rebase -X ours origin main
             git push origin main
           else
             echo "No changes in daily-content-draft.json"

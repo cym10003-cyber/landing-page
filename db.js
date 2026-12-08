@@ -1,6 +1,6 @@
-console.log("Antigravity db.js version: 20261204_v278");
+console.log("Antigravity db.js version: 20261208_v282");
 // Force clear localStorage posts cache if version changes to flush stale client isPrivate cache
-const APP_VERSION = "20261204_v278";
+const APP_VERSION = "20261208_v282";
 const ADMIN_SESSION_PW_KEY = 'choi_admin_pw_v1';
 const ADMIN_SESSION_TOKEN_KEY = 'choi_admin_token_v1';
 
@@ -861,11 +861,16 @@ function renderMarkdown(src) {
       .replace(/<head[\s\S]*?>[\s\S]*?<\/head>/gi, '')
       .replace(/<\/?body[\s\S]*?>/gi, '')
       .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2')
       .trim();
 
     // Convert Markdown image syntax ![alt](url) to HTML <img> tags in HTML mode
     cleanHtml = cleanHtml.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
-      return `<img src="${url}" onerror="if(typeof handlePostImgError==='function'){handlePostImgError(this);}else if(!this.dataset.retried){this.dataset.retried='1';this.src=this.src.replace('cdn.jsdelivr.net/gh/cym10003-cyber/landing-page-assets@main','raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main');}" alt="${alt || '매물 이미지'}" class="max-w-full h-auto rounded-xl shadow-card-soft border border-hairline my-md mx-auto block" loading="lazy">`;
+      const safeUrl = String(url || '').replace(/"/g, '&quot;');
+      const safeAlt = String(alt || '매물 이미지').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return `<img src="${safeUrl}" onerror="if(typeof handlePostImgError==='function'){handlePostImgError(this);}else if(!this.dataset.retried){this.dataset.retried='1';this.src=this.src.replace('cdn.jsdelivr.net/gh/cym10003-cyber/landing-page-assets@main','raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main');}" alt="${safeAlt}" class="max-w-full h-auto rounded-xl shadow-card-soft border border-hairline my-md mx-auto block" loading="lazy">`;
     });
 
     // Format any raw unformatted plain text outside HTML tags into clean <p> blocks
@@ -927,16 +932,12 @@ function renderMarkdown(src) {
   html = html.replace(/&lt;video\s+([\s\S]*?)&gt;&lt;\/video&gt;/gi, (match, attrsHtml) => {
     const srcMatch = attrsHtml.match(/src=&quot;([\s\S]*?)&quot;/i);
     const classMatch = attrsHtml.match(/class=&quot;([\s\S]*?)&quot;/i);
-    const controls = attrsHtml.toLowerCase().includes('controls');
-    const autoplay = attrsHtml.toLowerCase().includes('autoplay');
-    const loop = attrsHtml.toLowerCase().includes('loop');
-    const muted = attrsHtml.toLowerCase().includes('muted');
-    const playsinline = attrsHtml.toLowerCase().includes('playsinline');
     
     if (srcMatch) {
       const src = srcMatch[1].trim();
-      if (/^(https?:\/\/|\/)/i.test(src)) {
-        const cls = classMatch ? classMatch[1] : 'w-full rounded-xl overflow-hidden shadow-card-soft border border-hairline my-lg';
+      if (/^(https?:\/\/|\/)/i.test(src) && !/["'<>]/.test(src)) {
+        const rawCls = classMatch ? classMatch[1] : 'w-full rounded-xl overflow-hidden shadow-card-soft border border-hairline my-lg';
+        const cls = rawCls.replace(/[^a-zA-Z0-9_\-\s:\/\[\].]/g, '');
         let videoTag = `<video src="${src}" controls playsinline webkit-playsinline preload="metadata" class="${cls}" onerror="`;
         videoTag += `console.error('Video load error:', this.error); `;
         videoTag += `const errDiv = document.createElement('div'); `;
@@ -1209,14 +1210,13 @@ async function uploadImageFile(file) {
           }
         }
         
-        console.warn('GitHub image upload failed after 3 attempts, using resilient base64 fallback:', lastErr);
-        resolve(dataUrl);
+        console.error('GitHub image upload failed after 3 attempts:', lastErr);
+        return reject(new Error('이미지 서버 업로드에 실패했습니다. 네트워크 상태를 확인하거나 관리자 재로그인 후 다시 시도해 주세요.'));
       } else {
-        // Local Fallback: return base64 Data URL directly
-        resolve(dataUrl);
+        return reject(new Error('이미지 업로드를 위해 관리자 로그인이 필요합니다.'));
       }
     };
-    reader.onerror = (error) => resolve(URL.createObjectURL(file));
+    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
     reader.readAsDataURL(file);
   });
 }
@@ -1225,8 +1225,8 @@ async function uploadVideoFile(file) {
   const config = await loadConfig();
   const hasGit = config.github_token && config.github_owner && config.github_repo;
 
-  if (file.size > 50 * 1024 * 1024) {
-    throw new Error("파일 크기가 너무 큽니다. 50MB 이하의 동영상 파일만 업로드할 수 있습니다.");
+  if (file.size > 18 * 1024 * 1024) {
+    throw new Error("파일 크기가 너무 큽니다. CDN 호환성을 위해 18MB 이하의 동영상 파일만 업로드할 수 있습니다. (대용량 영상은 유튜브 링크 삽입을 권장합니다.)");
   }
 
   return new Promise((resolve, reject) => {
@@ -1279,14 +1279,13 @@ async function uploadVideoFile(file) {
           }
         }
 
-        console.warn('GitHub video upload failed after 3 attempts, using resilient base64 fallback:', lastErr);
-        resolve(dataUrl);
+        console.error('GitHub video upload failed after 3 attempts:', lastErr);
+        return reject(new Error('동영상 서버 업로드에 실패했습니다. 18MB 이하 파일인지 확인 후 다시 시도하거나 유튜브 링크를 이용해 주세요.'));
       } else {
-        // Local Fallback: return base64 Data URL directly
-        resolve(dataUrl);
+        return reject(new Error('동영상 업로드를 위해 관리자 로그인이 필요합니다.'));
       }
     };
-    reader.onerror = (error) => resolve(URL.createObjectURL(file));
+    reader.onerror = () => reject(new Error('동영상 파일을 읽지 못했습니다.'));
     reader.readAsDataURL(file);
   });
 }
@@ -1295,8 +1294,8 @@ async function uploadDocFile(file, prefix = 'doc') {
   const config = await loadConfig();
   const hasGit = config.github_token && config.github_owner && config.github_repo;
 
-  if (file.size > 40 * 1024 * 1024) {
-    throw new Error("파일 크기가 너무 큽니다. 40MB 이하의 PDF/문서 파일만 업로드할 수 있습니다.");
+  if (file.size > 18 * 1024 * 1024) {
+    throw new Error("파일 크기가 너무 큽니다. 18MB 이하의 PDF/문서 파일만 업로드할 수 있습니다.");
   }
 
   return new Promise((resolve, reject) => {
@@ -1351,13 +1350,13 @@ async function uploadDocFile(file, prefix = 'doc') {
           }
         }
 
-        console.warn('GitHub doc upload failed after 3 attempts, using resilient base64 fallback:', lastErr);
-        resolve(dataUrl);
+        console.error('GitHub doc upload failed after 3 attempts:', lastErr);
+        return reject(new Error('문서 서버 업로드에 실패했습니다. 18MB 이하 파일인지 확인 후 다시 시도해 주세요.'));
       } else {
-        resolve(dataUrl);
+        return reject(new Error('문서 업로드를 위해 관리자 로그인이 필요합니다.'));
       }
     };
-    reader.onerror = () => resolve(URL.createObjectURL(file));
+    reader.onerror = () => reject(new Error('문서 파일을 읽지 못했습니다.'));
     reader.readAsDataURL(file);
   });
 }
@@ -2290,84 +2289,403 @@ window.uploadVideoFile = uploadVideoFile;
 
 
 // =============================================================
-// NEW FEATURES: Calculator, Lead Form, Mobile Bottom Bar
+// NEW FEATURES: 4-in-1 Commercial Calculator, PIPA Lead Form
 // =============================================================
 
-function showFeeCalculator() {}
+function formatManwonKorean(manwon) {
+    const n = Math.round(Number(manwon) || 0);
+    if (n <= 0) return '0원';
+    const eok = Math.floor(n / 10000);
+    const rem = n % 10000;
+    if (eok > 0 && rem > 0) return `${eok.toLocaleString()}억 ${rem.toLocaleString()}만원`;
+    if (eok > 0) return `${eok.toLocaleString()}억원`;
+    return `${rem.toLocaleString()}만원`;
+}
+
+function openCommercialCalculatorModal(preset = {}) {
+    let modal = document.getElementById('fee-calculator-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'fee-calculator-modal';
+        modal.className = 'fixed inset-0 z-[9999] hidden items-center justify-center p-2.5 sm:p-4 bg-black/70 backdrop-blur-sm no-print';
+        modal.onclick = (e) => { if (e.target === modal) closeFeeCalculator(); };
+        modal.innerHTML = `
+        <div class="bg-white dark:bg-[#0d1b3e] text-slate-900 dark:text-slate-100 w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-[#003891] text-white px-4 py-3 sm:px-5 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-amber-300 text-[22px]">calculate</span>
+                    <div class="min-w-0">
+                        <h3 class="text-sm sm:text-base font-extrabold truncate">상가·사무실 실전 금융·법정 계산기</h3>
+                        <p id="calc-preset-subtitle" class="text-[11px] text-blue-100 truncate">대구·경산 임대료·환산보증금·중개보수·매매수익률</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFeeCalculator()" class="text-white/80 hover:text-white text-xl font-bold px-1.5 cursor-pointer" aria-label="계산기 닫기">&times;</button>
+            </div>
+
+            <div class="grid grid-cols-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#07102b] text-[11px] sm:text-xs font-bold">
+                <button id="calc-tab-1" type="button" onclick="switchCalcTab(1)" class="py-2.5 px-1 border-b-2 border-[#003891] text-[#003891] dark:text-blue-300 bg-white dark:bg-[#0d1b3e] cursor-pointer">월 고정비</button>
+                <button id="calc-tab-2" type="button" onclick="switchCalcTab(2)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">환산보증금</button>
+                <button id="calc-tab-3" type="button" onclick="switchCalcTab(3)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">중개보수</button>
+                <button id="calc-tab-4" type="button" onclick="switchCalcTab(4)" class="py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">매매수익률</button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+                <!-- TAB 1: Monthly Fixed Cost & Per-Pyeong -->
+                <div id="calc-panel-1" class="space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">보증금 (만원)</label>
+                            <input type="number" id="cc-dep" value="3000" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">월세 (만원 · VAT별도)</label>
+                            <input type="number" id="cc-rent" value="200" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">월 관리비 (만원)</label>
+                            <input type="number" id="cc-mgmt" value="20" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">전용 면적 (평)</label>
+                            <input type="number" id="cc-pyeong" value="30" min="0" step="0.1" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block font-bold mb-1 text-slate-700 dark:text-slate-200">권리금 / 초기시설비 (만원 · 선택)</label>
+                            <input type="number" id="cc-prem" value="0" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-blue-50/80 dark:bg-slate-800/80 border border-blue-200 dark:border-slate-700 p-3.5 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600 dark:text-slate-300 font-semibold">월 실질 총 지출 (월세+부가세10%+관리비)</span>
+                            <span id="cc-res-monthly-total" class="text-base sm:text-lg font-black text-[#003891] dark:text-blue-300">240만원</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">전용 평당 월세 (부가세 별도)</span>
+                            <span id="cc-res-per-pyeong" class="font-extrabold text-slate-800 dark:text-slate-100">평당 6.7만원</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">전용 평당 실질 고정비 (관리비·부가세 포함)</span>
+                            <span id="cc-res-total-pyeong" class="font-extrabold text-slate-800 dark:text-slate-100">평당 8.0만원</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs pt-1.5 border-t border-blue-200/70 dark:border-slate-700">
+                            <span class="text-slate-600 dark:text-slate-300 font-bold">초기 필요 자금 (보증금+권리금+첫달임대료)</span>
+                            <span id="cc-res-initial-cash" class="font-black text-emerald-700 dark:text-emerald-300">3,240만원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Converted Deposit (상가임대차보호법) -->
+                <div id="calc-panel-2" class="hidden space-y-3">
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block font-bold mb-1">지역 기준</label>
+                            <select id="cc-law-region" onchange="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                                <option value="54000" selected>대구광역시 (5억4천)</option>
+                                <option value="37000">경산시·기타 (3억7천)</option>
+                                <option value="90000">서울특별시 (9억)</option>
+                                <option value="69000">과밀억제·부산 (6억9천)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">보증금 (만원)</label>
+                            <input type="number" id="cc-law-dep" value="3000" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">월세 (만원)</label>
+                            <input type="number" id="cc-law-rent" value="200" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                    </div>
+                    <div id="cc-law-result-box" class="rounded-xl p-3.5 border space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="font-semibold text-slate-600 dark:text-slate-300">환산보증금 (보증금 + 월세×100)</span>
+                            <span id="cc-res-conv-deposit" class="text-base sm:text-lg font-black text-[#003891] dark:text-blue-300">2억 3,000만원</span>
+                        </div>
+                        <p id="cc-res-law-verdict" class="text-xs font-bold leading-relaxed"></p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">※ 환산보증금을 초과하더라도 10년 계약갱신요구권·대항력·권리금 회수기회 보호 규정은 적용됩니다(단, 5% 증액 상한은 기준 이하에만 적용).</p>
+                    </div>
+                </div>
+
+                <!-- TAB 3: Statutory Brokerage Fee -->
+                <div id="calc-panel-3" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">물건 유형</label>
+                            <select id="calc-prop-kind" onchange="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                                <option value="commercial" selected>상가·사무실·토지·건물 (0.9%)</option>
+                                <option value="officetel">주거용 오피스텔 (85㎡↓)</option>
+                                <option value="house">주택 (아파트·빌라·다가구)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">거래 유형</label>
+                            <select id="calc-trade-type" onchange="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                                <option value="rent" selected>임대차 (보증금/월세)</option>
+                                <option value="sale">매매</option>
+                            </select>
+                        </div>
+                        <div id="calc-deposit-group">
+                            <label class="block font-bold mb-1">보증금 (만원)</label>
+                            <input type="number" id="calc-deposit" value="3000" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div id="calc-rent-group">
+                            <label class="block font-bold mb-1">월세 (만원)</label>
+                            <input type="number" id="calc-rent" value="200" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div id="calc-price-group" class="col-span-2 hidden">
+                            <label class="block font-bold mb-1">매매가 (만원 · 예: 15억 = 150000)</label>
+                            <input type="number" id="calc-price" value="150000" min="0" oninput="runFeeCalc()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">산정 거래금액 / 적용 상한요율</span>
+                            <span id="res-calc-trade-val" class="font-bold text-slate-800 dark:text-slate-200">-</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-slate-700 dark:text-slate-200">법정 중개보수 상한 (VAT 별도)</span>
+                            <span id="res-calc-fee" class="text-base sm:text-lg font-black text-[#003891] dark:text-blue-300">-</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">부가세 10% 포함 시 (일반과세 기준)</span>
+                            <span id="res-calc-fee-vat" class="font-bold text-slate-700 dark:text-slate-300">-</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">※ 상가·비주거용 중개보수는 법정 상한 0.9% 이내에서 의뢰인과 개업공인중개사가 협의하여 결정합니다.</p>
+                    </div>
+                </div>
+
+                <!-- TAB 4: Building / Commercial Sale Yield -->
+                <div id="calc-panel-4" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">매매가 (만원)</label>
+                            <input type="number" id="cc-sale-price" value="150000" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">총 임대 보증금 (만원)</label>
+                            <input type="number" id="cc-sale-dep" value="15000" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">월 임대수익 합계 (만원)</label>
+                            <input type="number" id="cc-sale-rent" value="650" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">대출 금액 (만원)</label>
+                            <input type="number" id="cc-sale-loan" value="80000" min="0" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block font-bold mb-1">예상 대출 금리 (연 %)</label>
+                            <input type="number" id="cc-sale-rate" value="4.5" min="0" max="20" step="0.1" oninput="runCommercialCalcAll()" class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654] font-bold">
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-emerald-50/80 dark:bg-slate-800/80 border border-emerald-200 dark:border-slate-700 p-3.5 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-slate-700 dark:text-slate-200">실투자금 대비 연 수익률 (세전)</span>
+                            <span id="cc-res-yield-pct" class="text-lg font-black text-emerald-700 dark:text-emerald-300">-</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-600 dark:text-slate-300">필요 실투자금 (매매가 - 보증금 - 대출)</span>
+                            <span id="cc-res-equity" class="font-extrabold text-slate-900 dark:text-white">-</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-600 dark:text-slate-300">월 대출이자 / 월 순현금흐름</span>
+                            <span id="cc-res-net-month" class="font-bold text-slate-800 dark:text-slate-200">-</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">※ 취득세(상가 4.6%)·중개보수·공실률·재산세는 제외한 단순 시뮬레이션입니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 dark:bg-[#07102b] border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                <a href="tel:010-3548-4000" class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-bold text-xs flex items-center gap-1 no-underline">
+                    <span class="material-symbols-outlined text-[16px]">call</span> 조건 맞춤 상담
+                </a>
+                <button type="button" onclick="closeFeeCalculator()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs cursor-pointer">닫기</button>
+            </div>
+        </div>`;
+        document.body.appendChild(modal);
+    }
+
+    // Apply optional listing preset values (in manwon / pyeong)
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null && !Number.isNaN(Number(v))) el.value = Math.round(Number(v) * 10) / 10; };
+    const sub = document.getElementById('calc-preset-subtitle');
+    if (sub) sub.textContent = preset.label ? String(preset.label) : '대구·경산 임대료·환산보증금·중개보수·매매수익률';
+
+    if (preset.depositManwon > 0) {
+        setVal('cc-dep', preset.depositManwon);
+        setVal('cc-law-dep', preset.depositManwon);
+        setVal('calc-deposit', preset.depositManwon);
+    }
+    if (preset.rentManwon > 0) {
+        setVal('cc-rent', preset.rentManwon);
+        setVal('cc-law-rent', preset.rentManwon);
+        setVal('calc-rent', preset.rentManwon);
+    }
+    if (preset.pyeong > 0) setVal('cc-pyeong', preset.pyeong);
+    if (preset.saleManwon > 0) {
+        setVal('cc-sale-price', preset.saleManwon);
+        setVal('calc-price', preset.saleManwon);
+        const tt = document.getElementById('calc-trade-type');
+        if (tt) tt.value = 'sale';
+    }
+    if (preset.region && /경산/.test(String(preset.region))) {
+        const rg = document.getElementById('cc-law-region');
+        if (rg) rg.value = '37000';
+    }
+
+    const startTab = Number(preset.tab) || (preset.saleManwon > 0 && !(preset.rentManwon > 0) ? 4 : 1);
+    switchCalcTab(startTab);
+    runCommercialCalcAll();
+    runFeeCalc();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function showFeeCalculator(preset) {
+    openCommercialCalculatorModal(preset || {});
+}
+
 function closeFeeCalculator() {
     const modal = document.getElementById('fee-calculator-modal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
 }
 
 function switchCalcTab(idx) {
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= 4; i++) {
         const btn = document.getElementById('calc-tab-' + i);
         const panel = document.getElementById('calc-panel-' + i);
+        if (!btn || !panel) continue;
         if (i === idx) {
-            btn.className = 'flex-1 py-3 border-b-2 border-[#003891] text-[#003891] dark:text-blue-400 font-bold';
+            btn.className = 'py-2.5 px-1 border-b-2 border-[#003891] text-[#003891] dark:text-blue-300 bg-white dark:bg-[#0d1b3e] font-black cursor-pointer';
             panel.classList.remove('hidden');
         } else {
-            btn.className = 'flex-1 py-3 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200';
+            btn.className = 'py-2.5 px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer';
             panel.classList.add('hidden');
         }
     }
 }
 
+function runCommercialCalcAll() {
+    // Tab 1: Monthly fixed cost
+    const dep = Math.max(0, parseFloat(document.getElementById('cc-dep')?.value) || 0);
+    const rent = Math.max(0, parseFloat(document.getElementById('cc-rent')?.value) || 0);
+    const mgmt = Math.max(0, parseFloat(document.getElementById('cc-mgmt')?.value) || 0);
+    const pyeong = Math.max(0, parseFloat(document.getElementById('cc-pyeong')?.value) || 0);
+    const prem = Math.max(0, parseFloat(document.getElementById('cc-prem')?.value) || 0);
+    const vat = rent * 0.1;
+    const monthlyTotal = rent + vat + mgmt;
+    const initCash = dep + prem + monthlyTotal;
+
+    const elMonthly = document.getElementById('cc-res-monthly-total');
+    const elPerP = document.getElementById('cc-res-per-pyeong');
+    const elTotP = document.getElementById('cc-res-total-pyeong');
+    const elInit = document.getElementById('cc-res-initial-cash');
+    if (elMonthly) elMonthly.textContent = `${Math.round(monthlyTotal * 10) / 10}만원 (부가세 ${Math.round(vat * 10) / 10}만 포함)`;
+    if (elPerP) elPerP.textContent = pyeong > 0 ? `평당 ${(rent / pyeong).toFixed(1)}만원` : '평수 입력 필요';
+    if (elTotP) elTotP.textContent = pyeong > 0 ? `평당 ${(monthlyTotal / pyeong).toFixed(1)}만원` : '평수 입력 필요';
+    if (elInit) elInit.textContent = formatManwonKorean(initCash);
+
+    // Tab 2: Converted deposit
+    const limitMan = parseFloat(document.getElementById('cc-law-region')?.value) || 54000;
+    const lDep = Math.max(0, parseFloat(document.getElementById('cc-law-dep')?.value) || 0);
+    const lRent = Math.max(0, parseFloat(document.getElementById('cc-law-rent')?.value) || 0);
+    const conv = lDep + (lRent * 100);
+    const elConv = document.getElementById('cc-res-conv-deposit');
+    const elVerd = document.getElementById('cc-res-law-verdict');
+    const box = document.getElementById('cc-law-result-box');
+    if (elConv) elConv.textContent = formatManwonKorean(conv);
+    if (elVerd && box) {
+        if (conv <= limitMan) {
+            box.className = 'rounded-xl p-3.5 border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/30 dark:border-emerald-800 space-y-2';
+            elVerd.className = 'text-xs font-bold leading-relaxed text-emerald-800 dark:text-emerald-200';
+            elVerd.textContent = `✅ 기준(${formatManwonKorean(limitMan)}) 이하 — 상가임대차보호법 전면 적용 대상입니다 (연 5% 임대료 증액 상한·우선변제권 등 보호).`;
+        } else {
+            box.className = 'rounded-xl p-3.5 border border-amber-200 bg-amber-50/80 dark:bg-amber-950/30 dark:border-amber-800 space-y-2';
+            elVerd.className = 'text-xs font-bold leading-relaxed text-amber-900 dark:text-amber-200';
+            elVerd.textContent = `⚠️ 기준(${formatManwonKorean(limitMan)}) 초과 (${formatManwonKorean(conv - limitMan)} 초과) — 5% 증액 상한이 자동 적용되지 않으므로 계약서 특약에 임대료 인상률 상한을 명시하시는 것이 안전합니다.`;
+        }
+    }
+
+    // Tab 4: Building Sale Yield
+    const sPrice = Math.max(0, parseFloat(document.getElementById('cc-sale-price')?.value) || 0);
+    const sDep = Math.max(0, parseFloat(document.getElementById('cc-sale-dep')?.value) || 0);
+    const sRent = Math.max(0, parseFloat(document.getElementById('cc-sale-rent')?.value) || 0);
+    const sLoan = Math.max(0, parseFloat(document.getElementById('cc-sale-loan')?.value) || 0);
+    const sRate = Math.max(0, parseFloat(document.getElementById('cc-sale-rate')?.value) || 0);
+    const equity = Math.max(0, sPrice - sDep - sLoan);
+    const monthlyInterest = (sLoan * (sRate / 100)) / 12;
+    const netMonthly = sRent - monthlyInterest;
+    const annualNet = netMonthly * 12;
+    const yieldPct = equity > 0 ? (annualNet / equity) * 100 : 0;
+
+    const elYield = document.getElementById('cc-res-yield-pct');
+    const elEq = document.getElementById('cc-res-equity');
+    const elNetM = document.getElementById('cc-res-net-month');
+    if (elYield) elYield.textContent = equity > 0 ? `연 ${yieldPct.toFixed(2)}% (연 ${formatManwonKorean(Math.max(0, annualNet))})` : '실투자금 확인 필요';
+    if (elEq) elEq.textContent = formatManwonKorean(equity);
+    if (elNetM) elNetM.textContent = `이자 월 ${Math.round(monthlyInterest).toLocaleString()}만 / 순수익 월 ${Math.round(netMonthly).toLocaleString()}만원`;
+}
+
 function runFeeCalc() {
-    const type = document.getElementById('calc-trade-type').value;
+    const kind = document.getElementById('calc-prop-kind')?.value || 'commercial';
+    const type = document.getElementById('calc-trade-type')?.value || 'rent';
     const depGrp = document.getElementById('calc-deposit-group');
     const rentGrp = document.getElementById('calc-rent-group');
     const priceGrp = document.getElementById('calc-price-group');
+    if (!depGrp || !rentGrp || !priceGrp) return;
 
+    let tradeVal = 0;
     if (type === 'sale') {
         depGrp.classList.add('hidden');
         rentGrp.classList.add('hidden');
         priceGrp.classList.remove('hidden');
-
-        const price = parseFloat(document.getElementById('calc-price').value) || 0;
-        const fee = price * 10000 * 0.009;
-        document.getElementById('res-calc-trade-val').textContent = price.toLocaleString() + ' 만원';
-        document.getElementById('res-calc-fee').textContent = Math.round(fee).toLocaleString() + ' 원 (VAT별도)';
+        tradeVal = Math.max(0, parseFloat(document.getElementById('calc-price')?.value) || 0);
     } else {
         depGrp.classList.remove('hidden');
         rentGrp.classList.remove('hidden');
         priceGrp.classList.add('hidden');
+        const dep = Math.max(0, parseFloat(document.getElementById('calc-deposit')?.value) || 0);
+        const rent = Math.max(0, parseFloat(document.getElementById('calc-rent')?.value) || 0);
+        tradeVal = dep + (rent * 100);
+        if (tradeVal < 5000 && rent > 0) tradeVal = dep + (rent * 70);
+    }
 
-        const dep = parseFloat(document.getElementById('calc-deposit').value) || 0;
-        const rent = parseFloat(document.getElementById('calc-rent').value) || 0;
-
-        let tradeVal = dep + (rent * 100);
-        if (tradeVal < 5000 && rent > 0) {
-            tradeVal = dep + (rent * 70);
+    let rate = 0.009;
+    let capWon = Infinity;
+    if (kind === 'officetel') {
+        rate = type === 'sale' ? 0.005 : 0.004;
+    } else if (kind === 'house') {
+        if (type === 'sale') {
+            if (tradeVal < 5000) { rate = 0.006; capWon = 250000; }
+            else if (tradeVal < 20000) { rate = 0.005; capWon = 800000; }
+            else if (tradeVal < 90000) { rate = 0.004; }
+            else if (tradeVal < 120000) { rate = 0.005; }
+            else if (tradeVal < 150000) { rate = 0.006; }
+            else { rate = 0.007; }
+        } else {
+            if (tradeVal < 5000) { rate = 0.005; capWon = 200000; }
+            else if (tradeVal < 10000) { rate = 0.004; capWon = 300000; }
+            else if (tradeVal < 60000) { rate = 0.003; }
+            else if (tradeVal < 120000) { rate = 0.004; }
+            else if (tradeVal < 150000) { rate = 0.005; }
+            else { rate = 0.006; }
         }
-        const fee = tradeVal * 10000 * 0.009;
-
-        document.getElementById('res-calc-trade-val').textContent = Math.round(tradeVal).toLocaleString() + ' 만원';
-        document.getElementById('res-calc-fee').textContent = Math.round(fee).toLocaleString() + ' 원 (VAT별도)';
     }
+
+    const rawFeeWon = Math.min(capWon, Math.round(tradeVal * 10000 * rate));
+    const vatFeeWon = Math.round(rawFeeWon * 1.1);
+    const elTrade = document.getElementById('res-calc-trade-val');
+    const elFee = document.getElementById('res-calc-fee');
+    const elFeeVat = document.getElementById('res-calc-fee-vat');
+    if (elTrade) elTrade.textContent = `${formatManwonKorean(tradeVal)} · 상한 ${(rate * 100).toFixed(1)}%`;
+    if (elFee) elFee.textContent = `${rawFeeWon.toLocaleString()}원`;
+    if (elFeeVat) elFeeVat.textContent = `${vatFeeWon.toLocaleString()}원`;
 }
 
-function runPyeongCalc() {
-    const pyeong = parseFloat(document.getElementById('calc-pyeong').value) || 0;
-    const rent = parseFloat(document.getElementById('calc-pyeong-rent').value) || 0;
-    if (pyeong > 0 && rent > 0) {
-        const perPyeong = (rent / pyeong).toFixed(1);
-        document.getElementById('res-pyeong-rent').textContent = `평당 ${perPyeong} 만원`;
-    } else {
-        document.getElementById('res-pyeong-rent').textContent = '0 만원 / 평';
-    }
-}
-
-function runConvCalc() {
-    const dep = parseFloat(document.getElementById('calc-conv-deposit').value) || 0;
-    const rate = parseFloat(document.getElementById('calc-conv-rate').value) || 6.0;
-    if (dep > 0 && rate > 0) {
-        const rentDelta = Math.round((dep * (rate / 100)) / 12);
-        document.getElementById('res-conv-rent').textContent = `월 약 ${rentDelta} 만원 변동`;
-    } else {
-        document.getElementById('res-conv-rent').textContent = '월 0 만원 변동';
-    }
-}
+function runPyeongCalc() { runCommercialCalcAll(); }
+function runConvCalc() { runCommercialCalcAll(); }
 
 function showLeadForm(type = 'buyer') {
     let modal = document.getElementById('client-lead-modal');
@@ -2392,14 +2710,15 @@ function showLeadForm(type = 'buyer') {
 
             <form id="lead-submit-form" onsubmit="submitClientLead(event)" class="p-3 sm:p-4 overflow-y-auto space-y-2 text-xs sm:text-sm">
                 <input type="hidden" id="lead-type" value="buyer">
+                <input type="text" id="lead-hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
                 <div class="grid grid-cols-2 gap-2 sm:gap-3">
                     <div>
                         <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200">성함 / 상호 <span class="text-red-500">*</span></label>
-                        <input type="text" id="lead-name" required placeholder="예: 홍길동 (최가네치과)" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                        <input type="text" id="lead-name" required maxlength="60" placeholder="예: 홍길동 (최가네치과)" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                     </div>
                     <div>
                         <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200">연락처 <span class="text-red-500">*</span></label>
-                        <input type="tel" id="lead-phone" required placeholder="010-0000-0000" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                        <input type="tel" id="lead-phone" required maxlength="25" placeholder="010-0000-0000" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 sm:gap-3">
@@ -2416,12 +2735,12 @@ function showLeadForm(type = 'buyer') {
                     </div>
                     <div id="lead-industry-container">
                         <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200" id="lead-industry-label">희망 업종</label>
-                        <input type="text" id="lead-industry" placeholder="예: 학원, 병의원, 식당 등" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                        <input type="text" id="lead-industry" maxlength="60" placeholder="예: 학원, 병의원, 식당 등" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                     </div>
                 </div>
                 <div>
                     <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200" id="lead-location-label">희망 지역 / 희망 위치</label>
-                    <input type="text" id="lead-location" placeholder="예: 수성구 범어동 또는 달구벌대로변" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                    <input type="text" id="lead-location" maxlength="120" placeholder="예: 수성구 범어동 또는 달구벌대로변" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                 </div>
                 <div>
                     <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200" id="lead-floor-label">희망 층수 (중복 선택 가능)</label>
@@ -2447,30 +2766,31 @@ function showLeadForm(type = 'buyer') {
                 <div class="grid grid-cols-5 gap-2 sm:gap-3">
                     <div class="col-span-2">
                         <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-nowrap" id="lead-pyeong-label">희망 평수</label>
-                        <input type="text" id="lead-pyeong" placeholder="예: 50평대" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                        <input type="text" id="lead-pyeong" maxlength="40" placeholder="예: 50평대" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                     </div>
                     <div class="col-span-3">
                         <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-nowrap" id="lead-budget-label">예산 / 임대조건 / 매매조건</label>
-                        <input type="text" id="lead-budget" placeholder="예: 보증금 5천/월 300 / 매매 15억" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
+                        <input type="text" id="lead-budget" maxlength="80" placeholder="예: 보증금 5천/월 300 / 매매 15억" class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]">
                     </div>
                 </div>
                 <div>
                     <label class="block font-bold mb-0.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200">세부 요청사항</label>
-                    <textarea id="lead-notes" rows="1" placeholder="기타 원하시는 조건을 편하게 남겨주세요." class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]"></textarea>
+                    <textarea id="lead-notes" rows="2" maxlength="1000" placeholder="기타 원하시는 조건을 편하게 남겨주세요." class="w-full p-1.5 sm:p-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#142654]"></textarea>
                 </div>
 
-                <div class="bg-slate-50 dark:bg-slate-800/80 p-2 sm:p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium space-y-1">
+                <div class="bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium space-y-1">
                     <div class="flex items-center gap-1.5">
-                        <input type="checkbox" id="lead-privacy-agree" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer" checked>
+                        <input type="checkbox" id="lead-privacy-agree" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer">
                         <label for="lead-privacy-agree" class="font-bold text-slate-800 dark:text-slate-200 cursor-pointer leading-tight text-xs sm:text-sm">
                             개인정보 수집 및 이용 동의 <span class="text-red-500">(필수)</span>
                         </label>
                         <button type="button" onclick="openPrivacyModal()" class="text-blue-600 dark:text-blue-400 underline font-semibold text-xs ml-auto cursor-pointer">전문보기</button>
                     </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">수집항목: 성함·연락처·매물조건 | 목적: 중개 상담 및 회신 | 보유기간: 상담 종료 후 최대 3년(관계 법령 준수). 동의를 거부할 수 있으나 온라인 접수가 제한됩니다.</p>
                 </div>
 
                 <div class="pt-1 sm:pt-2">
-                    <button type="submit" class="w-full py-2.5 sm:py-3 bg-[#003891] hover:bg-blue-800 text-white rounded-xl font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <button type="submit" id="lead-submit-btn" class="w-full py-2.5 sm:py-3 bg-[#003891] hover:bg-blue-800 text-white rounded-xl font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
                         <span class="material-symbols-outlined text-[20px]">send</span> 신속 매물 접수하기
                     </button>
                 </div>
@@ -2545,16 +2865,15 @@ async function submitClientLead(e) {
     const type = document.getElementById('lead-type').value;
     const name = document.getElementById('lead-name').value.trim();
     const phone = document.getElementById('lead-phone').value.trim();
+    const hp = (document.getElementById('lead-hp')?.value || '').trim();
     const category = document.getElementById('lead-category').value;
     const industryInput = document.getElementById('lead-industry');
     const industry = (industryInput && type === 'buyer') ? industryInput.value.trim() : '';
     const categoryDisplay = industry ? `${category} (희망업종: ${industry})` : category;
 
     const location = document.getElementById('lead-location').value.trim();
-    
     const selectedFloors = Array.from(document.querySelectorAll('input[name="lead-floor"]:checked')).map(c => c.value);
     const floor = selectedFloors.length > 0 ? selectedFloors.join(', ') : '전체층';
-
     const pyeong = document.getElementById('lead-pyeong').value.trim();
     const budget = document.getElementById('lead-budget').value.trim();
     const notes = document.getElementById('lead-notes').value.trim();
@@ -2566,63 +2885,54 @@ async function submitClientLead(e) {
         return;
     }
 
-    if (!name || !phone) return;
+    if (!name || phone.replace(/[^0-9]/g, '').length < 8) {
+        alert('성함과 유효한 연락처(숫자 8자리 이상)를 정확히 입력해 주세요.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('lead-submit-btn');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '접수 전송 중...';
+    }
 
     const leadObj = {
-        id: Date.now(),
         type,
         name,
         phone,
+        _hp: hp,
         category: categoryDisplay,
         industry,
         location,
         floor,
         pyeong,
         budget,
-        notes,
-        date: new Date().toLocaleString('ko-KR')
+        notes
     };
 
     try {
-        const leads = JSON.parse(localStorage.getItem('analytics_client_leads') || '[]');
-        leads.unshift(leadObj);
-        localStorage.setItem('analytics_client_leads', JSON.stringify(leads));
-
-        const leadTypeStr = type === 'seller' ? '🏢 [건물주/임차인] 매물내놓기' : '🔍 [손님] 매물구함';
-        const emailSubject = `🔔 [최가네부동산] 새 ${type === 'seller' ? '매물내놓기' : '매물구함'} 접수! (${name}님)`;
-
-        // 1. Direct FormSubmit Email dispatch to cym10003@naver.com
-        fetch('https://formsubmit.co/ajax/cym10003@naver.com', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                "_subject": emailSubject,
-                "의뢰구분": leadTypeStr,
-                "성함_상호": name,
-                "연락처": phone,
-                "매물종류_업종": categoryDisplay,
-                "위치_층수_평수": `${location || '-'} (${floor || '전체층'}, ${pyeong || '-'})`,
-                "예산_조건_권리금": budget || '-',
-                "상담요청메모": notes || '-',
-                "접수일시": leadObj.date,
-                "_template": "table",
-                "_captcha": "false"
-            })
-        }).catch(() => {});
-
-        // 2. Vercel Backend Serverless Lead dispatch
-        fetch('/api/submit-lead', {
+        const res = await fetch('/api/submit-lead', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(leadObj)
-        }).catch(() => {});
-    } catch(err) {}
-
-    closeLeadForm();
-    alert(`[접수 완료] ${name}님, 정상 접수되었습니다!\n대표소장 최이명(010 - 3548 - 4000)이 확인 후 신속하게 연락드리겠습니다.`);
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || `접수 처리 오류 (HTTP ${res.status})`);
+        }
+        const form = document.getElementById('lead-submit-form');
+        if (form) form.reset();
+        closeLeadForm();
+        if (typeof trackInquiryClick === 'function') trackInquiryClick('lead_form');
+        alert(`[접수 완료] ${name}님, 정상 접수되었습니다.\n대표소장 최이명(010-3548-4000)이 확인 후 빠르게 연락드리겠습니다.`);
+    } catch (err) {
+        alert(`온라인 접수 중 오류가 발생했습니다.\n(${err && err.message ? err.message : '네트워크 지연'})\n잠시 후 다시 시도하시거나 010-3548-4000으로 바로 연락해 주세요.`);
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">send</span> 신속 매물 접수하기';
+        }
+    }
 }
 
 function initMobileBottomBar() {
@@ -2638,9 +2948,11 @@ if (document.readyState === 'loading') {
     initMobileBottomBar();
 }
 
+window.openCommercialCalculatorModal = openCommercialCalculatorModal;
 window.showFeeCalculator = showFeeCalculator;
 window.closeFeeCalculator = closeFeeCalculator;
 window.switchCalcTab = switchCalcTab;
+window.runCommercialCalcAll = runCommercialCalcAll;
 window.runFeeCalc = runFeeCalc;
 window.runPyeongCalc = runPyeongCalc;
 window.runConvCalc = runConvCalc;
@@ -2671,12 +2983,13 @@ function openPrivacyModal() {
         modal = document.createElement('div');
         modal.id = 'privacy-policy-modal';
         modal.className = 'fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300';
+        modal.onclick = (e) => { if (e.target === modal) closePrivacyModal(); };
         modal.innerHTML = `
         <div class="bg-white dark:bg-[#0b1739] text-slate-900 dark:text-slate-100 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-fade-in">
             <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-[#142654]">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-blue-600 dark:text-blue-400">gavel</span>
-                    <h3 class="text-base sm:text-lg font-bold">개인정보 처리방침</h3>
+                    <h3 class="text-base sm:text-lg font-bold">개인정보 처리방침 (시행일: 2026.12.08)</h3>
                 </div>
                 <button onclick="closePrivacyModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg transition-colors cursor-pointer">
                     <span class="material-symbols-outlined text-2xl">close</span>
@@ -2684,7 +2997,7 @@ function openPrivacyModal() {
             </div>
             <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                 <div class="bg-blue-50 dark:bg-blue-950/40 p-3.5 rounded-xl border border-blue-100 dark:border-blue-900 text-blue-900 dark:text-blue-200 font-medium">
-                    최가네부동산공인중개사사무소는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.
+                    최가네부동산공인중개사사무소는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보 처리방침을 수립·공개합니다.
                 </div>
 
                 <div>
@@ -2693,8 +3006,8 @@ function openPrivacyModal() {
                     </h4>
                     <p>사무소는 다음의 목적을 위하여 최소한의 개인정보를 수집 및 처리합니다. 수집된 개인정보는 지정된 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 법률에 따라 사전 동의를 받겠습니다.</p>
                     <ul class="list-disc pl-5 mt-1 space-y-0.5 text-slate-600 dark:text-slate-400">
-                        <li><b>부동산 매물 상담 및 의뢰 접수</b>: 매물 내놓기/구하기 상담, 매물 현장 안내, 중개 계약 체결 및 계약 이행 관련 연락</li>
-                        <li><b>서비스 개선 및 통계</b>: 웹사이트 서비스 이용 통계 분석 및 매물 정보 품질 향상</li>
+                        <li><b>부동산 매물 상담 및 의뢰 접수</b>: 매물 내놓기/구하기 상담, 10초 콜백 회신, VIP 브리핑 협의 요청, 매물 현장 안내 및 중개 계약 체결</li>
+                        <li><b>서비스 개선 및 통계</b>: 비식별 이용 통계 분석 및 매물 검색 품질 향상</li>
                     </ul>
                 </div>
 
@@ -2703,9 +3016,9 @@ function openPrivacyModal() {
                         <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 2. 수집하는 개인정보 항목 및 수집 방법
                     </h4>
                     <ul class="list-disc pl-5 space-y-0.5 text-slate-600 dark:text-slate-400">
-                        <li><b>직접 수집 항목</b>: 성명(상호명), 연락처(전화번호), 매물 종류, 희망 업종, 매물/희망 위치, 층수, 희망 평수, 예산/임대·매매조건, 세부 요청사항</li>
-                        <li><b>자동 수집 항목</b>: 서비스 이용 기록, 접속 디바이스 유형(모바일/PC), 접속 시각, 검색 키워드 로그</li>
-                        <li><b>수집 방법</b>: 홈페이지 온라인 매물 접수 폼, 전화 및 방문 상담</li>
+                        <li><b>직접 수집 항목</b>: 성명(상호명), 연락처(전화번호), 매물 종류, 희망 업종, 매물/희망 위치, 층수, 희망 평수, 예산/임대·매매조건, 상담 요청 메모</li>
+                        <li><b>자동 수집 항목</b>: 접속 디바이스 유형(모바일/PC), 접속 시각, 유입 경로, 검색 키워드(비식별)</li>
+                        <li><b>수집 방법</b>: 홈페이지 온라인 매물 의뢰 폼, 10초 콜백 요청, VIP 브리핑 협의 폼, 전화·방문 상담</li>
                     </ul>
                 </div>
 
@@ -2715,33 +3028,40 @@ function openPrivacyModal() {
                     </h4>
                     <p>원칙적으로 개인정보의 수집 및 이용 목적이 달성되면 해당 정보를 지체 없이 파기합니다. 단, 관계 법령의 규정에 의하여 보존할 필요가 있는 경우 다음과 같이 보존합니다.</p>
                     <ul class="list-disc pl-5 mt-1 space-y-0.5 text-slate-600 dark:text-slate-400">
-                        <li><b>매물 의뢰 및 상담 내역</b>: 의뢰 처리 완료 후 <b>3년</b> (공인중개사법 및 상법 기준)</li>
+                        <li><b>매물 의뢰 및 상담 내역</b>: 상담 종료 후 최대 <b>3년</b> (정보주체 삭제 요청 시 즉시 파기)</li>
                         <li><b>부동산 거래 계약 관련 기록</b>: <b>5년</b> (공인중개사법 제26조 시행령)</li>
                     </ul>
                 </div>
 
                 <div>
                     <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
-                        <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 4. 개인정보의 파기절차 및 파기방법
+                        <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 4. 개인정보 처리위탁 및 국외 이전 고지
                     </h4>
-                    <p>보유기간이 경과하거나 처리목적이 달성된 개인정보는 전자적 복구가 불가능한 기술적 방법을 사용하여 지체 없이 파기합니다.</p>
+                    <p>사무소는 안정적인 웹사이트 운영과 실시간 상담 알림 발송을 위해 아래 클라우드 인프라·메일 발송 서비스를 이용합니다(개인정보 보호법 제26조·제28조의8).</p>
+                    <ul class="list-disc pl-5 mt-1 space-y-0.5 text-slate-600 dark:text-slate-400">
+                        <li><b>Vercel Inc. (미국)</b>: 웹 서버 호스팅 및 API 처리 (전송 시 TLS 암호화)</li>
+                        <li><b>GitHub, Inc. (미국)</b>: 상담 접수 데이터 저장 및 관리 (관리자 인증 보호)</li>
+                        <li><b>Resend / FormSubmit (미국)</b>: 신규 매물 상담 접수 시 대표 이메일 알림 전송</li>
+                    </ul>
                 </div>
 
                 <div>
                     <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
-                        <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 5. 정보주체의 권리·의무 및 행사방법
+                        <span class="w-1.5 h-4 bg-blue-600 rounded-full inline-block"></span> 5. 개인정보 파기 및 정보주체의 권리·권익침해 구제
                     </h4>
-                    <p>정보주체는 언제든지 본인의 개인정보 열람, 정정, 삭제, 처리정지 요구 등의 권리를 행사할 수 있으며, 사무소 대표전화(010 - 3548 - 4000)를 통해 요청 시 지체 없이 조치하겠습니다.</p>
+                    <p>보유기간이 경과하거나 삭제 요청이 접수된 개인정보는 복구 불가능한 방법으로 지체 없이 파기합니다. 열람·정정·삭제·처리정지 요구는 대표전화(010-3548-4000) 또는 이메일(cym10003@naver.com)로 언제든지 요청하실 수 있습니다.</p>
+                    <p class="mt-1 text-slate-600 dark:text-slate-400">개인정보 침해 관련 상담은 개인정보침해신고센터(국번없이 118, privacy.kisa.or.kr) 또는 개인정보분쟁조정위원회(1833-6972)를 통해 안내받으실 수 있습니다.</p>
                 </div>
 
                 <div class="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl space-y-1 text-slate-700 dark:text-slate-300">
                     <h4 class="font-bold text-sm text-slate-900 dark:text-white mb-1">6. 개인정보 보호책임자 안내</h4>
                     <p>• <b>상호명</b>: 최가네부동산공인중개사사무소</p>
-                    <p>• <b>대표소장</b>: 최이명 (공인중개사)</p>
-                    <p>• <b>연락처</b>: 010 - 3548 - 4000 / 053-746-7114</p>
+                    <p>• <b>대표소장 / 보호책임자</b>: 최이명 (공인중개사)</p>
+                    <p>• <b>연락처</b>: 010-3548-4000 / 053-746-7114</p>
                     <p>• <b>소재지</b>: 대구광역시 수성구 수성동1가 72-3번지 (대구은행역 2번 출구)</p>
-                    <p>• <b>이메일</b>: cym10003@gmail.com</p>
+                    <p>• <b>이메일</b>: cym10003@naver.com</p>
                     <p>• <b>등록번호</b>: 제27260-2024-00085호</p>
+                    <p>• <b>시행일자</b>: 2026년 12월 8일</p>
                 </div>
             </div>
             <div class="p-4 bg-slate-50 dark:bg-[#142654] border-t border-slate-200 dark:border-slate-700 flex justify-end">
@@ -2837,10 +3157,7 @@ window.closeTermsModal = closeTermsModal;
 // =========================================================================
 
 const DB_FALLBACK_IMAGES = [
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuCkR-wQyhx_M0SJF0T5FH04XUIMeg6qiswo7SylZDzAmaNZvZNKh-wSI9vVX9PD3ylL4DgGtEcd9m-jU4fF9tHKVSy84-4kUI67OMbysZG-c-eZ-HNPMnu2O57NDO0AJxiPsGRrtHLH_CUoVJXqZF9XBhPBL4bFlBVSwxWLNpZySjR3UivnfVo-2scUE5413YQbsf2XE13SapJwBA4jwKU5GONGrtt6hTLhBS3CDMiaaNXF9Hn9317Qs6JQYBaTuvRjbvGd69nQyzw",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuB7T1E6cl0rIAlxbl18yLfhOQB4k3VKaWB3VtjbIYdLBUrTNQ4y0ON2qZUAzy-BhUUjXPaEppcFn_ufN6HtOAOv75HFW_AwcuuQPz2dEs7LFw7gyvcVwhbxZTYIdAHeiyoKWwNvPRkQg2acdcVJMhUJ5Ad2kp8h5-SpmtpVSySIdc2z-uYYgdn_WziLPNvWmLrDsR7FOQt2cLVbHHlRXuu3q1mET9_mIIY5pV1F5C3dyJcxGE4bJFlWWca1YKr-1LCUSqw3Bz3JAbA",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuDSPLN1-SGjcEvbjw9WnBsD6clfPaz-0RsQBNAzLGqKPoDXhrQ-j0UVR2O0Hbx5oPlmkKnIEeZqm8f9gBjahcMmLU9PyBfCBRuwZ6oq62qhPdy2oCCCPIpquntvosL7d_wCt0lmwcFnp_btQnN54oJTlojjqKAuV5vktthcAcSWZr1jmMDyixvnSqlSYJTp_qMsNfopnzjYpJCGf-YbCbS5S0P3P6XMAh-cu7xuwPalCbdUnaJDjoEvXFpwhqKYuuLgb5WBFdxvCew",
-    "https://lh3.googleusercontent.com/aida-public/AB6AXuBX-myFJEALqPkFc0UZCHTJBXA6awz2lb1x7CsHBsodkyWcOb4dFyIrQ7miBRsZzkCQsts2rpJQTJ_N47oxy9pqCPTEfNXS3NHKCMkRR70oJMLmv9PL22NpqPbHRPIKlHi-Qs7QQ7TknYmky-L46atqcY8lpca7UO2sMXud3m1jVI3hdBWoATZ_cU4-lSpj9kMOE_jCyevOxw6lK_GnvTrhScMpybyiamp8f-e7gNBHU232V9aXqK1Kl8B_O1atEmar0FARd4PHHPI"
+    "/og_home.jpg"
 ];
 
 window._workingImgUrlMap = window._workingImgUrlMap || {};
@@ -3206,6 +3523,15 @@ function updateQuickBarBadges() {
 }
 window.updateQuickBarBadges = updateQuickBarBadges;
 
+function escHtmlQuick(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function showToast(msg) {
     let toast = document.getElementById('choi-toast');
     if (!toast) {
@@ -3214,7 +3540,7 @@ function showToast(msg) {
         toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-[99999] bg-slate-900/95 dark:bg-white text-white dark:text-slate-900 px-5 py-3 rounded-full shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none transform -translate-y-4 backdrop-blur-md border border-white/20 dark:border-slate-800';
         document.body.appendChild(toast);
     }
-    toast.innerHTML = msg;
+    toast.textContent = String(msg || '').replace(/<[^>]+>/g, '');
     toast.classList.remove('opacity-0', '-translate-y-4', 'pointer-events-none');
     toast.classList.add('opacity-100', 'translate-y-0');
     clearTimeout(window._toastTimeout);
@@ -3228,7 +3554,7 @@ window.showToast = showToast;
 // --- Floating Quick Bar & Drawer Modal Injection ---
 function initFloatingQuickBar() {
     const path = window.location.pathname.toLowerCase();
-    if (path.includes('admin') || path.includes('news-write') || path.includes('cardnews') || path.includes('building-finder') || path.includes('skills-admin')) return;
+    if (path.includes('admin') || path.includes('news-write') || path.includes('cardnews') || path.includes('building-finder') || path.includes('skills-admin') || path.includes('briefing')) return;
     if (document.getElementById('floating-quick-bar')) return;
 
     // 1. Floating Pill Widget Button (Cleared cleanly above mobile bottom bar, footer Agent Login, and Leaflet map attribution)
@@ -3287,15 +3613,21 @@ function initFloatingQuickBar() {
             </div>
 
             <!-- Modal Action Footer (for Favorites) -->
-            <div id="quickbar-fav-footer" class="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
-                <button onclick="consultFavoritesKakao()" class="flex-1 py-3 px-3 rounded-xl bg-[#fee500] hover:bg-[#fdd835] text-[#191600] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer border border-[#d4be00]">
-                    <span class="material-symbols-outlined text-[18px]">chat</span>
-                    <span>선택한 매물 묶어서 카톡 문의하기</span>
+            <div id="quickbar-fav-footer" class="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+                <button type="button" onclick="openFavoriteCompareModal()" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-900 dark:hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px] text-amber-300">compare</span>
+                    <span>선택 매물 한눈에 비교표 보기 (최대 4건)</span>
                 </button>
-                <a href="tel:010-3548-4000" class="py-3 px-4 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all no-underline">
-                    <span class="material-symbols-outlined text-[18px] text-amber-300">call</span>
-                    <span>전화 상담</span>
-                </a>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button onclick="consultFavoritesKakao()" class="flex-1 py-3 px-3 rounded-xl bg-[#fee500] hover:bg-[#fdd835] text-[#191600] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer border border-[#d4be00]">
+                        <span class="material-symbols-outlined text-[18px]">chat</span>
+                        <span>선택 매물 묶어 카톡 문의</span>
+                    </button>
+                    <a href="tel:010-3548-4000" class="py-3 px-4 rounded-xl bg-[#003891] hover:bg-blue-800 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all no-underline">
+                        <span class="material-symbols-outlined text-[18px] text-amber-300">call</span>
+                        <span>전화 상담</span>
+                    </a>
+                </div>
             </div>
         </div>
     `;
@@ -3372,7 +3704,7 @@ function renderQuickBarFavorites() {
                 </div>
                 <h4 class="font-bold text-slate-800 dark:text-slate-200 text-base">아직 찜한 관심 매물이 없습니다</h4>
                 <p class="text-xs text-slate-500 max-w-xs leading-relaxed">
-                    매물 사진 우측 상단의 하트(♥)를 누르면 관심 매물에 쏙 담아 한 번에 비교 상담받으실 수 있습니다!
+                    매물 사진 우측 상단의 하트(♥)를 누르면 관심 매물에 담아 한눈에 비교표로 보고 상담받으실 수 있습니다.
                 </p>
                 <a href="/property-news" onclick="closeQuickBarModal()" class="mt-2 px-5 py-2.5 rounded-xl bg-[#003891] text-white font-bold text-xs shadow-md no-underline hover:bg-blue-800 transition-all">
                     매물리스트 보러가기
@@ -3382,10 +3714,9 @@ function renderQuickBarFavorites() {
         return;
     }
 
-    // Auto-repair missing or broken images for existing stored favorites
     let needsSave = false;
     favs.forEach(item => {
-        if (!item.image || item.image.includes('hero.png')) {
+        if (!item.image || item.image.includes('hero.png') || item.image.includes('aida-public')) {
             item.image = extractPostImage(item);
             needsSave = true;
         }
@@ -3405,25 +3736,30 @@ function renderQuickBarFavorites() {
             </button>
         </div>
         <div class="space-y-2.5">
-            ${favs.map(item => `
+            ${favs.map(item => {
+                const safeId = escHtmlQuick(item.id);
+                const safeImg = escHtmlQuick(item.image || '/og_home.jpg');
+                const safeProp = escHtmlQuick(item.propNumber || item.id);
+                const safeTitle = escHtmlQuick(item.title || '매물');
+                return `
                 <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 hover:border-rose-300 transition-all">
-                    <input type="checkbox" name="fav-item-check" value="${item.id}" checked class="w-4 h-4 rounded text-rose-600 shrink-0 cursor-pointer">
-                    <img src="${item.image}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs" onerror="handlePostImgError(this, '${item.id}')" loading="lazy">
+                    <input type="checkbox" name="fav-item-check" value="${safeId}" checked class="w-4 h-4 rounded text-rose-600 shrink-0 cursor-pointer">
+                    <img src="${safeImg}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs" onerror="handlePostImgError(this, '${safeId}')" loading="lazy">
                     <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div class="flex items-center gap-1.5">
                             <span class="text-[11px] font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
-                                매물번호: ${item.propNumber || item.id}
+                                매물번호: ${safeProp}
                             </span>
                         </div>
-                        <a href="/news-detail?id=${item.id}" onclick="closeQuickBarModal()" class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-blue-600 truncate no-underline">
-                            ${item.title}
+                        <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" onclick="closeQuickBarModal()" class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-blue-600 truncate no-underline">
+                            ${safeTitle}
                         </a>
                     </div>
-                    <button type="button" onclick="removeFavoriteItem('${item.id}')" class="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer" title="삭제">
+                    <button type="button" onclick="removeFavoriteItem('${safeId}')" class="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer" title="삭제">
                         <span class="material-symbols-outlined text-[18px]">delete</span>
                     </button>
-                </div>
-            `).join('')}
+                </div>`;
+            }).join('')}
         </div>
     `;
 }
@@ -3441,7 +3777,7 @@ function renderQuickBarRecents() {
                 </div>
                 <h4 class="font-bold text-slate-800 dark:text-slate-200 text-base">최근 둘러본 매물이 없습니다</h4>
                 <p class="text-xs text-slate-500 max-w-xs leading-relaxed">
-                    관심 있는 매물 상세페이지를 방문하시면 이곳에 자동으로 최근 본 목록이 기록됩니다!
+                    관심 있는 매물 상세페이지를 방문하시면 이곳에 자동으로 최근 본 목록이 기록됩니다.
                 </p>
                 <a href="/property-news" onclick="closeQuickBarModal()" class="mt-2 px-5 py-2.5 rounded-xl bg-[#003891] text-white font-bold text-xs shadow-md no-underline hover:bg-blue-800 transition-all">
                     매물리스트 보러가기
@@ -3451,10 +3787,9 @@ function renderQuickBarRecents() {
         return;
     }
 
-    // Auto-repair missing or broken images for existing stored recents
     let needsSave = false;
     recents.forEach(item => {
-        if (!item.image || item.image.includes('hero.png')) {
+        if (!item.image || item.image.includes('hero.png') || item.image.includes('aida-public')) {
             item.image = extractPostImage(item);
             needsSave = true;
         }
@@ -3473,18 +3808,22 @@ function renderQuickBarRecents() {
         <div class="space-y-2.5">
             ${recents.map(item => {
                 const isFav = isFavoritePost(item.id);
+                const safeId = escHtmlQuick(item.id);
+                const safeImg = escHtmlQuick(item.image || '/og_home.jpg');
+                const safeProp = escHtmlQuick(item.propNumber || item.id);
+                const safeTitle = escHtmlQuick(item.title || '매물');
                 return `
                     <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 hover:border-blue-300 transition-all">
-                        <img src="${item.image}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs" onerror="handlePostImgError(this, '${item.id}')" loading="lazy">
+                        <img src="${safeImg}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs" onerror="handlePostImgError(this, '${safeId}')" loading="lazy">
                         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                             <span class="text-[11px] font-black text-[#003891] dark:text-blue-300 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800 w-fit">
-                                매물번호: ${item.propNumber || item.id}
+                                매물번호: ${safeProp}
                             </span>
-                            <a href="/news-detail?id=${item.id}" onclick="closeQuickBarModal()" class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-blue-600 truncate no-underline">
-                                ${item.title}
+                            <a href="/news-detail?id=${encodeURIComponent(String(item.id))}" onclick="closeQuickBarModal()" class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-blue-600 truncate no-underline">
+                                ${safeTitle}
                             </a>
                         </div>
-                        <button type="button" onclick="toggleFavoriteById('${item.id}'); renderQuickBarRecents();" class="p-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:scale-105 active:scale-95 transition-all shadow-xs shrink-0 cursor-pointer" title="${isFav ? '관심 매물 해제' : '관심 매물 등록'}">
+                        <button type="button" onclick="toggleFavoriteById('${safeId}'); renderQuickBarRecents();" class="p-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:scale-105 active:scale-95 transition-all shadow-xs shrink-0 cursor-pointer" title="${isFav ? '관심 매물 해제' : '관심 매물 등록'}">
                             <span class="material-symbols-outlined text-[19px] ${isFav ? 'text-rose-500' : 'text-slate-400'}" style="font-variation-settings: 'FILL' ${isFav ? 1 : 0};">favorite</span>
                         </button>
                     </div>
@@ -3493,6 +3832,135 @@ function renderQuickBarRecents() {
         </div>
     `;
 }
+
+// --- Side-by-Side Listing Comparison Modal (up to 4 favorited properties) ---
+async function openFavoriteCompareModal() {
+    const checkedBoxes = Array.from(document.querySelectorAll('input[name="fav-item-check"]:checked'));
+    const favs = getFavoritePosts();
+    const selected = (checkedBoxes.length > 0
+        ? favs.filter(item => checkedBoxes.some(cb => cb.value === String(item.id)))
+        : favs
+    ).slice(0, 4);
+
+    if (selected.length === 0) {
+        showToast('비교할 관심 매물을 먼저 1개 이상 찜해 주세요.');
+        return;
+    }
+
+    let modal = document.getElementById('favorite-compare-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'favorite-compare-modal';
+        modal.className = 'fixed inset-0 z-[10000] hidden items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm no-print';
+        modal.onclick = (e) => { if (e.target === modal) closeFavoriteCompareModal(); };
+        document.body.appendChild(modal);
+    }
+
+    // Hydrate full/lite metadata so every row has real specs (deposit, rent, per-pyeong, area, floor, parking)
+    let postsPool = [];
+    try {
+        if (typeof getLitePosts === 'function') postsPool = await getLitePosts();
+        else if (typeof getPosts === 'function') postsPool = await getPosts();
+    } catch (_) {}
+    const postById = new Map((Array.isArray(postsPool) ? postsPool : []).map(p => [String(p.id), p]));
+
+    const rows = selected.map(item => {
+        const full = postById.get(String(item.id)) || item;
+        const m = full._meta || {};
+        const content = String(full.content || '');
+        const propNo = m.propNo || item.propNumber || String(item.id).slice(-4);
+        const areaPyeong = m.pyeong || (() => {
+            const pm = content.match(/전용\s*면적\s*[:：][^\n]*?([0-9.]+)\s*평/) || (full.title + ' ' + content).match(/([0-9.]+)\s*평/);
+            return pm ? Math.round(parseFloat(pm[1])) : 0;
+        })();
+        const rentMan = m.rentWon ? Math.round(m.rentWon / 10000) : 0;
+        const depMan = m.depositWon ? Math.round(m.depositWon / 10000) : 0;
+        const saleMan = m.saleWon ? Math.round(m.saleWon / 10000) : 0;
+        const perPyeongRent = (!m.isSale && rentMan > 0 && areaPyeong > 0) ? `평당 ${(rentMan / areaPyeong).toFixed(1)}만` : '-';
+        const initCash = (!m.isSale && depMan > 0) ? formatManwonKorean(depMan + Math.round(rentMan * 1.1)) : (saleMan > 0 ? formatManwonKorean(saleMan) : '협의');
+        return {
+            id: full.id,
+            propNo,
+            title: full.title || item.title || '',
+            img: item.image || extractPostImage(full),
+            loc: [m.gu, m.dong].filter(Boolean).join(' ') || (full.address || '대구').replace('대구광역시', '대구'),
+            trade: m.isSale ? '매매' : '임대',
+            priceText: m.priceText || (saleMan > 0 ? `매매 ${formatManwonKorean(saleMan)}` : (rentMan > 0 ? `보${formatManwonKorean(depMan)} / 월${rentMan}만` : '상담 문의')),
+            perPyeongRent,
+            areaText: areaPyeong > 0 ? `약 ${areaPyeong}평` : '본문 참조',
+            floor: m.floor || '본문 참조',
+            premium: m.isNoPremium ? '무권리' : (m.isSale ? '-' : '본문 확인'),
+            parking: m.parking || '상담 확인',
+            initCash
+        };
+    });
+
+    const specRows = [
+        { label: '지역(구·동)', key: 'loc' },
+        { label: '거래구분', key: 'trade' },
+        { label: '금액 조건', key: 'priceText', bold: true },
+        { label: '평당 월세', key: 'perPyeongRent' },
+        { label: '전용 면적', key: 'areaText' },
+        { label: '해당 층수', key: 'floor' },
+        { label: '권리금', key: 'premium' },
+        { label: '주차 여건', key: 'parking' },
+        { label: '초기 자금(예상)', key: 'initCash', bold: true }
+    ];
+
+    modal.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-[#003891] text-white px-4 py-3 sm:px-5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-amber-300 text-[22px]">compare</span>
+                    <h3 class="text-sm sm:text-base font-extrabold">찜한 관심 매물 비교표 (${rows.length}건)</h3>
+                </div>
+                <button type="button" onclick="closeFavoriteCompareModal()" class="text-white/80 hover:text-white text-xl font-bold px-1.5 cursor-pointer">&times;</button>
+            </div>
+            <div class="overflow-auto flex-1 p-3 sm:p-4">
+                <table class="w-full border-collapse text-xs sm:text-sm min-w-[520px]">
+                    <thead>
+                        <tr class="border-b-2 border-slate-200 dark:border-slate-700">
+                            <th class="p-2.5 text-left text-slate-500 font-bold w-24 bg-slate-50 dark:bg-slate-800/70">비교 항목</th>
+                            ${rows.map(r => `
+                                <th class="p-2.5 text-left align-top bg-white dark:bg-slate-900">
+                                    <a href="/news-detail?id=${encodeURIComponent(String(r.id))}" class="block no-underline group">
+                                        <img src="${escHtmlQuick(r.img)}" alt="" class="w-full h-24 object-cover rounded-lg mb-2 border border-slate-200 dark:border-slate-700" onerror="this.src='/og_home.jpg'">
+                                        <span class="inline-block px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black mb-1">#${escHtmlQuick(r.propNo)}</span>
+                                        <div class="font-extrabold text-slate-900 dark:text-white group-hover:text-[#003891] line-clamp-2 leading-snug">${escHtmlQuick(r.title)}</div>
+                                    </a>
+                                </th>
+                            `).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${specRows.map((sr, i) => `
+                            <tr class="${i % 2 === 0 ? 'bg-slate-50/70 dark:bg-slate-800/40' : ''} border-b border-slate-100 dark:border-slate-800">
+                                <td class="p-2.5 font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">${sr.label}</td>
+                                ${rows.map(r => `<td class="p-2.5 ${sr.bold ? 'font-black text-[#003891] dark:text-blue-300' : 'font-medium text-slate-800 dark:text-slate-200'}">${escHtmlQuick(r[sr.key])}</td>`).join('')}
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-3.5 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="closeFavoriteCompareModal(); consultFavoritesKakao();" class="px-4 py-2.5 rounded-xl bg-[#fee500] hover:bg-[#fdd835] text-[#191600] font-black text-xs sm:text-sm cursor-pointer border border-[#d4be00]">💬 이 매물 묶어서 카톡 비교상담</button>
+                <button type="button" onclick="closeFavoriteCompareModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs sm:text-sm cursor-pointer">닫기</button>
+            </div>
+        </div>`;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+window.openFavoriteCompareModal = openFavoriteCompareModal;
+
+function closeFavoriteCompareModal() {
+    const modal = document.getElementById('favorite-compare-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+window.closeFavoriteCompareModal = closeFavoriteCompareModal;
 
 function toggleAllFavCheckboxes(checked) {
     const checkboxes = document.querySelectorAll('input[name="fav-item-check"]');
@@ -3525,7 +3993,29 @@ window.clearAllRecents = clearAllRecents;
 
 let _lastKakaoMsg = '';
 
-function consultFavoritesKakao() {
+async function copyTextReliable(text) {
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (_) {}
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+    } catch (_) {
+        return false;
+    }
+}
+
+async function consultFavoritesKakao() {
     const checkedBoxes = Array.from(document.querySelectorAll('input[name="fav-item-check"]:checked'));
     const favs = getFavoritePosts();
     const selected = favs.filter(item => checkedBoxes.some(cb => cb.value === String(item.id)));
@@ -3542,32 +4032,13 @@ function consultFavoritesKakao() {
     msg += `\n위 매물들에 대해 비교 상담 및 방문 안내 부탁드립니다!`;
 
     _lastKakaoMsg = msg;
+    await copyTextReliable(msg);
 
-    // 1. Copy to clipboard immediately
-    let copySuccess = false;
-    try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(msg);
-            copySuccess = true;
-        } else {
-            const ta = document.createElement('textarea');
-            ta.value = msg;
-            ta.style.position = 'fixed';
-            ta.style.left = '-9999px';
-            document.body.appendChild(ta);
-            ta.select();
-            copySuccess = document.execCommand('copy');
-            document.body.removeChild(ta);
-        }
-    } catch(e) {}
-
-    // 2. Open Kakao in new tab
     const kakaoUrl = 'https://open.kakao.com/o/smt2j0Ri';
     try {
-        window.open(kakaoUrl, '_blank');
+        window.open(kakaoUrl, '_blank', 'noopener,noreferrer');
     } catch(e) {}
 
-    // 3. Immediately switch modal to persistent, step-by-step guidance screen
     showKakaoCopyGuideView(selected, msg);
 }
 window.consultFavoritesKakao = consultFavoritesKakao;
@@ -3575,15 +4046,13 @@ window.consultFavoritesKakao = consultFavoritesKakao;
 function showKakaoCopyGuideView(selected, msg) {
     const container = document.getElementById('quickbar-modal-content');
     const footer = document.getElementById('quickbar-fav-footer');
-    if (footer) footer.classList.add('hidden'); // hide default footer while guide is shown
+    if (footer) footer.classList.add('hidden');
     if (!container) return;
 
-    // Escape HTML for safe preview
-    const escapedMsg = msg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escapedMsg = escHtmlQuick(msg);
 
     container.innerHTML = `
         <div class="py-1 px-1 flex flex-col gap-3">
-            <!-- Large Attention Banner -->
             <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border-2 border-amber-400 dark:border-amber-600 shadow-sm flex items-start gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-[#fee500] text-[#191600] flex items-center justify-center shrink-0 shadow-xs border border-[#d4be00]">
                     <span class="material-symbols-outlined text-[26px]">content_copy</span>
@@ -3594,7 +4063,7 @@ function showKakaoCopyGuideView(selected, msg) {
                         <span class="text-xs font-bold text-amber-900 dark:text-amber-200">매물 ${selected.length}건 묶음</span>
                     </div>
                     <h4 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
-                        상담 내용이 복사되었습니다! 🎉
+                        상담 내용이 복사되었습니다.
                     </h4>
                     <p class="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
                         새로 열린 카카오톡 대화창에서 <b>[붙여넣기]</b>만 하시면 아래 내용이 전송됩니다.
@@ -3602,7 +4071,6 @@ function showKakaoCopyGuideView(selected, msg) {
                 </div>
             </div>
 
-            <!-- Visual 2-Step How-To Cards -->
             <div class="grid grid-cols-2 gap-2 text-xs">
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-xs">
                     <span class="font-black text-[#003891] dark:text-blue-300 flex items-center gap-1">
@@ -3622,7 +4090,6 @@ function showKakaoCopyGuideView(selected, msg) {
                 </div>
             </div>
 
-            <!-- Copied Message Preview Box -->
             <div class="flex flex-col gap-1.5">
                 <div class="flex items-center justify-between text-xs">
                     <span class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
@@ -3638,7 +4105,6 @@ ${escapedMsg}
                 </div>
             </div>
 
-            <!-- Action Buttons -->
             <div class="flex flex-col gap-2 pt-1">
                 <button type="button" onclick="openKakaoDirectly()" class="w-full py-3 px-3 rounded-xl bg-[#fee500] hover:bg-[#fdd835] text-[#191600] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer border border-[#d4be00]">
                     <span class="material-symbols-outlined text-[18px]">chat</span>
@@ -3659,28 +4125,15 @@ ${escapedMsg}
 }
 window.showKakaoCopyGuideView = showKakaoCopyGuideView;
 
-function recopyKakaoMessage() {
+async function recopyKakaoMessage() {
     if (!_lastKakaoMsg) return;
-    try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(_lastKakaoMsg);
-        } else {
-            const ta = document.createElement('textarea');
-            ta.value = _lastKakaoMsg;
-            ta.style.position = 'fixed';
-            ta.style.left = '-9999px';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-        }
-        showToast('📋 상담 내용이 다시 복사되었습니다! 카톡에 붙여넣기하세요.');
-    } catch(e) {}
+    const ok = await copyTextReliable(_lastKakaoMsg);
+    showToast(ok ? '상담 내용이 다시 복사되었습니다. 카톡에 붙여넣기하세요.' : '자동 복사가 차단되었습니다. 위 미리보기 박스를 길게 눌러 복사해 주세요.');
 }
 window.recopyKakaoMessage = recopyKakaoMessage;
 
 function openKakaoDirectly() {
-    window.open('https://open.kakao.com/o/smt2j0Ri', '_blank');
+    window.open('https://open.kakao.com/o/smt2j0Ri', '_blank', 'noopener,noreferrer');
 }
 window.openKakaoDirectly = openKakaoDirectly;
 
@@ -4101,12 +4554,34 @@ async function syncUpdatedPostToBriefings(updatedPost) {
 }
 window.syncUpdatedPostToBriefings = syncUpdatedPostToBriefings;
 
+async function getSingleBriefing(id) {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return { ok: false, status: 400, error: 'Missing briefing id' };
+    try {
+        const res = await fetch(`/api/briefing?id=${encodeURIComponent(cleanId)}&t=${Date.now()}`, {
+            headers: getAdminAuthHeaders(),
+            cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.briefing) {
+            return { ok: true, status: 200, briefing: data.briefing, attachedMemos: Array.isArray(data.attachedMemos) ? data.attachedMemos : [] };
+        }
+        return { ok: false, status: res.status, expired: Boolean(data && data.expired), expiresAt: data && data.expiresAt, error: (data && data.error) || `HTTP ${res.status}` };
+    } catch (e) {
+        return { ok: false, status: 0, error: '브리핑 데이터를 불러오지 못했습니다.' };
+    }
+}
+window.getSingleBriefing = getSingleBriefing;
+
 async function getBriefingData(autoSyncWithPosts = true) {
     let remoteData = null;
 
-    // 1. Try serverless API /api/briefing (zero cache)
+    // 1. Try serverless API /api/briefing (admin-authenticated, zero cache)
     try {
-        const res = await fetch('/api/briefing?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('/api/briefing?t=' + Date.now(), {
+            headers: getAdminAuthHeaders(),
+            cache: 'no-store'
+        });
         if (res.ok) {
             remoteData = await res.json();
         }
@@ -8972,16 +9447,16 @@ function ensureNaverBlogModalInDom() {
             <div class="bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-800 rounded-2xl p-4 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <label for="nb-field-note-input" class="nb-fs-label font-black text-amber-950 dark:text-amber-200">
-                        ✍️ 소장님 현장 1줄 소감 추가 (입력 시 본문 최상단 자동 반영 → 유사문서 0% · 1등 치트키!)
+                        ✍️ 소장님 현장 실사 1줄 메모 (입력 시 본문 상단 반영 — 고유성 강화)
                     </label>
                 </div>
-                <textarea id="nb-field-note-input" rows="2" oninput="onNaverBlogFieldNoteInput(this.value)" placeholder="예: 오늘 오전에 직접 가보니 채광이 정말 밝고, 건물 바로 뒤 주차장 진입로가 넓어 초보 운전자도 편하겠더라고요. 임대료·렌트프리·명도 조건도 적극 협의 가능합니다." class="w-full rounded-xl border-2 border-amber-300 bg-white dark:bg-slate-900 nb-fs-base font-bold px-4 py-3 text-slate-900 dark:text-slate-100 focus:ring-amber-500 focus:border-amber-500 resize-y"></textarea>
+                <textarea id="nb-field-note-input" rows="2" oninput="onNaverBlogFieldNoteInput(this.value)" placeholder="예: 오늘 오전에 직접 가보니 채광이 밝고 건물 뒤 주차장 진입로가 넓어 초보 운전자도 편합니다. 임대료·렌트프리·명도 조건도 협의 가능합니다." class="w-full rounded-xl border-2 border-amber-300 bg-white dark:bg-slate-900 nb-fs-base font-bold px-4 py-3 text-slate-900 dark:text-slate-100 focus:ring-amber-500 focus:border-amber-500 resize-y"></textarea>
             </div>
 
             <!-- 1. Recommended SEO Titles (6 choices, Full Wrap, Large Font) -->
             <div class="bg-slate-50 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="nb-fs-label font-black text-slate-900 dark:text-white">1. 네이버 1등 공략 추천 제목 6종 (모바일 44자 이내 · 잘림 방지)</span>
+                    <span class="nb-fs-label font-black text-slate-900 dark:text-white">1. 네이버 검색 추천 제목 6종 (모바일 44자 이내 · 잘림 방지)</span>
                     <span class="nb-fs-chip font-bold text-emerald-700">클릭 시 선택 · 공략 키워드/임대·매매 유형 변경 시 자동 갱신</span>
                 </div>
                 <div id="nb-title-options-box" class="space-y-2"></div>

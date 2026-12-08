@@ -21,43 +21,42 @@ export default async function handler(req, res) {
     return res.status(500).send('Error reading briefing.html template');
   }
 
-  // 1. Fetch or Read Briefing Data
+  // 1. Fetch live briefing data from GitHub first (with 4s timeout), fallback to BOM-safe local JSON
   let briefing = null;
-  const localBriefingsPath = path.join(process.cwd(), 'data', 'briefings.json');
   try {
-    if (fs.existsSync(localBriefingsPath)) {
-      const raw = fs.readFileSync(localBriefingsPath, 'utf8');
-      const store = JSON.parse(raw);
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 4000);
+    const ghUrl = `https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/briefings.json?t=${Date.now()}`;
+    const ghRes = await fetch(ghUrl, { headers: { 'Cache-Control': 'no-cache' }, signal: ctrl.signal });
+    clearTimeout(tid);
+    if (ghRes.ok) {
+      const rawText = (await ghRes.text()).replace(/^\uFEFF/, '');
+      const store = JSON.parse(rawText);
       briefing = (store.briefings || []).find(b => String(b.id) === String(id));
     }
   } catch (e) {}
 
-  // If not found in local file, try fetching from GitHub raw (for freshly created briefings)
   if (!briefing) {
+    const localBriefingsPath = path.join(process.cwd(), 'data', 'briefings.json');
     try {
-      const ghUrl = `https://raw.githubusercontent.com/cym10003-cyber/landing-page-assets/main/data/briefings.json?t=${Date.now()}`;
-      const ghRes = await fetch(ghUrl, { headers: { 'Cache-Control': 'no-cache' } });
-      if (ghRes.ok) {
-        const store = await ghRes.json();
+      if (fs.existsSync(localBriefingsPath)) {
+        const raw = fs.readFileSync(localBriefingsPath, 'utf8').replace(/^\uFEFF/, '');
+        const store = JSON.parse(raw);
         briefing = (store.briefings || []).find(b => String(b.id) === String(id));
       }
     } catch (e) {}
   }
 
   const baseUrl = 'https://www.choi114.com';
-  let ogTitle = '매물 브리핑 자료ㅣ최가네부동산';
-  let ogDesc = '최가네부동산 맞춤 매물 리포트 (010-3548-4000)';
-  let ogImage = `${baseUrl}/og_briefing.jpg?v=4`;
-  let pageTitle = '매물 브리핑 자료ㅣ최가네부동산';
+  const pageTitle = '매물 브리핑 자료ㅣ최가네부동산';
+  const ogTitle = '매물 브리핑 자료ㅣ최가네부동산';
+  const itemCount = briefing && Array.isArray(briefing.items) ? briefing.items.length : 0;
+  // Never expose customer PII (customerName) in unauthenticated OG link previews
+  const ogDesc = itemCount > 0
+    ? `최가네부동산 VIP 전용 맞춤 매물 리포트 (추천 매물 ${itemCount}건 · 상담 010-3548-4000)`
+    : '최가네부동산 VIP 전용 맞춤 매물 리포트 (상담 010-3548-4000)';
+  const ogImage = `${baseUrl}/og_briefing.jpg?v=4`;
   const ogUrl = `${baseUrl}/briefing?id=${encodeURIComponent(id)}`;
-
-  if (briefing) {
-    const cName = (briefing.customerName || 'VIP 고객님').trim();
-    pageTitle = '매물 브리핑 자료ㅣ최가네부동산';
-    ogTitle = '매물 브리핑 자료ㅣ최가네부동산';
-    ogDesc = `${cName} 전용 맞춤 매물 리포트 (최가네부동산 010-3548-4000)`;
-    ogImage = `${baseUrl}/og_briefing.jpg?v=4`;
-  }
 
   function esc(str) {
     return String(str || '')
@@ -91,15 +90,16 @@ export default async function handler(req, res) {
     <meta name="twitter:image" content="${esc(ogImage)}" />
   `;
 
-  // Remove any legacy tags before injecting fresh ones
+  // Remove any legacy tags (including existing meta description) before injecting fresh ones
+  html = html.replace(/<meta\s+name=["']description["'][^>]*>/gi, '');
   html = html.replace(/<meta\s+name=["']robots["'][^>]*>/gi, '');
   html = html.replace(/<meta\s+property=["']og:[^"']+["'][^>]*>/gi, '');
   html = html.replace(/<meta\s+name=["']twitter:[^"']+["'][^>]*>/gi, '');
   html = html.replace(/<link\s+rel=["']image_src["'][^>]*>/gi, '');
   if (html.includes('<title>')) {
-    html = html.replace(/<title>[\s\S]*?<\/title>/i, ogTagsHtml.trim());
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, () => ogTagsHtml.trim());
   } else {
-    html = html.replace('<head>', `<head>\n${ogTagsHtml.trim()}`);
+    html = html.replace('<head>', () => `<head>\n${ogTagsHtml.trim()}`);
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

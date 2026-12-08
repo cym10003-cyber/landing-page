@@ -74,26 +74,41 @@ function maskPhone(raw) {
   return digits ? '***-****' : '-';
 }
 
-function maskCustomerForPublic(name) {
+function maskCustomerForPublic(name, idx = 0) {
   const s = String(name || '').trim();
-  if (!s) return '고객';
-  // Phone number as customer name
+  if (!s) return `고객 #${idx + 1}`;
   if (/01\d[-\s]?\d{3,4}[-\s]?\d{4}/.test(s)) {
     return s.replace(/01\d[-\s]?\d{3,4}[-\s]?\d{4}/g, m => maskPhone(m));
   }
-  return s;
+  const clean = s.replace(/\s+/g, '');
+  if (clean.length <= 2) return `${clean[0]}○`;
+  if (clean.length <= 4) return `${clean[0]}${'○'.repeat(clean.length - 1)}`;
+  return `${clean.slice(0, 2)}○○ (고객 #${idx + 1})`;
 }
 
-async function fetchJsonSafe(url, fallback) {
+function maskLocationForPublic(loc) {
+  const s = String(loc || '').trim();
+  if (!s || s === '-') return '-';
+  const gu = s.match(/(대구|경산|수성구|중구|동구|서구|남구|북구|달서구|달성군|범어동|만촌동|황금동|신천동|시지동|반월당|동성로)/g);
+  if (gu && gu.length) return [...new Set(gu)].slice(0, 2).join(' ') + ' 일대';
+  return '대구권 (상세 관리자 확인)';
+}
+
+async function fetchJsonSafe(url, fallback, label = url) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 10000);
   try {
     const res = await fetch(`${url}?t=${Date.now()}`, {
-      headers: { 'User-Agent': 'choi114-daily-report/1.0' }
+      headers: { 'User-Agent': 'choi114-daily-report/2.0' },
+      signal: ctrl.signal
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    return { ok: true, data: await res.json(), error: '' };
   } catch (err) {
-    console.warn(`Fetch failed for ${url}:`, err.message);
-    return fallback;
+    console.warn(`Fetch failed for ${label}:`, err.message);
+    return { ok: false, data: fallback, error: `${label}: ${err.message}` };
+  } finally {
+    clearTimeout(tid);
   }
 }
 
@@ -145,11 +160,17 @@ async function main() {
   const yesterday = getKstParts(nowTs - DAY_MS);
   const windowStartTs = Math.min(yesterday.startOfDayUtcMs, nowTs - DAY_MS);
 
-  const [briefingStore, leadsRaw, analytics] = await Promise.all([
-    fetchJsonSafe(`${ASSETS_RAW}/briefings.json`, { briefings: [] }),
-    fetchJsonSafe(`${ASSETS_RAW}/leads.json`, []),
-    fetchJsonSafe(`${ASSETS_RAW}/analytics.json`, {})
+  const [briefRes, leadsRes, analRes, searchRes] = await Promise.all([
+    fetchJsonSafe(`${ASSETS_RAW}/briefings.json`, { briefings: [] }, 'briefings.json'),
+    fetchJsonSafe(`${ASSETS_RAW}/leads.json`, [], 'leads.json'),
+    fetchJsonSafe(`${ASSETS_RAW}/analytics.json`, {}, 'analytics.json'),
+    fetchJsonSafe(`${ASSETS_RAW}/search_logs.json`, [], 'search_logs.json')
   ]);
+  const fetchWarnings = [briefRes, leadsRes, analRes, searchRes].filter(r => !r.ok).map(r => r.error);
+  const briefingStore = briefRes.data || { briefings: [] };
+  const leadsRaw = leadsRes.data || [];
+  const analytics = analRes.data || {};
+  const liveSearchLogs = Array.isArray(searchRes.data) ? searchRes.data : [];
 
   const allBriefings = Array.isArray(briefingStore.briefings) ? briefingStore.briefings : [];
   const realBriefings = allBriefings.filter(b => !String(b.id || '').startsWith('sample_'));
@@ -225,6 +246,7 @@ async function main() {
   const yInqTotal = Number(yInqObj.total) || yInqList.length;
   const yInqDetail = [
     Number(yInqObj.call) > 0 ? `전화 ${yInqObj.call}` : '',
+    Number(yInqObj.sms) > 0 ? `문자 ${yInqObj.sms}` : '',
     Number(yInqObj.kakao) > 0 ? `카톡 ${yInqObj.kakao}` : '',
     Number(yInqObj.callback) > 0 ? `콜백 ${yInqObj.callback}` : ''
   ].filter(Boolean).join('/');
@@ -233,7 +255,7 @@ async function main() {
     .slice(0, 3)
     .map(([k, v]) => `${k.replace(/\s*\([^)]*\)/g, '')} ${v}`)
     .join(' · ');
-  const searchLogs = Array.isArray(analytics.searchLogs) ? analytics.searchLogs : [];
+  const searchLogs = liveSearchLogs.length > 0 ? liveSearchLogs : (Array.isArray(analytics.searchLogs) ? analytics.searchLogs : []);
   const topSearches = (() => {
     const freq = new Map();
     for (const entry of searchLogs.slice(0, 200)) {
@@ -244,8 +266,9 @@ async function main() {
     return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   })();
 
-  const fmtBriefingLine = (b, isPublic) => {
-    const cust = isPublic ? maskCustomerForPublic(b.customerName) : (b.customerName || '고객');
+  const fmtBriefingLine = (b, isPublic, idx = 0) => {
+    const cust = isPublic ? maskCustomerForPublic(b.customerName, idx) : (b.customerName || '고객');
+    const titleDisp = isPublic ? `맞춤 브리핑 (${Array.isArray(b.items) ? b.items.length : 0}건)` : (b.title || '맞춤 브리핑');
     const metrics = [
       `열람 ${Number(b.viewCount) || 0}회`,
       Number(b.maxStaySec) > 0 ? `최대체류 ${formatStaySec(b.maxStaySec)}` : '',
@@ -256,13 +279,13 @@ async function main() {
       Array.isArray(b.customerPicks) && b.customerPicks.length > 0 ? `🔥픽 ${b.customerPicks.length}건` : ''
     ].filter(Boolean).join(' · ');
     const lastMeta = [b.lastViewedAt, b.lastViewDevice].filter(Boolean).join(' / ');
-    return `- **${cust}** — ${b.title || '맞춤 브리핑'} (${metrics}${lastMeta ? ` · 최근 ${lastMeta}` : ''})`;
+    return `- **${cust}** — ${titleDisp} (${metrics}${lastMeta ? ` · 최근 ${lastMeta}` : ''})`;
   };
 
   // Build private email summary text & HTML
   const emailActiveText = activeBriefings.length > 0
-    ? activeBriefings.map(({ b, recentPicks }) => {
-        const base = fmtBriefingLine(b, false).replace(/\*\*/g, '');
+    ? activeBriefings.map(({ b, recentPicks }, idx) => {
+        const base = fmtBriefingLine(b, false, idx).replace(/\*\*/g, '');
         const pickTxt = recentPicks.length > 0
           ? `\n   └ 🔥 손님 픽: ${recentPicks.map(p => `[매물 ${p.propNo}] ${p.pickType}${p.customerMemo ? ' "' + p.customerMemo + '"' : ''}`).join(', ')}`
           : '';
@@ -270,7 +293,7 @@ async function main() {
       }).join('\n')
     : `최근 24시간 신규 브리핑 열람 없음` +
       (recentViewedFallback.length > 0
-        ? `\n[참고: 최근 열람 브리핑]\n${recentViewedFallback.map(b => fmtBriefingLine(b, false).replace(/\*\*/g, '')).join('\n')}`
+        ? `\n[참고: 최근 열람 브리핑]\n${recentViewedFallback.map((b, idx) => fmtBriefingLine(b, false, idx).replace(/\*\*/g, '')).join('\n')}`
         : '');
 
   const emailUnreadText = unreadBriefings.length > 0
@@ -293,6 +316,7 @@ async function main() {
 
   const emailFields = {
     '리포트 기준일': `${today.datetime} (어제 ${yesterday.ymd} 포함 최근 24시간)`,
+    ...(fetchWarnings.length ? { '⚠️ 데이터 조회 주의': fetchWarnings.join('\n') } : {}),
     '한눈에 요약': `브리핑 최근 열람 ${activeBriefings.length}건 | 전체 미열람 ${unreadBriefings.length}건 | 고관심 브리핑 ${hotBriefings.length}건 | 신규 의뢰 ${recentLeads.length}건 (미처리 누적 ${openNewLeads.length}건) | 어제 PV ${yPv}회`,
     '🔥 최근 24시간 브리핑 열람·반응': emailActiveText,
     '⏳ 미열람 브리핑 팔로업 대상': emailUnreadText,
@@ -326,7 +350,7 @@ async function main() {
         ? `✅ 이메일 발송 완료 (${TARGET_EMAIL}, ${emailRes.channel})`
         : `⚠️ 이메일 발송 실패 (${emailRes.channel}: ${emailRes.detail || 'unknown'})`);
 
-  // Build GitHub Issue Markdown (PII phone numbers strictly masked for public repo safety!)
+  // Build GitHub Issue Markdown (ALL PII: customer names, orgs, addresses, phones, private briefing URLs strictly anonymized!)
   const mdLines = [
     `## ☀️ 최가네부동산 매일 아침 브리핑 열람 · 문의 리포트`,
     '',
@@ -334,6 +358,9 @@ async function main() {
     `- **집계 구간**: 어제(${yesterday.ymd}) ~ 현재`,
     `- **이메일 발송**: ${emailBadge}`,
     `- **관리자 바로가기**: https://www.choi114.com/admin.html`,
+    ...(fetchWarnings.length ? [`- **⚠️ 데이터 조회 경고**: ${fetchWarnings.join(' / ')}`] : []),
+    '',
+    '> 🔒 **개인정보 보호 적용**: 공개 저장소 이슈에서는 고객 실명·상호·연락처·상세 주소 및 개별 브리핑 직링크를 익명 처리합니다. 전체 상세 내역은 관리자 페이지에서 확인하세요.',
     '',
     '### 📌 핵심 지표 요약',
     '| 항목 | 수치 | 비고 |',
@@ -345,8 +372,8 @@ async function main() {
     '',
     '### 🔥 1. 최근 24시간 브리핑 열람 및 고객 반응',
     ...(activeBriefings.length > 0
-      ? activeBriefings.map(({ b, recentPicks }) => {
-          const line = fmtBriefingLine(b, true);
+      ? activeBriefings.map(({ b, recentPicks }, idx) => {
+          const line = fmtBriefingLine(b, true, idx);
           const pickLine = recentPicks.length > 0
             ? `\n  - 🔥 **손님 픽**: ${recentPicks.map(p => `[매물 ${p.propNo}] ${p.pickType}`).join(', ')}`
             : '';
@@ -355,33 +382,33 @@ async function main() {
       : [
           '- 최근 24시간 내 신규 브리핑 열람 기록이 없습니다.',
           ...(recentViewedFallback.length > 0
-            ? ['', '**[참고] 최근 열람된 브리핑 상위 3건**', ...recentViewedFallback.map(b => fmtBriefingLine(b, true))]
+            ? ['', '**[참고] 최근 열람된 브리핑 상위 3건**', ...recentViewedFallback.map((b, idx) => fmtBriefingLine(b, true, idx))]
             : [])
         ]),
     '',
     '### ⏳ 2. 미열람 브리핑 팔로업 리스트',
     ...(unreadBriefings.length > 0
       ? [
-          '| 경과 | 고객명 | 브리핑 제목 | 생성일 | 링크 |',
-          '| :---: | :--- | :--- | :---: | :---: |',
-          ...unreadBriefings.slice(0, 15).map(({ b, ageDays }) =>
-            `| **D+${ageDays}일** | ${maskCustomerForPublic(b.customerName)} | ${String(b.title || '맞춤 브리핑').replace(/\|/g, '/')} | ${b.createdAt || '-'} | [열기](https://www.choi114.com/briefing?id=${encodeURIComponent(b.id)}&preview=admin) |`
+          '| 경과 | 익명 고객 | 구성 | 생성일 | 확인 |',
+          '| :---: | :--- | :---: | :---: | :---: |',
+          ...unreadBriefings.slice(0, 15).map(({ b, ageDays }, idx) =>
+            `| **D+${ageDays}일** | ${maskCustomerForPublic(b.customerName, idx)} | 매물 ${Array.isArray(b.items) ? b.items.length : 0}건 | ${b.createdAt || '-'} | [관리자 열기](https://www.choi114.com/admin.html) |`
           )
         ]
       : ['- 🎉 현재 미열람 브리핑이 없습니다!']),
     '',
-    '### 📩 3. 손님 의뢰(리드) 현황 *(전화번호는 보안상 마스킹 표시 — 전체 연락처는 이메일·관리자 페이지에서 확인)*',
+    '### 📩 3. 손님 의뢰(리드) 현황 *(개인정보 비식별 처리 — 상세 내용은 관리자 페이지 확인)*',
     ...(recentLeads.length > 0
       ? [
           '**최근 24시간 신규 의뢰**',
-          ...recentLeads.map(({ l }) => `- [${l.type || '문의'}] **${maskCustomerForPublic(l.name)}** (${maskPhone(l.phone)}) · ${l.location || l.category || '-'} / ${l.budget || '-'}`),
+          ...recentLeads.map(({ l }, idx) => `- [${l.type || '문의'}] **${maskCustomerForPublic(l.name, idx)}** (${maskPhone(l.phone)}) · ${maskLocationForPublic(l.location || l.category)}`),
           ''
         ]
       : [`- 어제(${yesterday.ymd}) 신규 접수된 온라인 의뢰는 없습니다.`, '']),
     ...(openNewLeads.length > 0
       ? [
           `**현재 미처리(\`신규\`) 의뢰 최근 ${Math.min(openNewLeads.length, 8)}건 (총 ${openNewLeads.length}건)**`,
-          ...openNewLeads.slice(0, 8).map(({ l }) => `- ${l.date || '-'} | **${maskCustomerForPublic(l.name)}** (${maskPhone(l.phone)}) | ${l.location || l.category || '-'} | ${l.budget || '-'}`)
+          ...openNewLeads.slice(0, 8).map(({ l }, idx) => `- ${l.date || '-'} | **${maskCustomerForPublic(l.name, idx)}** (${maskPhone(l.phone)}) | ${maskLocationForPublic(l.location || l.category)}`)
         ]
       : ['- ✅ 미처리 의뢰가 모두 정리되었습니다!']),
     '',

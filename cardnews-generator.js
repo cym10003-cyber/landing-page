@@ -772,10 +772,12 @@
         })();
         let priceText = '';
         if (isSale) {
-            priceText = `매매가 ${shortenMoneyToken(salePrice)} (${pyShort}${commonFee && !/미고지|비공개/.test(commonFee) ? ` · 관리비 ${feeCompact}` : ''})`;
+            const saleShort = shortenMoneyToken(salePrice) || '별도 문의';
+            const subMeta = [pyShort, (commonFee && !/미고지|비공개/.test(commonFee) ? `관리비 ${feeCompact}` : '')].filter(Boolean).join(' · ');
+            priceText = `매매가 ${saleShort}${subMeta ? ` (${subMeta})` : ''}`;
         } else {
-            const depShort = shortenMoneyToken(deposit);
-            const rentShort = shortenMoneyToken(rent);
+            const depShort = shortenMoneyToken(deposit) || '문의';
+            const rentShort = shortenMoneyToken(rent) || '협의';
             const vatTag = rentHasVat ? '부가세별도 · ' : '';
             priceText = `보증금 ${depShort} / 월세 ${rentShort} (${vatTag}공용관리비 ${feeCompact})`;
         }
@@ -806,8 +808,8 @@
             {
                 label: isSale ? '매매가 · 거래형태' : '임대료 · 거래형태',
                 value: isSale
-                    ? `매매가 ${salePrice}\n(${tradeType || '매매계약'})`
-                    : `보증금 ${deposit} / 월세 ${rentClean}\n(${tradeType ? tradeType.replace(/계약\s*/, '') : '임대차 월세'}${rentHasVat ? ' · 부가세별도' : ''})`
+                    ? `매매가 ${salePrice || '별도 문의'}\n(${tradeType || '매매계약'})`
+                    : `보증금 ${deposit || '문의'} / 월세 ${rentClean || '협의'}\n(${tradeType ? tradeType.replace(/계약\s*/, '') : '임대차 월세'}${rentHasVat ? ' · 부가세별도' : ''})`
             },
             { label: '관리비 · 권리금', value: `공용관리비 ${feeCardStr} ·\n${premCardStr}` },
             { label: '승인일 · 방향', value: `${approvalDate ? `${approvalDate} 사용승인` : '사용승인일 확인'}\n${direction || '현장 확인'}` },
@@ -1105,7 +1107,7 @@
 
         // 3p 상단 제목도 실제 입지 앵커에 맞춰 동적 생성
         const s3TitleTop = anchors.isHighway
-            ? '달구벌대로 + 고속도로'
+            ? (anchors.roadName ? `${anchors.roadName} + 고속도로` : `${locationShort} + 고속도로 인접`)
             : (anchors.stationTag && anchors.roadName
                 ? `${anchors.stationTag} · ${anchors.roadName}`
                 : (anchors.landmarkName && anchors.roadName
@@ -1786,7 +1788,7 @@
             `${d.s8.legal1} | ${d.s8.legal2}`,
             `${d.s8.legal3}`,
             '',
-            `#대구상가임대 #대구사무실임대 #대구사옥임대 #최가네부동산 #${d.s8.ch3Val} #choi114 #매물번호${no}`
+            `${d.isSale ? '#대구건물매매 #대구상가매매 #대구꼬마빌딩매매' : '#대구상가임대 #대구사무실임대 #대구사옥임대'} #최가네부동산 #${d.s8.ch3Val} #choi114 #매물번호${no}`
         ].join('\n');
     }
 
@@ -2791,8 +2793,8 @@
 
     // ================= PNG / ZIP EXPORT ENGINE =================
     async function urlToDataUri(url) {
-        if (!url || url.startsWith('data:')) return url;
-        if (state.dataUriCache.has(url)) return state.dataUriCache.get(url);
+        if (!url || url.startsWith('data:')) return { dataUrl: url, inlined: true };
+        if (state.dataUriCache.has(url)) return { dataUrl: state.dataUriCache.get(url), inlined: true };
         try {
             const resp = await fetch(url, { mode: 'cors', credentials: 'omit' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -2804,24 +2806,27 @@
                 fr.readAsDataURL(blob);
             });
             state.dataUriCache.set(url, dataUrl);
-            return dataUrl;
+            return { dataUrl, inlined: true };
         } catch (err) {
-            console.warn('[cardnews] image dataURI fallback:', url, err);
-            return url;
+            console.warn('[cardnews] image dataURI fallback (CORS/network):', url, err);
+            return { dataUrl: url, inlined: false };
         }
     }
 
     async function inlineImagesInNode(rootEl) {
         const imgs = Array.from(rootEl.querySelectorAll('img'));
+        let corsFailed = 0;
         await Promise.all(imgs.map(async img => {
             const src = img.getAttribute('src');
             if (!src || src.startsWith('data:')) return;
-            const dataUri = await urlToDataUri(src);
-            img.setAttribute('src', dataUri);
+            const res = await urlToDataUri(src);
+            if (!res.inlined) corsFailed += 1;
+            img.setAttribute('src', res.dataUrl);
             if (!img.complete) {
-                await new Promise(res => { img.onload = res; img.onerror = res; });
+                await new Promise(resWait => { img.onload = resWait; img.onerror = resWait; });
             }
         }));
+        return { corsFailed };
     }
 
     async function getCachedFontEmbedCss(sampleEl) {
@@ -2855,22 +2860,35 @@
         slideEl.style.transform = 'none';
         slideEl.style.boxShadow = 'none';
 
-        await inlineImagesInNode(slideEl);
+        const { corsFailed } = await inlineImagesInNode(slideEl);
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         const fontEmbedCSS = await getCachedFontEmbedCss(slideEl);
 
-        const dataUrl = await window.htmlToImage.toPng(slideEl, {
-            width: w,
-            height: h,
-            pixelRatio: 1,
-            cacheBust: false,
-            backgroundColor: '#FFFFFF',
-            fontEmbedCSS
-        });
+        let dataUrl = '';
+        try {
+            dataUrl = await window.htmlToImage.toPng(slideEl, {
+                width: w,
+                height: h,
+                pixelRatio: 1,
+                cacheBust: false,
+                backgroundColor: '#FFFFFF',
+                fontEmbedCSS
+            });
+        } catch (renderErr) {
+            stage.innerHTML = '';
+            const hint = corsFailed > 0
+                ? '외부 링크 사진의 보안(CORS) 정책으로 PNG 변환이 차단되었습니다. [사진 교체·위치]에서 내 PC 사진 파일로 직접 업로드해 주세요.'
+                : ((renderErr && renderErr.message) || '이미지 렌더링 중 오류가 발생했습니다.');
+            throw new Error(hint);
+        }
 
         stage.innerHTML = '';
         const resp = await fetch(dataUrl);
-        return await resp.blob();
+        const blob = await resp.blob();
+        if (corsFailed > 0) {
+            blob._corsWarning = true;
+        }
+        return blob;
     }
 
     function triggerDownload(blob, filename) {
@@ -2911,10 +2929,12 @@
             const blob = await renderSlideToBlob(state.data, state.ratio, slideIndex);
             const fname = `매물${state.data.listingNo}_${state.ratio}_${meta.key}.png`;
             triggerDownload(blob, fname);
-            showToast(`✅ ${fname} 다운로드 완료`);
+            showToast(blob._corsWarning
+                ? `⚠️ ${fname} 저장됨 (일부 외부 사진 CORS 제한 가능성 — 결과 이미지를 확인해 주세요)`
+                : `✅ ${fname} 다운로드 완료`);
         } catch (err) {
             console.error(err);
-            showToast(`⚠️ PNG 생성 오류: ${err.message}`);
+            showToast(`⚠️ PNG 생성 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`);
         } finally {
             state.isExporting = false;
             setProgress(false);
@@ -2929,6 +2949,7 @@
             const no = state.data.listingNo;
             const total = ratios.length * 8;
             let done = 0;
+            let hadCorsWarning = false;
 
             for (const ratio of ratios) {
                 const folderName = ratio === '4x5' ? `매물${no}_인스타_4x5` : `매물${no}_블로그_1x1`;
@@ -2938,6 +2959,7 @@
                     const label = ratio === '4x5' ? '인스타 4:5' : '블로그 1:1';
                     setProgress(true, `[${done}/${total}] ${label} ${SLIDE_META[i].label} PNG 생성 중...`, Math.round((done / total) * 92));
                     const blob = await renderSlideToBlob(state.data, ratio, i);
+                    if (blob._corsWarning) hadCorsWarning = true;
                     folder.file(`${SLIDE_META[i].key}.png`, blob);
                 }
             }
@@ -2948,12 +2970,14 @@
             const suffix = ratios.length === 2 ? '전체16장_4x5_1x1' : (ratios[0] === '4x5' ? '인스타_4x5_8장' : '블로그_1x1_8장');
             const fname = `최가네부동산_매물${no}_카드뉴스_${suffix}.zip`;
             triggerDownload(zipBlob, fname);
-            showToast(`✅ ${fname} 다운로드 완료!`);
+            showToast(hadCorsWarning
+                ? `⚠️ ${fname} 저장 완료 (외부 링크 사진 일부가 CORS 제한될 수 있으니 확인해 주세요)`
+                : `✅ ${fname} 다운로드 완료!`);
             return { ok: true, filename: fname, size: zipBlob.size };
         } catch (err) {
             console.error(err);
-            showToast(`⚠️ ZIP 생성 오류: ${err.message}`);
-            return { ok: false, error: err.message };
+            showToast(`⚠️ ZIP 생성 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`);
+            return { ok: false, error: err && err.message ? err.message : String(err) };
         } finally {
             state.isExporting = false;
             setProgress(false);

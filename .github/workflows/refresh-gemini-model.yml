@@ -2,8 +2,8 @@ name: Refresh Free-Tier Gemini Model
 
 on:
   schedule:
-    # 매월 1일 새벽 03:00 KST (UTC 전일 18:00) 자동 체크 및 최상위 무료 모델 업그레이드
-    - cron: '0 18 1 * *'
+    # 매월 1일 오전 09:00 KST (UTC 1일 00:00) 자동 체크 및 최상위 무료 모델 업그레이드
+    - cron: '0 0 1 * *'
   workflow_dispatch:
 
 permissions:
@@ -38,4 +38,5 @@ jobs:
           PRIMARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).primary.id)")
           git add api/config.js config/gemini-models.json
           git commit -m "Auto-upgrade Free-Tier Gemini model to ${PRIMARY}"
+          git pull --rebase origin main
           git push origin main

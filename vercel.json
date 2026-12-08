@@ -1,5 +1,5 @@
 {
-  "ignoreCommand": "if git log -1 --pretty=%B | grep -qE '\\[skip ci\\]|\\[skip vercel\\]'; then exit 0; fi; if git diff --quiet HEAD^ HEAD -- . ':(exclude)data' 2>/dev/null; then exit 0; fi; exit 1",
+  "ignoreCommand": "if git log -1 --pretty=%B | grep -qE '\\[skip ci\\]|\\[skip vercel\\]'; then exit 0; fi; BASE=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; if git diff --quiet \"$BASE\" HEAD -- . ':(exclude)data' 2>/dev/null; then exit 0; fi; exit 1",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
@@ -22,7 +22,16 @@
       ]
     },
     {
-      "source": "/(about|index|map|property-news|card)",
+      "source": "/(api|data)/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(|about|index|map|property-news|card)",
       "headers": [
         {
           "key": "Cache-Control",
