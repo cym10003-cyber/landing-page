@@ -261,16 +261,16 @@
 
             <!-- Desktop Table View for Posts (hidden md:block) -->
             <div class="hidden md:block overflow-x-auto bg-surface-container-lowest">
-                <table class="w-full text-left text-sm text-ink border-collapse table-fixed min-w-[1040px]">
+                <table class="w-full text-left text-sm text-ink border-collapse table-fixed min-w-[1180px]">
                     <thead class="bg-surface-container text-muted border-b border-hairline font-semibold text-xs uppercase tracking-wider">
                         <tr>
                             <th class="px-2 py-3.5 w-10 text-center"><input type="checkbox" id="posts-select-all" onchange="toggleAllVisiblePostSelection(this.checked)" class="w-4 h-4 rounded text-primary cursor-pointer" title="현재 목록 전체 선택" /></th>
                             <th class="px-2 py-3.5 w-16 text-center whitespace-nowrap">번호</th>
                             <th class="px-2 py-3.5 w-24 whitespace-nowrap">상태/분류</th>
                             <th class="px-3 py-3.5 w-auto">제목</th>
-                            <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">조회 / 찜</th>
+                            <th class="px-2 py-3.5 w-20 text-center whitespace-nowrap">조회 / 찜</th>
                             <th class="px-2 py-3.5 w-24 text-center whitespace-nowrap">작성일</th>
-                            <th class="px-2 pr-4 py-3.5 w-[445px] text-center whitespace-nowrap">작업</th>
+                            <th class="px-2 pr-4 py-3.5 w-[540px] text-center whitespace-nowrap">작업</th>
                         </tr>
                     </thead>
                     <tbody id="posts-tbody" class="divide-y divide-hairline">
@@ -3167,14 +3167,14 @@ function renderDashboardPostsFromCache() {
                         ${isPriv ? '<span class="ml-1 text-xs text-gray-500 font-normal whitespace-nowrap">(비공개)</span>' : ''}
                         ${(post.address || issueBadgesHtml) ? `<div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap"><span class="truncate">${escAdminHtml(post.address || '')}</span>${issueBadgesHtml}</div>` : ''}
                     </td>
-                    <td class="px-2 py-3 text-center font-bold text-xs whitespace-nowrap w-24">
+                    <td class="px-2 py-3 text-center font-bold text-xs whitespace-nowrap w-20">
                         <div class="flex flex-col items-center gap-0.5">
                             <span class="text-primary font-bold">👁️ ${vCount}회</span>
                             <span class="text-rose-500 font-extrabold text-[11px]">♥ ${lCount}회</span>
                         </div>
                     </td>
                     <td class="px-2 py-3 text-muted font-medium text-xs whitespace-nowrap w-24 text-center">${escAdminHtml(post.date || '')}</td>
-                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[510px]">
+                    <td class="px-2 pr-4 py-3 text-center whitespace-nowrap w-[540px]">
                         <div class="flex items-center justify-center gap-1 flex-nowrap">
                             <button type="button" onclick="copyPostShareUrl('${escAdminHtml(pid)}', '${escAdminHtml(propNo)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-1.5 rounded text-[11px] font-bold flex items-center cursor-pointer shrink-0" title="매물 링크 복사">
                                 <span class="material-symbols-outlined text-[14px]">link</span>
