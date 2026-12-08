@@ -353,6 +353,32 @@
         return out;
     }
 
+    function rsTrimWords(text, maxLen, ellipsis) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean || clean.length <= maxLen) return clean;
+        const words = clean.split(' ');
+        let acc = '';
+        for (const w of words) {
+            const cand = acc ? `${acc} ${w}` : w;
+            if (cand.length > maxLen) break;
+            acc = cand;
+        }
+        if (acc) {
+            let tidy = acc.replace(/[\s·,/\-:(~]+$/, '').trim();
+            // Avoid hanging incomplete floor range (e.g. "지상 1층~지상") or hanging comma fragment (e.g. "..., 인테리어되어")
+            tidy = tidy.replace(/\s*(?:·\s*)?(?:지상|지하)?\s*\d*층?\s*~\s*(?:지상|지하)$/i, '').trim();
+            const lastComma = tidy.lastIndexOf(',');
+            if (lastComma >= 8 && (tidy.length - lastComma - 1) <= 10) {
+                tidy = tidy.slice(0, lastComma).trim();
+            }
+            tidy = tidy.replace(/(?:\s+(?:및|등|또는|그리고|있는|되어|있어|하고|이며|가능한|있으며))$/, '').trim();
+            tidy = tidy.replace(/[\s·,/\-:(~]+$/, '').trim();
+            if (tidy) return ellipsis ? `${tidy}…` : tidy;
+        }
+        const hard = clean.slice(0, maxLen).trim();
+        return ellipsis ? `${hard}…` : hard;
+    }
+
     function extractShortDistrict(addrRaw) {
         const cleaned = String(addrRaw || '')
             .replace(/^(대구광역시|경상북도|경상남도|부산광역시|서울특별시|대구시|대구)\s*/, '')
@@ -411,8 +437,8 @@
                 photoIdx: 1,
                 duration: 4.0,
                 badge: '현장 핵심 강점 ①',
-                headline: f1.slice(0, 32),
-                subtext: f3.slice(0, 42),
+                headline: rsTrimWords(f1, 32),
+                subtext: rsTrimWords(f3, 42),
                 script: `첫 번째 강점은 ${f1}입니다. ${f3}까지 현장에서 직접 확인했습니다.`
             },
             {
@@ -421,7 +447,7 @@
                 photoIdx: 2,
                 duration: 4.0,
                 badge: '주차 · 고정비 체크 ②',
-                headline: f2.slice(0, 32),
+                headline: rsTrimWords(f2, 32),
                 subtext: `공용관리비: ${meta.maintRaw || '확인'} · 권리금: ${meta.premRaw || '협의'}`,
                 script: `주차와 고정비도 중요하죠. ${f2}, 공용관리비는 ${meta.maintRaw || '현장 기준 확인'} 수준입니다.`
             },
@@ -3952,9 +3978,14 @@
                 String(m.address || '').toLowerCase().includes(q)
             )
             : sorted;
-        sel.innerHTML = filtered.slice(0, 200).map(m => {
-            const lbl = `#${m.propNo} | ${(m.address || '').replace(/^대구광역시\s*/, '')} | ${m.title.slice(0, 32)}`;
-            return `<option value="${rsEsc(m.id)}">${rsEsc(lbl)}</option>`;
+        let list = filtered.slice(0, 200);
+        if (_rsSelectedPost && !q && !list.some(m => String(m.id) === String(_rsSelectedPost.id))) {
+            list = [_rsSelectedPost, ...list];
+        }
+        sel.innerHTML = list.map(m => {
+            const lbl = `#${m.propNo} | ${(m.address || '').replace(/^대구광역시\s*/, '')} | ${rsTrimWords(m.title, 32, true)}`;
+            const isSel = _rsSelectedPost && String(_rsSelectedPost.id) === String(m.id);
+            return `<option value="${rsEsc(m.id)}"${isSel ? ' selected' : ''}>${rsEsc(lbl)}</option>`;
         }).join('');
     }
     window.rsFilterPosts = populateRsPostDropdown;
@@ -4156,23 +4187,86 @@
         const rePicker = document.getElementById('rs-re-picker');
         if (rePicker) rePicker.classList.toggle('hidden', !isRe);
 
+        let matched = null;
+        if (isRe) {
+            const targetId = String(payload.postId || '').trim();
+            const targetNo = String(payload.propNo || '').replace(/[^0-9]/g, '');
+            if (targetId) matched = _rsAllPosts.find(m => String(m.id) === targetId) || null;
+            if (!matched && targetNo) matched = _rsAllPosts.find(m => String(m.propNo || '') === targetNo) || null;
+            if (matched) {
+                _rsSelectedPost = matched;
+                const searchInput = document.getElementById('rs-post-search');
+                if (searchInput) searchInput.value = '';
+                populateRsPostDropdown();
+                const sel = document.getElementById('rs-post-select');
+                if (sel) sel.value = String(matched.id);
+            }
+            _rsPropNo = (matched && matched.propNo) || targetNo || String(payload.propNo || '');
+        }
+
+        const det = matched ? extractPostDetails(matched) : { photos: [], statLines: [], featLines: [] };
+        const shortLoc = matched ? extractShortDistrict(matched.address || matched.title || '') : '';
+        const pyVal = matched ? (matched.primaryPyeong || 0) : 0;
+        const areaBadge = pyVal > 0 ? `전용 약 ${pyVal}평 (${(pyVal * 3.3058).toFixed(1)}㎡)` : '';
+        const priceTxt = matched
+            ? (matched.isSale
+                ? (matched.salePrice > 0 ? `매매가 ${rsFmtManwon(matched.salePrice)}` : '매매 조건 협의')
+                : (matched.deposit > 0 || matched.rent > 0
+                    ? `보증금 ${rsFmtManwon(matched.deposit)} / 월세 ${rsFmtManwon(matched.rent)} (부가세별도)`
+                    : '합리적 임대 조건'))
+            : '';
+
+        const reBadges = [
+            _rsPropNo ? `대구 실매물 · NO.${_rsPropNo}` : '대구 실매물 핵심 브리핑',
+            '현장 핵심 강점 ①',
+            '주차 · 고정비 체크 ②',
+            '실사진 · 지도 링크 발송'
+        ];
+        const shortTitleBadge = rsTrimWords(payload.title || '', 18) || '핵심 컷';
+        const looksLikeDirection = (s) => /줌인|교차|컷당|클로즈업|팝업|풀샷|엔딩\s*카드|자막\s*강조|대표소장\s*현장\s*컷|시원하게\s*펼쳐지는/.test(String(s || ''));
+
         const rawScenes = Array.isArray(payload.scenes) ? payload.scenes : [];
-        const built = rawScenes.map((sc, i) => ({
-            id: 'osmu_sc_' + i,
-            type: 'photo',
-            photoIdx: i,
-            duration: i === 0 ? 3.5 : 4.0,
-            badge: sc.time ? `${sc.time} · ${payload.title ? payload.title.slice(0, 18) : '핵심 컷'}` : `씬 #${i + 1}`,
-            eyebrow: '',
-            headline: String(sc.caption || payload.hook || '').replace(/\n/g, ' ').slice(0, 38),
-            subtext: String(sc.visual || '').slice(0, 56),
-            script: String(sc.script || '').trim()
-        }));
+        const built = rawScenes.map((sc, i) => {
+            const capLines = String(sc.caption || payload.hook || '')
+                .split(/\r?\n/)
+                .map(s => s.trim())
+                .filter(Boolean);
+            let headline = rsTrimWords(capLines[0] || payload.hook || '', 38);
+            let subtext = capLines.length > 1 ? rsTrimWords(capLines.slice(1).join(' · '), 56) : '';
+
+            if (isRe) {
+                if (i === 0 && matched && shortLoc) {
+                    headline = areaBadge ? `${shortLoc}\n${areaBadge}` : shortLoc;
+                    subtext = priceTxt || subtext;
+                } else if (!subtext) {
+                    if (i === 1) subtext = rsTrimWords(det.featLines[1] || `건축물 용도: ${(matched && matched.usage) || '근린생활시설'}`, 46);
+                    else if (i === 2) subtext = `공용관리비: ${(matched && matched.maintRaw) || '확인'} · 권리금: ${(matched && matched.premRaw) || '협의'}`;
+                    else if (i === 3) subtext = '상세 사진과 위치 지도 링크를 DM으로 바로 보내드립니다';
+                }
+            } else if (!subtext) {
+                const rawVis = String(sc.visual || '').trim();
+                subtext = looksLikeDirection(rawVis) ? '' : rsTrimWords(rawVis, 50);
+            }
+
+            const badge = isRe
+                ? (reBadges[i] || `현장 포인트 ${i + 1}`)
+                : (sc.time ? `${sc.time} · ${shortTitleBadge}` : `씬 #${i + 1}`);
+
+            return {
+                id: 'osmu_sc_' + i,
+                type: 'photo',
+                photoIdx: i,
+                duration: i === 0 ? 3.5 : 4.0,
+                badge,
+                eyebrow: '',
+                headline,
+                subtext,
+                script: String(sc.script || '').trim()
+            };
+        });
 
         if (isRe) {
-            const matched = payload.postId ? _rsAllPosts.find(m => String(m.id) === String(payload.postId)) : null;
-            _rsPropNo = payload.propNo || (matched && matched.propNo) || '';
-            const det = matched ? extractPostDetails(matched) : { photos: [], statLines: [] };
+            _rsStatutoryLines = det.statLines || [];
             const statBody = det.statLines.length > 0
                 ? buildCompleteStatutoryLines(det.statLines, []).join('\n')
                 : `매물번호 ${_rsPropNo || '-'} 상세 정보는 choi114.com에서 확인 가능합니다.`;

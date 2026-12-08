@@ -220,13 +220,55 @@
         return buildLocalFreeOsmu({ tone, cleanTitle, cleanSrc, hi, pain, kw });
     }
 
+    function osmuTrimWords(text, maxLen, ellipsis) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean || clean.length <= maxLen) return clean;
+        const words = clean.split(' ');
+        let acc = '';
+        for (const w of words) {
+            const cand = acc ? `${acc} ${w}` : w;
+            if (cand.length > maxLen) break;
+            acc = cand;
+        }
+        if (acc) {
+            let tidy = acc.replace(/[\s·,/\-:(~]+$/, '').trim();
+            tidy = tidy.replace(/\s*(?:·\s*)?(?:지상|지하)?\s*\d*층?\s*~\s*(?:지상|지하)$/i, '').trim();
+            const lastComma = tidy.lastIndexOf(',');
+            if (lastComma >= 8 && (tidy.length - lastComma - 1) <= 10) {
+                tidy = tidy.slice(0, lastComma).trim();
+            }
+            tidy = tidy.replace(/(?:\s+(?:및|등|또는|그리고|있는|되어|있어|하고|이며|가능한|있으며))$/, '').trim();
+            tidy = tidy.replace(/[\s·,/\-:(~]+$/, '').trim();
+            if (tidy) return ellipsis ? `${tidy}…` : tidy;
+        }
+        const hard = clean.slice(0, maxLen).trim();
+        return ellipsis ? `${hard}…` : hard;
+    }
+
+    function osmuExtractShortDistrict(addrRaw, fallbackTitle) {
+        const cleanAddr = String(addrRaw || '')
+            .replace(/^(대구광역시|경상북도|경상남도|부산광역시|서울특별시|대구시|대구)\s*/, '')
+            .trim();
+        const m = cleanAddr.match(/([가-힣]+(?:구|군|시))\s*([가-힣0-9]+(?:동|읍|면|가|로))?/);
+        if (m) return [m[1], m[2]].filter(Boolean).join(' ');
+        const cleanT = String(fallbackTitle || '')
+            .replace(/대구광역시|대구상가임대|대구사무실임대|대구상가매매|대구상가건물매매/g, ' ')
+            .trim();
+        const tm = cleanT.match(/([가-힣]+(?:구|군|시))\s+([가-힣0-9]+(?:동|읍|면|가|로))/)
+            || cleanT.match(/(?:^|\s)([가-힣0-9]+(?:동|읍|면))(?:\s|$)/);
+        if (tm) return tm[2] ? `${tm[1]} ${tm[2]}` : tm[1];
+        const tok = cleanAddr.split(/\s+/).slice(0, 2).join(' ');
+        return tok || '대구·경산 핵심 상권';
+    }
+
     function buildLocalRealEstateOsmu({ tone, cleanTitle, cleanSrc, hi, pain, kw, postMeta, statutory }) {
         const propNo = (statutory && statutory.propNo) || (postMeta && postMeta.propNo) || '확인필요';
         const addr = (postMeta && postMeta.address) || '대구·경산 핵심 상권';
-        const dongMatch = addr.match(/([가-힣]+구|[가-힣]+군|[가-힣]+시)\s*([가-힣0-9]+동|[가-힣]+읍|[가-힣]+면)?/);
-        const shortLoc = dongMatch ? [dongMatch[1], dongMatch[2]].filter(Boolean).join(' ') : addr;
+        const shortLoc = osmuExtractShortDistrict(addr, cleanTitle);
         const isSale = Boolean(postMeta && postMeta.isSale);
-        const pyeongTxt = postMeta && postMeta.primaryPyeong ? `전용 약 ${postMeta.primaryPyeong}평` : '실속 면적';
+        const pyVal = Number((postMeta && postMeta.primaryPyeong) || 0);
+        const sqmTxt = pyVal > 0 ? ` (${(pyVal * 3.3058).toFixed(1)}㎡)` : '';
+        const pyeongTxt = pyVal > 0 ? `전용 약 ${pyVal}평${sqmTxt}` : '실속 면적';
         const priceTxt = isSale
             ? (postMeta && postMeta.salePrice > 0 ? `매매가 ${osmuFormatManwon(postMeta.salePrice)}` : '매매 조건 협의')
             : (postMeta && (postMeta.deposit > 0 || postMeta.rent > 0)
@@ -245,7 +287,7 @@
         const detailUrl = (statutory && statutory.listingUrl) || 'https://www.choi114.com/';
         const briefingSummary = (statutory && statutory.briefingParas && statutory.briefingParas.length > 0)
             ? statutory.briefingParas.slice(0, 2).join('\n\n')
-            : cleanSrc.slice(0, 650);
+            : osmuTrimWords(cleanSrc, 650);
 
         const hookMap = {
             trust: `${shortLoc}에서 조건 맞는 ${isSale ? '상가건물·매매' : '상가·사무실'} 찾으실 때, 서류·주차·관리비까지 현장 확인된 실매물(매물번호 ${propNo})입니다.`,
@@ -259,7 +301,7 @@
             : `💡 ${shortLoc} 임차·매수 상담 시 가장 많이 나오는 고민 3가지:\n1) 초기 인테리어·시설비 부담\n2) 임차인·방문 고객 주차 불편\n3) 건축물 용도·관리규약 미확인으로 인한 계약 후 리스크`;
 
         const blogTitles = [
-            `${shortLoc} ${pyeongTxt} ${isSale ? '건물·상가 매매' : '상가·사무실 임대'} | ${features[0] ? features[0].slice(0, 22) : priceTxt} (매물번호 ${propNo})`,
+            `${shortLoc} ${pyeongTxt} ${isSale ? '건물·상가 매매' : '상가·사무실 임대'} | ${features[0] ? osmuTrimWords(features[0], 22) : priceTxt} (매물번호 ${propNo})`,
             `[최가네부동산로그] ${shortLoc} ${priceTxt} 실매물 현장 브리핑 — 매물번호 ${propNo}`,
             `${shortLoc} ${isSale ? '수익형 매매' : '사무실·상가'} 찾으신다면? 주차·용도·조건 한눈에 정리 (#${propNo})`
         ];
@@ -309,7 +351,7 @@
 
         const threads = [
             `1/4 🏢 ${shortLoc}에서 ${pyeongTxt} ${isSale ? '매매 물건' : '상가·사무실'} 찾으시는 대표님들, 조건 비교용으로 저장해 두세요.\n\n${opening}\n\n(매물번호 ${propNo} · 아래 타래에 핵심 조건 정리 👇)`,
-            `2/4 🔍 현장 확인 핵심 포인트 3가지\n\n${features.slice(0, 3).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n조건: ${priceTxt}\n${pain ? `\n특히 "${pain.slice(0, 60)}" 고민이셨던 분들께 대안이 되는 자리입니다.` : '초기 부담과 주차·용도 체크를 먼저 끝낸 실매물입니다.'}`,
+            `2/4 🔍 현장 확인 핵심 포인트 3가지\n\n${features.slice(0, 3).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n조건: ${priceTxt}\n${pain ? `\n특히 "${osmuTrimWords(pain, 60)}" 고민이셨던 분들께 대안이 되는 자리입니다.` : '초기 부담과 주차·용도 체크를 먼저 끝낸 실매물입니다.'}`,
             `3/4 📋 계약 전 꼭 확인해야 할 팩트\n\n• 위치: ${addr}\n• 면적: ${pyeongTxt}\n• 용도/층수: ${(postMeta && postMeta.usage) || '건축물대장 확인'} / ${(postMeta && postMeta.currentFloor) || '현장 확인'}\n• 주차: ${(postMeta && postMeta.parking) || '현장 확인'}\n\n서류에 없는 관리규약·주차 동선까지 직접 발로 확인했습니다.`,
             `4/4 💬 상세 사진과 정확한 위치 지도가 궁금하시면\n댓글에 "${kw}" 남겨주시거나 프로필 링크(choi114.com)에서 매물번호 ${propNo}번을 검색해 보세요!\n\n📞 직통 상담: 010-3548-4000 (최가네부동산공인중개사사무소 | 제27260-2024-00085호)`
         ];
@@ -326,14 +368,14 @@
                 {
                     time: '3~12초',
                     visual: '내부 인테리어·채광·창밖 뷰 3컷 빠른 교차 (컷당 2.5초)',
-                    caption: `핵심 포인트\n${features[0] ? features[0].slice(0, 24) : '즉시 입주 컨디션'}`,
-                    script: `${features[0] || '현장 컨디션이 깔끔하게 정리된 공간으로'}, ${pain ? pain.slice(0, 40) + ' 고민을 줄여줍니다.' : '초기 세팅 부담을 확 줄일 수 있는 자리입니다.'}`
+                    caption: `핵심 포인트\n${features[0] ? osmuTrimWords(features[0], 28) : '즉시 입주 컨디션'}`,
+                    script: `${features[0] || '현장 컨디션이 깔끔하게 정리된 공간으로'}, ${pain ? osmuTrimWords(pain, 40) + ' 고민을 줄여줍니다.' : '초기 세팅 부담을 확 줄일 수 있는 자리입니다.'}`
                 },
                 {
                     time: '12~22초',
                     visual: '주차장·엘리베이터·건물 외관 컷 + 화면 좌측 스펙 자막 팝업',
                     caption: `주차 ${(postMeta && postMeta.parking) || '확인'} · ${(postMeta && postMeta.currentFloor) || '해당층'}\n매물번호 ${propNo}`,
-                    script: `전용 ${pyeongTxt}, ${priceTxt}. ${features[1] ? features[1] : '주차와 접근성까지'} 현장에서 직접 확인 마쳤습니다.`
+                    script: `${pyeongTxt}, ${priceTxt}. ${features[1] ? features[1] : '주차와 접근성까지'} 현장에서 직접 확인 마쳤습니다.`
                 },
                 {
                     time: '22~30초',
@@ -454,8 +496,8 @@
             hook: `${cleanTitle} 아무거나 사지 마세요! 1점 리뷰 공통 불만부터 보세요`,
             scenes: [
                 { time: '0~3초', visual: '기존 제품 불편한 상황 클로즈업 + 빨간 X 자막', caption: `이거 아직도\n그냥 사세요? ❌`, script: `${cleanTitle} 살 때 이 1가지만 안 보면 돈 버립니다.` },
-                { time: '3~12초', visual: '문제 해결되는 본 제품 실사용 시연 컷 (손+제품 중심)', caption: `1점 리뷰 불만 해결!\n${hiLine.slice(0, 22)}`, script: `기존 제품 1점 리뷰 보면 ${painLine.slice(0, 38)} 불만이 제일 많은데, 이건 바로 이 부분을 해결했습니다.` },
-                { time: '12~22초', visual: '핵심 스펙·디테일·비포애프터 3컷 빠르게 전환', caption: `체크포인트 3가지\n실사용 퀄리티 비교`, script: `${bullets[0] ? bullets[0].slice(0, 45) : '직접 써보니 체감 차이가 확 나고'} 가성비까지 확실합니다.` },
+                { time: '3~12초', visual: '문제 해결되는 본 제품 실사용 시연 컷 (손+제품 중심)', caption: `1점 리뷰 불만 해결!\n${osmuTrimWords(hiLine, 24)}`, script: `기존 제품 1점 리뷰 보면 ${osmuTrimWords(painLine, 40)} 불만이 제일 많은데, 이건 바로 이 부분을 해결했습니다.` },
+                { time: '12~22초', visual: '핵심 스펙·디테일·비포애프터 3컷 빠르게 전환', caption: `체크포인트 3가지\n실사용 퀄리티 비교`, script: `${bullets[0] ? osmuTrimWords(bullets[0], 48) : '직접 써보니 체감 차이가 확 나고'} 가성비까지 확실합니다.` },
                 { time: '22~30초', visual: '제품 풀샷 + 하단 댓글 자동 DM 키워드 강조', caption: `댓글에 "${kw}"\n링크 바로 DM 발송 📩`, script: `최저가 공구 정보 궁금하시면 댓글에 ${kw} 남겨주세요. 링크 바로 보내드립니다!` }
             ],
             caption: [
@@ -477,16 +519,16 @@
             { page: 4, role: '해결 포인트 2', headline: '실사용 체감 변화', body: bullets[0] || '매일 쓰는 과정에서 체감되는 확실한 편의성' },
             { page: 5, role: '해결 포인트 3', headline: '디테일 & 내구성', body: bullets[1] || '오래 써도 스트레스 없는 마감과 실속 구성' },
             { page: 6, role: '비교 체크리스트', headline: '구매 전 3초 체크', body: '1) 기존 1점 불만 해결 여부\n2) 실제 유지·관리 편의성\n3) 공구/혜택가 대비 가성비' },
-            { page: 7, role: '핵심 스펙 요약', headline: `${cleanTitle} 한눈에 정리`, body: bullets.slice(0, 3).join('\n') || cleanSrc.slice(0, 180) },
+            { page: 7, role: '핵심 스펙 요약', headline: `${cleanTitle} 한눈에 정리`, body: bullets.slice(0, 3).join('\n') || osmuTrimWords(cleanSrc, 180) },
             { page: 8, role: 'CTA (DM 유도)', headline: `댓글에 "${kw}" 남기기`, body: `저장해 두고 필요할 때 꺼내 보세요!\n댓글 남기면 링크 바로 보내드립니다 📩` }
         ];
 
         const shortPost = [
             `[🇰🇷 X / 한국어]`,
-            `${cleanTitle} 고르기 전 1점 리뷰만 모아서 분석해 봤습니다.\n핵심 불만: ${painLine.slice(0, 55)}\n해결 포인트: ${hiLine.slice(0, 55)}\n댓글에 "${kw}" 남기면 정리 링크 공유합니다 👇`,
+            `${cleanTitle} 고르기 전 1점 리뷰만 모아서 분석해 봤습니다.\n핵심 불만: ${osmuTrimWords(painLine, 55)}\n해결 포인트: ${osmuTrimWords(hiLine, 55)}\n댓글에 "${kw}" 남기면 정리 링크 공유합니다 👇`,
             '',
             `[🇺🇸 X / English (Localizer 초안)]`,
-            `Analyzed 1-star reviews before picking ${cleanTitle}. Biggest pain point solved: ${hiLine.slice(0, 60)}. Comment "${kw}" if you want the full breakdown & link!`,
+            `Analyzed 1-star reviews before picking ${cleanTitle}. Biggest pain point solved: ${osmuTrimWords(hiLine, 60)}. Comment "${kw}" if you want the full breakdown & link!`,
             '',
             `[🇯🇵 X / 日本語 (Localizer 초안)]`,
             `低評価レビューを徹底分析して見つけた「${cleanTitle}」。従来の不満を解消するポイントまとめ。「${kw}」とコメントで詳細リンクをお送りします！`
@@ -529,7 +571,7 @@
             `[사진 2 추천: 비교 차트 또는 실전 적용 화면]`,
             '',
             `━━ 3. 원문 상세 정리 ━━`,
-            cleanSrc.slice(0, 900),
+            osmuTrimWords(cleanSrc, 900),
             '',
             `오늘 내용이 도움이 되셨다면 공감·저장해 두시고, 궁금한 점은 댓글로 편하게 남겨주세요!`
         ].join('\n');
@@ -537,7 +579,7 @@
         const threads = [
             `1/4 💡 ${cleanTitle}, 길게 읽을 시간 없는 분들을 위해 핵심만 4줄로 압축했습니다. (저장 추천 👇)`,
             `2/4 ❓ 가장 많이 막히는 지점\n\n${painLine}\n\n결국 핵심은 "${hiLine}"에 있습니다.`,
-            `3/4 📌 바로 써먹는 실전 포인트\n\n${bullets.slice(0, 3).map((b, i) => `${i + 1}. ${b}`).join('\n') || cleanSrc.slice(0, 220)}`,
+            `3/4 📌 바로 써먹는 실전 포인트\n\n${bullets.slice(0, 3).map((b, i) => `${i + 1}. ${b}`).join('\n') || osmuTrimWords(cleanSrc, 220)}`,
             `4/4 🔖 원문 전체 정리본이나 체크리스트가 필요하시면 댓글에 "${kw}" 남겨주세요!`
         ];
 
@@ -545,8 +587,8 @@
             hook: `${cleanTitle}, 딱 30초 만에 핵심만 정리해 드립니다`,
             scenes: [
                 { time: '0~3초', visual: '핵심 질문 텍스트 중앙 크게 배치', caption: `${cleanTitle}\n아직도 헷갈리시죠?`, script: `${cleanTitle}, 핵심 3가지만 기억하시면 됩니다.` },
-                { time: '3~12초', visual: '문제 상황 강조 화면 + 키워드 팝업', caption: `가장 흔한 실수\n${painLine.slice(0, 24)}`, script: `대부분 ${painLine.slice(0, 45)} 부분에서 시간과 비용을 놓칩니다.` },
-                { time: '12~22초', visual: '해결 포인트 1-2-3 순차 자막', caption: `핵심 해결책\n${hiLine.slice(0, 24)}`, script: `첫째, ${hiLine.slice(0, 40)}. 둘째, ${bullets[1] ? bullets[1].slice(0, 35) : '수치와 기준을 먼저 확인하세요'}.` },
+                { time: '3~12초', visual: '문제 상황 강조 화면 + 키워드 팝업', caption: `가장 흔한 실수\n${osmuTrimWords(painLine, 26)}`, script: `대부분 ${osmuTrimWords(painLine, 45)} 부분에서 시간과 비용을 놓칩니다.` },
+                { time: '12~22초', visual: '해결 포인트 1-2-3 순차 자막', caption: `핵심 해결책\n${osmuTrimWords(hiLine, 26)}`, script: `첫째, ${osmuTrimWords(hiLine, 40)}. 둘째, ${bullets[1] ? osmuTrimWords(bullets[1], 36) : '수치와 기준을 먼저 확인하세요'}.` },
                 { time: '22~30초', visual: '저장·댓글 CTA 엔딩 카드', caption: `댓글 "${kw}" → 요약본 발송`, script: `더 자세한 정리본이 필요하시면 댓글에 ${kw} 남겨주세요!` }
             ],
             caption: `💡 ${cleanTitle} 30초 핵심 요약\n\n✅ ${hiLine}\n\n📩 댓글에 "${kw}" 남겨주시면 전체 정리본을 보내드립니다!`,
@@ -554,13 +596,13 @@
         };
 
         const cardnews = [
-            { page: 1, role: '표지 훅', headline: cleanTitle.slice(0, 26), body: '핵심만 1분 요약 · 밀어서 보기 →' },
+            { page: 1, role: '표지 훅', headline: osmuTrimWords(cleanTitle, 26), body: '핵심만 1분 요약 · 밀어서 보기 →' },
             { page: 2, role: '문제 제기', headline: '왜 헷갈릴까?', body: painLine },
             { page: 3, role: '핵심 1', headline: '가장 중요한 1가지', body: hiLine },
-            { page: 4, role: '핵심 2', headline: '실전 포인트 2', body: bullets[0] || cleanSrc.slice(0, 100) },
-            { page: 5, role: '핵심 3', headline: '실전 포인트 3', body: bullets[1] || cleanSrc.slice(100, 200) },
+            { page: 4, role: '핵심 2', headline: '실전 포인트 2', body: bullets[0] || osmuTrimWords(cleanSrc, 100) },
+            { page: 5, role: '핵심 3', headline: '실전 포인트 3', body: bullets[1] || osmuTrimWords(cleanSrc.slice(100), 100) },
             { page: 6, role: '적용 체크', headline: '바로 적용할 체크리스트', body: bullets[2] || '핵심 기준 확인 → 비교 → 실행' },
-            { page: 7, role: '한눈에 요약', headline: '3줄 요약', body: bullets.slice(0, 3).map(b => `• ${b.slice(0, 50)}`).join('\n') || hiLine },
+            { page: 7, role: '한눈에 요약', headline: '3줄 요약', body: bullets.slice(0, 3).map(b => `• ${osmuTrimWords(b, 50)}`).join('\n') || hiLine },
             { page: 8, role: 'CTA', headline: '저장 & 공유하기', body: `댓글에 "${kw}" 남기면 정리본을 보내드립니다!` }
         ];
 
@@ -814,7 +856,7 @@
             const price = m.isSale
                 ? (m.salePrice > 0 ? osmuFormatManwon(m.salePrice) : '매매')
                 : (m.rent > 0 ? `${osmuFormatManwon(m.deposit)}/${osmuFormatManwon(m.rent)}` : '');
-            const label = `${priv}#${m.propNo} | ${(m.address || '').replace(/^대구광역시\s*/, '')} | ${m.title.slice(0, 32)}${price ? ' (' + price + ')' : ''}`;
+            const label = `${priv}#${m.propNo} | ${(m.address || '').replace(/^대구광역시\s*/, '')} | ${osmuTrimWords(m.title, 32, true)}${price ? ' (' + price + ')' : ''}`;
             const isSel = _osmuSelectedPost && String(_osmuSelectedPost.id) === String(m.id);
             return `<option value="${osmuEsc(m.id)}" ${isSel ? 'selected' : ''}>${osmuEsc(label)}</option>`;
         }).join('');
@@ -1475,7 +1517,7 @@
     window.osmuSaveToMemoWarehouse = async function () {
         if (!_osmuLastResult) return;
         const r = _osmuLastResult;
-        const title = `✨ [OSMU 5채널] ${(r.meta && r.meta.propNo ? '#' + r.meta.propNo + ' ' : '')}${((r.meta && r.meta.title) || '콘텐츠').slice(0, 32)}`;
+        const title = `✨ [OSMU 5채널] ${(r.meta && r.meta.propNo ? '#' + r.meta.propNo + ' ' : '')}${osmuTrimWords((r.meta && r.meta.title) || '콘텐츠', 32)}`;
         const blogTitle = ((r.blog && r.blog.titles) || [])[_osmuSelectedBlogTitleIdx] || '';
         const plain = [
             `[네이버 블로그 제목] ${blogTitle}`,
@@ -1569,7 +1611,7 @@
         renderOsmuOutput();
         const dr = document.getElementById('osmu-history-drawer');
         if (dr) dr.classList.add('hidden');
-        osmuToast(`🗂️ "${item.title.slice(0, 24)}" 이력을 불러왔습니다.`);
+        osmuToast(`🗂️ "${osmuTrimWords(item.title, 24, true)}" 이력을 불러왔습니다.`);
     };
 
     window.osmuClearHistory = function () {
@@ -2027,7 +2069,7 @@
                 {
                     title: `[${ranked[0] ? ranked[0].key : '핵심 불만'}] 완벽 보완형 ${isRealEstateReview ? '검증 매물 큐레이션' : '공구/사입 위닝템'}`,
                     target: '기존 상위 제품/매물에 실망해 대안을 찾는 구매자',
-                    angle: `첫 3초에 "${topQuote.slice(0, 34)}" 불만을 그대로 찌르고 개선 증거 제시`,
+                    angle: `첫 3초에 "${osmuTrimWords(topQuote, 34)}" 불만을 그대로 찌르고 개선 증거 제시`,
                     estimatedMarginTip: isRealEstateReview ? '상담 전 신뢰 확보로 타 부동산 이탈 차단' : '공구 수수료 15~30% 고마진 + 댓글 자동 DM 링크 전환'
                 }
             ],
@@ -2040,7 +2082,7 @@
                 },
                 {
                     title: `기존 제품 불만 싹 잡은 ${mainTopic} 선택 기준 TOP 3`,
-                    hook: `"${topQuote.slice(0, 28)}" 저도 여기서 당했습니다`,
+                    hook: `"${osmuTrimWords(topQuote, 28)}" 저도 여기서 당했습니다`,
                     channel: '카드뉴스 + 스레드',
                     brief: `상세페이지 예쁜 말보다 1점 리뷰에서 반복되는 [${ranked.map(r => r.key).slice(0, 2).join(', ')}] 문제를 해결했는지가 진짜 기준입니다. 검증 기준 3가지를 한눈에 정리했습니다.`
                 }
