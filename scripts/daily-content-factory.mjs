@@ -966,21 +966,99 @@ async function publishThreadsChain(posts) {
   }
 }
 
-async function maybeSendResendEmail(subject, mdBody) {
+function escapeEmailHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildDailyFactoryEmailHtml({ kst, engine, reStats, reTopic, reOsmu, reAudit, shBlueprint, shTopic, shOsmu, shAudit, threadsResult }) {
+  const esc = escapeEmailHtml;
+  const fmtBody = (txt) => esc(String(txt || '').replace(/^#{1,4}\s*/gm, '').replace(/\*\*(.*?)\*\*/g, '$1').trim()).replace(/\n/g, '<br>');
+  const renderThreads = (posts) => (posts || []).map((p, i) => `
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:8px;">
+      <div style="font-size:12px;font-weight:700;color:#003891;margin-bottom:4px;">${i + 1}번 글</div>
+      <div style="font-size:14px;line-height:1.65;color:#1e293b;">${fmtBody(p)}</div>
+    </div>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:16px;background:#f1f5f9;font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;color:#0f172a;">
+  <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+    <div style="background:#0B2545;color:#ffffff;padding:22px 24px;">
+      <div style="font-size:12px;color:#93c5fd;font-weight:700;margin-bottom:6px;">최가네부동산 자동 콘텐츠 공장 · ${esc(kst.generatedAt)}</div>
+      <h1 style="margin:0;font-size:20px;line-height:1.4;font-weight:800;">🌅 ${esc(kst.dateKst)} 부동산·투잡 오리지널 원고</h1>
+    </div>
+
+    <div style="padding:20px 24px;">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;border:1px solid #e2e8f0;border-radius:10px;">
+        <tr style="background:#f8fafc;">
+          <td style="padding:10px 12px;font-weight:700;color:#475569;width:120px;border-bottom:1px solid #e2e8f0;">생성 엔진</td>
+          <td style="padding:10px 12px;color:#0f172a;border-bottom:1px solid #e2e8f0;">${esc(engine)}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px;font-weight:700;color:#475569;border-bottom:1px solid #e2e8f0;">저작권 검증</td>
+          <td style="padding:10px 12px;color:#047857;font-weight:700;border-bottom:1px solid #e2e8f0;">🛡️ 본업 ${esc(reAudit.originalityScore)}점 · 투잡 ${esc(shAudit.originalityScore)}점 (외부 기사 복제 0%)</td>
+        </tr>
+        <tr style="background:#f8fafc;">
+          <td style="padding:10px 12px;font-weight:700;color:#475569;">스레드 발행</td>
+          <td style="padding:10px 12px;color:#334155;">${threadsResult.published ? `✅ 완료 (${threadsResult.publishedIds.length}연타)` : '검수 대기 (관리자 화면에서 1클릭 발행)'}</td>
+        </tr>
+      </table>
+
+      <div style="text-align:center;margin:18px 0 24px;">
+        <a href="https://www.choi114.com/admin" style="display:inline-block;background:#003891;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:10px;">
+          💻 관리자 화면에서 1클릭 복사 · 스레드 발행하기
+        </a>
+      </div>
+
+      <div style="border-top:2px solid #003891;padding-top:18px;margin-bottom:26px;">
+        <div style="font-size:12px;font-weight:800;color:#003891;margin-bottom:4px;">1. 🏠 본업 트랙 (자체 실매물 ${esc(reStats.totalPublicCount)}건 집계)</div>
+        <h2 style="margin:0 0 12px;font-size:17px;color:#0B2545;">${esc(reOsmu?.naverBlog?.title || reTopic)}</h2>
+        <div style="font-size:14px;line-height:1.75;color:#1e293b;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px;">
+          ${fmtBody(reOsmu?.naverBlog?.body || '')}
+        </div>
+        <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">🧵 본업 스레드 4연타</div>
+        ${renderThreads(reOsmu?.threads?.posts)}
+      </div>
+
+      <div style="border-top:2px solid #4f46e5;padding-top:18px;">
+        <div style="font-size:12px;font-weight:800;color:#4f46e5;margin-bottom:4px;">2. 💰 투잡 수익형 트랙 (${esc(shBlueprint.nicheLabel)})</div>
+        <h2 style="margin:0 0 12px;font-size:17px;color:#0B2545;">${esc(shOsmu?.tistoryAdsense?.title || shTopic)}</h2>
+        <div style="font-size:14px;line-height:1.75;color:#1e293b;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px;">
+          ${fmtBody(shOsmu?.tistoryAdsense?.bodyMarkdown || '')}
+        </div>
+        <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">🧵 투잡 스레드 4연타</div>
+        ${renderThreads(shOsmu?.threads?.posts)}
+      </div>
+    </div>
+
+    <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 24px;font-size:12px;color:#64748b;text-align:center;">
+      최가네부동산공인중개사사무소 자동 발송 리포트 · www.choi114.com
+    </div>
+  </div>
+</body></html>`;
+}
+
+async function maybeSendResendEmail(subject, mdBody, htmlBody) {
   if (SKIP_EMAIL || !RESEND_API_KEY || !ADMIN_NOTIFY_EMAIL) return { sent: false, reason: 'not_configured' };
   try {
+    const payload = {
+      from: process.env.RESEND_FROM_EMAIL || '최가네 콘텐츠공장 <onboarding@resend.dev>',
+      to: [ADMIN_NOTIFY_EMAIL],
+      subject,
+      text: mdBody.slice(0, 18000)
+    };
+    if (htmlBody) payload.html = htmlBody;
     const res = await fetchWithTimeout('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || '최가네 콘텐츠공장 <onboarding@resend.dev>',
-        to: [ADMIN_NOTIFY_EMAIL],
-        subject,
-        text: mdBody.slice(0, 18000)
-      })
+      body: JSON.stringify(payload)
     }, 10000);
     if (res.ok) return { sent: true, status: res.status };
     const errTxt = (await res.text().catch(() => '')).replace(/<[^>]+>/g, '').slice(0, 160);
@@ -1116,7 +1194,10 @@ async function main() {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `title=${issueTitle}\n`);
   }
 
-  const emailResult = await maybeSendResendEmail(issueTitle, mdBody);
+  const emailHtml = buildDailyFactoryEmailHtml({
+    kst, engine, reStats, reTopic, reOsmu, reAudit, shBlueprint, shTopic, shOsmu, shAudit, threadsResult
+  });
+  const emailResult = await maybeSendResendEmail(issueTitle, mdBody, emailHtml);
   console.log(`✅ Generated v2 copyright-safe content factory draft: ${DRAFT_JSON_PATH}`);
   console.log(`   Engine: ${engine}`);
   console.log(`   Email (Resend -> ${ADMIN_NOTIFY_EMAIL}): ${emailResult.sent ? `✅ SENT (HTTP ${emailResult.status})` : `⚠️ NOT SENT (${emailResult.status || emailResult.reason || ''} ${emailResult.detail || ''})`}`);
