@@ -164,6 +164,7 @@
                 display: flex; flex-direction: column; gap: 16px;
                 box-sizing: border-box;
             }
+            .nb-body > * { flex-shrink: 0; }
             .nb-top-bar {
                 display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
                 background: #FEFCE8; border: 1.5px solid #FACC15; border-radius: 16px; padding: 14px 18px;
@@ -205,39 +206,44 @@
             .nb-post-picker input { flex: 1 1 180px; min-width: 0; }
             .nb-post-picker select { flex: 2 1 280px; min-width: 0; max-width: 100%; }
             .nb-photo-strip {
-                display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
-                max-height: 290px; overflow-y: auto; padding-right: 4px;
+                display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px;
+                max-height: 410px; overflow-y: auto; padding: 2px 4px 4px 2px;
+                align-items: start;
             }
             .nb-photo-card {
-                background: #FFFFFF; border: 2px solid #CBD5E1; border-radius: 12px;
+                background: #FFFFFF; border: 2px solid #CBD5E1; border-radius: 14px;
                 overflow: hidden; display: flex; flex-direction: column;
+                align-self: start;
                 transition: border-color 0.15s ease, box-shadow 0.15s ease;
             }
             .nb-photo-card.is-selected {
-                border-color: #003891; box-shadow: 0 0 0 3px rgba(0, 56, 145, 0.18);
+                border-color: #003891; box-shadow: 0 0 0 3px rgba(0, 56, 145, 0.22);
             }
             .nb-photo-thumb-wrap {
-                position: relative; aspect-ratio: 16 / 10; background: #0F172A; cursor: pointer; overflow: hidden;
+                position: relative; width: 100%; height: 138px; flex-shrink: 0;
+                background: #0F172A; cursor: pointer; overflow: hidden;
             }
             .nb-photo-thumb {
                 width: 100%; height: 100%; object-fit: cover; display: block;
             }
             .nb-photo-num {
-                position: absolute; top: 6px; left: 6px;
+                position: absolute; top: 8px; left: 8px;
                 background: rgba(11, 37, 69, 0.88); color: #FFFFFF;
-                font-size: 12.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
+                font-size: 13px; font-weight: 900; padding: 4px 10px; border-radius: 999px;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
             }
             .nb-photo-actions {
-                display: flex; gap: 5px; padding: 7px; background: #F8FAFC;
+                display: flex; gap: 6px; padding: 8px; background: #F8FAFC; flex-shrink: 0;
+                border-top: 1px solid #E2E8F0;
             }
             .nb-photo-btn {
-                flex: 1 1 0; min-height: 36px; border-radius: 8px;
-                font-size: 13px; font-weight: 900; padding: 5px 6px;
+                flex: 1 1 0; min-height: 38px; border-radius: 9px;
+                font-size: 13.5px; font-weight: 900; padding: 6px 8px;
                 cursor: pointer; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
-                display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+                display: inline-flex; align-items: center; justify-content: center; gap: 4px;
                 white-space: nowrap;
             }
-            .nb-photo-btn.primary { background: #003891; color: #FFFFFF; border-color: #003891; flex: 1.7 1 0; }
+            .nb-photo-btn.primary { background: #003891; color: #FFFFFF; border-color: #003891; flex: 1.65 1 0; }
             .nb-photo-btn.primary:hover { background: #002661; }
             .nb-photo-btn:hover { background: #E2E8F0; }
             .nb-photo-empty {
@@ -543,7 +549,12 @@
             const no = getPostPropNo(p);
             const hay = `${no} ${p.title || ''} ${p.address || ''}`.toLowerCase();
             return hay.includes(q);
-        }).slice(0, 80);
+        }).slice(0, 120);
+
+        if (_nbSelectedPostId && !filtered.some(p => String(p.id || '') === _nbSelectedPostId)) {
+            const selObj = _nbPostsCache.find(p => String(p.id || '') === _nbSelectedPostId);
+            if (selObj) filtered.unshift(selObj);
+        }
 
         const headOpt = `<option value="">-- 내 매물 선택 (${_nbPostsCache.length}건 중 선택하면 사진 자동 로드) --</option>`;
         return headOpt + filtered.map(p => {
@@ -835,13 +846,20 @@
         // Load full listing catalog in background so user can switch/pick any listing's photos without leaving modal
         const posts = await ensurePostsLoaded();
         if (posts.length > 0 && !host.classList.contains('is-hidden')) {
-            if (_nbState.propNo) {
-                const matched = posts.find(p => getPostPropNo(p) === _nbState.propNo);
-                if (matched) {
-                    _nbSelectedPostId = String(matched.id || '');
-                    if (_nbState.photos.length === 0) {
-                        _nbState.photos = extractImageUrlsFromPost(matched);
-                    }
+            const normNo = String(_nbState.propNo || '').replace(/[^0-9]/g, '');
+            let matched = null;
+            if (normNo) {
+                matched = posts.find(p => String(getPostPropNo(p) || '').replace(/[^0-9]/g, '') === normNo);
+            }
+            if (!matched && _nbState.photos.length > 0) {
+                const firstUrl = _nbState.photos[0];
+                matched = posts.find(p => extractImageUrlsFromPost(p).includes(firstUrl));
+            }
+            if (matched) {
+                _nbSelectedPostId = String(matched.id || '');
+                if (!_nbState.propNo) _nbState.propNo = getPostPropNo(matched);
+                if (_nbState.photos.length === 0) {
+                    _nbState.photos = extractImageUrlsFromPost(matched);
                 }
             } else if (_nbState.photos.length === 0 && ctx.source === 'admin') {
                 // Auto-select latest listing with photos when opened from Admin top bar so photos appear immediately!
