@@ -1,0 +1,1622 @@
+/* ============================================================================
+ * 최가네부동산 카드뉴스 · 9:16 릴스 통합 제작 보관함 (media-library.js)
+ * - GitHub(landing-page-assets/data/media-library.json) 클라우드 저장 + localStorage 캐시
+ * - 기존 cardnews.html 매물 카드뉴스(data/cardnews.json) 자동 통합 조회
+ * - 보관함 내에서 바로:
+ *   1) 카드뉴스(1080x1350 4:5 Pretendard PNG) 실시간 편집·저장·개별/전체 다운로드
+ *   2) 9:16 릴스 영상 미리보기·렌더링(.mp4/.webm)·VoiceStudio 나레이션/SRT/음성 합성
+ *   3) 인스타 캡션 · 스레드 4타래 · 네이버 블로그 원고 · 팩트체크 출처 1클릭 복사
+ *   4) reels-studio.js(11종 테마·BGM 믹서)로 원클릭 보내기 & 자동 보관함 저장
+ * ============================================================================ */
+(function () {
+    'use strict';
+
+    const ML_LOCAL_KEY = 'choi_media_library_v1';
+    const ML_GH_PATH = 'data/media-library.json';
+    const CN_GH_PATH = 'data/cardnews.json';
+    const FONT_STACK = '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+
+    let _mlMounted = false;
+    let _mlPendingOpen = null;
+    let _mlContainerId = 'bs-medialib-mount';
+    let _mlItems = [];       // items from media-library.json (editable/deletable)
+    let _cnItems = [];       // read-only merged items from cardnews.json
+    let _mlFilter = 'all';   // 'all' | 'bundle' | 'reels' | 'cardnews' | 'draft' | 'published'
+    let _mlSearch = '';
+    let _mlLoading = false;
+
+    // Active studio modal viewer state
+    let _mlActiveId = null;
+    let _mlViewTab = 'card'; // 'card' | 'reels' | 'copy' | 'facts'
+    let _mlCardIdx = 0;
+    let _mlReelIdx = 0;
+    let _mlReelQuality = 'hd';
+    let _mlReelPlaying = false;
+    let _mlReelRecording = false;
+    let _mlReelRaf = null;
+    let _mlReelStartTs = 0;
+    let _mlAudioFile = null;
+    let _mlAudioUrl = '';
+    let _mlAudioDur = 0;
+    let _mlAudioName = '';
+
+    function mlEsc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function mlToast(msg) {
+        if (typeof window.showToast === 'function') window.showToast(msg);
+        else alert(msg);
+    }
+
+    function mlCopy(text, okMsg) {
+        const s = String(text || '').trim();
+        if (!s) return mlToast('복사할 내용이 없습니다.');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(s).then(() => mlToast(okMsg || '복사되었습니다!'));
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = s;
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            document.body.removeChild(ta);
+            mlToast(okMsg || '복사되었습니다!');
+        }
+    }
+
+    function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const bin = atob(clean);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+    }
+
+    function fmtDateShort(tsOrIso) {
+        if (!tsOrIso) return '-';
+        const d = new Date(tsOrIso);
+        if (Number.isNaN(d.getTime())) return String(tsOrIso).slice(0, 10);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${y}.${m}.${day} ${hh}:${mm}`;
+    }
+
+    // =========================================================================
+    // GITHUB CLOUD SYNC (data/media-library.json + read-only data/cardnews.json)
+    // =========================================================================
+    async function fetchGhJsonFile(ghPath, cfg) {
+        // Tier 1: Authenticated GitHub API (real-time, zero CDN lag)
+        if (cfg && cfg.github_token && cfg.github_owner && cfg.github_repo) {
+            try {
+                const url = `https://api.github.com/repos/${cfg.github_owner}/${cfg.github_repo}/contents/${ghPath}?t=${Date.now()}`;
+                const res = await fetch(url, {
+                    headers: {
+                        'Accept': 'application/vnd.github.v3+json',
+                        'Authorization': `token ${cfg.github_token}`
+                    },
+                    cache: 'no-store'
+                });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json && json.content) {
+                        return JSON.parse(base64ToUtf8(json.content));
+                    }
+                    if (json && json.download_url) {
+                        const rawRes = await fetch(`${json.download_url}?t=${Date.now()}`, { cache: 'no-store' });
+                        if (rawRes.ok) return await rawRes.json();
+                    }
+                }
+            } catch (e) {
+                console.warn(`[media-library] GH API load skipped (${ghPath}):`, e);
+            }
+        }
+        // Tier 2: Public raw fallback
+        try {
+            const owner = (cfg && cfg.github_owner) || 'cym10003-cyber';
+            const repo = (cfg && cfg.github_repo) || 'landing-page-assets';
+            const rawRes = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/main/${ghPath}?t=${Date.now()}`, { cache: 'no-store' });
+            if (rawRes.ok) return await rawRes.json();
+        } catch (_) {}
+        return null;
+    }
+
+    async function loadMediaLibrary(forceRemote = false) {
+        _mlLoading = true;
+        let cfg = null;
+        try {
+            if (typeof window.loadConfig === 'function') cfg = await window.loadConfig();
+        } catch (_) {}
+
+        // 1. Load local cache immediately
+        let localItems = [];
+        try {
+            const raw = localStorage.getItem(ML_LOCAL_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.items)) localItems = parsed.items;
+            }
+        } catch (_) {}
+
+        // 2. Fetch remote media-library.json and cardnews.json in parallel
+        const [mlRemote, cnRemote] = await Promise.all([
+            fetchGhJsonFile(ML_GH_PATH, cfg),
+            fetchGhJsonFile(CN_GH_PATH, cfg)
+        ]);
+
+        if (mlRemote && Array.isArray(mlRemote.items)) {
+            if (forceRemote || mlRemote.items.length > 0 || localItems.length === 0) {
+                // Merge remote + any local-only unsynced items by id (prefer newer updatedAt)
+                const map = new Map();
+                mlRemote.items.forEach(it => { if (it && it.id) map.set(String(it.id), it); });
+                if (!forceRemote) {
+                    localItems.forEach(it => {
+                        if (!it || !it.id) return;
+                        const existing = map.get(String(it.id));
+                        if (!existing || (Number(it.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+                            map.set(String(it.id), it);
+                        }
+                    });
+                }
+                _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+                try { localStorage.setItem(ML_LOCAL_KEY, JSON.stringify({ updatedAt: Date.now(), items: _mlItems })); } catch (_) {}
+            }
+        } else {
+            _mlItems = localItems.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+        }
+
+        if (cnRemote && Array.isArray(cnRemote.items)) {
+            _cnItems = cnRemote.items.map(cn => ({
+                id: String(cn.projectId || `cn_${cn.listingNo || cn.updatedAt}`),
+                source: 'cardnews_json',
+                kind: 'cardnews',
+                category: '매물 카드뉴스 (cardnews.html)',
+                title: cn.projectName || `[#${cn.listingNo || '-'}] 매물 카드뉴스`,
+                subtitle: (cn.data && cn.data.title) || 'cardnews.html에서 저장된 매물 카드뉴스',
+                listingNo: cn.listingNo || '',
+                postId: cn.postId || '',
+                coverThumb: cn.coverThumb || '',
+                theme: cn.theme || '',
+                status: 'draft',
+                updatedAt: cn.updatedAt || 0,
+                tags: [cn.listingNo ? `#${cn.listingNo}` : '매물카드뉴스', cn.theme || 'Pretendard'].filter(Boolean)
+            })).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+        } else {
+            _cnItems = [];
+        }
+
+        _mlLoading = false;
+        return { mediaItems: _mlItems, cardnewsItems: _cnItems };
+    }
+
+    async function persistMediaLibrary(commitMsg) {
+        const payload = { updatedAt: Date.now(), items: _mlItems };
+        try {
+            localStorage.setItem(ML_LOCAL_KEY, JSON.stringify(payload));
+        } catch (err) {
+            console.warn('[media-library] localStorage save failed:', err);
+        }
+
+        let synced = false;
+        try {
+            const cfg = typeof window.loadConfig === 'function' ? await window.loadConfig() : null;
+            if (cfg && cfg.github_token && cfg.github_owner && cfg.github_repo) {
+                const apiUrl = `https://api.github.com/repos/${cfg.github_owner}/${cfg.github_repo}/contents/${ML_GH_PATH}`;
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    let sha = null;
+                    const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+                        headers: {
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Authorization': `token ${cfg.github_token}`
+                        },
+                        cache: 'no-store'
+                    });
+                    if (getRes.ok) {
+                        const existing = await getRes.json();
+                        sha = existing.sha || null;
+                    }
+                    const body = {
+                        message: commitMsg || `chore(media-library): update saved cardnews/reels (${_mlItems.length} items) [skip ci] [skip vercel]`,
+                        content: utf8ToBase64(JSON.stringify(payload, null, 2) + '\n')
+                    };
+                    if (sha) body.sha = sha;
+                    const putRes = await fetch(apiUrl, {
+                        method: 'PUT',
+                        headers: {
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Authorization': `token ${cfg.github_token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(body)
+                    });
+                    if (putRes.ok) {
+                        synced = true;
+                        break;
+                    }
+                    if (putRes.status !== 409) break;
+                }
+            }
+        } catch (err) {
+            console.warn('[media-library] GitHub sync failed (saved locally):', err);
+        }
+        return synced;
+    }
+
+    // Public global API: called by reels-studio.js / osmu-studio.js / future tools!
+    async function saveToMediaLibrary(rawItem, options = {}) {
+        if (!rawItem || typeof rawItem !== 'object') return { ok: false, synced: false };
+        if (_mlItems.length === 0) {
+            try { await loadMediaLibrary(false); } catch (_) {}
+        }
+        const now = Date.now();
+        const itemId = String(rawItem.id || `ml_${now}_${Math.random().toString(36).slice(2, 6)}`);
+        const existingIdx = _mlItems.findIndex(x => String(x.id) === itemId);
+
+        const prev = existingIdx >= 0 ? _mlItems[existingIdx] : null;
+        const nextCards = Array.isArray(rawItem.cards) ? rawItem.cards : (prev && Array.isArray(prev.cards) ? prev.cards : []);
+        const nextReels = Array.isArray(rawItem.reelsScenes) ? rawItem.reelsScenes : (prev && Array.isArray(prev.reelsScenes) ? prev.reelsScenes : []);
+        const nextCopies = (rawItem.copies && typeof rawItem.copies === 'object')
+            ? Object.assign({ instagram: '', threads: '', blog: '' }, (prev && prev.copies) || {}, rawItem.copies)
+            : ((prev && prev.copies) || { instagram: '', threads: '', blog: '' });
+        const nextFacts = Array.isArray(rawItem.facts) ? rawItem.facts : (prev && Array.isArray(prev.facts) ? prev.facts : []);
+        const inferredKind = (nextCards.length > 0 && nextReels.length > 0) ? 'bundle' : (nextReels.length > 0 ? 'reels' : 'cardnews');
+
+        const normalized = {
+            id: itemId,
+            kind: rawItem.kind || (prev && prev.kind === 'bundle' && nextCards.length > 0 ? 'bundle' : inferredKind),
+            category: String(rawItem.category || (prev && prev.category) || '제작 보관함').trim(),
+            title: String(rawItem.title || (prev && prev.title) || '제목 없는 제작물').trim(),
+            subtitle: String(rawItem.subtitle !== undefined ? rawItem.subtitle : ((prev && prev.subtitle) || '')).trim(),
+            tags: Array.isArray(rawItem.tags) && rawItem.tags.length > 0 ? rawItem.tags.slice(0, 8) : ((prev && Array.isArray(prev.tags)) ? prev.tags : []),
+            status: rawItem.status ? (rawItem.status === 'published' ? 'published' : 'draft') : ((prev && prev.status) || 'draft'),
+            dmKeyword: String(rawItem.dmKeyword !== undefined ? rawItem.dmKeyword : ((prev && prev.dmKeyword) || '')).trim(),
+            propNo: String(rawItem.propNo !== undefined ? rawItem.propNo : ((prev && prev.propNo) || '')).trim(),
+            postId: String(rawItem.postId !== undefined ? rawItem.postId : ((prev && prev.postId) || '')).trim(),
+            mode: String(rawItem.mode !== undefined ? rawItem.mode : ((prev && prev.mode) || '')).trim(),
+            theme: String(rawItem.theme !== undefined ? rawItem.theme : ((prev && prev.theme) || '')).trim(),
+            photoUrls: Array.isArray(rawItem.photoUrls) ? rawItem.photoUrls.slice(0, 8) : ((prev && Array.isArray(prev.photoUrls)) ? prev.photoUrls : []),
+            cards: nextCards,
+            reelsScenes: nextReels,
+            copies: nextCopies,
+            facts: nextFacts,
+            createdAt: rawItem.createdAt || (prev && prev.createdAt) || new Date(now).toISOString(),
+            updatedAt: now
+        };
+
+        if (existingIdx >= 0) {
+            _mlItems[existingIdx] = normalized;
+        } else {
+            _mlItems.unshift(normalized);
+        }
+        _mlItems.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+        const synced = await persistMediaLibrary(`feat(media-library): save ${normalized.title.slice(0, 40)} [skip ci] [skip vercel]`);
+        if (_mlMounted) renderMediaLibraryList();
+        if (!options.silent) {
+            mlToast(synced
+                ? `💾 "${normalized.title.slice(0, 26)}" 보관함에 클라우드 저장 완료! (PC·모바일 동기화)`
+                : `💾 "${normalized.title.slice(0, 26)}" 로컬 보관함에 저장되었습니다.`
+            );
+        }
+        return { ok: true, id: itemId, synced, item: normalized };
+    }
+    window.saveToMediaLibrary = saveToMediaLibrary;
+
+    // =========================================================================
+    // CANVAS DRAWING HELPERS (1080x1350 CardNews + 9:16 Reels Motion)
+    // =========================================================================
+    function drawRoundRect(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+    }
+
+    function wrapCanvasLines(ctx, text, maxW, maxLines) {
+        const paras = String(text || '').split('\n');
+        const out = [];
+        for (const p of paras) {
+            const words = p.split(/\s+/).filter(Boolean);
+            if (words.length === 0) continue;
+            let cur = '';
+            for (const w of words) {
+                const next = cur ? cur + ' ' + w : w;
+                if (ctx.measureText(next).width <= maxW) {
+                    cur = next;
+                } else {
+                    if (cur) out.push(cur);
+                    if (ctx.measureText(w).width > maxW) {
+                        let chunk = '';
+                        for (const ch of w) {
+                            if (ctx.measureText(chunk + ch).width > maxW) {
+                                out.push(chunk);
+                                chunk = ch;
+                            } else chunk += ch;
+                        }
+                        cur = chunk;
+                    } else cur = w;
+                }
+            }
+            if (cur) out.push(cur);
+        }
+        return maxLines ? out.slice(0, maxLines) : out;
+    }
+
+    function getActiveItem() {
+        return _mlItems.find(x => String(x.id) === String(_mlActiveId)) || null;
+    }
+
+    function renderMlCardCanvas() {
+        const item = getActiveItem();
+        const canvas = document.getElementById('ml-card-canvas');
+        if (!item || !canvas || !Array.isArray(item.cards) || item.cards.length === 0) return;
+        const slide = item.cards[_mlCardIdx] || item.cards[0];
+        const ctx = canvas.getContext('2d');
+        const W = 1080, H = 1350;
+        ctx.clearRect(0, 0, W, H);
+
+        if (slide.kind === 'cover' || slide.kind === 'closing') {
+            const grad = ctx.createLinearGradient(0, 0, W, H);
+            grad.addColorStop(0, '#0B2545');
+            grad.addColorStop(0.6, '#003891');
+            grad.addColorStop(1, '#071B36');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            const rg = ctx.createRadialGradient(W * 0.85, H * 0.14, 30, W * 0.85, H * 0.14, 520);
+            rg.addColorStop(0, 'rgba(245, 158, 11, 0.24)');
+            rg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = rg;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = '#F59E0B';
+            ctx.fillRect(0, 0, W, 16);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FCD34D';
+            ctx.font = `800 28px ${FONT_STACK}`;
+            ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.font = `700 26px ${FONT_STACK}`;
+            ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 92);
+
+            ctx.textAlign = 'left';
+            ctx.font = `800 26px ${FONT_STACK}`;
+            const kW = Math.min(W - 144, ctx.measureText(slide.kicker || '').width + 54);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+            drawRoundRect(ctx, 72, 138, kW, 56, 28);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(252, 211, 77, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#FCD34D';
+            ctx.fillText(slide.kicker || '', 98, 175);
+
+            ctx.font = `900 ${slide.kind === 'cover' ? 74 : 64}px ${FONT_STACK}`;
+            const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 4);
+            let ty = 285;
+            titleLines.forEach((line, idx) => {
+                ctx.fillStyle = (slide.kind === 'cover' && idx === titleLines.length - 1) ? '#FCD34D' : '#FFFFFF';
+                ctx.fillText(line, 72, ty);
+                ty += (slide.kind === 'cover' ? 96 : 84);
+            });
+
+            const hlY = ty + 14;
+            ctx.fillStyle = '#F59E0B';
+            drawRoundRect(ctx, 72, hlY, W - 144, 72, 16);
+            ctx.fill();
+            ctx.fillStyle = '#0B2545';
+            ctx.font = `900 29px ${FONT_STACK}`;
+            ctx.fillText(slide.highlight || '', 100, hlY + 46);
+
+            const boxY = hlY + 104;
+            const boxH = H - boxY - 170;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            drawRoundRect(ctx, 72, boxY, W - 144, boxH, 24);
+            ctx.fill();
+
+            const pts = slide.points || [];
+            const rowStep = Math.min(88, Math.floor((boxH - 56) / Math.max(1, pts.length)));
+            let py = boxY + 62;
+            pts.forEach((pt, pi) => {
+                const parts = String(pt).split('|');
+                const lbl = parts.length > 1 ? parts[0].trim() : `POINT ${pi + 1}`;
+                const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
+
+                ctx.fillStyle = '#003891';
+                drawRoundRect(ctx, 104, py - 28, 12, 36, 6);
+                ctx.fill();
+
+                ctx.fillStyle = '#003891';
+                ctx.font = `800 24px ${FONT_STACK}`;
+                ctx.fillText(lbl, 132, py - 2);
+
+                ctx.fillStyle = '#0F172A';
+                ctx.font = `700 25px ${FONT_STACK}`;
+                const valLines = wrapCanvasLines(ctx, val, W - 240, 2);
+                ctx.fillText(valLines[0] || '', 132, py + 32);
+                if (valLines[1]) ctx.fillText(valLines[1], 132, py + 60);
+
+                if (pi < pts.length - 1) {
+                    ctx.fillStyle = '#E2E8F0';
+                    ctx.fillRect(104, py + rowStep - 38, W - 208, 2);
+                }
+                py += rowStep;
+            });
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.fillRect(0, H - 134, W, 134);
+            ctx.fillStyle = '#F8FAFC';
+            ctx.font = `700 24px ${FONT_STACK}`;
+            const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 144, 2);
+            tipLines.forEach((tl, ti) => {
+                ctx.fillText(tl, 72, H - 82 + ti * 36);
+            });
+        } else {
+            ctx.fillStyle = '#F4F7FB';
+            ctx.fillRect(0, 0, W, H);
+
+            const hGrad = ctx.createLinearGradient(0, 0, W, 380);
+            hGrad.addColorStop(0, '#0B2545');
+            hGrad.addColorStop(1, '#003891');
+            ctx.fillStyle = hGrad;
+            ctx.fillRect(0, 0, W, 390);
+
+            ctx.fillStyle = '#F59E0B';
+            ctx.fillRect(0, 0, W, 14);
+
+            ctx.fillStyle = '#F59E0B';
+            drawRoundRect(ctx, 72, 62, 76, 56, 14);
+            ctx.fill();
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#0B2545';
+            ctx.font = `900 32px ${FONT_STACK}`;
+            ctx.fillText(slide.badgeNo || String(_mlCardIdx).padStart(2, '0'), 110, 101);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#DBEAFE';
+            ctx.font = `800 26px ${FONT_STACK}`;
+            ctx.fillText(slide.kicker || '', 168, 99);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.font = `700 26px ${FONT_STACK}`;
+            ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 99);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `900 60px ${FONT_STACK}`;
+            const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 2);
+            let ty = 205;
+            titleLines.forEach(line => {
+                ctx.fillText(line, 72, ty);
+                ty += 78;
+            });
+
+            ctx.fillStyle = '#FEF3C7';
+            drawRoundRect(ctx, 72, 344, W - 144, 84, 18);
+            ctx.fill();
+            ctx.strokeStyle = '#F59E0B';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#78350F';
+            ctx.font = `900 29px ${FONT_STACK}`;
+            const hlLines = wrapCanvasLines(ctx, slide.highlight || '', W - 196, 1);
+            ctx.fillText(hlLines[0] || '', 102, 396);
+
+            const pts = slide.points || [];
+            let cardY = 460;
+            const availH = 575;
+            const gap = 20;
+            const itemH = Math.floor((availH - gap * Math.max(0, pts.length - 1)) / Math.max(1, pts.length));
+
+            pts.forEach((pt, idx) => {
+                const parts = String(pt).split('|');
+                const lbl = parts.length > 1 ? parts[0].trim() : `핵심 ${idx + 1}`;
+                const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
+
+                ctx.fillStyle = '#FFFFFF';
+                drawRoundRect(ctx, 72, cardY, W - 144, itemH, 20);
+                ctx.fill();
+                ctx.strokeStyle = '#CBD5E1';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = idx === 0 ? '#003891' : '#3B82F6';
+                drawRoundRect(ctx, 72, cardY, 14, itemH, 7);
+                ctx.fill();
+
+                ctx.fillStyle = '#003891';
+                ctx.font = `800 24px ${FONT_STACK}`;
+                ctx.fillText(lbl, 114, cardY + 44);
+
+                ctx.fillStyle = '#0F172A';
+                ctx.font = `800 28px ${FONT_STACK}`;
+                const vLines = wrapCanvasLines(ctx, val, W - 216, 2);
+                vLines.forEach((vl, vi) => {
+                    ctx.fillText(vl, 114, cardY + 84 + vi * 35);
+                });
+
+                cardY += itemH + gap;
+            });
+
+            ctx.fillStyle = '#EFF6FF';
+            drawRoundRect(ctx, 72, 1062, W - 144, 146, 20);
+            ctx.fill();
+            ctx.strokeStyle = '#93C5FD';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#003891';
+            ctx.font = `900 24px ${FONT_STACK}`;
+            ctx.fillText('💡 최가네부동산 실무 체크포인트', 104, 1106);
+
+            ctx.fillStyle = '#1E293B';
+            ctx.font = `700 24px ${FONT_STACK}`;
+            const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 210, 2);
+            tipLines.forEach((tl, ti) => {
+                ctx.fillText(tl, 104, 1146 + ti * 34);
+            });
+
+            ctx.fillStyle = '#0B2545';
+            ctx.fillRect(0, H - 96, W, 96);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `800 24px ${FONT_STACK}`;
+            ctx.textAlign = 'left';
+            ctx.fillText('최가네부동산공인중개사사무소  |  choi114.com', 72, H - 40);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#FCD34D';
+            ctx.fillText('밀어서 보기 →', W - 72, H - 40);
+            ctx.textAlign = 'left';
+        }
+    }
+
+    // 9:16 Reels Motion Renderer inside Library Viewer
+    function getMlReelsTotalDur(scenes) {
+        return Math.max(1, (scenes || []).reduce((s, sc) => s + (Number(sc.duration) || 4), 0));
+    }
+
+    function getMlReelSceneStart(scenes, idx) {
+        let t = 0;
+        for (let i = 0; i < idx && i < scenes.length; i++) t += Number(scenes[i].duration) || 4;
+        return t;
+    }
+
+    function getMlReelSceneAt(scenes, t) {
+        let acc = 0;
+        for (let i = 0; i < scenes.length; i++) {
+            const d = Number(scenes[i].duration) || 4;
+            if (t < acc + d || i === scenes.length - 1) {
+                return { scene: scenes[i], idx: i, localT: Math.max(0, t - acc), dur: d };
+            }
+            acc += d;
+        }
+        return null;
+    }
+
+    function renderMlReelFrame(timeSec) {
+        const item = getActiveItem();
+        const canvas = document.getElementById('ml-reels-canvas');
+        if (!item || !canvas || !Array.isArray(item.reelsScenes) || item.reelsScenes.length === 0) return;
+
+        const W = _mlReelQuality === 'fhd' ? 1080 : 720;
+        const H = _mlReelQuality === 'fhd' ? 1920 : 1280;
+        if (canvas.width !== W || canvas.height !== H) {
+            canvas.width = W;
+            canvas.height = H;
+        }
+        const scale = W / 720;
+        const ctx = canvas.getContext('2d');
+        const scenes = item.reelsScenes;
+        const totalDur = getMlReelsTotalDur(scenes);
+        const clampedT = Math.max(0, Math.min(totalDur, timeSec));
+        const hit = getMlReelSceneAt(scenes, clampedT);
+        if (!hit) return;
+
+        const { scene, idx, localT, dur } = hit;
+        const prog = Math.min(1, localT / Math.max(0.1, dur));
+        const ease = 1 - Math.pow(1 - Math.min(1, localT / 0.42), 3);
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, idx % 2 === 0 ? '#0B2545' : '#081E3B');
+        bg.addColorStop(0.55, '#003891');
+        bg.addColorStop(1, '#061529');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const gx = W * (0.2 + 0.6 * ((idx % 2 === 0) ? prog : (1 - prog)));
+        const gy = H * (0.24 + 0.08 * Math.sin(prog * Math.PI));
+        const glow = ctx.createRadialGradient(gx, gy, 20 * scale, gx, gy, 420 * scale);
+        glow.addColorStop(0, 'rgba(245, 158, 11, 0.25)');
+        glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
+        // Progress Bar
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillRect(36 * scale, 54 * scale, W - 72 * scale, 6 * scale);
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(36 * scale, 54 * scale, (W - 72 * scale) * (clampedT / totalDur), 6 * scale);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = `800 ${Math.round(20 * scale)}px ${FONT_STACK}`;
+        ctx.fillText('최가네부동산공인중개사사무소', 42 * scale, 102 * scale);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = `700 ${Math.round(18 * scale)}px ${FONT_STACK}`;
+        ctx.fillText(`컷 ${idx + 1}/${scenes.length}`, W - 42 * scale, 102 * scale);
+
+        const offsetY = (1 - ease) * 34 * scale;
+        ctx.save();
+        ctx.globalAlpha = ease;
+
+        ctx.textAlign = 'center';
+        ctx.font = `800 ${Math.round(23 * scale)}px ${FONT_STACK}`;
+        const badgeTxt = scene.badge || `컷 #${idx + 1}`;
+        const bw = Math.min(W - 88 * scale, ctx.measureText(badgeTxt).width + 52 * scale);
+        ctx.fillStyle = '#F59E0B';
+        drawRoundRect(ctx, (W - bw) / 2, 230 * scale + offsetY, bw, 52 * scale, 26 * scale);
+        ctx.fill();
+        ctx.fillStyle = '#0B2545';
+        ctx.fillText(badgeTxt, W / 2, 264 * scale + offsetY);
+
+        if (scene.bigStat) {
+            const zoomStat = 0.94 + 0.06 * ease;
+            ctx.save();
+            ctx.translate(W / 2, 392 * scale + offsetY);
+            ctx.scale(zoomStat, zoomStat);
+            ctx.fillStyle = '#FCD34D';
+            ctx.font = `900 ${Math.round(52 * scale)}px ${FONT_STACK}`;
+            ctx.fillText(scene.bigStat, 0, 0);
+            ctx.restore();
+        }
+
+        const cardTop = scene.bigStat ? 470 * scale : 350 * scale;
+        const cardH = scene.bigStat ? 390 * scale : 490 * scale;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        drawRoundRect(ctx, 42 * scale, cardTop + offsetY, W - 84 * scale, cardH, 28 * scale);
+        ctx.fill();
+
+        ctx.fillStyle = '#0B2545';
+        ctx.font = `900 ${Math.round(35 * scale)}px ${FONT_STACK}`;
+        const hLines = wrapCanvasLines(ctx, scene.headline || '', W - 144 * scale, 3);
+        let hy = cardTop + 86 * scale + offsetY;
+        hLines.forEach(line => {
+            ctx.fillText(line, W / 2, hy);
+            hy += 52 * scale;
+        });
+
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect((W - 120 * scale) / 2, hy + 8 * scale, 120 * scale, 5 * scale);
+
+        ctx.fillStyle = '#334155';
+        ctx.font = `700 ${Math.round(22 * scale)}px ${FONT_STACK}`;
+        const sLines = wrapCanvasLines(ctx, scene.subtext || '', W - 150 * scale, 6);
+        let sy = hy + 52 * scale;
+        sLines.forEach(line => {
+            ctx.fillText(line, W / 2, sy);
+            sy += 34 * scale;
+        });
+        ctx.restore();
+
+        // Bottom caption bar
+        const capTxt = scene.script || scene.headline || '';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        drawRoundRect(ctx, 36 * scale, 938 * scale, W - 72 * scale, 152 * scale, 22 * scale);
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.round(21 * scale)}px ${FONT_STACK}`;
+        const capLines = wrapCanvasLines(ctx, capTxt, W - 124 * scale, 3);
+        let cy = 984 * scale;
+        capLines.forEach(line => {
+            ctx.fillText(line, W / 2, cy);
+            cy += 33 * scale;
+        });
+
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = `700 ${Math.round(17 * scale)}px ${FONT_STACK}`;
+        ctx.fillText('choi114.com  |  010-3548-4000  |  최가네부동산로그', W / 2, 1146 * scale);
+
+        const readout = document.getElementById('ml-reels-time');
+        if (readout) readout.textContent = `${clampedT.toFixed(1)}초 / ${totalDur.toFixed(1)}초`;
+    }
+
+    // =========================================================================
+    // UI RENDERING: LIST + STUDIO DETAIL VIEWER
+    // =========================================================================
+    async function mountMediaLibraryTool(containerId) {
+        _mlContainerId = containerId || 'bs-medialib-mount';
+        const root = document.getElementById(_mlContainerId);
+        if (!root) return;
+
+        root.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft space-y-5 overflow-x-hidden">
+                <!-- Header -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#0B2545] text-amber-300 text-[11px] font-black">☁️ GitHub 클라우드 자동 동기화</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold">PC · 스마트폰 어디서나 열람 &amp; 다운로드</span>
+                        </div>
+                        <h3 class="font-black text-base sm:text-xl text-[#0B2545] dark:text-white">
+                            🗂️ 카드뉴스 · 9:16 릴스 통합 제작 보관함
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            지금까지 만든 정보형 카드뉴스·릴스 세트, 9:16 릴스 영상, 매물 카드뉴스를 한 목록에서 관리하고 PNG·영상·캡션을 언제든 다시 내려받을 수 있습니다.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="window.mlRefreshLibrary()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">🔄 최신 불러오기</button>
+                        <button type="button" onclick="window.mlCreateBlankBundle()" class="px-3.5 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer shadow-xs">+ 새 카드·릴스 세트 추가</button>
+                        <a href="cardnews.html" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-black">🎨 매물 카드뉴스 열기 ↗</a>
+                    </div>
+                </div>
+
+                <!-- Filters & Search -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div id="ml-filter-pills" class="flex flex-wrap gap-1.5"></div>
+                    <input id="ml-search-input" type="text" oninput="window.mlSetSearch(this.value)" placeholder="제목·태그·매물번호 검색..." class="w-full sm:w-64 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-bold px-3 py-2" />
+                </div>
+
+                <!-- Saved Items List -->
+                <div id="ml-list-container" class="space-y-3">
+                    <div class="py-10 text-center text-sm font-bold text-slate-400">보관함 목록을 불러오는 중입니다...</div>
+                </div>
+
+                <!-- Interactive Detail Viewer Panel (shown when an item is opened) -->
+                <div id="ml-detail-viewer" class="hidden border-t-2 border-[#003891]/20 pt-5 space-y-4"></div>
+            </div>
+        `;
+
+        await loadMediaLibrary(false);
+        renderMediaLibraryList();
+        _mlMounted = true;
+        if (_mlPendingOpen) {
+            const req = _mlPendingOpen;
+            _mlPendingOpen = null;
+            window.mlOpenItem(req.itemId, req.viewTab || 'card');
+        }
+    }
+    window.mountMediaLibraryTool = mountMediaLibraryTool;
+
+    function getAllMergedItems() {
+        return [..._mlItems.map(x => Object.assign({ source: 'media_library' }, x)), ..._cnItems]
+            .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    }
+
+    function renderMediaLibraryList() {
+        const pillsEl = document.getElementById('ml-filter-pills');
+        const listEl = document.getElementById('ml-list-container');
+        if (!pillsEl || !listEl) return;
+
+        const all = getAllMergedItems();
+        const cntBundle = all.filter(x => x.kind === 'bundle').length;
+        const cntReels = all.filter(x => x.kind === 'reels').length;
+        const cntCn = all.filter(x => x.kind === 'cardnews').length;
+        const cntDraft = all.filter(x => x.source === 'media_library' && x.status !== 'published').length;
+        const cntPub = all.filter(x => x.source === 'media_library' && x.status === 'published').length;
+
+        const filters = [
+            { id: 'all', label: `전체 (${all.length})` },
+            { id: 'bundle', label: `🎨+🎬 올인원 (${cntBundle})` },
+            { id: 'reels', label: `🎬 릴스 (${cntReels})` },
+            { id: 'cardnews', label: `🎨 매물 카드뉴스 (${cntCn})` },
+            { id: 'draft', label: `📝 미발행 (${cntDraft})` },
+            { id: 'published', label: `✅ 업로드 완료 (${cntPub})` }
+        ];
+        pillsEl.innerHTML = filters.map(f => `
+            <button type="button" onclick="window.mlSetFilter('${f.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition border ${_mlFilter === f.id ? 'bg-[#0B2545] text-white border-[#0B2545]' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                ${mlEsc(f.label)}
+            </button>
+        `).join('');
+
+        const q = _mlSearch.trim().toLowerCase();
+        const filtered = all.filter(it => {
+            if (_mlFilter === 'bundle' && it.kind !== 'bundle') return false;
+            if (_mlFilter === 'reels' && it.kind !== 'reels') return false;
+            if (_mlFilter === 'cardnews' && it.kind !== 'cardnews') return false;
+            if (_mlFilter === 'draft' && !(it.source === 'media_library' && it.status !== 'published')) return false;
+            if (_mlFilter === 'published' && !(it.source === 'media_library' && it.status === 'published')) return false;
+            if (q) {
+                const hay = `${it.title || ''} ${it.subtitle || ''} ${it.category || ''} ${(it.tags || []).join(' ')} ${it.propNo || ''} ${it.listingNo || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        if (filtered.length === 0) {
+            listEl.innerHTML = `
+                <div class="p-8 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-center space-y-2">
+                    <div class="text-sm font-black text-slate-700">조건에 맞는 보관 항목이 없습니다.</div>
+                    <p class="text-xs text-slate-500">9:16 릴스 스튜디오에서 영상을 만들거나 [+ 새 카드·릴스 세트 추가]를 누르면 여기에 자동으로 쌓입니다.</p>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${filtered.map(it => {
+            const isActive = String(_mlActiveId) === String(it.id);
+            const isCnOnly = it.source === 'cardnews_json';
+            const hasCards = Array.isArray(it.cards) && it.cards.length > 0;
+            const hasReels = Array.isArray(it.reelsScenes) && it.reelsScenes.length > 0;
+            const hasCopies = it.copies && (it.copies.instagram || it.copies.threads || it.copies.blog);
+            const isPub = it.status === 'published';
+
+            const kindBadge = it.kind === 'bundle'
+                ? '<span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-black">🎨+🎬 카드뉴스·릴스 올인원</span>'
+                : it.kind === 'reels'
+                    ? '<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[11px] font-black">🎬 9:16 릴스</span>'
+                    : '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-black">🎨 매물 카드뉴스</span>';
+
+            return `
+                <div class="rounded-2xl border-2 ${isActive ? 'border-[#003891] bg-blue-50/40 shadow-md' : 'border-slate-200 bg-white hover:border-slate-300'} p-4 flex flex-col justify-between gap-3 transition min-w-0">
+                    <div class="space-y-2 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${kindBadge}
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${mlEsc(it.category || '')}</span>
+                            </div>
+                            ${!isCnOnly ? `
+                                <button type="button" onclick="window.mlToggleStatus('${mlEsc(it.id)}')" class="px-2 py-0.5 rounded-full text-[11px] font-black cursor-pointer border ${isPub ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'}" title="클릭해서 발행 상태를 전환합니다">
+                                    ${isPub ? '✅ 업로드 완료' : '📝 미발행'}
+                                </button>
+                            ` : `<span class="text-[11px] font-bold text-slate-400">cardnews.html 저장됨</span>`}
+                        </div>
+
+                        <div class="flex items-start gap-3 min-w-0">
+                            ${it.coverThumb ? `<img src="${mlEsc(it.coverThumb)}" alt="" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0" />` : ''}
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-black text-sm sm:text-base text-[#0B2545] leading-snug break-keep">${mlEsc(it.title)}</h4>
+                                ${it.subtitle ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">${mlEsc(it.subtitle)}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            <span>🕒 ${mlEsc(fmtDateShort(it.updatedAt || it.createdAt))}</span>
+                            ${hasCards ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] font-bold">카드 ${it.cards.length}장</span>` : ''}
+                            ${hasReels ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">릴스 ${it.reelsScenes.length}컷</span>` : ''}
+                            ${it.dmKeyword ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 font-bold">댓글 "${mlEsc(it.dmKeyword)}"</span>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                        ${isCnOnly ? `
+                            <a href="cardnews.html?id=${encodeURIComponent(it.postId || '')}&no=${encodeURIComponent(it.listingNo || '')}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black">🎨 cardnews.html에서 열기 →</a>
+                        ` : `
+                            ${hasCards ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'card')" class="px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🎨 카드뉴스 (${it.cards.length}장)</button>` : ''}
+                            ${hasReels ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'reels')" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 9:16 릴스</button>` : ''}
+                            ${hasCopies ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'copy')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer">📋 캡션·블로그</button>` : ''}
+                            ${hasReels ? `<button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold cursor-pointer" title="11종 테마·BGM 믹서가 있는 9:16 릴스 스튜디오로 불러오기">✨ 릴스스튜디오</button>` : ''}
+                            <button type="button" onclick="window.mlDeleteItem('${mlEsc(it.id)}')" class="ml-auto px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">삭제</button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }).join('')}</div>`;
+    }
+
+    function renderDetailViewer() {
+        const viewer = document.getElementById('ml-detail-viewer');
+        const item = getActiveItem();
+        if (!viewer) return;
+        if (!item) {
+            viewer.classList.add('hidden');
+            viewer.innerHTML = '';
+            return;
+        }
+        viewer.classList.remove('hidden');
+
+        const hasCards = Array.isArray(item.cards) && item.cards.length > 0;
+        const hasReels = Array.isArray(item.reelsScenes) && item.reelsScenes.length > 0;
+        const hasFacts = Array.isArray(item.facts) && item.facts.length > 0;
+
+        if (_mlViewTab === 'card' && !hasCards) _mlViewTab = hasReels ? 'reels' : 'copy';
+        if (_mlViewTab === 'reels' && !hasReels) _mlViewTab = hasCards ? 'card' : 'copy';
+
+        let bodyHtml = '';
+
+        if (_mlViewTab === 'card' && hasCards) {
+            _mlCardIdx = Math.max(0, Math.min(item.cards.length - 1, _mlCardIdx));
+            const sc = item.cards[_mlCardIdx];
+            bodyHtml = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div class="lg:col-span-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-black text-[#0B2545]">${_mlCardIdx + 1} / ${item.cards.length} 페이지</span>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="window.mlStepCard(-1)" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer">← 이전</button>
+                                <button type="button" onclick="window.mlStepCard(1)" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer">다음 →</button>
+                            </div>
+                        </div>
+                        <div class="w-full max-w-[400px] mx-auto rounded-xl overflow-hidden border border-slate-300 shadow-sm">
+                            <canvas id="ml-card-canvas" width="1080" height="1350" class="w-full h-auto block"></canvas>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="window.mlDownloadCurrentCardPng()" class="py-2.5 px-3 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs sm:text-sm font-black cursor-pointer">⬇️ 현재 장 PNG 저장</button>
+                            <button type="button" id="ml-btn-dl-all" onclick="window.mlDownloadAllCardsPng()" class="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">📦 ${item.cards.length}장 전체 PNG 저장</button>
+                        </div>
+                        <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                            ${item.cards.map((_, idx) => `
+                                <button type="button" onclick="window.mlSelectCard(${idx})" class="py-1.5 rounded-lg border text-xs font-extrabold cursor-pointer ${idx === _mlCardIdx ? 'bg-[#0B2545] text-white border-[#0B2545]' : 'bg-white text-slate-700 border-slate-300'}">${idx + 1}P</button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                            <span class="text-sm font-black text-[#0B2545]">✏️ ${_mlCardIdx + 1}P 문구 실시간 수정</span>
+                            <button type="button" onclick="window.mlSaveActiveChanges()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">💾 수정내용 클라우드 저장</button>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">상단 태그</label>
+                            <input type="text" value="${mlEsc(sc.kicker || '')}" oninput="window.mlEditCardField('kicker', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm font-bold p-2" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">메인 제목 (줄바꿈 가능)</label>
+                            <textarea rows="2" oninput="window.mlEditCardField('title', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm font-extrabold p-2">${mlEsc(sc.title || '')}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">강조 한 줄 결론</label>
+                            <input type="text" value="${mlEsc(sc.highlight || '')}" oninput="window.mlEditCardField('highlight', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm font-extrabold p-2" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">핵심 항목 (줄바꿈 구분 · 항목명 | 내용)</label>
+                            <textarea rows="5" oninput="window.mlEditCardPoints(this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2 leading-relaxed">${mlEsc((sc.points || []).join('\n'))}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">하단 팁 / 안내</label>
+                            <textarea rows="2" oninput="window.mlEditCardField('tip', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2">${mlEsc(sc.tip || '')}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (_mlViewTab === 'reels' && hasReels) {
+            _mlReelIdx = Math.max(0, Math.min(item.reelsScenes.length - 1, _mlReelIdx));
+            const totalDur = getMlReelsTotalDur(item.reelsScenes);
+            bodyHtml = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div class="lg:col-span-7 space-y-3 min-w-0">
+                        <div class="bg-slate-900 text-white p-4 rounded-2xl space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs sm:text-sm font-black text-amber-300">🎙️ VoiceStudio 나레이션 · 자막 · 음성 합성</div>
+                                <select onchange="window.mlSetReelQuality(this.value)" class="rounded-lg bg-slate-800 border border-slate-600 text-white text-xs font-bold px-2 py-1">
+                                    <option value="hd" ${_mlReelQuality === 'hd' ? 'selected' : ''}>720×1280 (빠른 HD)</option>
+                                    <option value="fhd" ${_mlReelQuality === 'fhd' ? 'selected' : ''}>1080×1920 (고화질 FHD)</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="window.mlCopyReelVoiceScript()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer">📋 VoiceStudio 대본 복사</button>
+                                <button type="button" onclick="window.mlDownloadReelSrt()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold cursor-pointer">📝 .SRT 자막 저장</button>
+                                <button type="button" onclick="window.mlPreviewReelTts()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer">🔊 무료 TTS</button>
+                                <button type="button" onclick="window.mlStopReelTts()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold cursor-pointer">⏹</button>
+                                <button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(item.id)}')" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black cursor-pointer">✨ 릴스 스튜디오(11테마·BGM)로 열기 →</button>
+                            </div>
+                            <div class="bg-white/10 p-2.5 rounded-xl space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="text-xs font-bold text-blue-100">🎧 VoiceStudio 음성 파일(.mp3/.wav/.m4a) 합성</span>
+                                    <button type="button" onclick="window.mlSyncReelToAudio()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-black cursor-pointer">⏱️ 오디오 길이 자동맞춤</button>
+                                </div>
+                                <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" onchange="window.mlUploadReelAudio(this)" class="block w-full text-xs text-slate-200" />
+                                <div id="ml-audio-status" class="text-xs font-bold text-amber-200 empty:hidden">${_mlAudioName ? `✅ ${_mlAudioName} (${_mlAudioDur.toFixed(1)}초)` : ''}</div>
+                                <audio id="ml-audio-preview" controls class="${_mlAudioUrl ? '' : 'hidden'} w-full h-8" src="${mlEsc(_mlAudioUrl)}"></audio>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs sm:text-sm font-black text-[#0B2545]">🎞️ 씬 타임라인 편집 (총 ${totalDur.toFixed(1)}초)</span>
+                                <button type="button" onclick="window.mlSaveActiveChanges()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">💾 저장</button>
+                            </div>
+                            <div class="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                                ${item.reelsScenes.map((sc, idx) => `
+                                    <div onclick="window.mlSelectReelScene(${idx})" class="p-2.5 rounded-xl border-2 cursor-pointer space-y-1.5 ${idx === _mlReelIdx ? 'border-[#003891] bg-white' : 'border-slate-200 bg-white/70'}">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-black text-[#0B2545]">컷 #${idx + 1} · ${mlEsc(sc.badge || '')}</span>
+                                            <label class="text-[11px] font-bold text-slate-500" onclick="event.stopPropagation()">초 <input type="number" step="0.5" min="1.5" max="15" value="${sc.duration || 4}" oninput="window.mlEditReelScene(${idx}, 'duration', parseFloat(this.value)||4)" class="w-14 rounded border-slate-300 text-xs font-bold p-0.5 text-center" /></label>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5" onclick="event.stopPropagation()">
+                                            <input type="text" value="${mlEsc(sc.bigStat || '')}" oninput="window.mlEditReelScene(${idx}, 'bigStat', this.value)" placeholder="핵심 큰 숫자" class="rounded-lg border-slate-200 bg-slate-50 text-xs font-extrabold p-1.5" />
+                                            <input type="text" value="${mlEsc(String(sc.headline || '').replace(/\n/g, ' '))}" oninput="window.mlEditReelScene(${idx}, 'headline', this.value)" placeholder="메인 자막" class="rounded-lg border-slate-200 bg-slate-50 text-xs font-bold p-1.5" />
+                                        </div>
+                                        <input type="text" value="${mlEsc(sc.script || '')}" onclick="event.stopPropagation()" oninput="window.mlEditReelScene(${idx}, 'script', this.value)" placeholder="🎙️ 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 text-xs p-1.5" />
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 flex flex-col items-center space-y-3">
+                        <div class="w-full max-w-[300px] bg-slate-950 rounded-[26px] p-2 border-4 border-slate-800 shadow-xl">
+                            <canvas id="ml-reels-canvas" width="720" height="1280" class="w-full aspect-[9/16] rounded-[18px] bg-[#0B2545] block"></canvas>
+                        </div>
+                        <div id="ml-reels-time" class="text-xs font-black text-slate-600">0.0초 / ${totalDur.toFixed(1)}초</div>
+                        <div class="w-full max-w-[320px] grid grid-cols-2 gap-2">
+                            <button type="button" id="ml-reels-play-btn" onclick="window.mlToggleReelPlay()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black cursor-pointer">▶ 미리보기 재생</button>
+                            <button type="button" id="ml-reels-rec-btn" onclick="window.mlRecordReelVideo()" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs sm:text-sm font-black cursor-pointer">🔴 9:16 영상 생성</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (_mlViewTab === 'copy') {
+            const cp = item.copies || {};
+            bodyHtml = `
+                <div class="space-y-3">
+                    <div class="flex justify-end">
+                        <button type="button" onclick="window.mlSaveActiveChanges()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">💾 캡션·원고 수정 저장</button>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs sm:text-sm font-black text-[#0B2545]">📸 인스타그램 캡션 (카드뉴스·릴스용)</span>
+                                <button type="button" onclick="window.mlCopyField('instagram', '인스타 캡션이 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-[#003891] text-white text-xs font-black cursor-pointer">복사</button>
+                            </div>
+                            <textarea rows="12" oninput="window.mlEditCopyField('instagram', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.instagram || '')}</textarea>
+                        </div>
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs sm:text-sm font-black text-[#0B2545]">🧵 스레드 4연속 타래 원고</span>
+                                <button type="button" onclick="window.mlCopyField('threads', '스레드 타래 원고가 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-black cursor-pointer">복사</button>
+                            </div>
+                            <textarea rows="12" oninput="window.mlEditCopyField('threads', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.threads || '')}</textarea>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs sm:text-sm font-black text-[#0B2545]">🟢 네이버 블로그 (최가네부동산로그) SEO 원고</span>
+                            <button type="button" onclick="window.mlCopyField('blog', '네이버 블로그 원고가 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-[#03c75a] text-white text-xs font-black cursor-pointer">복사</button>
+                        </div>
+                        <textarea rows="12" oninput="window.mlEditCopyField('blog', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.blog || '')}</textarea>
+                    </div>
+                </div>
+            `;
+        } else if (_mlViewTab === 'facts' && hasFacts) {
+            bodyHtml = `
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-slate-600">
+                                <th class="py-2 pr-3 font-black whitespace-nowrap">분야</th>
+                                <th class="py-2 pr-3 font-black">핵심 내용</th>
+                                <th class="py-2 pr-3 font-black whitespace-nowrap">상태/근거</th>
+                                <th class="py-2 font-black">출처/포인트</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            ${item.facts.map(f => `
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-bold text-[#0B2545] whitespace-nowrap">${mlEsc(f.category || '')}</td>
+                                    <td class="py-2.5 pr-3 text-slate-800">${mlEsc(f.summary || '')}</td>
+                                    <td class="py-2.5 pr-3 font-bold text-[#003891] whitespace-nowrap">${mlEsc(f.status || '')}</td>
+                                    <td class="py-2.5 text-slate-600">${mlEsc(f.source || '')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        viewer.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#0B2545] text-white p-4 rounded-2xl">
+                <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-amber-300">${mlEsc(item.category || '보관함 항목')}</div>
+                    <h4 class="font-black text-sm sm:text-lg truncate">${mlEsc(item.title)}</h4>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${hasCards ? `<button type="button" onclick="window.mlSwitchViewTab('card')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'card' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">🎨 카드뉴스 (${item.cards.length}장)</button>` : ''}
+                    ${hasReels ? `<button type="button" onclick="window.mlSwitchViewTab('reels')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'reels' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">🎬 9:16 릴스 (${item.reelsScenes.length}컷)</button>` : ''}
+                    <button type="button" onclick="window.mlSwitchViewTab('copy')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'copy' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">📋 캡션·블로그</button>
+                    ${hasFacts ? `<button type="button" onclick="window.mlSwitchViewTab('facts')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'facts' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">✅ 팩트 출처</button>` : ''}
+                    <button type="button" onclick="window.mlCloseDetail()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/60 text-white text-xs font-bold cursor-pointer">✕ 닫기</button>
+                </div>
+            </div>
+            ${bodyHtml}
+        `;
+
+        if (_mlViewTab === 'card' && hasCards) {
+            renderMlCardCanvas();
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => renderMlCardCanvas());
+            }
+        }
+        if (_mlViewTab === 'reels' && hasReels) {
+            renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, _mlReelIdx) + 1.0);
+        }
+    }
+
+    // =========================================================================
+    // WINDOW INTERACTION HANDLERS
+    // =========================================================================
+    window.mlRefreshLibrary = async function () {
+        mlToast('🔄 클라우드 보관함 최신 목록을 불러오는 중입니다...');
+        await loadMediaLibrary(true);
+        renderMediaLibraryList();
+        renderDetailViewer();
+        mlToast(`✅ 보관함 불러오기 완료 (총 ${getAllMergedItems().length}건)`);
+    };
+
+    window.mlSetFilter = function (f) {
+        _mlFilter = f;
+        renderMediaLibraryList();
+    };
+
+    window.mlSetSearch = function (val) {
+        _mlSearch = String(val || '');
+        renderMediaLibraryList();
+    };
+
+    window.mlOpenItem = function (id, tab) {
+        if (_mlReelPlaying) window.mlToggleReelPlay();
+        _mlActiveId = id;
+        _mlViewTab = tab || 'card';
+        _mlCardIdx = 0;
+        _mlReelIdx = 0;
+        renderMediaLibraryList();
+        renderDetailViewer();
+        const viewer = document.getElementById('ml-detail-viewer');
+        if (viewer && viewer.scrollIntoView) viewer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.mlCloseDetail = function () {
+        if (_mlReelPlaying) window.mlToggleReelPlay();
+        _mlActiveId = null;
+        renderMediaLibraryList();
+        renderDetailViewer();
+    };
+
+    window.mlSwitchViewTab = function (tab) {
+        if (_mlReelPlaying) window.mlToggleReelPlay();
+        _mlViewTab = tab;
+        renderDetailViewer();
+    };
+
+    window.mlSelectCard = function (idx) {
+        _mlCardIdx = idx;
+        renderDetailViewer();
+    };
+
+    window.mlStepCard = function (delta) {
+        const item = getActiveItem();
+        if (!item || !item.cards || !item.cards.length) return;
+        _mlCardIdx = (_mlCardIdx + delta + item.cards.length) % item.cards.length;
+        renderDetailViewer();
+    };
+
+    window.mlEditCardField = function (field, val) {
+        const item = getActiveItem();
+        if (!item || !item.cards || !item.cards[_mlCardIdx]) return;
+        item.cards[_mlCardIdx][field] = val;
+        renderMlCardCanvas();
+    };
+
+    window.mlEditCardPoints = function (val) {
+        const item = getActiveItem();
+        if (!item || !item.cards || !item.cards[_mlCardIdx]) return;
+        item.cards[_mlCardIdx].points = String(val || '').split('\n').map(x => x.trim()).filter(Boolean);
+        renderMlCardCanvas();
+    };
+
+    window.mlDownloadCurrentCardPng = function () {
+        const item = getActiveItem();
+        const canvas = document.getElementById('ml-card-canvas');
+        if (!item || !canvas) return;
+        renderMlCardCanvas();
+        const safeName = String(item.title || '카드뉴스').replace(/[^\w가-힣-]+/g, '_').slice(0, 32);
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `최가네_${safeName}_${String(_mlCardIdx + 1).padStart(2, '0')}P.png`;
+        a.click();
+        mlToast(`🎨 ${_mlCardIdx + 1}P 고화질 PNG(1080×1350) 저장 완료!`);
+    };
+
+    window.mlDownloadAllCardsPng = async function () {
+        const item = getActiveItem();
+        if (!item || !Array.isArray(item.cards) || item.cards.length === 0) return;
+        const btn = document.getElementById('ml-btn-dl-all');
+        const saved = _mlCardIdx;
+        if (btn) btn.disabled = true;
+        const safeName = String(item.title || '카드뉴스').replace(/[^\w가-힣-]+/g, '_').slice(0, 32);
+        for (let i = 0; i < item.cards.length; i++) {
+            _mlCardIdx = i;
+            renderMlCardCanvas();
+            const canvas = document.getElementById('ml-card-canvas');
+            if (canvas) {
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = `최가네_${safeName}_${String(i + 1).padStart(2, '0')}P.png`;
+                a.click();
+            }
+            await new Promise(r => setTimeout(r, 320));
+        }
+        _mlCardIdx = saved;
+        renderMlCardCanvas();
+        if (btn) btn.disabled = false;
+        mlToast(`📦 ${item.cards.length}장 전체 PNG 다운로드가 완료되었습니다!`);
+    };
+
+    window.mlSelectReelScene = function (idx) {
+        const item = getActiveItem();
+        if (!item || !item.reelsScenes) return;
+        _mlReelIdx = idx;
+        renderDetailViewer();
+    };
+
+    window.mlEditReelScene = function (idx, field, val) {
+        const item = getActiveItem();
+        if (!item || !item.reelsScenes || !item.reelsScenes[idx]) return;
+        item.reelsScenes[idx][field] = val;
+        _mlReelIdx = idx;
+        renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, idx) + 1.0);
+    };
+
+    window.mlSetReelQuality = function (q) {
+        _mlReelQuality = q === 'fhd' ? 'fhd' : 'hd';
+        const item = getActiveItem();
+        if (item && item.reelsScenes) renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, _mlReelIdx) + 1.0);
+    };
+
+    window.mlToggleReelPlay = function () {
+        const item = getActiveItem();
+        const btn = document.getElementById('ml-reels-play-btn');
+        if (_mlReelPlaying) {
+            _mlReelPlaying = false;
+            cancelAnimationFrame(_mlReelRaf);
+            if (btn) btn.textContent = '▶ 미리보기 재생';
+            return;
+        }
+        if (!item || !item.reelsScenes || !item.reelsScenes.length) return;
+        _mlReelPlaying = true;
+        if (btn) btn.textContent = '⏸ 일시정지';
+        const totalDur = getMlReelsTotalDur(item.reelsScenes);
+        _mlReelStartTs = performance.now();
+        const tick = (now) => {
+            if (!_mlReelPlaying) return;
+            const elapsed = (now - _mlReelStartTs) / 1000;
+            if (elapsed >= totalDur) {
+                renderMlReelFrame(totalDur);
+                _mlReelPlaying = false;
+                if (btn) btn.textContent = '▶ 미리보기 재생';
+                return;
+            }
+            renderMlReelFrame(elapsed);
+            _mlReelRaf = requestAnimationFrame(tick);
+        };
+        _mlReelRaf = requestAnimationFrame(tick);
+    };
+
+    function getActiveReelScript() {
+        const item = getActiveItem();
+        if (!item || !Array.isArray(item.reelsScenes)) return '';
+        return item.reelsScenes.map(s => String(s.script || '').trim()).filter(Boolean).join('\n\n');
+    }
+
+    window.mlCopyReelVoiceScript = function () {
+        mlCopy(getActiveReelScript(), '🎙️ VoiceStudio 나레이션 대본이 복사되었습니다!');
+    };
+
+    window.mlDownloadReelSrt = function () {
+        const item = getActiveItem();
+        if (!item || !Array.isArray(item.reelsScenes)) return;
+        const fmt = (sec) => {
+            const ms = Math.round(sec * 1000);
+            const h = Math.floor(ms / 3600000);
+            const m = Math.floor((ms % 3600000) / 60000);
+            const s = Math.floor((ms % 60000) / 1000);
+            const r = ms % 1000;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(r).padStart(3, '0')}`;
+        };
+        let t = 0;
+        const blocks = item.reelsScenes.map((sc, i) => {
+            const d = Number(sc.duration) || 4;
+            const out = `${i + 1}\n${fmt(t)} --> ${fmt(t + d)}\n${sc.script || sc.headline || ''}`;
+            t += d;
+            return out;
+        });
+        const blob = new Blob([blocks.join('\n\n')], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `최가네_${String(item.title || 'reels').replace(/[^\w가-힣-]+/g, '_').slice(0, 28)}.srt`;
+        a.click();
+        mlToast('📝 .SRT 타임코드 자막 파일이 저장되었습니다!');
+    };
+
+    window.mlPreviewReelTts = function () {
+        if (!('speechSynthesis' in window)) return mlToast('이 브라우저는 무료 TTS를 지원하지 않습니다.');
+        window.speechSynthesis.cancel();
+        const txt = getActiveReelScript();
+        if (!txt) return mlToast('읽어줄 대본이 없습니다.');
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'ko-KR';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+        mlToast('🔊 한국어 무료 TTS 미리듣기 중...');
+    };
+
+    window.mlStopReelTts = function () {
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+    };
+
+    window.mlUploadReelAudio = function (inputEl) {
+        const f = inputEl && inputEl.files && inputEl.files[0];
+        if (!f) return;
+        if (_mlAudioUrl) URL.revokeObjectURL(_mlAudioUrl);
+        _mlAudioFile = f; _mlAudioName = f.name; _mlAudioUrl = URL.createObjectURL(f);
+        const aEl = document.getElementById('ml-audio-preview');
+        const stEl = document.getElementById('ml-audio-status');
+        if (aEl) {
+            aEl.src = _mlAudioUrl;
+            aEl.classList.remove('hidden');
+            aEl.onloadedmetadata = () => {
+                _mlAudioDur = aEl.duration || 0;
+                if (stEl) stEl.textContent = `✅ ${_mlAudioName} (${_mlAudioDur.toFixed(1)}초) — 영상 생성 시 자동 합성!`;
+            };
+        }
+    };
+
+    window.mlSyncReelToAudio = function () {
+        const item = getActiveItem();
+        if (!item || !item.reelsScenes || !_mlAudioDur || _mlAudioDur < 2) {
+            return mlToast('먼저 VoiceStudio 오디오 파일(.mp3/.wav/.m4a)을 올려주세요.');
+        }
+        const weights = item.reelsScenes.map(sc => Math.max(12, String(sc.script || sc.headline || '').length));
+        const sumW = weights.reduce((a, b) => a + b, 0);
+        item.reelsScenes.forEach((sc, i) => {
+            sc.duration = Math.max(2.0, Math.round(((_mlAudioDur * weights[i]) / sumW) * 10) / 10);
+        });
+        renderDetailViewer();
+        mlToast(`⏱️ 오디오 길이(${_mlAudioDur.toFixed(1)}초)에 맞춰 씬 시간을 자동 배분했습니다!`);
+    };
+
+    window.mlRecordReelVideo = async function () {
+        const item = getActiveItem();
+        if (!item || !item.reelsScenes || !item.reelsScenes.length || _mlReelRecording) return;
+        if (typeof MediaRecorder === 'undefined') return mlToast('⚠️ 크롬/엣지 브라우저에서 영상 생성을 지원합니다.');
+        if (_mlReelPlaying) window.mlToggleReelPlay();
+
+        _mlReelRecording = true;
+        const btn = document.getElementById('ml-reels-rec-btn');
+        const origTxt = btn ? btn.textContent : '';
+        if (btn) btn.disabled = true;
+
+        let audioCtx = null, audioSrc = null;
+        try {
+            const canvas = document.getElementById('ml-reels-canvas');
+            renderMlReelFrame(0);
+            const tracks = [...canvas.captureStream(30).getVideoTracks()];
+
+            if (_mlAudioFile) {
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AC();
+                    const buf = await _mlAudioFile.arrayBuffer();
+                    const decoded = await audioCtx.decodeAudioData(buf.slice(0));
+                    const dest = audioCtx.createMediaStreamDestination();
+                    audioSrc = audioCtx.createBufferSource();
+                    audioSrc.buffer = decoded;
+                    audioSrc.connect(dest);
+                    audioSrc.connect(audioCtx.destination);
+                    dest.stream.getAudioTracks().forEach(tr => tracks.push(tr));
+                } catch (_) {
+                    mlToast('💡 오디오 디코딩 실패로 무음 영상으로 생성합니다.');
+                }
+            }
+
+            const stream = new MediaStream(tracks);
+            const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+            const chosen = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const rec = new MediaRecorder(stream, chosen ? { mimeType: chosen, videoBitsPerSecond: 4500000 } : undefined);
+            const chunks = [];
+            rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+            const done = new Promise(res => { rec.onstop = () => res(); });
+
+            const totalDur = getMlReelsTotalDur(item.reelsScenes);
+            rec.start(200);
+            if (audioSrc) audioSrc.start(0);
+
+            const t0 = performance.now();
+            await new Promise(resolve => {
+                const step = (now) => {
+                    const el = (now - t0) / 1000;
+                    const pct = Math.min(100, Math.round((el / totalDur) * 100));
+                    if (btn) btn.textContent = `🔴 렌더링 ${pct}%`;
+                    if (el >= totalDur) {
+                        renderMlReelFrame(totalDur);
+                        return resolve();
+                    }
+                    renderMlReelFrame(el);
+                    requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            });
+
+            try { if (audioSrc) audioSrc.stop(); } catch (_) {}
+            rec.stop();
+            await done;
+
+            const ext = chosen.includes('mp4') ? 'mp4' : 'webm';
+            const blob = new Blob(chunks, { type: chosen || 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `최가네_${String(item.title || 'reels').replace(/[^\w가-힣-]+/g, '_').slice(0, 28)}_9x16.${ext}`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 15000);
+            mlToast(`🎬 9:16 영상(.${ext}) 다운로드 완료!`);
+        } catch (err) {
+            mlToast('⚠️ 영상 렌더링 오류: ' + (err && err.message ? err.message : '알 수 없는 오류'));
+        } finally {
+            try { if (audioCtx) await audioCtx.close(); } catch (_) {}
+            _mlReelRecording = false;
+            if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+        }
+    };
+
+    window.mlEditCopyField = function (field, val) {
+        const item = getActiveItem();
+        if (!item) return;
+        if (!item.copies) item.copies = {};
+        item.copies[field] = val;
+    };
+
+    window.mlCopyField = function (field, okMsg) {
+        const item = getActiveItem();
+        if (!item || !item.copies) return;
+        mlCopy(item.copies[field] || '', okMsg);
+    };
+
+    window.mlSaveActiveChanges = async function () {
+        const item = getActiveItem();
+        if (!item) return;
+        item.updatedAt = Date.now();
+        const synced = await persistMediaLibrary(`chore(media-library): edit ${item.title.slice(0, 36)} [skip ci] [skip vercel]`);
+        renderMediaLibraryList();
+        mlToast(synced ? '☁️ 수정 내용이 홈페이지 클라우드 보관함에 저장되었습니다!' : '💾 수정 내용이 로컬 보관함에 저장되었습니다.');
+    };
+
+    window.mlToggleStatus = async function (id) {
+        const item = _mlItems.find(x => String(x.id) === String(id));
+        if (!item) return;
+        item.status = item.status === 'published' ? 'draft' : 'published';
+        item.updatedAt = Date.now();
+        renderMediaLibraryList();
+        const synced = await persistMediaLibrary(`chore(media-library): mark ${item.id} as ${item.status} [skip ci] [skip vercel]`);
+        mlToast(item.status === 'published'
+            ? `✅ "${item.title.slice(0, 22)}" 업로드 완료로 표시했습니다${synced ? ' (클라우드 동기화)' : ''}.`
+            : `📝 "${item.title.slice(0, 22)}" 미발행 상태로 되돌렸습니다.`
+        );
+    };
+
+    window.mlDeleteItem = async function (id) {
+        const item = _mlItems.find(x => String(x.id) === String(id));
+        if (!item) return;
+        if (!confirm(`"${item.title}" 항목을 보관함에서 삭제할까요?`)) return;
+        _mlItems = _mlItems.filter(x => String(x.id) !== String(id));
+        if (String(_mlActiveId) === String(id)) _mlActiveId = null;
+        renderMediaLibraryList();
+        renderDetailViewer();
+        await persistMediaLibrary(`chore(media-library): delete ${id} [skip ci] [skip vercel]`);
+        mlToast('🗑️ 보관함에서 삭제되었습니다.');
+    };
+
+    window.mlCreateBlankBundle = async function () {
+        const title = prompt('새로 만들 카드뉴스·릴스 주제를 입력해 주세요.\n예: 대구 수성구 상가 계약 전 필수 체크 5가지');
+        if (!title || !title.trim()) return;
+        const cleanTitle = title.trim();
+        const res = await saveToMediaLibrary({
+            kind: 'bundle',
+            category: '직접 기획',
+            title: cleanTitle,
+            subtitle: '카드뉴스 + 9:16 릴스 올인원 초안',
+            tags: ['최가네부동산', '기획콘텐츠'],
+            dmKeyword: '정보',
+            cards: [
+                {
+                    kind: 'cover',
+                    kicker: '최가네부동산 실무 정리',
+                    title: cleanTitle,
+                    highlight: '저장해 두고 필요할 때 바로 꺼내보세요',
+                    points: ['핵심 1 | 첫 번째 핵심 포인트를 입력하세요', '핵심 2 | 두 번째 핵심 포인트를 입력하세요'],
+                    tip: '밀어서 보기 →'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '01',
+                    kicker: '체크포인트 ①',
+                    title: '첫 번째 핵심 내용',
+                    highlight: '한 줄 결론을 입력하세요',
+                    points: ['항목 1 | 상세 내용을 입력하세요', '항목 2 | 상세 내용을 입력하세요'],
+                    tip: '최가네부동산 실무 팁을 입력해 주세요.'
+                },
+                {
+                    kind: 'closing',
+                    kicker: '저장 & 공유 필수',
+                    title: '도움이 되셨다면\n저장해 두세요 📌',
+                    highlight: '댓글에 "정보" 남겨주시면 요약본을 보내드립니다',
+                    points: [
+                        '상호 | 최가네부동산공인중개사사무소',
+                        '대표 개업공인중개사 | 최이명',
+                        '소재지 | 대구광역시 수성구 수성동1가 72-3번지',
+                        '개설등록번호 | 제27260-2024-00085호',
+                        '상담문의 | 010-3548-4000 · choi114.com · 최가네부동산로그'
+                    ],
+                    tip: '※ 최신 기준 확인 후 상담해 드립니다.'
+                }
+            ],
+            reelsScenes: [
+                { id: 's1', duration: 3.5, badge: '핵심 요약', bigStat: '필수 체크', headline: cleanTitle, subtext: '최가네부동산 실무 정리', script: `${cleanTitle}, 핵심만 빠르게 정리해 드립니다.` },
+                { id: 's2', duration: 4.5, badge: '핵심 포인트', bigStat: 'POINT 01', headline: '첫 번째 핵심을 입력하세요', subtext: '보조 설명 문구', script: '첫 번째 핵심 내용을 입력해 주세요.' },
+                { id: 's3', duration: 4.5, badge: '저장 필수', bigStat: '댓글에 "정보"', headline: '대구 상가·사무실 상담은 최가네부동산', subtext: '최가네부동산공인중개사사무소 | 제27260-2024-00085호 | 010-3548-4000', script: '자세한 내용이 궁금하시면 댓글에 정보 남겨주세요. 최가네부동산 최이명 소장이었습니다.' }
+            ],
+            copies: {
+                instagram: `📌 ${cleanTitle}\n\n댓글에 "정보" 남겨주시면 정리본을 DM으로 보내드립니다!\n\n🏢 최가네부동산공인중개사사무소 | 대표 최이명\n📍 대구광역시 수성구 수성동1가 72-3번지 (제27260-2024-00085호)\n📞 010-3548-4000 | choi114.com | 최가네부동산로그`,
+                threads: `[1/2]\n${cleanTitle}\n\n[2/2]\n자세한 상담과 대구 상가·사무실 실매물은 choi114.com`,
+                blog: `[추천 제목] ${cleanTitle}\n\n안녕하세요, 최가네부동산공인중개사사무소 대표소장 최이명입니다.`
+            },
+            facts: []
+        });
+        if (res && res.id) window.mlOpenItem(res.id, 'card');
+    };
+
+    window.mlSendToReelsStudio = function (id) {
+        const item = _mlItems.find(x => String(x.id) === String(id));
+        if (!item || !Array.isArray(item.reelsScenes) || item.reelsScenes.length === 0) {
+            return mlToast('릴스 스튜디오로 보낼 씬 데이터가 없습니다.');
+        }
+        if (typeof window.openReelsStudioFromLibrary === 'function') {
+            window.openReelsStudioFromLibrary(item);
+        } else if (typeof window.openReelsStudioFromOsmu === 'function') {
+            window.openReelsStudioFromOsmu({
+                mode: item.mode === 'realestate' ? 'realestate' : 'commerce',
+                title: item.title,
+                postId: item.postId || '',
+                propNo: item.propNo || '',
+                hook: item.reelsScenes[0] ? item.reelsScenes[0].headline : item.title,
+                scenes: item.reelsScenes.map((sc, i) => ({
+                    time: sc.badge || `씬 #${i + 1}`,
+                    visual: sc.subtext || '',
+                    caption: sc.bigStat ? `${sc.bigStat} · ${sc.headline || ''}` : (sc.headline || ''),
+                    script: sc.script || ''
+                }))
+            });
+        } else {
+            mlToast('릴스 스튜디오 모듈을 불러오는 중입니다.');
+        }
+    };
+
+    window.openMediaLibraryTab = function (itemId, viewTab) {
+        if (itemId) _mlPendingOpen = { itemId, viewTab: viewTab || 'card' };
+        if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('medialib');
+        if (_mlMounted && _mlPendingOpen) {
+            const req = _mlPendingOpen;
+            _mlPendingOpen = null;
+            window.mlOpenItem(req.itemId, req.viewTab);
+        }
+    };
+})();

@@ -9,7 +9,7 @@
 
 1. **원격 최신 상태 먼저 확인**: 작업 시작·푸시 전 반드시 `git fetch origin`으로 원격 `main`에 다른 세션이나 자동화(아침 7시/8시30분 워크플로우) 커밋이 있는지 확인합니다.
 2. **기존 디자인·폰트 불변**: `DESIGN.md`에 명시된 공개 페이지(`index.html`, `about.html`, `map.html`, `property-news.html`, `card.html`)의 디자인·폰트(`Pretendard`)·색상·레이아웃은 명시적 요청 없이 절대 건드리지 않습니다.
-3. **중복 기능 금지 (`Ponytail` 원칙)**: 이미 있는 모듈(`db.js`, `broker-suite.js`, `broker-automation.js`, `ai-pro-suite.js`, `content-studio.js`, `osmu-studio.js`, `cardnews-generator.js`)을 먼저 검색해 재사용하고, 같은 목적의 기능을 이중으로 만들지 않습니다.
+3. **중복 기능 금지 (`Ponytail` 원칙)**: 이미 있는 모듈(`db.js`, `broker-suite.js`, `broker-automation.js`, `ai-pro-suite.js`, `content-studio.js`, `osmu-studio.js`, `reels-studio.js`, `media-library.js`, `cardnews-generator.js`)을 먼저 검색해 재사용하고, 같은 목적의 기능을 이중으로 만들지 않습니다.
 
 ---
 
@@ -32,10 +32,11 @@
 ## 3. 코드 수정 원칙 (Minimal & Surgical)
 
 - **최소 변경(Surgical Edit)**: 요청과 무관한 기존 코드·주석·스타일을 대량 리팩터링하지 않습니다.
-- **신규 기능은 독립 JS 모듈로 분리**: `admin.html`이 이미 8,600줄 이상이므로, 새 기능은 별도 파일(예: `reels-studio.js`, `briefing-pptx.js`)로 만들고 `admin.html`에는 마운트 div, 버튼, `<script src="...js?v=YYYYMMDD_vN">`만 최소 연결합니다.
+- **신규 기능은 독립 JS 모듈로 분리**: `admin.html`이 이미 8,600줄 이상이므로, 새 기능은 별도 파일(예: `reels-studio.js`, `briefing-pptx.js`, `media-library.js`)로 만들고 `admin.html`에는 마운트 div, 버튼, `<script src="...js?v=YYYYMMDD_vN">`만 최소 연결합니다.
 - **브라우저 캐시 무효화**: 수정한 JS 파일은 `admin.html` 등의 `<script src="...?v=...">` 쿼리 버전을 함께 올려 배포 즉시 반영되게 합니다.
 - **XSS 방지**: 동적 HTML 삽입 시 모든 DB·사용자 입력 문자열을 반드시 이스케이프(`esc*`) 처리합니다.
 - **비동기 마운트 레이스 방지**: 다른 탭에서 `open*` / 딥링크로 진입할 때는 고정 `setTimeout` 대신 마운트 완료 후 큐(`pending*`)를 소비하는 패턴을 사용합니다.
+- **카드뉴스·릴스 제작물 자동 보관함 등록**: AI 에이전트가 새 카드뉴스 또는 9:16 릴스 콘텐츠(정보형/매물형/공구형 포함)를 제작하면, 아티팩트만 제공하지 말고 반드시 `landing-page-assets/data/media-library.json`의 `items` 배열에도 구조화 항목(`cards`, `reelsScenes`, `copies`, `facts`)을 추가·푸시해 `choi114.com/admin.html` → `카드·릴스 보관함` 목록에서 즉시 열람·편집·다운로드할 수 있게 합니다.
 
 ---
 

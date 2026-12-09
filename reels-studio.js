@@ -12,6 +12,8 @@
 
     let _rsMounted = false;
     let _rsPendingOsmuPayload = null;
+    let _rsPendingLibraryItem = null;
+    let _rsCurrentLibraryId = '';
     let _rsAllPosts = [];
     let _rsMode = 'realestate'; // 'realestate' | 'commerce'
     let _rsSelectedPost = null;
@@ -2976,6 +2978,9 @@
             if (_rsAudioFile) mixSummary.push('나레이션');
             if (_rsBgmCustomFile || (_rsBgmPreset && _rsBgmPreset !== 'none')) mixSummary.push('BGM 자동페이드');
             rsToast(`🎬 ${qCfg.w}×${qCfg.h} 고화질 릴스(.${ext}) 다운로드 완료!${mixSummary.length ? ' (' + mixSummary.join(' + ') + ')' : ''}`);
+            if (typeof window.rsSaveToMediaLibrary === 'function') {
+                window.rsSaveToMediaLibrary({ silent: true }).catch(() => {});
+            }
         } catch (err) {
             console.error('[reels-studio] record error:', err);
             rsToast(`⚠️ 영상 렌더링 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`);
@@ -3619,6 +3624,7 @@
                             <option value="smart" ${_rsPhotoFit === 'smart' ? 'selected' : ''}>✨ 가로사진 초선명 맞춤 (권장)</option>
                             <option value="cover" ${_rsPhotoFit === 'cover' ? 'selected' : ''}>📐 세로 꽉 채우기 (크롭)</option>
                         </select>
+                        <button type="button" onclick="window.rsSaveToMediaLibrary()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer shadow-xs" title="현재 릴스 대본·자막·테마를 홈페이지 카드·릴스 보관함에 저장합니다">💾 보관함 저장</button>
                         <button type="button" onclick="window.rsCopyHyperFramesSpec()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">📋 JSON</button>
                     </div>
                 </div>
@@ -3919,6 +3925,12 @@
             applyOsmuPayloadToReels(p);
             return;
         }
+        if (_rsPendingLibraryItem) {
+            const libItem = _rsPendingLibraryItem;
+            _rsPendingLibraryItem = null;
+            applyLibraryItemToReels(libItem);
+            return;
+        }
         const pendingNo = String(window._rsPendingPropNo || new URLSearchParams(window.location.search).get('no') || '').replace(/[^0-9]/g, '');
         if (pendingNo && _rsAllPosts.length > 0) {
             window._rsPendingPropNo = '';
@@ -3993,6 +4005,7 @@
     window.rsSelectPost = function (postId) {
         const found = _rsAllPosts.find(m => String(m.id) === String(postId));
         if (!found) return;
+        _rsCurrentLibraryId = '';
         _rsSelectedPost = found;
         const sel = document.getElementById('rs-post-select');
         if (sel && sel.value !== String(found.id)) sel.value = String(found.id);
@@ -4001,6 +4014,7 @@
     };
 
     window.rsSetMode = function (mode) {
+        _rsCurrentLibraryId = '';
         _rsMode = mode;
         ['realestate', 'commerce'].forEach(m => {
             const btn = document.getElementById(`rs-mode-${m}`);
@@ -4324,6 +4338,195 @@
                 window._rsPendingPropNo = '';
                 window.rsSelectPost(matched.id);
             }
+        }
+    };
+
+    // =========================================================================
+    // MEDIA LIBRARY INTEGRATION (SAVE & LOAD SAVED REELS / BUNDLES)
+    // =========================================================================
+    window.rsSaveToMediaLibrary = async function (opts = {}) {
+        if (typeof window.saveToMediaLibrary !== 'function') {
+            if (!opts.silent) rsToast('⚠️ 보관함 모듈(media-library.js)이 아직 로드되지 않았습니다.');
+            return { ok: false };
+        }
+        if (!Array.isArray(_rsScenes) || _rsScenes.length === 0) {
+            if (!opts.silent) rsToast('저장할 릴스 씬 데이터가 없습니다.');
+            return { ok: false };
+        }
+
+        const themeObj = RS_THEMES.find(th => th.id === _rsTheme) || RS_THEMES[0];
+        const cleanPhotos = _rsPhotos
+            .map(p => String((p && p.url) || '').trim())
+            .filter(u => /^https?:\/\//i.test(u))
+            .slice(0, 8);
+        const clonedScenes = _rsScenes.map((sc, idx) => ({
+            id: String(sc.id || `sc_${idx + 1}`),
+            type: sc.type === 'legal' ? 'legal' : 'photo',
+            photoIdx: Number.isFinite(Number(sc.photoIdx)) ? Number(sc.photoIdx) : idx,
+            duration: Number(sc.duration) || 3.5,
+            badge: String(sc.badge || ''),
+            eyebrow: String(sc.eyebrow || ''),
+            bigStat: String(sc.bigStat || ''),
+            headline: String(sc.headline || ''),
+            subtext: String(sc.subtext || ''),
+            script: String(sc.script || '')
+        }));
+
+        const isUpdatingExisting = Boolean(_rsCurrentLibraryId);
+        const targetId = _rsCurrentLibraryId
+            || (_rsMode === 'realestate' && _rsSelectedPost ? `ml_reels_post_${_rsSelectedPost.id}` : `ml_reels_${Date.now()}`);
+
+        let payload;
+        if (isUpdatingExisting) {
+            // Preserve bundle cards, copies, facts, title, category on existing items
+            payload = {
+                id: targetId,
+                mode: _rsMode,
+                theme: _rsTheme,
+                propNo: _rsPropNo || '',
+                postId: _rsSelectedPost ? String(_rsSelectedPost.id || '') : '',
+                reelsScenes: clonedScenes
+            };
+            if (cleanPhotos.length > 0) payload.photoUrls = cleanPhotos;
+        } else {
+            const firstHead = String((_rsScenes[0] && _rsScenes[0].headline) || '').replace(/\s+/g, ' ').trim();
+            const title = _rsMode === 'realestate' && _rsSelectedPost
+                ? `[매물#${_rsPropNo || _rsSelectedPost.propNo || '-'}] ${rsTrimWords(_rsSelectedPost.title || firstHead || '매물 릴스', 44)}`
+                : rsTrimWords(firstHead || '9:16 릴스 프로젝트', 50);
+            const fullScript = clonedScenes.map(s => s.script).filter(Boolean).join('\n');
+            const igCaption = _rsMode === 'realestate'
+                ? [
+                    `🎬 ${title}`,
+                    '',
+                    fullScript,
+                    '',
+                    '🏢 최가네부동산공인중개사사무소 | 대표 개업공인중개사 최이명',
+                    '📍 대구광역시 수성구 수성동1가 72-3번지 (등록번호 제27260-2024-00085호)',
+                    '📞 010-3548-4000 | 🌐 choi114.com | 최가네부동산로그'
+                ].join('\n')
+                : [
+                    `🎬 ${title}`,
+                    '',
+                    fullScript,
+                    '',
+                    '📌 자세한 안내는 댓글 또는 프로필 링크(choi114.com)에서 확인하세요!'
+                ].join('\n');
+
+            payload = {
+                id: targetId,
+                kind: 'reels',
+                category: _rsMode === 'realestate' ? '매물 9:16 릴스' : '기획·공구 9:16 릴스',
+                title,
+                subtitle: `9:16 릴스 · ${clonedScenes.length}컷 · 약 ${getTotalDuration().toFixed(1)}초 · ${themeObj ? themeObj.label : _rsTheme}`,
+                tags: _rsMode === 'realestate'
+                    ? ['9:16릴스', '대구부동산', _rsPropNo ? `매물${_rsPropNo}` : '최가네매물']
+                    : ['9:16릴스', '최가네부동산'],
+                propNo: _rsPropNo || '',
+                postId: _rsSelectedPost ? String(_rsSelectedPost.id || '') : '',
+                mode: _rsMode,
+                theme: _rsTheme,
+                photoUrls: cleanPhotos,
+                reelsScenes: clonedScenes,
+                copies: {
+                    instagram: igCaption,
+                    threads: `${title}\n\n${clonedScenes.slice(0, 3).map((s, i) => `${i + 1}) ${s.headline.replace(/\n/g, ' ')}`).join('\n')}\n\n자세한 내용: choi114.com`,
+                    blog: `[추천 제목] ${title}\n\n${fullScript}`
+                }
+            };
+        }
+
+        const res = await window.saveToMediaLibrary(payload, { silent: Boolean(opts.silent) });
+        if (res && res.ok && res.id) {
+            _rsCurrentLibraryId = res.id;
+        }
+        return res;
+    };
+
+    function applyLibraryItemToReels(item) {
+        if (!item) return;
+        _rsCurrentLibraryId = String(item.id || '');
+        const isRe = item.mode === 'realestate';
+        _rsMode = isRe ? 'realestate' : 'commerce';
+
+        ['realestate', 'commerce'].forEach(m => {
+            const btn = document.getElementById(`rs-mode-${m}`);
+            if (!btn) return;
+            const sub = btn.querySelector('div:last-child');
+            if (m === _rsMode) {
+                btn.className = 'p-3 rounded-xl border-2 border-[#0B2545] bg-[#0B2545] text-white text-left cursor-pointer transition shadow-xs min-w-0';
+                if (sub) sub.className = 'text-[11px] opacity-85 mt-0.5';
+            } else {
+                btn.className = 'p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-left cursor-pointer transition min-w-0';
+                if (sub) sub.className = 'text-[11px] text-slate-500 mt-0.5';
+            }
+        });
+        const rePicker = document.getElementById('rs-re-picker');
+        if (rePicker) rePicker.classList.toggle('hidden', !isRe);
+
+        let matched = null;
+        if (isRe) {
+            const targetId = String(item.postId || '').trim();
+            const targetNo = String(item.propNo || '').replace(/[^0-9]/g, '');
+            if (targetId) matched = _rsAllPosts.find(m => String(m.id) === targetId) || null;
+            if (!matched && targetNo) matched = _rsAllPosts.find(m => String(m.propNo || '') === targetNo) || null;
+            if (matched) {
+                _rsSelectedPost = matched;
+                populateRsPostDropdown();
+                const sel = document.getElementById('rs-post-select');
+                if (sel) sel.value = String(matched.id);
+            }
+            _rsPropNo = (matched && matched.propNo) || targetNo || String(item.propNo || '');
+        } else {
+            _rsPropNo = '';
+        }
+
+        if (item.theme && RS_THEMES.some(th => th.id === item.theme)) {
+            window.rsSetTheme(item.theme);
+        }
+
+        const rawScenes = Array.isArray(item.reelsScenes) ? item.reelsScenes : [];
+        _rsScenes = rawScenes.map((sc, i) => ({
+            id: String(sc.id || `lib_sc_${i + 1}`),
+            type: sc.type === 'legal' ? 'legal' : 'photo',
+            photoIdx: Number.isFinite(Number(sc.photoIdx)) ? Number(sc.photoIdx) : i,
+            duration: Number(sc.duration) || 4.0,
+            badge: String(sc.badge || `씬 #${i + 1}`),
+            eyebrow: String(sc.eyebrow || sc.bigStat || ''),
+            bigStat: String(sc.bigStat || ''),
+            headline: String(sc.headline || ''),
+            subtext: String(sc.subtext || ''),
+            script: String(sc.script || '')
+        }));
+
+        _rsActiveSceneIdx = 0;
+        const det = matched ? extractPostDetails(matched) : { photos: [], statLines: [] };
+        _rsStatutoryLines = det.statLines || [];
+        refreshAutoRsTexts(false);
+        renderRsScenesList();
+        updateRsCompliancePanel();
+        updateScriptDurationHint();
+
+        const photoPool = (Array.isArray(item.photoUrls) && item.photoUrls.length > 0)
+            ? item.photoUrls
+            : det.photos;
+        if (photoPool && photoPool.length > 0) {
+            loadPhotosPool(photoPool);
+        } else {
+            renderPreviewFrame(0.8);
+            ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
+        }
+        rsToast(`🎬 보관함 "${rsTrimWords(item.title || '릴스', 24)}" 프로젝트를 릴스 스튜디오(11테마·BGM)로 불러왔습니다!`);
+    }
+
+    window.openReelsStudioFromLibrary = function (item) {
+        if (!item) return;
+        _rsPendingLibraryItem = item;
+        if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('reels');
+        if (_rsMounted) {
+            const libItem = _rsPendingLibraryItem;
+            _rsPendingLibraryItem = null;
+            applyLibraryItemToReels(libItem);
         }
     };
 })();
