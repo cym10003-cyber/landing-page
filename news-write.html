@@ -199,6 +199,13 @@
                         <button type="button" id="upload-btn" class="text-xs text-primary hover:text-blue-mid font-semibold flex items-center gap-xs bg-transparent border-0 cursor-pointer">
                             <span class="material-symbols-outlined text-[16px]">image</span> 사진 첨부
                         </button>
+                        <label class="text-xs text-emerald-900 font-extrabold flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg border border-emerald-300 cursor-pointer select-none transition" title="체크하면 사진을 첨부할 때 어두운 실내 밝기·역광·화이트밸런스·선명도를 0원으로 자동 보정해 업로드합니다">
+                            <input type="checkbox" id="auto-enhance-upload-toggle" class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+                            <span>✨ 업로드 자동보정</span>
+                        </label>
+                        <button type="button" id="pe-write-enhancer-btn" class="text-xs text-white hover:bg-emerald-700 font-extrabold flex items-center gap-1 bg-emerald-600 px-2.5 py-1 rounded-lg border border-emerald-700 cursor-pointer transition shadow-xs" title="100% 영구 무료 브라우저 1클릭 매물 사진 자동 보정 (밝기·역광·색감·수평·선명도)">
+                            <span>✨</span> 0원 사진 보정
+                        </button>
                         <button type="button" id="nb-write-helper-btn" onclick="if(typeof window.openNanoBananaHelper==='function'){ var _c=(document.getElementById('content')||{}).value||''; var _ps=[]; var _m; var _r=/!\[[^\]]*\]\(([^)\s]+)\)/g; while((_m=_r.exec(_c))!==null){ _ps.push(_m[1]); } window.openNanoBananaHelper({ source: 'news-write', title: (document.getElementById('title')||{}).value || '', location: (document.getElementById('address')||{}).value || '대구광역시', photos: _ps }); }" class="text-xs text-amber-950 hover:text-black font-extrabold flex items-center gap-1 bg-yellow-300 hover:bg-yellow-400 px-2.5 py-1 rounded-lg border border-amber-400 cursor-pointer transition shadow-xs" title="0원 구글 나노 바나나 3 현장 사진 정리·가상 인테리어·간판 시안">
                             <span>🍌</span> 나노바나나3 보정·시안
                         </button>
@@ -1638,16 +1645,78 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // Image Upload Logic
+    // Image Upload Logic (+ 0원 자동 보정 연동)
     const uploadBtn = document.getElementById('upload-btn');
     const imageUpload = document.getElementById('image-upload');
     const uploadSpinner = document.getElementById('upload-spinner');
+    const autoEnhanceToggle = document.getElementById('auto-enhance-upload-toggle');
+    const peWriteBtn = document.getElementById('pe-write-enhancer-btn');
+
+    if (autoEnhanceToggle) {
+        try {
+            autoEnhanceToggle.checked = localStorage.getItem('choi_auto_enhance_upload_v1') === '1';
+            autoEnhanceToggle.addEventListener('change', () => {
+                try { localStorage.setItem('choi_auto_enhance_upload_v1', autoEnhanceToggle.checked ? '1' : '0'); } catch (_) {}
+                if (typeof showToast === 'function') {
+                    showToast(autoEnhanceToggle.checked
+                        ? '✨ 사진 첨부 시 0원 자동 밝기·역광·선명도 보정이 켜졌습니다!'
+                        : '업로드 자동 보정을 껐습니다 (원본 그대로 업로드).');
+                }
+            });
+        } catch (_) {}
+    }
+
+    if (peWriteBtn) {
+        peWriteBtn.addEventListener('click', () => {
+            if (typeof window.openPhotoEnhancer !== 'function') {
+                alert('0원 사진 보정기 모듈을 불러오는 중입니다. 잠시 후 다시 눌러주세요.');
+                return;
+            }
+            const contentEl = document.getElementById('content');
+            const rawContent = (contentEl && contentEl.value) || '';
+            const photos = [];
+            const mdRe = /!\[[^\]]*\]\(([^)\s]+)\)/g;
+            let m;
+            while ((m = mdRe.exec(rawContent)) !== null) {
+                if (m[1] && !photos.includes(m[1])) photos.push(m[1]);
+            }
+            window.openPhotoEnhancer({
+                source: 'news-write',
+                title: (document.getElementById('title') && document.getElementById('title').value) || '',
+                photos,
+                selectedPhotoIdx: 0,
+                applyLabel: '본문에 바로 적용 (자동 업로드)',
+                onApply: async (out) => {
+                    if (!out || !out.file) throw new Error('보정 이미지 생성에 실패했습니다.');
+                    const compressed = await compressImage(out.file, 1400, 0.85);
+                    const uploadedUrl = await uploadImageFile(compressed);
+                    const textarea = document.getElementById('content');
+                    if (!textarea) return;
+                    const text = textarea.value || '';
+                    if (out.originalUrl && /^https?:\/\//i.test(out.originalUrl) && text.includes(out.originalUrl)) {
+                        textarea.value = text.split(out.originalUrl).join(uploadedUrl);
+                        textarea.dispatchEvent(new Event('input'));
+                        if (typeof showToast === 'function') showToast('✨ 보정된 사진으로 본문 기존 사진을 자동 교체했습니다!');
+                    } else {
+                        const start = textarea.selectionStart || text.length;
+                        const end = textarea.selectionEnd || start;
+                        const md = `\n\n![보정사진](${uploadedUrl})\n\n`;
+                        textarea.value = text.substring(0, start) + md + text.substring(end);
+                        textarea.dispatchEvent(new Event('input'));
+                        if (typeof showToast === 'function') showToast('✨ 보정된 사진을 업로드하고 본문에 삽입했습니다!');
+                    }
+                }
+            });
+        });
+    }
 
     if (uploadBtn && imageUpload) {
         uploadBtn.onclick = () => imageUpload.click();
         imageUpload.onchange = async (e) => {
             const files = Array.from(e.target.files);
             if (files.length === 0) return;
+
+            const shouldAutoEnhance = Boolean(autoEnhanceToggle && autoEnhanceToggle.checked && typeof window.autoEnhanceImageFile === 'function');
 
             try {
                 uploadBtn.disabled = true;
@@ -1662,10 +1731,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const failedNames = [];
                 for (let file of files) {
                     if (uploadSpinner) {
-                        uploadSpinner.innerText = `압축 및 업로드 중 (${uploadedCount + failedNames.length + 1}/${files.length})...`;
+                        uploadSpinner.innerText = shouldAutoEnhance
+                            ? `✨ 자동보정 · 업로드 중 (${uploadedCount + failedNames.length + 1}/${files.length})...`
+                            : `압축 및 업로드 중 (${uploadedCount + failedNames.length + 1}/${files.length})...`;
                     }
                     try {
-                        const compressedFile = await compressImage(file, 1200, 0.75);
+                        let workFile = file;
+                        if (shouldAutoEnhance) {
+                            workFile = await window.autoEnhanceImageFile(workFile, 'auto', 1400, 0.86);
+                        }
+                        const compressedFile = await compressImage(workFile, 1200, 0.80);
                         const url = await uploadImageFile(compressedFile);
                         uploadedCount++;
                         results.push({ name: file.name.split('.')[0], url });
@@ -1690,7 +1765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (failedNames.length > 0) {
                     alert(`사진 업로드 결과: 성공 ${results.length}장 / 실패 ${failedNames.length}장\n실패 파일: ${failedNames.join(', ')}\n네트워크 상태를 확인 후 실패한 사진만 다시 업로드해 주세요.`);
                 } else if (results.length > 0 && typeof showToast === 'function') {
-                    showToast(`📷 사진 ${results.length}장 업로드 완료!`);
+                    showToast(shouldAutoEnhance ? `✨ 사진 ${results.length}장 자동 보정 + 업로드 완료!` : `📷 사진 ${results.length}장 업로드 완료!`);
                 }
             } catch (err) {
                 console.error(err);
@@ -2079,5 +2154,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 </script>
+<script src="photo-enhancer.js?v=20261209_v1"></script>
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 </body></html>

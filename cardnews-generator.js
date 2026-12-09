@@ -3700,6 +3700,45 @@
         if (sideNbBtn) sideNbBtn.addEventListener('click', openNbFromCardNews);
         if (modalNbBtn) modalNbBtn.addEventListener('click', openNbFromCardNews);
 
+        const openPeFromCardNews = () => {
+            if (typeof window.openPhotoEnhancer !== 'function') {
+                showToast('0원 사진 보정기 모듈을 불러오는 중입니다.');
+                return;
+            }
+            const d = state.data || {};
+            const meta = d.meta || {};
+            const targetSlot = state.activePhotoSlot;
+            const activeUrl = getSlotImageUrl(d, targetSlot);
+            const galleryUrls = (Array.isArray(d.gallery) ? d.gallery : []).map(g => g && g.url).filter(Boolean);
+            const merged = activeUrl ? [activeUrl, ...galleryUrls.filter(u => u !== activeUrl)] : galleryUrls;
+            window.openPhotoEnhancer({
+                source: 'cardnews',
+                propNo: d.listingNo || meta.propNo || '',
+                title: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Accent, d.s1 && d.s1.line2Main].filter(Boolean).join(' ') || d.title || '',
+                photos: merged,
+                selectedPhotoIdx: 0,
+                applyLabel: '이 카드에 바로 적용',
+                onApply: async (out) => {
+                    let finalUrl = out.dataUrl;
+                    if (out.file && typeof window.uploadImageFile === 'function') {
+                        try {
+                            const uploaded = await window.uploadImageFile(out.file);
+                            if (uploaded && /^https?:\/\//i.test(uploaded)) finalUrl = uploaded;
+                        } catch (_) {}
+                    }
+                    if (state.data && Array.isArray(state.data.gallery)) {
+                        state.data.gallery.unshift({ url: finalUrl, tag: '✨ 0원 자동보정' });
+                    }
+                    replaceSlotPhotoUrl(targetSlot, finalUrl, false);
+                    showToast('✨ 0원 자동 보정 사진을 현재 카드에 적용했습니다!');
+                }
+            });
+        };
+        const sidePeBtn = document.getElementById('cn-open-photo-enhancer-btn');
+        const modalPeBtn = document.getElementById('cn-modal-photo-enhancer-btn');
+        if (sidePeBtn) sidePeBtn.addEventListener('click', openPeFromCardNews);
+        if (modalPeBtn) modalPeBtn.addEventListener('click', openPeFromCardNews);
+
         const urlInput = document.getElementById('cn-modal-url-input');
         const urlApplyBtn = document.getElementById('cn-modal-url-apply');
         const applyExternalUrl = () => {

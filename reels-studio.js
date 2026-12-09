@@ -3735,6 +3735,9 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장 · 고해상도 원본 직접 추가 가능)</span>
                                 <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="window.rsOpenPhotoEnhancer()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-xs font-black cursor-pointer" title="100% 영구 무료 브라우저 1클릭 매물 사진 자동 보정 (밝기·역광·색감·수평·선명도)">
+                                        ✨ 0원 사진 보정
+                                    </button>
                                     <button type="button" onclick="window.rsOpenNanoBanana()" class="px-2.5 py-1.5 rounded-lg bg-yellow-300 hover:bg-yellow-400 text-slate-950 border border-amber-400 text-xs font-black cursor-pointer" title="0원 구글 나노 바나나 3로 현장 사진 정리 · 9:16 세로 확장 · 가상 인테리어·간판 시안 생성">
                                         🍌 나노바나나3 보정·시안
                                     </button>
@@ -4180,6 +4183,45 @@
         _rsScenes[_rsActiveSceneIdx].photoIdx = photoIdx;
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
         rsToast(`씬 #${_rsActiveSceneIdx + 1}의 배경 사진을 ${photoIdx + 1}번 사진으로 변경했습니다.`);
+    };
+
+    window.rsOpenPhotoEnhancer = function () {
+        if (typeof window.openPhotoEnhancer !== 'function') {
+            rsToast('⚠️ 0원 사진 보정기 모듈을 불러오는 중입니다.');
+            return;
+        }
+        const post = _rsSelectedPost || null;
+        const propNo = post ? (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(post.id || '').slice(-4)) : '';
+        const activeScene = _rsScenes[_rsActiveSceneIdx] || null;
+        const photoUrls = (_rsPhotos || []).map(p => p && p.url).filter(Boolean);
+        const selIdx = (activeScene && Number.isFinite(activeScene.photoIdx) && activeScene.photoIdx >= 0 && photoUrls.length > 0)
+            ? (activeScene.photoIdx % photoUrls.length)
+            : 0;
+        window.openPhotoEnhancer({
+            source: 'reels',
+            propNo,
+            title: post ? (post.title || '') : ((_rsScenes[0] && _rsScenes[0].headline) || ''),
+            photos: photoUrls,
+            selectedPhotoIdx: selIdx,
+            applyLabel: '릴스에 바로 적용',
+            onApply: async (out) => {
+                if (!out || !out.dataUrl) return;
+                const img = await loadCorsImage(out.dataUrl);
+                if (!img) return;
+                const matchIdx = out.originalUrl ? _rsPhotos.findIndex(p => p && p.url === out.originalUrl) : -1;
+                if (matchIdx >= 0) {
+                    _rsPhotos[matchIdx] = { url: out.dataUrl, img, loaded: true };
+                    if (_rsScenes[_rsActiveSceneIdx]) _rsScenes[_rsActiveSceneIdx].photoIdx = matchIdx;
+                } else {
+                    _rsPhotos.unshift({ url: out.dataUrl, img, loaded: true });
+                    _rsPhotos = _rsPhotos.slice(0, 10);
+                    if (_rsScenes[_rsActiveSceneIdx]) _rsScenes[_rsActiveSceneIdx].photoIdx = 0;
+                }
+                renderRsPhotoStrip();
+                renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+                rsToast('✨ 0원 자동 보정 사진을 릴스에 바로 적용했습니다!');
+            }
+        });
     };
 
     window.rsOpenNanoBanana = function () {

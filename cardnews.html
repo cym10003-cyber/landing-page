@@ -3371,6 +3371,10 @@
                         </div>
                     </div>
 
+                    <button type="button" id="cn-open-photo-enhancer-btn" class="cn-nb-launch-btn" style="background:linear-gradient(135deg,#059669,#047857);color:#ffffff;border-color:#059669;margin-bottom:6px;">
+                        <span>✨</span>
+                        <span>0원 1클릭 사진 자동 보정 (밝기·역광·수평)</span>
+                    </button>
                     <button type="button" id="cn-open-nano-banana-btn" class="cn-nb-launch-btn">
                         <span>🍌</span>
                         <span>나노바나나3 사진 보정 · 가상시안 도우미 (0원)</span>
@@ -3557,6 +3561,10 @@
                         <span class="material-symbols-outlined" style="font-size:max(calc(18px * var(--uf, 1)), var(--ufloor, 0px));">add_photo_alternate</span>
                         <span>📁 PC · 스마트폰에서 새 사진 올리기</span>
                     </button>
+                    <button type="button" id="cn-modal-photo-enhancer-btn" class="cn-nb-launch-btn" style="background:linear-gradient(135deg,#059669,#047857);color:#ffffff;border-color:#059669;margin-bottom:6px;">
+                        <span>✨</span>
+                        <span>0원 1클릭 사진 자동 보정 (밝기·역광·수평)</span>
+                    </button>
                     <button type="button" id="cn-modal-nano-banana-btn" class="cn-nb-launch-btn">
                         <span>🍌</span>
                         <span>나노바나나3 사진 보정 · 가상시안 만들기 (0원)</span>
@@ -3613,9 +3621,10 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
+                        loadScript('photo-enhancer.js?v=20261209_v1'),
                         loadScript('nano-banana-helper.js?v=20261209_v3'),
                         loadScript('media-library.js?v=20261209_v1'),
-                        loadScript('cardnews-generator.js?v=20261209_v3')
+                        loadScript('cardnews-generator.js?v=20261209_v4')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();
