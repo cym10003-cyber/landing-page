@@ -513,6 +513,101 @@
             border-radius: 9px;
             padding: 7px 10px;
         }
+        .cn-writer-bar {
+            background: linear-gradient(180deg, #F8FAFF 0%, #EEF4FF 100%);
+            border: 1.5px solid #C7D8F6;
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .cn-writer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 7px;
+        }
+        .cn-writer-title {
+            font-size: max(calc(12px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 900;
+            color: var(--navy);
+        }
+        .cn-writer-badge {
+            font-size: max(calc(10.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            color: #047857;
+            background: #D1FAE5;
+            padding: 2px 7px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .cn-writer-tones {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+            margin-bottom: 7px;
+        }
+        .cn-writer-tone {
+            padding: 6px 4px;
+            border-radius: 8px;
+            border: 1.5px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #334155;
+            font-size: max(calc(11px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+            text-align: center;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cn-writer-tone:hover { border-color: var(--blue); color: var(--navy); }
+        .cn-writer-tone.is-active {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #FFFFFF;
+        }
+        .cn-writer-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .cn-writer-btn {
+            flex: 1 1 120px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 7px 9px;
+            border-radius: 9px;
+            border: 1.5px solid #BFDBFE;
+            background: #FFFFFF;
+            color: var(--navy);
+            font-size: max(calc(11.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            cursor: pointer;
+            transition: all .15s;
+            min-width: 0;
+        }
+        .cn-writer-btn:hover { background: #E0ECFF; border-color: var(--blue); }
+        .cn-writer-btn.ai {
+            background: linear-gradient(135deg, #0B2545 0%, #003891 100%);
+            border-color: #0B2545;
+            color: #FFFFFF;
+        }
+        .cn-writer-btn.ai:hover { opacity: .92; }
+        .cn-writer-btn:disabled { opacity: .6; cursor: wait; }
+        .cn-writer-desc {
+            margin-top: 6px;
+            font-size: max(calc(11px * var(--uf, 1)), var(--ufloor, 0px));
+            color: #475569;
+            line-height: 1.4;
+        }
         .ed-tabs {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -3281,6 +3376,22 @@
                     <div class="ed-hint">
                         1p~8p 모든 문구·숫자·법정 표기를 자유롭게 수정할 수 있습니다. 오른쪽 카드 위의 글자를 직접 클릭해 고쳐도 자동 연동됩니다.
                     </div>
+                    <div id="cn-writer-bar" class="cn-writer-bar">
+                        <div class="cn-writer-head">
+                            <span class="cn-writer-title">✍️ 작가급 글쓰기 엔진</span>
+                            <span class="cn-writer-badge">AI 말투 제거 · 0원 기본</span>
+                        </div>
+                        <div id="cn-writer-tones" class="cn-writer-tones" role="radiogroup" aria-label="글쓰기 작가 톤 선택">
+                            <button type="button" class="cn-writer-tone is-active" data-writer-tone="column">✍️ 담백 칼럼형</button>
+                            <button type="button" class="cn-writer-tone" data-writer-tone="numbers">📊 숫자 브리핑형</button>
+                            <button type="button" class="cn-writer-tone" data-writer-tone="story">🏡 현장 스토리형</button>
+                        </div>
+                        <div class="cn-writer-actions">
+                            <button type="button" id="cn-rewrite-editorial-btn" class="cn-writer-btn" title="선택한 작가 톤으로 1p~6p 문구를 즉시 다시 구성합니다 (사진·7p 법정표기 유지)">✍️ 작가 톤 다시 쓰기</button>
+                            <button type="button" id="cn-ai-polish-btn" class="cn-writer-btn ai" title="Gemini 에디터로 AI 말투 없이 문장을 한 번 더 정교하게 다듬습니다 (한도 초과 시 로컬 폴백)">✨ AI 정교 다듬기</button>
+                        </div>
+                        <div id="cn-writer-desc" class="cn-writer-desc">군더더기 없이 실제 평당 단가·층별 면적·현장 디테일만 차분하게 정리합니다.</div>
+                    </div>
                     <div id="cn-edit-slide-tabs" class="ed-tabs" role="tablist" aria-label="편집할 슬라이드 선택"></div>
                     <div id="cn-slide-editor-body" class="ed-editor-body"></div>
                 </section>
@@ -3621,10 +3732,11 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
+                        loadScript('copy-writer.js?v=20261209_v1'),
                         loadScript('photo-enhancer.js?v=20261209_v1'),
                         loadScript('nano-banana-helper.js?v=20261209_v3'),
                         loadScript('media-library.js?v=20261209_v1'),
-                        loadScript('cardnews-generator.js?v=20261209_v4')
+                        loadScript('cardnews-generator.js?v=20261209_v5')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

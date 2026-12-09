@@ -3587,6 +3587,130 @@ async function handleTrendResearch(req, res, body) {
   });
 }
 
+// -----------------------------------------------------------------------------
+// FEATURE: Editorial Copy Polish (Card News & Reels — Anti-AI Human Writer Mode)
+// -----------------------------------------------------------------------------
+async function handleEditorialCopy(req, res, body) {
+  const mode = (body && body.mode === 'reels') ? 'reels' : 'cardnews';
+  const style = (body && ['column', 'numbers', 'story'].includes(body.style)) ? body.style : 'column';
+  const facts = (body && body.facts && typeof body.facts === 'object') ? body.facts : null;
+  if (!facts) {
+    return res.status(400).json({ ok: false, error: '다듬을 매물 정보가 전달되지 않았습니다.' });
+  }
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) {
+    return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: 'GEMINI_API_KEY 미설정' });
+  }
+
+  const styleGuide = style === 'numbers'
+    ? '숫자·조건 브리핑형: 평당 월세(또는 연면적 평당가), 월 총 고정비(월세+관리비), 무권리 절감 효과, 층별 면적 숫자부터 또렷하고 담백하게 짚어 주는 실속 문체.'
+    : (style === 'story'
+      ? '현장 답사 스토리형: 건물 앞에 섰을 때 처음 눈에 띄는 외관·코너 전면·샤시·내부 채광·주차 동선을 현장 메모처럼 차분하고 생생하게 그려 주는 문체.'
+      : '담백한 칼럼형: 매거진 B 에디터와 15년 차 대구 상업용 부동산 전문가가 함께 쓴 것처럼 군더더기 없는 짧은 문장, 조용한 설득력, 정확한 근거 중심 문체.');
+
+  const schemaBlock = mode === 'reels'
+    ? `{
+  "scenes": [
+    {
+      "badge": "상단 짧은 배지 (15자 내외)",
+      "headline": "화면 메인 자막 (줄바꿈 \\n 포함 2줄, 각 줄 13자 이내, 임팩트 있게)",
+      "subtext": "보조 스펙 칩 (/ 또는 · 로 2~3개 구분, 36자 이내)",
+      "script": "자연스러운 구어체 나레이션 (2문장, 45~75자, 숨 쉬기 편한 한국어)"
+    }
+  ]
+}
+(scenes 배열은 반드시 4개: 1번 훅 · 2번 내부/구조 팩트 · 3번 고정비/주차 팩트 · 4번 댓글 "${facts.propNo || ''}" 안내 CTA. 법정 5번 씬은 절대 생성하지 말 것.)`
+    : `{
+  "s1": {
+    "ribbonLeft": "상단 짧은 리본 문구 (12자 이내)",
+    "subTags": "핵심 키워드 3~4개 (· 구분, 34자 이내)"
+  },
+  "s3": {
+    "titleTop": "입지 슬라이드 상단 소제목 (20자 이내)",
+    "titleBotNavy": "강조 앞구절 (10자 이내)",
+    "titleBotGold": "강조 뒷구절 (12자 이내)",
+    "points": [
+      { "title": "포인트 제목 (18자 이내)", "desc": "구체 팩트 설명 (38자 이내)" }
+    ]
+  },
+  "s4": {
+    "titleTop": "시설 슬라이드 상단 소제목 (18자 이내)",
+    "titleBot": "시설 슬라이드 메인 제목 (18자 이내)",
+    "items": [
+      { "title": "시설·조건 제목 (16자 이내)", "desc": "구체 팩트 설명 (36자 이내)" }
+    ]
+  },
+  "s6": {
+    "title1": "6p 상단 1행 (10자 이내)",
+    "title2": "매물번호 (예: ${facts.propNo || ''}번)",
+    "title3": "6p 하단 질문형/핵심구 (12자 이내)",
+    "quote": "독자가 '글 진짜 잘 썼다'고 느낄 완성형 2문장 코멘트 (75~115자, 중간 끊김·말줄임표 '…' 절대 금지)"
+  }
+}
+(s3.points는 정확히 3개, s4.items는 정확히 4개.)`;
+
+  const prompt = `당신은 대구 최가네부동산공인중개사사무소의 수석 에디터이자 15년 차 상업용 부동산 칼럼니스트입니다.
+아래 [실제 매물 팩트]만 근거로, 독자가 읽고 "어설픈 복붙이나 AI 글이 아니라 글 잘 쓰는 전문가가 꼼꼼하게 쓴 글"이라고 느낄 수 있도록 순수 JSON 객체 하나만 작성하세요(설명·마크다운 코드블록 금지).
+
+[원하는 글쓰기 톤]
+${styleGuide}
+
+[AI 말투 절대 금지 규칙 — 아래 표현을 1개라도 쓰면 실격]
+- 금지 상투어: "자리 잡은", "선점할 수 있는", "압도적", "초가성비", "매머드급", "노른자위", "0순위", "강력 추천", "적극 추천", "희소 매물", "알짜 매물", "최적의", "최적화된", "완벽한", "완벽하게", "탁월한", "혁신적인", "파격적인", "최상의", "극대화", "단연", "~는 물론", "~을 자랑하는", "~이 돋보이는", "놓치지 마세요", "기회를 잡아보세요", "100% 무권리", "살펴보실 수 있습니다", "첫 번째 강점은 ~입니다", "핵심 포인트는 다음과 같습니다", 과한 느낌표(!!), 말줄임표(…)로 문장 끊기.
+- 표시·광고법 금지어: "무조건 대박", "100% 보장", "확정 수익", "수익 보장", "절대 손해 없음" 등 과장·단정 표현 절대 금지.
+
+[글쓰기 장인 원칙]
+1. 형용사 대신 숫자와 현장 디테일로 말하세요. (예: 평당 월세, 월 고정비 합계, 층별 면적, 냉난방기 대수, 유리샤시·자동문 신설, 고정주차 대수 등)
+2. 업종 제한(예: 해산물·횟집 불가)이나 전용 주차 없음 같은 솔직한 조건이 팩트에 있으면 숨기지 말고 담백하게 짚어 신뢰도를 높이세요.
+3. 팩트에 없는 숫자·시설·주차대수·브랜드·수익률은 단 하나도 지어내지 마세요.
+4. 한국어 조사(은/는, 이/가, 을/를, 으로/로)와 문장 끝맺음을 완벽하게 자연스럽게 다듬으세요.
+
+[실제 매물 팩트 JSON]
+${JSON.stringify(facts, null, 2).slice(0, 5000)}
+
+[출력 JSON 스키마]
+${schemaBlock}`;
+
+  const models = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey: geminiKey,
+    candidates: models,
+    deadlineAt: Date.now() + 45000,
+    buildPayload: (cand, useThinking) => {
+      const genCfg = { temperature: 0.45, responseMimeType: 'application/json', maxOutputTokens: 8192 };
+      if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+      return {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: genCfg
+      };
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'JSON 파싱 실패' };
+      if (mode === 'reels' && Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) {
+        return { ok: true, value: parsed };
+      }
+      if (mode === 'cardnews' && parsed.s6 && typeof parsed.s6.quote === 'string' && parsed.s6.quote.trim()) {
+        return { ok: true, value: parsed };
+      }
+      return { ok: false, reason: '응답 스키마 불일치' };
+    }
+  });
+
+  if (run.ok) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'gemini',
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom,
+      data: run.value
+    });
+  }
+  return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: run.reason || 'AI 응답 지연' });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -3643,7 +3767,8 @@ export default async function handler(req, res) {
         reqUrl.includes('action=content-factory') ? 'content-factory' :
         reqUrl.includes('action=threads-publish') ? 'threads-publish' :
         reqUrl.includes('action=osmu-generate') ? 'osmu-generate' :
-        reqUrl.includes('action=trend-research') ? 'trend-research' : '');
+        reqUrl.includes('action=trend-research') ? 'trend-research' :
+        reqUrl.includes('action=editorial-copy') ? 'editorial-copy' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -3677,6 +3802,9 @@ export default async function handler(req, res) {
     }
     if (action === 'trend-research') {
       return await handleTrendResearch(req, res, body);
+    }
+    if (action === 'editorial-copy') {
+      return await handleEditorialCopy(req, res, body);
     }
 
     const activeChain = getGeminiModelChain(false);

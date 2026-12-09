@@ -136,6 +136,10 @@
         fontEmbedCss: undefined,
         isExporting: false,
         isSaving: false,
+        isPolishing: false,
+        writerStyle: (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.getSavedStyle === 'function')
+            ? window.ChoiCopyWriter.getSavedStyle()
+            : 'column',
         dirty: false
     };
 
@@ -1165,7 +1169,7 @@
             ? '준신축 인테리어 컨디션'
             : interior.titleBot;
 
-        return {
+        const parsedResult = {
             id: String(post.id || ''),
             listingNo,
             title,
@@ -1252,6 +1256,15 @@
                 legal3: `등록번호 ${BROKER.regNoFull}  |  매수신청대리인 ${BROKER.auctionReg}`
             }
         };
+
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.composeCardNewsCopy === 'function') {
+            try {
+                return window.ChoiCopyWriter.composeCardNewsCopy(post, parsedResult, state.writerStyle);
+            } catch (err) {
+                console.warn('[cardnews] ChoiCopyWriter fallback:', err);
+            }
+        }
+        return parsedResult;
     }
 
     // ================= PERSISTENT CARD NEWS LIBRARY (GitHub + localStorage) =================
@@ -2049,6 +2062,12 @@
     }
 
     function buildCaptionText(d) {
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.composeInstagramCaption === 'function') {
+            try {
+                const postObj = state.currentPost || (state.posts || []).find(p => String(p.id) === String(d.id) || extractListingNo(p) === String(d.listingNo));
+                return window.ChoiCopyWriter.composeInstagramCaption(postObj, d, state.writerStyle);
+            } catch (_) {}
+        }
         const no = d.listingNo;
         const specLines = d.specs.map(sp => `✅ ${sp.key}: ${String(sp.value || '').replace(/\n/g, ' ')}`);
         return [
@@ -2075,6 +2094,12 @@
     }
 
     function buildBlogTitle(d) {
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.composeBlogTitle === 'function') {
+            try {
+                const postObj = state.currentPost || (state.posts || []).find(p => String(p.id) === String(d.id) || extractListingNo(p) === String(d.listingNo));
+                return window.ChoiCopyWriter.composeBlogTitle(postObj, d);
+            } catch (_) {}
+        }
         return `[매물번호 ${d.listingNo}] ${d.title}`;
     }
 
@@ -3777,20 +3802,34 @@
             humanizeCapBtn.addEventListener('click', () => {
                 const capEl = document.getElementById('cn-caption-text');
                 if (!capEl || !capEl.value.trim()) return;
-                capEl.value = typeof window.humanizeBrokerText === 'function'
-                    ? window.humanizeBrokerText(capEl.value)
-                    : capEl.value
-                        .replace(/압도적\s*(광고효과|가시성)/g, '전면 $1')
-                        .replace(/브랜드\s*독립성\s*극대화/g, '전 층 단독 사용 가능')
-                        .replace(/효율적\s*설비\s*인프라/g, '기본 설비 완료')
-                        .replace(/업무·영업에\s*최적화된\s*기본\s*설비\s*구비/g, '전기·수도·냉난방 기본 설비 갖춤')
-                        .replace(/완벽\s*설치/g, '설치 완료')
-                        .replace(/엄선한\s*/g, '추려본 ')
-                        .replace(/최적화된\s*/g, '잘 맞는 ')
-                        .replace(/살펴보실\s*수\s*있습니다/g, '확인하실 수 있습니다');
+                if (window.ChoiCopyWriter && typeof window.ChoiCopyWriter.stripAiTone === 'function') {
+                    capEl.value = window.ChoiCopyWriter.stripAiTone(capEl.value);
+                } else if (typeof window.humanizeBrokerText === 'function') {
+                    capEl.value = window.humanizeBrokerText(capEl.value);
+                }
                 showToast('🧹 캡션에서 AI 말투와 과장 표현을 정리했습니다.');
             });
         }
+
+        // 작가급 글쓰기 톤 전환 · 0원 다시 쓰기 · AI 정교 다듬기
+        const writerTonesBox = document.getElementById('cn-writer-tones');
+        if (writerTonesBox) {
+            writerTonesBox.querySelectorAll('[data-writer-tone]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const nextStyle = btn.dataset.writerTone || 'column';
+                    applyEditorialRewrite(nextStyle, true);
+                });
+            });
+        }
+        const rewriteBtn = document.getElementById('cn-rewrite-editorial-btn');
+        if (rewriteBtn) {
+            rewriteBtn.addEventListener('click', () => applyEditorialRewrite(state.writerStyle, true));
+        }
+        const aiPolishBtn = document.getElementById('cn-ai-polish-btn');
+        if (aiPolishBtn) {
+            aiPolishBtn.addEventListener('click', () => runAiEditorialPolish());
+        }
+
         const safeCopyCardText = async (text, okMsg) => {
             const str = String(text || '');
             try {
@@ -3831,12 +3870,129 @@
         const openReelsBtn = document.getElementById('cn-open-reels-btn');
         if (openReelsBtn) {
             openReelsBtn.addEventListener('click', () => {
-                const propNo = (state.parsed && state.parsed.propNo) || (document.getElementById('cn-listing-search')?.value || '').replace(/[^0-9]/g, '');
+                const propNo = (state.data && state.data.listingNo) || (document.getElementById('cn-listing-search')?.value || '').replace(/[^0-9]/g, '');
                 const url = propNo
                     ? `admin.html?tab=suite&sub=reels&no=${encodeURIComponent(propNo)}`
                     : 'admin.html?tab=suite&sub=reels';
                 window.open(url, '_blank', 'noopener,noreferrer');
             });
+        }
+    }
+
+    function syncWriterBarUi() {
+        const cw = window.ChoiCopyWriter;
+        const activeStyle = state.writerStyle || 'column';
+        document.querySelectorAll('#cn-writer-tones [data-writer-tone]').forEach(btn => {
+            btn.classList.toggle('is-active', btn.dataset.writerTone === activeStyle);
+        });
+        const descEl = document.getElementById('cn-writer-desc');
+        if (descEl && cw && Array.isArray(cw.WRITER_STYLES)) {
+            const found = cw.WRITER_STYLES.find(s => s.id === activeStyle);
+            if (found) descEl.textContent = found.desc;
+        }
+    }
+
+    function resolveCurrentListingPost() {
+        if (state.currentPost) return state.currentPost;
+        if (!state.data) return null;
+        return (state.posts || []).find(p => String(p.id) === String(state.data.id) || extractListingNo(p) === String(state.data.listingNo)) || null;
+    }
+
+    function applyEditorialRewrite(styleId, notify) {
+        const cw = window.ChoiCopyWriter;
+        const nextStyle = cw && typeof cw.setSavedStyle === 'function' ? cw.setSavedStyle(styleId) : (styleId || 'column');
+        state.writerStyle = nextStyle;
+        syncWriterBarUi();
+        if (!state.data) return;
+
+        const postObj = resolveCurrentListingPost();
+        if (!postObj || !cw || typeof cw.composeCardNewsCopy !== 'function') {
+            if (notify) showToast('매물 원문을 찾을 수 없어 현재 문구를 유지합니다.');
+            return;
+        }
+        state.currentPost = postObj;
+        const fresh = parseListingData(state.posts, postObj, state.includeBuildingPhotos);
+        // 사진 · 사진 위치 · 테마 · 7p/8p 법정 표기는 100% 보존하고 에디토리얼 문구(1p~6p)만 정교하게 교체
+        state.data.s1 = { ...state.data.s1, ribbonLeft: fresh.s1.ribbonLeft, subTags: fresh.s1.subTags };
+        state.data.s3 = fresh.s3;
+        state.data.s4 = fresh.s4;
+        state.data.s5 = fresh.s5;
+        state.data.s6 = fresh.s6;
+        state.data._writerStyle = nextStyle;
+        state.dirty = true;
+        refreshAllViews();
+        if (notify) {
+            const label = (cw.WRITER_STYLES.find(s => s.id === nextStyle) || {}).short || '작가 톤';
+            showToast(`✍️ [${label}]으로 AI 말투 없이 1p~6p 문구와 캡션을 정교하게 다시 썼습니다! (사진·7p 법정표기 유지)`);
+        }
+    }
+
+    async function runAiEditorialPolish() {
+        const cw = window.ChoiCopyWriter;
+        if (!state.data || state.isPolishing || !cw || typeof cw.polishWithAi !== 'function') return;
+        const postObj = resolveCurrentListingPost();
+        if (!postObj) {
+            showToast('먼저 매물을 불러온 뒤 실행해 주세요.');
+            return;
+        }
+        const btn = document.getElementById('cn-ai-polish-btn');
+        const origLabel = btn ? btn.textContent : '';
+        state.isPolishing = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '✍️ 정교하게 다듬는 중...';
+        }
+        try {
+            const res = await cw.polishWithAi({
+                mode: 'cardnews',
+                style: state.writerStyle,
+                rawPost: postObj,
+                currentDraft: {
+                    s1: state.data.s1,
+                    s3: state.data.s3,
+                    s4: state.data.s4,
+                    s6: state.data.s6
+                }
+            });
+            if (res && res.ok && res.data) {
+                const ai = res.data;
+                if (ai.s1) {
+                    if (ai.s1.ribbonLeft) state.data.s1.ribbonLeft = ai.s1.ribbonLeft;
+                    if (ai.s1.subTags) state.data.s1.subTags = ai.s1.subTags;
+                }
+                if (ai.s3) {
+                    if (ai.s3.titleTop) state.data.s3.titleTop = ai.s3.titleTop;
+                    if (ai.s3.titleBotNavy) state.data.s3.titleBotNavy = ai.s3.titleBotNavy;
+                    if (ai.s3.titleBotGold) state.data.s3.titleBotGold = ai.s3.titleBotGold;
+                    if (Array.isArray(ai.s3.points) && ai.s3.points.length === 3) state.data.s3.points = ai.s3.points;
+                }
+                if (ai.s4) {
+                    if (ai.s4.titleTop) state.data.s4.titleTop = ai.s4.titleTop;
+                    if (ai.s4.titleBot) state.data.s4.titleBot = ai.s4.titleBot;
+                    if (Array.isArray(ai.s4.items) && ai.s4.items.length === 4) state.data.s4.items = ai.s4.items;
+                }
+                if (ai.s6) {
+                    if (ai.s6.title1) state.data.s6.title1 = ai.s6.title1;
+                    if (ai.s6.title2) state.data.s6.title2 = ai.s6.title2;
+                    if (ai.s6.title3) state.data.s6.title3 = ai.s6.title3;
+                    if (ai.s6.quote) state.data.s6.quote = ai.s6.quote;
+                }
+                state.dirty = true;
+                refreshAllViews();
+                showToast(`✨ ${res.modelLabel || 'Gemini'} 에디터로 AI 말투 없이 문장을 정교하게 다듬었습니다! (7p 법정표기 유지)`);
+            } else {
+                applyEditorialRewrite(state.writerStyle, false);
+                showToast(`✍️ 로컬 작가 엔진(0원)으로 정교하게 다듬었습니다. (${(res && res.reason) || '로컬 전환'})`);
+            }
+        } catch (_) {
+            applyEditorialRewrite(state.writerStyle, false);
+            showToast('✍️ 로컬 작가 엔진(0원)으로 정교하게 다듬었습니다.');
+        } finally {
+            state.isPolishing = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = origLabel || '✨ AI 정교 다듬기';
+            }
         }
     }
 
@@ -3849,6 +4005,7 @@
 
         await Promise.all([loadPostsData(), loadLibrary()]);
         renderThemeSwitcher();
+        syncWriterBarUi();
         populateListingSelect('');
         bindEvents();
 
@@ -3888,6 +4045,8 @@
         getState: () => state,
         getThemes: () => CN_THEMES,
         setDesignTheme,
+        applyEditorialRewrite,
+        runAiEditorialPolish,
         setPreviewMode,
         gotoPreviewSlide,
         renderSlideToBlob,

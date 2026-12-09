@@ -31,6 +31,10 @@
     let _rsRecording = false;
     let _rsRafId = null;
     let _rsPlayStartTs = 0;
+    let _rsWriterStyle = (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.getSavedStyle === 'function')
+        ? window.ChoiCopyWriter.getSavedStyle()
+        : 'column';
+    let _rsPolishing = false;
 
     const RS_STYLE_STORAGE_KEY = 'choi_reels_style_system_v1';
     const RS_FONT_STACK = '"Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -433,7 +437,16 @@
             `✅ 용도 : ${meta.usage || '근린생활시설'} | 사용승인일 : ${meta.approvalDate || '대장확인'}`
         ]);
 
-        _rsScenes = [
+        let composedScenes = null;
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.composeReelsScenes === 'function') {
+            try {
+                composedScenes = window.ChoiCopyWriter.composeReelsScenes(meta, meta, _rsWriterStyle, keyStat);
+            } catch (err) {
+                console.warn('[reels-studio] ChoiCopyWriter fallback:', err);
+            }
+        }
+
+        _rsScenes = (Array.isArray(composedScenes) && composedScenes.length >= 4) ? composedScenes : [
             {
                 id: 'sc1',
                 type: 'photo',
@@ -3759,6 +3772,23 @@
                                 <span class="text-xs font-black text-[#0B2545]">🎞️ 씬별 자막 · 시간 · 나레이션 대본 편집 (클릭 시 우측 미리보기 연동)</span>
                                 <button type="button" onclick="window.rsAddScene()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold cursor-pointer">+ 씬 추가</button>
                             </div>
+                            <!-- Editorial Writer Engine Bar (AI 말투 제거 · 0원 기본) -->
+                            <div id="rs-writer-bar" class="bg-gradient-to-b from-blue-50/70 to-indigo-50/50 border border-blue-200 rounded-xl p-2.5 space-y-2 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="text-[11.5px] font-black text-[#0B2545]">✍️ 작가급 대본·자막 엔진</span>
+                                    <span class="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">AI 말투 제거 · 0원 기본</span>
+                                </div>
+                                <div id="rs-writer-tones" class="grid grid-cols-3 gap-1.5">
+                                    <button type="button" data-rs-tone="column" onclick="window.rsSetWriterStyle('column')" class="px-2 py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition truncate ${_rsWriterStyle === 'column' ? 'bg-[#0B2545] border-[#0B2545] text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-[#003891]'}">✍️ 담백 칼럼형</button>
+                                    <button type="button" data-rs-tone="numbers" onclick="window.rsSetWriterStyle('numbers')" class="px-2 py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition truncate ${_rsWriterStyle === 'numbers' ? 'bg-[#0B2545] border-[#0B2545] text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-[#003891]'}">📊 숫자 브리핑형</button>
+                                    <button type="button" data-rs-tone="story" onclick="window.rsSetWriterStyle('story')" class="px-2 py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition truncate ${_rsWriterStyle === 'story' ? 'bg-[#0B2545] border-[#0B2545] text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-[#003891]'}">🏡 현장 스토리형</button>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="window.rsRewriteEditorialScenes()" class="flex-1 min-w-[115px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-[#0B2545] text-[11px] font-extrabold cursor-pointer" title="선택한 작가 톤으로 1~4번 씬 자막과 구어체 나레이션을 다시 구성합니다 (사진·법정 씬 유지)">✍️ 작가 톤 다시 쓰기</button>
+                                    <button type="button" onclick="window.rsStripAiToneAllScenes()" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-extrabold cursor-pointer" title="현재 입력된 자막·대본에서 AI 상투어와 어색한 표현만 깔끔히 제거합니다">🧹 AI 말투 빼기</button>
+                                    <button type="button" id="rs-ai-polish-btn" onclick="window.rsAiPolishScenes()" class="flex-1 min-w-[115px] px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2545] to-[#003891] hover:opacity-95 text-white text-[11px] font-extrabold cursor-pointer" title="Gemini 에디터로 AI 말투 없이 자막·나레이션을 한 번 더 정교하게 다듬습니다 (한도 초과 시 로컬 폴백)">✨ AI 정교 다듬기</button>
+                                </div>
+                            </div>
                             <div id="rs-scenes-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
                         </div>
 
@@ -4356,6 +4386,154 @@
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
     };
 
+    function syncRsWriterToneButtons() {
+        document.querySelectorAll('#rs-writer-tones [data-rs-tone]').forEach(btn => {
+            const active = btn.getAttribute('data-rs-tone') === _rsWriterStyle;
+            btn.className = active
+                ? 'px-2 py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition truncate bg-[#0B2545] border-[#0B2545] text-white'
+                : 'px-2 py-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition truncate bg-white border-slate-300 text-slate-700 hover:border-[#003891]';
+        });
+    }
+
+    function applyRecomposedReelsText(newScenes, preserveLegal) {
+        if (!Array.isArray(newScenes) || !newScenes.length) return;
+        const oldLegal = _rsScenes.find(s => s && s.type === 'legal');
+        const updated = [];
+        for (let i = 0; i < Math.min(4, newScenes.length); i++) {
+            const src = newScenes[i];
+            if (!src || src.type === 'legal') continue;
+            const prev = _rsScenes[i] && _rsScenes[i].type !== 'legal' ? _rsScenes[i] : null;
+            updated.push({
+                id: (prev && prev.id) || src.id || `sc${i + 1}`,
+                type: 'photo',
+                photoIdx: prev && typeof prev.photoIdx === 'number' ? prev.photoIdx : i,
+                duration: (prev && Number(prev.duration)) || src.duration || 4.0,
+                badge: src.badge || (prev && prev.badge) || '',
+                eyebrow: (prev && prev.eyebrow) || '',
+                headline: src.headline || (prev && prev.headline) || '',
+                subtext: src.subtext != null ? src.subtext : ((prev && prev.subtext) || ''),
+                script: src.script || (prev && prev.script) || '',
+                aiStaged: Boolean(prev && prev.aiStaged),
+                aiStageLabel: (prev && prev.aiStageLabel) || ''
+            });
+        }
+        if (preserveLegal && oldLegal) {
+            updated.push(oldLegal);
+        } else {
+            const newLegal = newScenes.find(s => s && s.type === 'legal');
+            if (newLegal) updated.push(newLegal);
+        }
+        _rsScenes = updated;
+        _rsActiveSceneIdx = Math.min(_rsActiveSceneIdx, Math.max(0, _rsScenes.length - 1));
+        renderRsScenesList();
+        updateRsCompliancePanel();
+        updateScriptDurationHint();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+    }
+
+    window.rsSetWriterStyle = function (styleId) {
+        const cw = window.ChoiCopyWriter;
+        _rsWriterStyle = cw && typeof cw.setSavedStyle === 'function' ? cw.setSavedStyle(styleId) : (styleId || 'column');
+        syncRsWriterToneButtons();
+        if (_rsMode === 'realestate' && _rsSelectedPost) {
+            window.rsRewriteEditorialScenes(true);
+        } else {
+            rsToast('✍️ 글쓰기 톤을 변경했습니다. 부동산 매물을 선택하면 자동 적용됩니다.');
+        }
+    };
+
+    window.rsRewriteEditorialScenes = function (silentIfEmpty) {
+        const cw = window.ChoiCopyWriter;
+        if (_rsMode !== 'realestate' || !_rsSelectedPost) {
+            if (!silentIfEmpty) rsToast('부동산 매물을 선택한 상태에서 사용해 주세요.');
+            return;
+        }
+        if (!cw || typeof cw.composeReelsScenes !== 'function') {
+            rsToast('작가급 글쓰기 엔진을 불러오는 중입니다.');
+            return;
+        }
+        const det = extractPostDetails(_rsSelectedPost);
+        const keyStat = buildCompleteStatutoryLines(det.statLines, _rsStatutoryLines);
+        const composed = cw.composeReelsScenes(_rsSelectedPost, _rsSelectedPost, _rsWriterStyle, keyStat);
+        applyRecomposedReelsText(composed, true);
+        const label = (cw.WRITER_STYLES.find(s => s.id === _rsWriterStyle) || {}).short || '작가 톤';
+        rsToast(`✍️ [${label}]으로 AI 말투 없이 자막과 나레이션을 다시 썼습니다! (사진·법정 씬 유지)`);
+    };
+
+    window.rsStripAiToneAllScenes = function () {
+        const cw = window.ChoiCopyWriter;
+        const cleaner = (cw && typeof cw.stripAiTone === 'function')
+            ? cw.stripAiTone
+            : (typeof window.humanizeBrokerText === 'function' ? window.humanizeBrokerText : (s => String(s || '')));
+        let changed = 0;
+        _rsScenes.forEach(sc => {
+            if (!sc || sc.type === 'legal') return;
+            ['badge', 'eyebrow', 'headline', 'subtext', 'script'].forEach(k => {
+                if (typeof sc[k] === 'string' && sc[k].trim()) {
+                    const next = cleaner(sc[k]);
+                    if (next !== sc[k]) {
+                        sc[k] = next;
+                        changed++;
+                    }
+                }
+            });
+        });
+        renderRsScenesList();
+        updateRsCompliancePanel();
+        updateScriptDurationHint();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast(changed > 0
+            ? `🧹 씬 자막·대본 ${changed}곳에서 AI 상투어와 어색한 문구를 깔끔히 정리했습니다.`
+            : '✅ 이미 AI 말투 없이 깔끔하게 정리된 대본입니다.');
+    };
+
+    window.rsAiPolishScenes = async function () {
+        const cw = window.ChoiCopyWriter;
+        if (_rsPolishing) return;
+        if (_rsMode !== 'realestate' || !_rsSelectedPost) {
+            rsToast('부동산 매물을 선택한 상태에서 실행해 주세요.');
+            return;
+        }
+        if (!cw || typeof cw.polishWithAi !== 'function') {
+            window.rsRewriteEditorialScenes(false);
+            return;
+        }
+        const btn = document.getElementById('rs-ai-polish-btn');
+        const origLabel = btn ? btn.textContent : '';
+        _rsPolishing = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '✍️ 정교하게 다듬는 중...';
+        }
+        try {
+            const res = await cw.polishWithAi({
+                mode: 'reels',
+                style: _rsWriterStyle,
+                rawPost: _rsSelectedPost,
+                currentDraft: _rsScenes.filter(s => s && s.type !== 'legal').slice(0, 4)
+            });
+            if (res && res.ok && res.data && Array.isArray(res.data.scenes) && res.data.scenes.length >= 3) {
+                applyRecomposedReelsText(res.data.scenes, true);
+                rsToast(`✨ ${res.modelLabel || 'Gemini'} 에디터로 AI 말투 없이 릴스 자막·대본을 다듬었습니다! (법정 씬 유지)`);
+            } else {
+                const det = extractPostDetails(_rsSelectedPost);
+                const keyStat = buildCompleteStatutoryLines(det.statLines, _rsStatutoryLines);
+                const composed = cw.composeReelsScenes(_rsSelectedPost, _rsSelectedPost, _rsWriterStyle, keyStat);
+                applyRecomposedReelsText(composed, true);
+                rsToast(`✍️ 로컬 작가 엔진(0원)으로 정교하게 다듬었습니다. (${(res && res.reason) || '로컬 전환'})`);
+            }
+        } catch (_) {
+            window.rsRewriteEditorialScenes(true);
+            rsToast('✍️ 로컬 작가 엔진(0원)으로 정교하게 다듬었습니다.');
+        } finally {
+            _rsPolishing = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = origLabel || '✨ AI 정교 다듬기';
+            }
+        }
+    };
+
     // Direct handoff from OSMU Studio Reels tab -> Reels Video Studio!
     function applyOsmuPayloadToReels(payload) {
         const isRe = payload.mode === 'realestate';
@@ -4440,16 +4618,19 @@
                 ? (reBadges[i] || `현장 포인트 ${i + 1}`)
                 : (sc.time ? `${sc.time} · ${shortTitleBadge}` : `씬 #${i + 1}`);
 
+            const cleanFn = (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.stripAiTone === 'function')
+                ? window.ChoiCopyWriter.stripAiTone
+                : (s => String(s || ''));
             return {
                 id: 'osmu_sc_' + i,
                 type: 'photo',
                 photoIdx: i,
                 duration: i === 0 ? 3.5 : 4.0,
-                badge,
+                badge: cleanFn(badge),
                 eyebrow: '',
-                headline,
-                subtext,
-                script: String(sc.script || '').trim()
+                headline: cleanFn(headline),
+                subtext: cleanFn(subtext),
+                script: cleanFn(String(sc.script || '').trim())
             };
         });
 
