@@ -1595,6 +1595,88 @@
             pointer-events: none;
             white-space: nowrap;
         }
+        /* Legal AI Virtual Staging Safety Badge (exported into PNG!) */
+        .cn-ai-staging-badge {
+            position: absolute;
+            top: 18px;
+            left: 18px;
+            z-index: 5;
+            padding: 10px 20px;
+            border-radius: 999px;
+            background: rgba(11, 27, 54, 0.86);
+            border: 2px solid rgba(251, 191, 36, 0.92);
+            color: #FEF3C7;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            pointer-events: none;
+            white-space: nowrap;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+        }
+        .slide-1 .s1-bg-frame .cn-ai-staging-badge {
+            top: 122px;
+            left: auto;
+            right: 28px;
+            font-size: 24px;
+        }
+        #cn-modal-frame .cn-ai-staging-badge {
+            top: 10px;
+            left: 10px;
+            right: auto;
+            padding: 5px 11px;
+            font-size: 11.5px;
+            border-width: 1.5px;
+        }
+        .cn-ai-badge-box {
+            margin-top: 8px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            background: #FFFBEB;
+            border: 1px solid #FCD34D;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .cn-ai-badge-toggle {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #92400E;
+            cursor: pointer;
+            user-select: none;
+        }
+        .cn-ai-badge-toggle input { width: 15px; height: 15px; accent-color: #D97706; cursor: pointer; flex-shrink: 0; }
+        .cn-ai-badge-select {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid #F59E0B;
+            background: #FFFFFF;
+            color: #78350F;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 5px 8px;
+        }
+        .cn-nb-launch-btn {
+            width: 100%;
+            margin-top: 8px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid #F59E0B;
+            background: linear-gradient(135deg, #FEF08A 0%, #FDE047 100%);
+            color: #0F172A;
+            font-size: 12.5px;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+        .cn-nb-launch-btn:hover { filter: brightness(0.96); }
 
         /* SLIDE 1 */
         .slide-1 { background: var(--navy-deep); color: #FFFFFF; }
@@ -3276,7 +3358,23 @@
                                 <button type="button" class="photo-bg-swatch" data-bg="#0F172A" style="background:#0F172A;" title="블랙"></button>
                             </div>
                         </div>
+                        <div class="cn-ai-badge-box" id="cn-side-ai-badge-box">
+                            <label class="cn-ai-badge-toggle">
+                                <input type="checkbox" id="cn-side-ai-badge" />
+                                <span>🛡️ AI 가상 연출 안전 배지 표시 (표시·광고법 준수)</span>
+                            </label>
+                            <select id="cn-side-ai-badge-text" class="cn-ai-badge-select" aria-label="AI 가상 연출 배지 문구">
+                                <option value="AI 가상 연출 (실제 공실)">※ AI 가상 연출 (실제 공실)</option>
+                                <option value="AI 가상 인테리어 예시">※ AI 가상 인테리어 예시</option>
+                                <option value="AI 가상 간판 시안">※ AI 가상 간판 시안</option>
+                            </select>
+                        </div>
                     </div>
+
+                    <button type="button" id="cn-open-nano-banana-btn" class="cn-nb-launch-btn">
+                        <span>🍌</span>
+                        <span>나노바나나3 사진 보정 · 가상시안 도우미 (0원)</span>
+                    </button>
 
                     <label class="field-label" style="margin-top:10px;">사진 목록에서 1클릭 교체 (매물 사진 + 업로드 사진)</label>
                     <div id="cn-photo-gallery" class="photo-grid"></div>
@@ -3436,6 +3534,17 @@
                                 <button type="button" class="photo-bg-swatch" data-bg="#0F172A" style="background:#0F172A;" title="블랙"></button>
                             </div>
                         </div>
+                        <div class="cn-ai-badge-box" id="cn-modal-ai-badge-box">
+                            <label class="cn-ai-badge-toggle">
+                                <input type="checkbox" id="cn-modal-ai-badge" />
+                                <span>🛡️ AI 가상 연출 안전 배지 표시 (표시·광고법 준수)</span>
+                            </label>
+                            <select id="cn-modal-ai-badge-text" class="cn-ai-badge-select" aria-label="모달 AI 가상 연출 배지 문구">
+                                <option value="AI 가상 연출 (실제 공실)">※ AI 가상 연출 (실제 공실)</option>
+                                <option value="AI 가상 인테리어 예시">※ AI 가상 인테리어 예시</option>
+                                <option value="AI 가상 간판 시안">※ AI 가상 간판 시안</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -3447,6 +3556,10 @@
                     <button type="button" id="cn-modal-upload-btn" class="photo-action-btn primary" style="width:100%;padding:11px 12px;font-size:max(calc(13px * var(--uf, 1)), var(--ufloor, 0px));">
                         <span class="material-symbols-outlined" style="font-size:max(calc(18px * var(--uf, 1)), var(--ufloor, 0px));">add_photo_alternate</span>
                         <span>📁 PC · 스마트폰에서 새 사진 올리기</span>
+                    </button>
+                    <button type="button" id="cn-modal-nano-banana-btn" class="cn-nb-launch-btn">
+                        <span>🍌</span>
+                        <span>나노바나나3 사진 보정 · 가상시안 만들기 (0원)</span>
                     </button>
                     <div class="search-row" style="margin-top:8px;">
                         <input type="text" id="cn-modal-url-input" class="field-input" placeholder="또는 이미지 주소(https://...) 붙여넣기" />
@@ -3500,7 +3613,8 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('cardnews-generator.js?v=20261208_v13')
+                        loadScript('nano-banana-helper.js?v=20261209_v1'),
+                        loadScript('cardnews-generator.js?v=20261209_v1')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

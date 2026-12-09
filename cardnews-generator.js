@@ -1544,11 +1544,13 @@
         return '';
     }
 
+    const AI_BADGE_DEFAULT_TEXT = 'AI 가상 연출 (실제 공실)';
+
     function getDefaultPhotoTransform(slotId) {
-        if (slotId === 'cover') return { fit: 'cover', zoom: 1, posX: 50, posY: 35, bg: '#001B47' };
-        if (slotId === 'agent') return { fit: 'cover', zoom: 1, posX: 50, posY: 0, bg: '#E2E8F0' };
-        if (slotId === 's6_bg') return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: 'transparent' };
-        return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: '#0B1B36' };
+        if (slotId === 'cover') return { fit: 'cover', zoom: 1, posX: 50, posY: 35, bg: '#001B47', aiBadge: false, aiBadgeText: AI_BADGE_DEFAULT_TEXT };
+        if (slotId === 'agent') return { fit: 'cover', zoom: 1, posX: 50, posY: 0, bg: '#E2E8F0', aiBadge: false, aiBadgeText: AI_BADGE_DEFAULT_TEXT };
+        if (slotId === 's6_bg') return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: 'transparent', aiBadge: false, aiBadgeText: AI_BADGE_DEFAULT_TEXT };
+        return { fit: 'cover', zoom: 1, posX: 50, posY: 50, bg: '#0B1B36', aiBadge: false, aiBadgeText: AI_BADGE_DEFAULT_TEXT };
     }
 
     function getPhotoTransform(d, slotId) {
@@ -1565,7 +1567,9 @@
             zoom: Math.round(zoom * 100) / 100,
             posX: Number.isFinite(pxNum) ? Math.max(0, Math.min(100, Math.round(pxNum * 10) / 10)) : def.posX,
             posY: Number.isFinite(pyNum) ? Math.max(0, Math.min(100, Math.round(pyNum * 10) / 10)) : def.posY,
-            bg: raw.bg || def.bg
+            bg: raw.bg || def.bg,
+            aiBadge: Boolean(raw.aiBadge),
+            aiBadgeText: String(raw.aiBadgeText || def.aiBadgeText).trim() || AI_BADGE_DEFAULT_TEXT
         };
     }
 
@@ -1581,7 +1585,9 @@
             zoom: Math.round(Math.max(minZ, Math.min(2.5, Number.isFinite(rawZ) ? rawZ : cur.zoom)) * 100) / 100,
             posX: Math.round(Math.max(0, Math.min(100, patch.posX !== undefined ? Number(patch.posX) : cur.posX)) * 10) / 10,
             posY: Math.round(Math.max(0, Math.min(100, patch.posY !== undefined ? Number(patch.posY) : cur.posY)) * 10) / 10,
-            bg: patch.bg !== undefined ? patch.bg : cur.bg
+            bg: patch.bg !== undefined ? patch.bg : cur.bg,
+            aiBadge: patch.aiBadge !== undefined ? Boolean(patch.aiBadge) : cur.aiBadge,
+            aiBadgeText: patch.aiBadgeText !== undefined ? (String(patch.aiBadgeText || '').trim() || AI_BADGE_DEFAULT_TEXT) : cur.aiBadgeText
         };
         state.data.photoTransforms[slotId] = next;
         state.dirty = true;
@@ -1598,7 +1604,9 @@
         const url = getSlotImageUrl(d, slotId);
         const ps = getPhotoTransform(d, slotId);
         const bgCss = slotId === 's6_bg' ? 'background:transparent;' : `background:${esc(ps.bg)};`;
-        return `<div class="cn-photo-frame ${frameClass}" data-photo-slot="${esc(slotId)}" style="${bgCss}"><img class="cn-photo-img" crossorigin="anonymous" src="${esc(url)}" alt="${esc(altText)}" style="${buildPhotoImgStyle(ps, extraImgCss)}" /></div>`;
+        const showAiBadge = Boolean(ps.aiBadge) && slotId !== 'agent' && slotId !== 's6_bg';
+        const aiBadgeHtml = showAiBadge ? `<div class="cn-ai-staging-badge">※ ${esc(ps.aiBadgeText)}</div>` : '';
+        return `<div class="cn-photo-frame ${frameClass}" data-photo-slot="${esc(slotId)}" style="${bgCss}"><img class="cn-photo-img" crossorigin="anonymous" src="${esc(url)}" alt="${esc(altText)}" style="${buildPhotoImgStyle(ps, extraImgCss)}" />${aiBadgeHtml}</div>`;
     }
 
     // ================= SLIDE RENDERER (1080x1350 & 1080x1080) =================
@@ -2278,6 +2286,17 @@
         document.querySelectorAll('#cn-side-bg-swatches .photo-bg-swatch').forEach(sw => {
             sw.classList.toggle('is-active', sw.dataset.bg === ps.bg);
         });
+
+        const sideAiBox = document.getElementById('cn-side-ai-badge-box');
+        const sideAiChk = document.getElementById('cn-side-ai-badge');
+        const sideAiSel = document.getElementById('cn-side-ai-badge-text');
+        const allowAi = slotId !== 'agent' && slotId !== 's6_bg';
+        if (sideAiBox) sideAiBox.style.display = allowAi ? '' : 'none';
+        if (sideAiChk) sideAiChk.checked = Boolean(ps.aiBadge);
+        if (sideAiSel) {
+            sideAiSel.value = ps.aiBadgeText || AI_BADGE_DEFAULT_TEXT;
+            sideAiSel.disabled = !ps.aiBadge;
+        }
     }
 
     function applyPhotoSlotToPreviewDom(slotId) {
@@ -2287,6 +2306,7 @@
         const isLightGallery = isLightGalleryTheme((state.data && state.data.theme) || state.theme);
         const extraCss = slotId === 's6_bg' ? (isLightGallery ? 'opacity:0.09;' : 'opacity:0.22;') : '';
         const styleStr = buildPhotoImgStyle(ps, extraCss);
+        const showAiBadge = Boolean(ps.aiBadge) && slotId !== 'agent' && slotId !== 's6_bg';
 
         document.querySelectorAll(`#cn-preview-grid .cn-photo-frame[data-photo-slot="${slotId}"]`).forEach(frame => {
             if (slotId !== 's6_bg') frame.style.background = ps.bg;
@@ -2294,6 +2314,17 @@
             if (img) {
                 if (img.getAttribute('src') !== url) img.setAttribute('src', url);
                 img.setAttribute('style', styleStr);
+            }
+            let aiEl = frame.querySelector('.cn-ai-staging-badge');
+            if (showAiBadge) {
+                if (!aiEl) {
+                    aiEl = document.createElement('div');
+                    aiEl.className = 'cn-ai-staging-badge';
+                    frame.appendChild(aiEl);
+                }
+                aiEl.textContent = `※ ${ps.aiBadgeText || AI_BADGE_DEFAULT_TEXT}`;
+            } else if (aiEl) {
+                aiEl.remove();
             }
         });
 
@@ -2360,7 +2391,7 @@
         } else if (preset === 'bottom') {
             updatePhotoTransform(slotId, { posY: 100 });
         } else if (preset === 'reset') {
-            updatePhotoTransform(slotId, { ...def });
+            updatePhotoTransform(slotId, { fit: def.fit, zoom: def.zoom, posX: def.posX, posY: def.posY, bg: def.bg });
         }
         applyPhotoSlotToPreviewDom(slotId);
     }
@@ -2556,6 +2587,18 @@
             frameEl.style.maxWidth = meta.isCircle ? '300px' : (aspect < 1 ? '300px' : '100%');
             frameEl.classList.toggle('is-circle', Boolean(meta.isCircle));
             frameEl.style.background = slotId === 's6_bg' ? '#001B47' : ps.bg;
+            const showAiBadge = Boolean(ps.aiBadge) && slotId !== 'agent' && slotId !== 's6_bg';
+            let mAiEl = frameEl.querySelector('.cn-ai-staging-badge');
+            if (showAiBadge) {
+                if (!mAiEl) {
+                    mAiEl = document.createElement('div');
+                    mAiEl.className = 'cn-ai-staging-badge';
+                    frameEl.appendChild(mAiEl);
+                }
+                mAiEl.textContent = `※ ${ps.aiBadgeText || AI_BADGE_DEFAULT_TEXT}`;
+            } else if (mAiEl) {
+                mAiEl.remove();
+            }
         }
         if (imgEl) {
             if (imgEl.getAttribute('src') !== url) imgEl.setAttribute('src', url);
@@ -2590,6 +2633,17 @@
         document.querySelectorAll('#cn-modal-bg-swatches .photo-bg-swatch').forEach(sw => {
             sw.classList.toggle('is-active', sw.dataset.bg === ps.bg);
         });
+
+        const modalAiBox = document.getElementById('cn-modal-ai-badge-box');
+        const modalAiChk = document.getElementById('cn-modal-ai-badge');
+        const modalAiSel = document.getElementById('cn-modal-ai-badge-text');
+        const allowAi = slotId !== 'agent' && slotId !== 's6_bg';
+        if (modalAiBox) modalAiBox.style.display = allowAi ? '' : 'none';
+        if (modalAiChk) modalAiChk.checked = Boolean(ps.aiBadge);
+        if (modalAiSel) {
+            modalAiSel.value = ps.aiBadgeText || AI_BADGE_DEFAULT_TEXT;
+            modalAiSel.disabled = !ps.aiBadge;
+        }
     }
 
     function renderPhotoModalGallery() {
@@ -3431,6 +3485,51 @@
                 applyPhotoSlotToPreviewDom(state.activePhotoSlot);
             });
         });
+
+        // AI 가상 연출 안전 배지 토글 (사이드바 & 모달 양방향 동기화) + 나노바나나3 도우미 연결
+        const bindAiBadgePair = (chkId, selId) => {
+            const chk = document.getElementById(chkId);
+            const sel = document.getElementById(selId);
+            if (chk) {
+                chk.addEventListener('change', () => {
+                    updatePhotoTransform(state.activePhotoSlot, {
+                        aiBadge: chk.checked,
+                        aiBadgeText: (sel && sel.value) || AI_BADGE_DEFAULT_TEXT
+                    });
+                    applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+                    showToast(chk.checked ? '🛡️ AI 가상 연출 안전 배지를 켰습니다. (PNG 저장본 자동 반영)' : 'AI 가상 연출 배지를 껐습니다.');
+                });
+            }
+            if (sel) {
+                sel.addEventListener('change', () => {
+                    updatePhotoTransform(state.activePhotoSlot, { aiBadgeText: sel.value });
+                    applyPhotoSlotToPreviewDom(state.activePhotoSlot);
+                });
+            }
+        };
+        bindAiBadgePair('cn-side-ai-badge', 'cn-side-ai-badge-text');
+        bindAiBadgePair('cn-modal-ai-badge', 'cn-modal-ai-badge-text');
+
+        const openNbFromCardNews = () => {
+            if (typeof window.openNanoBananaHelper !== 'function') {
+                showToast('나노바나나3 도우미 모듈을 불러오는 중입니다.');
+                return;
+            }
+            const d = state.data || {};
+            const meta = d.meta || {};
+            window.openNanoBananaHelper({
+                source: 'cardnews',
+                propNo: meta.propNo || '',
+                title: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Accent, d.s1 && d.s1.line2Main].filter(Boolean).join(' ') || meta.title || '',
+                location: meta.location || meta.shortLoc || '대구광역시',
+                area: meta.areaSummary || '',
+                thumbTitle: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Main].filter(Boolean).join(' ')
+            });
+        };
+        const sideNbBtn = document.getElementById('cn-open-nano-banana-btn');
+        const modalNbBtn = document.getElementById('cn-modal-nano-banana-btn');
+        if (sideNbBtn) sideNbBtn.addEventListener('click', openNbFromCardNews);
+        if (modalNbBtn) modalNbBtn.addEventListener('click', openNbFromCardNews);
 
         const urlInput = document.getElementById('cn-modal-url-input');
         const urlApplyBtn = document.getElementById('cn-modal-url-apply');

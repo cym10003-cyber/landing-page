@@ -589,13 +589,17 @@
             return;
         }
         const chk = checkReelsCompliance();
+        const aiCount = _rsScenes.filter(sc => sc && sc.type !== 'legal' && sc.aiStaged).length;
+        const aiNoteHtml = aiCount > 0
+            ? `<div class="mt-1 text-[11px] text-amber-800 font-extrabold">🛡️ AI 가상 연출 안전 배지 적용됨 (${aiCount}개 씬 — 실제 현황 구분 표기 완료)</div>`
+            : '';
         if (chk.ok) {
             el.className = 'text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900 font-bold';
-            el.innerHTML = '✅ <strong>공인중개사법 표시·광고 검증 통과</strong> — 개업공인중개사 5요소(등록번호 제27260-2024-00085호), 면적(㎡), 방향 기준점 및 금지어 점검 완료!';
+            el.innerHTML = '✅ <strong>공인중개사법 표시·광고 검증 통과</strong> — 개업공인중개사 5요소(등록번호 제27260-2024-00085호), 면적(㎡), 방향 기준점 및 금지어 점검 완료!' + aiNoteHtml;
         } else {
             el.className = 'text-xs p-3 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 font-bold space-y-1';
             el.innerHTML = `<div>⚠️ <strong>표시광고법 발행 전 확인 항목 (${chk.warnings.length}건):</strong></div>` +
-                chk.warnings.map(w => `<div class="text-[11px]">• ${rsEsc(w)}</div>`).join('');
+                chk.warnings.map(w => `<div class="text-[11px]">• ${rsEsc(w)}</div>`).join('') + aiNoteHtml;
         }
     }
 
@@ -842,6 +846,33 @@
                 ctx.fill();
             }
         }
+    }
+
+    function drawAiStagingBadge(ctx, rightX, topY, scale, labelText) {
+        const clean = String(labelText || 'AI 가상 연출 (실제 공실)').trim();
+        if (!clean) return;
+        const txt = `※ ${clean}`;
+        ctx.save();
+        setCanvasFont(ctx, 800, 16 * scale, -0.02);
+        const tw = ctx.measureText(txt).width;
+        const padX = 14 * scale;
+        const h = 32 * scale;
+        const w = Math.min(420 * scale, tw + padX * 2);
+        const x = rightX - w;
+        const y = topY;
+
+        ctx.fillStyle = 'rgba(11, 27, 54, 0.84)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.94)';
+        ctx.lineWidth = 1.5 * scale;
+        drawRoundRect(ctx, x, y, w, h, h / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fillText(txt, x + w / 2, y + h / 2 + 0.5 * scale, w - 16 * scale);
+        ctx.restore();
     }
 
     function getActiveSrtCue(t) {
@@ -1494,6 +1525,10 @@
             ctx.restore();
         }
 
+        if (scene.aiStaged) {
+            drawAiStagingBadge(ctx, fX + fW - 14 * scale, fY + 14 * scale, scale, scene.aiStageLabel);
+        }
+
         // If Vrew SRT overlay is active, place sleek subtitle cleanly inside bottom of photo frame
         if (activeCue && _rsSrtDisplayMode === 'overlay') {
             drawVrewSubtitleBar(ctx, W, scale, activeCue.text, fY + fH - 54 * scale, false);
@@ -1896,6 +1931,10 @@
         ctx.fillStyle = isDoac ? 'rgba(245, 240, 230, 0.72)' : 'rgba(255, 255, 255, 0.78)';
         ctx.fillText(sceneNumLabel, W - padX, topY + 27 * scale);
         ctx.restore();
+
+        if (scene.aiStaged) {
+            drawAiStagingBadge(ctx, W - padX, topY + 52 * scale, scale, scene.aiStageLabel);
+        }
 
         // Pre-measure bottom headline & subtext dynamically
         const innerPadX = _rsTheme === 'glass_card' ? 74 * scale
@@ -3695,10 +3734,15 @@
                         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장 · 고해상도 원본 직접 추가 가능)</span>
-                                <label class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">
-                                    + 사진 올리기
-                                    <input type="file" accept="image/*" multiple onchange="window.rsUploadPhotos(this)" class="hidden" />
-                                </label>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="window.rsOpenNanoBanana()" class="px-2.5 py-1.5 rounded-lg bg-yellow-300 hover:bg-yellow-400 text-slate-950 border border-amber-400 text-xs font-black cursor-pointer" title="0원 구글 나노 바나나 3로 현장 사진 정리 · 9:16 세로 확장 · 가상 인테리어·간판 시안 생성">
+                                        🍌 나노바나나3 보정·시안
+                                    </button>
+                                    <label class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">
+                                        + 사진 올리기
+                                        <input type="file" accept="image/*" multiple onchange="window.rsUploadPhotos(this)" class="hidden" />
+                                    </label>
+                                </div>
                             </div>
                             <div id="rs-photo-strip" class="flex gap-2 overflow-x-auto pb-1"></div>
                         </div>
@@ -4138,9 +4182,40 @@
         rsToast(`씬 #${_rsActiveSceneIdx + 1}의 배경 사진을 ${photoIdx + 1}번 사진으로 변경했습니다.`);
     };
 
+    window.rsOpenNanoBanana = function () {
+        if (typeof window.openNanoBananaHelper !== 'function') {
+            rsToast('⚠️ 나노바나나3 도우미 모듈을 불러오는 중입니다.');
+            return;
+        }
+        const post = _rsSelectedPost || null;
+        const propNo = post ? (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(post.id || '').slice(-4)) : '';
+        const areaRaw = post ? (String(post.content || '').match(/(?:전용\s*면적|연면적|면적)\s*[:：]\s*([^\n]+)/)?.[1] || '').trim().slice(0, 26) : '';
+        window.openNanoBananaHelper({
+            source: 'reels',
+            mode: _rsMode,
+            propNo,
+            title: post ? (post.title || '') : ((_rsScenes[0] && _rsScenes[0].headline) || ''),
+            location: (post && post.address) || '대구광역시',
+            area: areaRaw,
+            thumbTitle: (_rsScenes[0] && _rsScenes[0].headline) || (post && post.title) || ''
+        });
+    };
+
+    window.rsToggleSceneAiStaged = function (idx, checked) {
+        if (!_rsScenes[idx]) return;
+        _rsScenes[idx].aiStaged = Boolean(checked);
+        if (!_rsScenes[idx].aiStageLabel) _rsScenes[idx].aiStageLabel = 'AI 가상 연출 (실제 공실)';
+        _rsActiveSceneIdx = idx;
+        renderRsScenesList();
+        updateRsCompliancePanel();
+        renderPreviewFrame(getSceneStartTime(idx) + 0.8);
+        rsToast(checked ? `🛡️ 씬 #${idx + 1}에 AI 가상 연출 안전 배지를 켰습니다.` : `씬 #${idx + 1}의 AI 가상 연출 배지를 껐습니다.`);
+    };
+
     function renderRsScenesList() {
         const box = document.getElementById('rs-scenes-list');
         if (!box) return;
+        const aiPresets = ['AI 가상 연출 (실제 공실)', 'AI 가상 인테리어 예시', 'AI 가상 간판 시안'];
         box.innerHTML = _rsScenes.map((sc, idx) => `
             <div onclick="window.rsSelectScene(${idx})" class="bg-white rounded-xl border-2 ${idx === _rsActiveSceneIdx ? 'border-[#003891] shadow-xs' : 'border-slate-200'} p-3 space-y-2 cursor-pointer transition">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4160,6 +4235,16 @@
                 <textarea rows="2" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'headline', this.value)" placeholder="${sc.type === 'legal' ? '하단 사무소명' : '큰 메인 자막 (줄바꿈 Enter 가능)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs font-extrabold p-1.5 leading-snug">${rsEsc(sc.headline)}</textarea>
                 <textarea rows="${sc.type === 'legal' ? 4 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="${sc.type === 'legal' ? '법정 18종 표기 항목 (한 줄씩 수정 가능)' : '보조 자막 (/ 또는 · 로 구분 시 스펙 칩 자동 생성 · 비우면 숨김)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
                 <input type="text" value="${rsEsc(sc.script)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'script', this.value)" placeholder="🎙️ 브루 · VoiceStudio 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs p-1.5" />
+                ${sc.type === 'legal' ? '' : `
+                <div onclick="event.stopPropagation()" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/90 border border-amber-200">
+                    <label class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-900 cursor-pointer select-none">
+                        <input type="checkbox" ${sc.aiStaged ? 'checked' : ''} onchange="window.rsToggleSceneAiStaged(${idx}, this.checked)" class="rounded border-amber-400 text-amber-600 cursor-pointer" />
+                        <span>🛡️ AI 가상 연출 배지</span>
+                    </label>
+                    <select ${sc.aiStaged ? '' : 'disabled'} onchange="window.rsEditScene(${idx}, 'aiStageLabel', this.value)" class="rounded-md border border-amber-300 bg-white text-[11px] font-bold text-amber-950 px-1.5 py-0.5 max-w-full disabled:opacity-50">
+                        ${aiPresets.map(lbl => `<option value="${rsEsc(lbl)}" ${(sc.aiStageLabel || aiPresets[0]) === lbl ? 'selected' : ''}>※ ${rsEsc(lbl)}</option>`).join('')}
+                    </select>
+                </div>`}
             </div>
         `).join('');
     }

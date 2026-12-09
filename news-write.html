@@ -199,6 +199,9 @@
                         <button type="button" id="upload-btn" class="text-xs text-primary hover:text-blue-mid font-semibold flex items-center gap-xs bg-transparent border-0 cursor-pointer">
                             <span class="material-symbols-outlined text-[16px]">image</span> 사진 첨부
                         </button>
+                        <button type="button" id="nb-write-helper-btn" onclick="if(typeof window.openNanoBananaHelper==='function') window.openNanoBananaHelper({ source: 'news-write', title: (document.getElementById('title')||{}).value || '', location: (document.getElementById('address')||{}).value || '대구광역시' });" class="text-xs text-amber-950 hover:text-black font-extrabold flex items-center gap-1 bg-yellow-300 hover:bg-yellow-400 px-2.5 py-1 rounded-lg border border-amber-400 cursor-pointer transition shadow-xs" title="0원 구글 나노 바나나 3 현장 사진 정리·가상 인테리어·간판 시안">
+                            <span>🍌</span> 나노바나나3 보정·시안
+                        </button>
                         <button type="button" id="video-btn" class="text-xs text-primary hover:text-blue-mid font-semibold flex items-center gap-xs bg-transparent border-0 cursor-pointer">
                             <span class="material-symbols-outlined text-[16px]">movie</span> 동영상 첨부
                         </button>
@@ -2076,4 +2079,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 </script>
+<script src="nano-banana-helper.js?v=20261209_v1"></script>
 </body></html>
