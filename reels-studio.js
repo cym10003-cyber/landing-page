@@ -4480,8 +4480,17 @@
             _rsPropNo = '';
         }
 
-        if (item.theme && RS_THEMES.some(th => th.id === item.theme)) {
-            window.rsSetTheme(item.theme);
+        const fallbackThemeMap = {
+            classic: 'editorial',
+            warm_sand: 'warm_ivory',
+            sage_forest: 'midnight_gold',
+            monochrome_slate: 'doac_noir'
+        };
+        const resolvedRsTheme = (item.theme && RS_THEMES.some(th => th.id === item.theme))
+            ? item.theme
+            : (item.theme && fallbackThemeMap[item.theme] ? fallbackThemeMap[item.theme] : '');
+        if (resolvedRsTheme) {
+            window.rsSetTheme(resolvedRsTheme);
         }
 
         const rawScenes = Array.isArray(item.reelsScenes) ? item.reelsScenes : [];

@@ -39,6 +39,220 @@
     let _mlAudioUrl = '';
     let _mlAudioDur = 0;
     let _mlAudioName = '';
+    const _mlPhotoCache = new Map();
+
+    // =========================================================================
+    // UNIFIED 15-THEME DESIGN SYSTEM (Synced with reels-studio.js 11종 + cardnews.html 12종)
+    // =========================================================================
+    const ML_THEMES = [
+        {
+            id: 'classic', label: '🏢 최가네 클래식', desc: '딥 네이비 · 앰버 골드 (2027 기본형)', dot: '#F59E0B', light: false,
+            bg0: '#0B2545', bg1: '#003891', bg2: '#071B36', glowRgb: '245, 158, 11',
+            accent: '#F59E0B', accentBright: '#FCD34D', accentInk: '#0B2545',
+            pageBg: '#F4F7FB', hdr0: '#0B2545', hdr1: '#003891', kickerText: '#DBEAFE',
+            hlBg: '#FEF3C7', hlBorder: '#F59E0B', hlInk: '#78350F',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#003891', bar1: '#3B82F6',
+            lblColor: '#003891', valColor: '#0F172A',
+            tipBg: '#EFF6FF', tipBorder: '#93C5FD', tipTitle: '#003891', tipText: '#1E293B',
+            footBg: '#0B2545', footText: '#FFFFFF', footAccent: '#FCD34D'
+        },
+        {
+            id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 네이비 · 샴페인 골드 (릴스·카드뉴스 연동)', dot: '#E8C574', light: false,
+            bg0: '#0B1628', bg1: '#14274A', bg2: '#060C18', glowRgb: '232, 197, 116',
+            accent: '#E8C574', accentBright: '#F3DC9B', accentInk: '#0B1628',
+            pageBg: '#FAF8F4', hdr0: '#0B1628', hdr1: '#152C52', kickerText: '#E8C574',
+            hlBg: '#F6EED9', hlBorder: '#C8A24A', hlInk: '#3B2F1E',
+            cardBg: '#FFFFFF', cardBorder: '#E5DEC9', bar0: '#0B1628', bar1: '#C8A24A',
+            lblColor: '#8C6825', valColor: '#111827',
+            tipBg: '#F3EFE7', tipBorder: '#D6C4A1', tipTitle: '#0B1628', tipText: '#334155',
+            footBg: '#0B1628', footText: '#FAF8F4', footAccent: '#E8C574', insetBorder: 'rgba(232, 197, 116, 0.32)'
+        },
+        {
+            id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: '매트 옵시디언 · 크림·샴페인 골드 (릴스 연동)', dot: '#E8C574', light: false,
+            bg0: '#14151B', bg1: '#0A0B0E', bg2: '#050608', glowRgb: '232, 197, 116',
+            accent: '#E8C574', accentBright: '#F5E1A4', accentInk: '#0A0B0E',
+            pageBg: '#111217', hdr0: '#090A0D', hdr1: '#171922', kickerText: '#E8C574',
+            hlBg: '#1D1E26', hlBorder: '#E8C574', hlInk: '#F5F0E6',
+            cardBg: '#181A22', cardBorder: '#2C2F3D', bar0: '#E8C574', bar1: '#9CA3AF',
+            lblColor: '#E8C574', valColor: '#F5F0E6',
+            tipBg: '#181920', tipBorder: '#3A3424', tipTitle: '#E8C574', tipText: '#D6D3CD',
+            footBg: '#050608', footText: '#F5F0E6', footAccent: '#E8C574', insetBorder: 'rgba(232, 197, 116, 0.42)', darkBody: true
+        },
+        {
+            id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: '도트 페이퍼 · 파스텔 형광펜 스윕 (릴스 연동)', dot: '#FDE68A', light: true, dotGrid: true,
+            bg0: '#FBF9F4', bg1: '#FBF9F4', bg2: '#F5F0E4', glowRgb: '253, 230, 138',
+            accent: '#FDE68A', accentBright: '#D97706', accentInk: '#1C1917',
+            pageBg: '#FBF9F4', hdr0: '#FBF9F4', hdr1: '#F5F0E4', kickerText: '#B45309',
+            hlBg: '#FEF08A', hlBorder: '#EAB308', hlInk: '#1C1917',
+            cardBg: '#FFFFFF', cardBorder: '#E7E2D5', bar0: '#F59E0B', bar1: '#D97706',
+            lblColor: '#B45309', valColor: '#1C1917',
+            tipBg: '#FEF9C3', tipBorder: '#FDE047', tipTitle: '#854D0E', tipText: '#292524',
+            footBg: '#1C1917', footText: '#FBF9F4', footAccent: '#FDE68A'
+        },
+        {
+            id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: '딥 슬레이트 · 스카이 코발트 (릴스 연동)', dot: '#60A5FA', light: false,
+            bg0: '#111E36', bg1: '#0A1324', bg2: '#060B16', glowRgb: '96, 165, 250',
+            accent: '#60A5FA', accentBright: '#93C5FD', accentInk: '#060B16',
+            pageBg: '#F8FAFC', hdr0: '#0A1324', hdr1: '#162745', kickerText: '#93C5FD',
+            hlBg: '#E0F2FE', hlBorder: '#3B82F6', hlInk: '#0C4A6E',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#1D4ED8', bar1: '#60A5FA',
+            lblColor: '#1D4ED8', valColor: '#0F172A',
+            tipBg: '#F0F9FF', tipBorder: '#7DD3FC', tipTitle: '#0369A1', tipText: '#1E293B',
+            footBg: '#0A1324', footText: '#F8FAFC', footAccent: '#60A5FA'
+        },
+        {
+            id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 · 스카이 블루 글래스 (릴스·카드뉴스 연동)', dot: '#38BDF8', light: false,
+            bg0: '#0B2545', bg1: '#0F3D7A', bg2: '#061529', glowRgb: '56, 189, 248',
+            accent: '#38BDF8', accentBright: '#7DD3FC', accentInk: '#061529',
+            pageBg: '#F0F7FF', hdr0: '#0B2545', hdr1: '#0C4A6E', kickerText: '#BAE6FD',
+            hlBg: '#E0F2FE', hlBorder: '#38BDF8', hlInk: '#0C4A6E',
+            cardBg: '#FFFFFF', cardBorder: '#BAE6FD', bar0: '#0284C7', bar1: '#38BDF8',
+            lblColor: '#0369A1', valColor: '#0F172A',
+            tipBg: '#E0F2FE', tipBorder: '#7DD3FC', tipTitle: '#0369A1', tipText: '#0F172A',
+            footBg: '#0B2545', footText: '#F0F9FF', footAccent: '#38BDF8'
+        },
+        {
+            id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임 (릴스·카드뉴스 연동)', dot: '#CBD5E1', light: true,
+            bg0: '#F8FAFC', bg1: '#FFFFFF', bg2: '#F1F5F9', glowRgb: '0, 56, 145',
+            accent: '#003891', accentBright: '#C89B3C', accentInk: '#FFFFFF',
+            pageBg: '#F8FAFC', hdr0: '#FFFFFF', hdr1: '#F8FAFC', kickerText: '#003891',
+            hlBg: '#EFF6FF', hlBorder: '#003891', hlInk: '#0B2545',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#003891', bar1: '#C89B3C',
+            lblColor: '#003891', valColor: '#0F172A',
+            tipBg: '#FFFFFF', tipBorder: '#C89B3C', tipTitle: '#0B2545', tipText: '#334155',
+            footBg: '#0B2545', footText: '#FFFFFF', footAccent: '#E8C574'
+        },
+        {
+            id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 블랙 · 시그널 옐로 (릴스·카드뉴스 연동)', dot: '#FACC15', light: false,
+            bg0: '#111318', bg1: '#181C26', bg2: '#090A0D', glowRgb: '250, 204, 21',
+            accent: '#FACC15', accentBright: '#FEF08A', accentInk: '#111318',
+            pageBg: '#F4F4F6', hdr0: '#111318', hdr1: '#1E2433', kickerText: '#FACC15',
+            hlBg: '#FACC15', hlBorder: '#111318', hlInk: '#111318',
+            cardBg: '#FFFFFF', cardBorder: '#D4D4D8', bar0: '#111318', bar1: '#004DC1',
+            lblColor: '#004DC1', valColor: '#111318',
+            tipBg: '#FEF9C3', tipBorder: '#EAB308', tipTitle: '#111318', tipText: '#18181B',
+            footBg: '#111318', footText: '#FFFFFF', footAccent: '#FACC15'
+        },
+        {
+            id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리 (릴스·카드뉴스 연동)', dot: '#D6C4A1', light: true,
+            bg0: '#F6F2EA', bg1: '#FAF7F0', bg2: '#EFE8DA', glowRgb: '184, 145, 70',
+            accent: '#B89146', accentBright: '#8C6825', accentInk: '#FFFDF9',
+            pageBg: '#F6F2EA', hdr0: '#FAF7F0', hdr1: '#F6F2EA', kickerText: '#8C6825',
+            hlBg: '#ECE3D2', hlBorder: '#B89146', hlInk: '#3B2F1E',
+            cardBg: '#FFFDF9', cardBorder: '#DED3BE', bar0: '#B89146', bar1: '#8C6825',
+            lblColor: '#7A5B1F', valColor: '#1C1917',
+            tipBg: '#FFFDF9', tipBorder: '#B89146', tipTitle: '#7A5B1F', tipText: '#44403C',
+            footBg: '#3B2F1E', footText: '#FAF7F0', footAccent: '#E8C574', insetBorder: 'rgba(184, 145, 70, 0.45)'
+        },
+        {
+            id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 프레임 · 군더더기 제로 (릴스·카드뉴스 연동)', dot: '#0F172A', light: true,
+            bg0: '#FFFFFF', bg1: '#FFFFFF', bg2: '#F8FAFC', glowRgb: '15, 23, 42',
+            accent: '#0F172A', accentBright: '#003891', accentInk: '#FFFFFF',
+            pageBg: '#FFFFFF', hdr0: '#FFFFFF', hdr1: '#FFFFFF', kickerText: '#003891',
+            hlBg: '#F8FAFC', hlBorder: '#0F172A', hlInk: '#0F172A',
+            cardBg: '#F8FAFC', cardBorder: '#E2E8F0', bar0: '#0F172A', bar1: '#003891',
+            lblColor: '#003891', valColor: '#0F172A',
+            tipBg: '#F8FAFC', tipBorder: '#CBD5E1', tipTitle: '#0F172A', tipText: '#334155',
+            footBg: '#0F172A', footText: '#FFFFFF', footAccent: '#93C5FD'
+        },
+        {
+            id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 미드나잇 · 샴페인 골드 인셋 프레임 (릴스·카드뉴스 연동)', dot: '#D4AF37', light: false,
+            bg0: '#081122', bg1: '#0D1B36', bg2: '#040914', glowRgb: '212, 175, 55',
+            accent: '#D4AF37', accentBright: '#F1D783', accentInk: '#081122',
+            pageBg: '#FAF8F2', hdr0: '#081122', hdr1: '#102142', kickerText: '#F1D783',
+            hlBg: '#F7EFE0', hlBorder: '#D4AF37', hlInk: '#3B2F1E',
+            cardBg: '#FFFFFF', cardBorder: '#E5D9BC', bar0: '#081122', bar1: '#D4AF37',
+            lblColor: '#8C6825', valColor: '#0F172A',
+            tipBg: '#F7F3E8', tipBorder: '#D4AF37', tipTitle: '#081122', tipText: '#334155',
+            footBg: '#081122', footText: '#FAF8F2', footAccent: '#D4AF37', insetBorder: 'rgba(212, 175, 55, 0.55)'
+        },
+        {
+            id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '다큐멘터리 네이비 · 스카이 포인트 (릴스·카드뉴스 연동)', dot: '#60A5FA', light: false,
+            bg0: '#07152B', bg1: '#0E294D', bg2: '#040C1A', glowRgb: '96, 165, 250',
+            accent: '#60A5FA', accentBright: '#E8C574', accentInk: '#07152B',
+            pageBg: '#F4F8FC', hdr0: '#07152B', hdr1: '#0E2B52', kickerText: '#93C5FD',
+            hlBg: '#EFF6FF', hlBorder: '#60A5FA', hlInk: '#0B2545',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#07152B', bar1: '#60A5FA',
+            lblColor: '#1D4ED8', valColor: '#0F172A',
+            tipBg: '#EFF6FF', tipBorder: '#93C5FD', tipTitle: '#07152B', tipText: '#1E293B',
+            footBg: '#07152B', footText: '#FFFFFF', footAccent: '#60A5FA'
+        },
+        {
+            id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지 (카드뉴스 연동)', dot: '#C28550', light: false,
+            bg0: '#2D231E', bg1: '#43332B', bg2: '#1D1612', glowRgb: '194, 133, 80',
+            accent: '#C28550', accentBright: '#E7B98A', accentInk: '#1D1612',
+            pageBg: '#FAF6F1', hdr0: '#2D231E', hdr1: '#4A372D', kickerText: '#E7B98A',
+            hlBg: '#F3E8DC', hlBorder: '#C28550', hlInk: '#2D231E',
+            cardBg: '#FFFFFF', cardBorder: '#E2D4C5', bar0: '#2D231E', bar1: '#C28550',
+            lblColor: '#9A6333', valColor: '#1F1916',
+            tipBg: '#F6EDE4', tipBorder: '#D4B596', tipTitle: '#2D231E', tipText: '#443730',
+            footBg: '#2D231E', footText: '#FAF6F1', footAccent: '#E7B98A'
+        },
+        {
+            id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드 (카드뉴스 연동)', dot: '#E5C17B', light: false,
+            bg0: '#0F352C', bg1: '#174D40', bg2: '#09221C', glowRgb: '229, 193, 123',
+            accent: '#E5C17B', accentBright: '#F4DCA6', accentInk: '#09221C',
+            pageBg: '#F3F7F5', hdr0: '#0F352C', hdr1: '#195446', kickerText: '#E5C17B',
+            hlBg: '#ECF4F0', hlBorder: '#0F352C', hlInk: '#0F352C',
+            cardBg: '#FFFFFF', cardBorder: '#C9DDD5', bar0: '#0F352C', bar1: '#C8A24A',
+            lblColor: '#0F352C', valColor: '#10241F',
+            tipBg: '#E9F2EE', tipBorder: '#9DC4B5', tipTitle: '#0F352C', tipText: '#1F3A32',
+            footBg: '#0F352C', footText: '#F3F7F5', footAccent: '#E5C17B'
+        },
+        {
+            id: 'monochrome_slate', label: '▫️ 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오 (카드뉴스 연동)', dot: '#64748B', light: false,
+            bg0: '#111827', bg1: '#1F2937', bg2: '#090D16', glowRgb: '148, 163, 184',
+            accent: '#E2E8F0', accentBright: '#CBD5E1', accentInk: '#111827',
+            pageBg: '#F8FAFC', hdr0: '#111827', hdr1: '#1F2937', kickerText: '#CBD5E1',
+            hlBg: '#F1F5F9', hlBorder: '#475569', hlInk: '#0F172A',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#111827', bar1: '#64748B',
+            lblColor: '#334155', valColor: '#0F172A',
+            tipBg: '#F1F5F9', tipBorder: '#94A3B8', tipTitle: '#111827', tipText: '#334155',
+            footBg: '#111827', footText: '#F8FAFC', footAccent: '#CBD5E1'
+        }
+    ];
+
+    function getMlThemePalette(themeId) {
+        const clean = String(themeId || '').trim();
+        return ML_THEMES.find(t => t.id === clean) || ML_THEMES[0];
+    }
+
+    function getUserSavedStudioTheme() {
+        try {
+            const rsRaw = localStorage.getItem('choi_reels_style_system_v1');
+            if (rsRaw) {
+                const parsed = JSON.parse(rsRaw);
+                if (parsed && parsed.theme && ML_THEMES.some(t => t.id === parsed.theme)) {
+                    return parsed.theme;
+                }
+            }
+        } catch (_) {}
+        try {
+            const cnTheme = localStorage.getItem('choi_cardnews_theme_v1');
+            if (cnTheme && ML_THEMES.some(t => t.id === cnTheme)) return cnTheme;
+        } catch (_) {}
+        return 'editorial';
+    }
+
+    function ensureMlPhotoLoaded(url, onReady) {
+        if (!url || !/^https?:\/\//i.test(url)) return null;
+        const cached = _mlPhotoCache.get(url);
+        if (cached) return cached.loaded ? cached.img : null;
+        const entry = { img: null, loaded: false };
+        _mlPhotoCache.set(url, entry);
+        try {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                entry.img = img;
+                entry.loaded = true;
+                if (typeof onReady === 'function') onReady();
+            };
+            img.onerror = () => { entry.loaded = false; };
+            img.src = url;
+        } catch (_) {}
+        return null;
+    }
 
     function mlEsc(s) {
         return String(s == null ? '' : s)
@@ -192,10 +406,10 @@
                 listingNo: cn.listingNo || '',
                 postId: cn.postId || '',
                 coverThumb: cn.coverThumb || '',
-                theme: cn.theme || '',
+                theme: cn.theme || (cn.data && cn.data.theme) || 'classic',
                 status: 'draft',
                 updatedAt: cn.updatedAt || 0,
-                tags: [cn.listingNo ? `#${cn.listingNo}` : '매물카드뉴스', cn.theme || 'Pretendard'].filter(Boolean)
+                tags: [cn.listingNo ? `#${cn.listingNo}` : '매물카드뉴스', getMlThemePalette(cn.theme || (cn.data && cn.data.theme) || 'classic').label].filter(Boolean)
             })).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
         } else {
             _cnItems = [];
@@ -366,147 +580,313 @@
         return _mlItems.find(x => String(x.id) === String(_mlActiveId)) || null;
     }
 
+    function drawMlDotGrid(ctx, W, H, step) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.08)';
+        for (let gx = step; gx < W; gx += step) {
+            for (let gy = step; gy < H; gy += step) {
+                ctx.beginPath();
+                ctx.arc(gx, gy, Math.max(1.2, step * 0.04), 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawMlCoverPhoto(ctx, img, x, y, w, h, zoom = 1.04) {
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        const baseScale = Math.max(w / iw, h / ih) * zoom;
+        const dw = iw * baseScale;
+        const dh = ih * baseScale;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
+
     function renderMlCardCanvas() {
         const item = getActiveItem();
         const canvas = document.getElementById('ml-card-canvas');
         if (!item || !canvas || !Array.isArray(item.cards) || item.cards.length === 0) return;
         const slide = item.cards[_mlCardIdx] || item.cards[0];
+        const pal = getMlThemePalette(item.theme);
         const ctx = canvas.getContext('2d');
         const W = 1080, H = 1350;
         ctx.clearRect(0, 0, W, H);
+        ctx.textBaseline = 'alphabetic';
 
         if (slide.kind === 'cover' || slide.kind === 'closing') {
-            const grad = ctx.createLinearGradient(0, 0, W, H);
-            grad.addColorStop(0, '#0B2545');
-            grad.addColorStop(0.6, '#003891');
-            grad.addColorStop(1, '#071B36');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, W, H);
+            if (pal.light) {
+                // Light Gallery / Stationery Cover & Closing (ali_paper / warm_ivory / minimal_white / clean_frame)
+                const grad = ctx.createLinearGradient(0, 0, W, H);
+                grad.addColorStop(0, pal.bg0);
+                grad.addColorStop(0.55, pal.bg1);
+                grad.addColorStop(1, pal.bg2);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, W, H);
 
-            const rg = ctx.createRadialGradient(W * 0.85, H * 0.14, 30, W * 0.85, H * 0.14, 520);
-            rg.addColorStop(0, 'rgba(245, 158, 11, 0.24)');
-            rg.addColorStop(1, 'rgba(245, 158, 11, 0)');
-            ctx.fillStyle = rg;
-            ctx.fillRect(0, 0, W, H);
+                if (pal.dotGrid) drawMlDotGrid(ctx, W, H, 36);
 
-            ctx.fillStyle = '#F59E0B';
-            ctx.fillRect(0, 0, W, 16);
-
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#FCD34D';
-            ctx.font = `800 28px ${FONT_STACK}`;
-            ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
-
-            ctx.textAlign = 'right';
-            ctx.fillStyle = 'rgba(255,255,255,0.75)';
-            ctx.font = `700 26px ${FONT_STACK}`;
-            ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 92);
-
-            ctx.textAlign = 'left';
-            ctx.font = `800 26px ${FONT_STACK}`;
-            const kW = Math.min(W - 144, ctx.measureText(slide.kicker || '').width + 54);
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
-            drawRoundRect(ctx, 72, 138, kW, 56, 28);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(252, 211, 77, 0.75)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = '#FCD34D';
-            ctx.fillText(slide.kicker || '', 98, 175);
-
-            ctx.font = `900 ${slide.kind === 'cover' ? 74 : 64}px ${FONT_STACK}`;
-            const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 4);
-            let ty = 285;
-            titleLines.forEach((line, idx) => {
-                ctx.fillStyle = (slide.kind === 'cover' && idx === titleLines.length - 1) ? '#FCD34D' : '#FFFFFF';
-                ctx.fillText(line, 72, ty);
-                ty += (slide.kind === 'cover' ? 96 : 84);
-            });
-
-            const hlY = ty + 14;
-            ctx.fillStyle = '#F59E0B';
-            drawRoundRect(ctx, 72, hlY, W - 144, 72, 16);
-            ctx.fill();
-            ctx.fillStyle = '#0B2545';
-            ctx.font = `900 29px ${FONT_STACK}`;
-            ctx.fillText(slide.highlight || '', 100, hlY + 46);
-
-            const boxY = hlY + 104;
-            const boxH = H - boxY - 170;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-            drawRoundRect(ctx, 72, boxY, W - 144, boxH, 24);
-            ctx.fill();
-
-            const pts = slide.points || [];
-            const rowStep = Math.min(88, Math.floor((boxH - 56) / Math.max(1, pts.length)));
-            let py = boxY + 62;
-            pts.forEach((pt, pi) => {
-                const parts = String(pt).split('|');
-                const lbl = parts.length > 1 ? parts[0].trim() : `POINT ${pi + 1}`;
-                const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
-
-                ctx.fillStyle = '#003891';
-                drawRoundRect(ctx, 104, py - 28, 12, 36, 6);
-                ctx.fill();
-
-                ctx.fillStyle = '#003891';
-                ctx.font = `800 24px ${FONT_STACK}`;
-                ctx.fillText(lbl, 132, py - 2);
-
-                ctx.fillStyle = '#0F172A';
-                ctx.font = `700 25px ${FONT_STACK}`;
-                const valLines = wrapCanvasLines(ctx, val, W - 240, 2);
-                ctx.fillText(valLines[0] || '', 132, py + 32);
-                if (valLines[1]) ctx.fillText(valLines[1], 132, py + 60);
-
-                if (pi < pts.length - 1) {
-                    ctx.fillStyle = '#E2E8F0';
-                    ctx.fillRect(104, py + rowStep - 38, W - 208, 2);
+                if (pal.insetBorder) {
+                    ctx.save();
+                    ctx.strokeStyle = pal.insetBorder;
+                    ctx.lineWidth = 3;
+                    drawRoundRect(ctx, 28, 28, W - 56, H - 56, 26);
+                    ctx.stroke();
+                    ctx.restore();
                 }
-                py += rowStep;
-            });
 
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-            ctx.fillRect(0, H - 134, W, 134);
-            ctx.fillStyle = '#F8FAFC';
-            ctx.font = `700 24px ${FONT_STACK}`;
-            const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 144, 2);
-            tipLines.forEach((tl, ti) => {
-                ctx.fillText(tl, 72, H - 82 + ti * 36);
-            });
+                ctx.fillStyle = pal.accent;
+                ctx.fillRect(0, 0, W, 14);
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = pal.lblColor;
+                ctx.font = `800 28px ${FONT_STACK}`;
+                ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#64748B';
+                ctx.font = `700 26px ${FONT_STACK}`;
+                ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 92);
+
+                ctx.textAlign = 'left';
+                ctx.font = `800 26px ${FONT_STACK}`;
+                const kW = Math.min(W - 144, ctx.measureText(slide.kicker || '').width + 54);
+                ctx.fillStyle = pal.hlBg;
+                drawRoundRect(ctx, 72, 138, kW, 56, 28);
+                ctx.fill();
+                ctx.strokeStyle = pal.hlBorder;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = pal.hlInk;
+                ctx.fillText(slide.kicker || '', 98, 175);
+
+                ctx.font = `900 ${slide.kind === 'cover' ? 74 : 64}px ${FONT_STACK}`;
+                const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 4);
+                let ty = 285;
+                titleLines.forEach((line, idx) => {
+                    const isLastCover = slide.kind === 'cover' && idx === titleLines.length - 1;
+                    if (pal.dotGrid && isLastCover) {
+                        const lw = Math.min(W - 144, ctx.measureText(line).width + 24);
+                        ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+                        drawRoundRect(ctx, 64, ty - 62, lw, 76, 12);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = isLastCover ? (pal.dotGrid ? '#1C1917' : pal.accentBright) : pal.valColor;
+                    ctx.fillText(line, 72, ty);
+                    ty += (slide.kind === 'cover' ? 96 : 84);
+                });
+
+                const hlY = ty + 14;
+                ctx.fillStyle = pal.hlBg;
+                drawRoundRect(ctx, 72, hlY, W - 144, 72, 16);
+                ctx.fill();
+                ctx.strokeStyle = pal.hlBorder;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.fillStyle = pal.hlInk;
+                ctx.font = `900 29px ${FONT_STACK}`;
+                ctx.fillText(slide.highlight || '', 100, hlY + 46);
+
+                const boxY = hlY + 104;
+                const boxH = H - boxY - 170;
+                ctx.fillStyle = pal.cardBg;
+                drawRoundRect(ctx, 72, boxY, W - 144, boxH, 24);
+                ctx.fill();
+                ctx.strokeStyle = pal.cardBorder;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                const pts = slide.points || [];
+                const rowStep = Math.min(88, Math.floor((boxH - 56) / Math.max(1, pts.length)));
+                let py = boxY + 62;
+                pts.forEach((pt, pi) => {
+                    const parts = String(pt).split('|');
+                    const lbl = parts.length > 1 ? parts[0].trim() : `POINT ${pi + 1}`;
+                    const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
+
+                    ctx.fillStyle = pal.bar0;
+                    drawRoundRect(ctx, 104, py - 28, 12, 36, 6);
+                    ctx.fill();
+
+                    ctx.fillStyle = pal.lblColor;
+                    ctx.font = `800 24px ${FONT_STACK}`;
+                    ctx.fillText(lbl, 132, py - 2);
+
+                    ctx.fillStyle = pal.valColor;
+                    ctx.font = `700 25px ${FONT_STACK}`;
+                    const valLines = wrapCanvasLines(ctx, val, W - 240, 2);
+                    ctx.fillText(valLines[0] || '', 132, py + 32);
+                    if (valLines[1]) ctx.fillText(valLines[1], 132, py + 60);
+
+                    if (pi < pts.length - 1) {
+                        ctx.fillStyle = pal.cardBorder;
+                        ctx.fillRect(104, py + rowStep - 38, W - 208, 2);
+                    }
+                    py += rowStep;
+                });
+
+                ctx.fillStyle = pal.footBg;
+                ctx.fillRect(0, H - 134, W, 134);
+                ctx.fillStyle = pal.footText;
+                ctx.font = `700 24px ${FONT_STACK}`;
+                const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 144, 2);
+                tipLines.forEach((tl, ti) => {
+                    ctx.fillText(tl, 72, H - 82 + ti * 36);
+                });
+            } else {
+                // Dark Editorial Cover & Closing
+                const grad = ctx.createLinearGradient(0, 0, W, H);
+                grad.addColorStop(0, pal.bg0);
+                grad.addColorStop(0.6, pal.bg1);
+                grad.addColorStop(1, pal.bg2);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, W, H);
+
+                const rg = ctx.createRadialGradient(W * 0.85, H * 0.14, 30, W * 0.85, H * 0.14, 520);
+                rg.addColorStop(0, `rgba(${pal.glowRgb}, 0.24)`);
+                rg.addColorStop(1, `rgba(${pal.glowRgb}, 0)`);
+                ctx.fillStyle = rg;
+                ctx.fillRect(0, 0, W, H);
+
+                if (pal.insetBorder) {
+                    ctx.save();
+                    ctx.strokeStyle = pal.insetBorder;
+                    ctx.lineWidth = 2.5;
+                    drawRoundRect(ctx, 28, 30, W - 56, H - 180, 22);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.fillStyle = pal.accent;
+                ctx.fillRect(0, 0, W, 16);
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = pal.accentBright;
+                ctx.font = `800 28px ${FONT_STACK}`;
+                ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = 'rgba(255,255,255,0.75)';
+                ctx.font = `700 26px ${FONT_STACK}`;
+                ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 92);
+
+                ctx.textAlign = 'left';
+                ctx.font = `800 26px ${FONT_STACK}`;
+                const kW = Math.min(W - 144, ctx.measureText(slide.kicker || '').width + 54);
+                ctx.fillStyle = `rgba(${pal.glowRgb}, 0.18)`;
+                drawRoundRect(ctx, 72, 138, kW, 56, 28);
+                ctx.fill();
+                ctx.strokeStyle = pal.accentBright;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = pal.accentBright;
+                ctx.fillText(slide.kicker || '', 98, 175);
+
+                ctx.font = `900 ${slide.kind === 'cover' ? 74 : 64}px ${FONT_STACK}`;
+                const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 4);
+                let ty = 285;
+                titleLines.forEach((line, idx) => {
+                    ctx.fillStyle = (slide.kind === 'cover' && idx === titleLines.length - 1) ? pal.accentBright : '#FFFFFF';
+                    ctx.fillText(line, 72, ty);
+                    ty += (slide.kind === 'cover' ? 96 : 84);
+                });
+
+                const hlY = ty + 14;
+                ctx.fillStyle = pal.accent;
+                drawRoundRect(ctx, 72, hlY, W - 144, 72, 16);
+                ctx.fill();
+                ctx.fillStyle = pal.accentInk;
+                ctx.font = `900 29px ${FONT_STACK}`;
+                ctx.fillText(slide.highlight || '', 100, hlY + 46);
+
+                const boxY = hlY + 104;
+                const boxH = H - boxY - 170;
+                ctx.fillStyle = pal.darkBody ? 'rgba(24, 26, 34, 0.96)' : 'rgba(255, 255, 255, 0.96)';
+                drawRoundRect(ctx, 72, boxY, W - 144, boxH, 24);
+                ctx.fill();
+                if (pal.darkBody) {
+                    ctx.strokeStyle = pal.cardBorder;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                const pts = slide.points || [];
+                const rowStep = Math.min(88, Math.floor((boxH - 56) / Math.max(1, pts.length)));
+                let py = boxY + 62;
+                pts.forEach((pt, pi) => {
+                    const parts = String(pt).split('|');
+                    const lbl = parts.length > 1 ? parts[0].trim() : `POINT ${pi + 1}`;
+                    const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
+
+                    ctx.fillStyle = pal.bar0;
+                    drawRoundRect(ctx, 104, py - 28, 12, 36, 6);
+                    ctx.fill();
+
+                    ctx.fillStyle = pal.lblColor;
+                    ctx.font = `800 24px ${FONT_STACK}`;
+                    ctx.fillText(lbl, 132, py - 2);
+
+                    ctx.fillStyle = pal.valColor;
+                    ctx.font = `700 25px ${FONT_STACK}`;
+                    const valLines = wrapCanvasLines(ctx, val, W - 240, 2);
+                    ctx.fillText(valLines[0] || '', 132, py + 32);
+                    if (valLines[1]) ctx.fillText(valLines[1], 132, py + 60);
+
+                    if (pi < pts.length - 1) {
+                        ctx.fillStyle = pal.darkBody ? '#2C2F3D' : '#E2E8F0';
+                        ctx.fillRect(104, py + rowStep - 38, W - 208, 2);
+                    }
+                    py += rowStep;
+                });
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.fillRect(0, H - 134, W, 134);
+                ctx.fillStyle = '#F8FAFC';
+                ctx.font = `700 24px ${FONT_STACK}`;
+                const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 144, 2);
+                tipLines.forEach((tl, ti) => {
+                    ctx.fillText(tl, 72, H - 82 + ti * 36);
+                });
+            }
         } else {
-            ctx.fillStyle = '#F4F7FB';
+            // Content Slide (01 ~ 06)
+            ctx.fillStyle = pal.pageBg;
             ctx.fillRect(0, 0, W, H);
+            if (pal.dotGrid) drawMlDotGrid(ctx, W, H, 36);
 
             const hGrad = ctx.createLinearGradient(0, 0, W, 380);
-            hGrad.addColorStop(0, '#0B2545');
-            hGrad.addColorStop(1, '#003891');
+            hGrad.addColorStop(0, pal.hdr0);
+            hGrad.addColorStop(1, pal.hdr1);
             ctx.fillStyle = hGrad;
             ctx.fillRect(0, 0, W, 390);
+            if (pal.light) {
+                if (pal.dotGrid) drawMlDotGrid(ctx, W, 390, 36);
+                ctx.fillStyle = pal.cardBorder;
+                ctx.fillRect(0, 388, W, 2);
+            }
 
-            ctx.fillStyle = '#F59E0B';
+            ctx.fillStyle = pal.accent;
             ctx.fillRect(0, 0, W, 14);
 
-            ctx.fillStyle = '#F59E0B';
+            ctx.fillStyle = pal.accent;
             drawRoundRect(ctx, 72, 62, 76, 56, 14);
             ctx.fill();
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#0B2545';
+            ctx.fillStyle = pal.accentInk;
             ctx.font = `900 32px ${FONT_STACK}`;
             ctx.fillText(slide.badgeNo || String(_mlCardIdx).padStart(2, '0'), 110, 101);
 
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#DBEAFE';
+            ctx.fillStyle = pal.kickerText;
             ctx.font = `800 26px ${FONT_STACK}`;
             ctx.fillText(slide.kicker || '', 168, 99);
 
             ctx.textAlign = 'right';
-            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.fillStyle = pal.light ? '#64748B' : 'rgba(255,255,255,0.75)';
             ctx.font = `700 26px ${FONT_STACK}`;
             ctx.fillText(`${_mlCardIdx + 1} / ${item.cards.length}`, W - 72, 99);
 
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = pal.light ? pal.valColor : '#FFFFFF';
             ctx.font = `900 60px ${FONT_STACK}`;
             const titleLines = wrapCanvasLines(ctx, slide.title || '', W - 144, 2);
             let ty = 205;
@@ -515,14 +895,14 @@
                 ty += 78;
             });
 
-            ctx.fillStyle = '#FEF3C7';
+            ctx.fillStyle = pal.hlBg;
             drawRoundRect(ctx, 72, 344, W - 144, 84, 18);
             ctx.fill();
-            ctx.strokeStyle = '#F59E0B';
+            ctx.strokeStyle = pal.hlBorder;
             ctx.lineWidth = 3;
             ctx.stroke();
 
-            ctx.fillStyle = '#78350F';
+            ctx.fillStyle = pal.hlInk;
             ctx.font = `900 29px ${FONT_STACK}`;
             const hlLines = wrapCanvasLines(ctx, slide.highlight || '', W - 196, 1);
             ctx.fillText(hlLines[0] || '', 102, 396);
@@ -538,22 +918,22 @@
                 const lbl = parts.length > 1 ? parts[0].trim() : `핵심 ${idx + 1}`;
                 const val = parts.length > 1 ? parts.slice(1).join('|').trim() : pt;
 
-                ctx.fillStyle = '#FFFFFF';
+                ctx.fillStyle = pal.cardBg;
                 drawRoundRect(ctx, 72, cardY, W - 144, itemH, 20);
                 ctx.fill();
-                ctx.strokeStyle = '#CBD5E1';
+                ctx.strokeStyle = pal.cardBorder;
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                ctx.fillStyle = idx === 0 ? '#003891' : '#3B82F6';
+                ctx.fillStyle = idx === 0 ? pal.bar0 : pal.bar1;
                 drawRoundRect(ctx, 72, cardY, 14, itemH, 7);
                 ctx.fill();
 
-                ctx.fillStyle = '#003891';
+                ctx.fillStyle = pal.lblColor;
                 ctx.font = `800 24px ${FONT_STACK}`;
                 ctx.fillText(lbl, 114, cardY + 44);
 
-                ctx.fillStyle = '#0F172A';
+                ctx.fillStyle = pal.valColor;
                 ctx.font = `800 28px ${FONT_STACK}`;
                 const vLines = wrapCanvasLines(ctx, val, W - 216, 2);
                 vLines.forEach((vl, vi) => {
@@ -563,38 +943,38 @@
                 cardY += itemH + gap;
             });
 
-            ctx.fillStyle = '#EFF6FF';
+            ctx.fillStyle = pal.tipBg;
             drawRoundRect(ctx, 72, 1062, W - 144, 146, 20);
             ctx.fill();
-            ctx.strokeStyle = '#93C5FD';
+            ctx.strokeStyle = pal.tipBorder;
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            ctx.fillStyle = '#003891';
+            ctx.fillStyle = pal.tipTitle;
             ctx.font = `900 24px ${FONT_STACK}`;
             ctx.fillText('💡 최가네부동산 실무 체크포인트', 104, 1106);
 
-            ctx.fillStyle = '#1E293B';
+            ctx.fillStyle = pal.tipText;
             ctx.font = `700 24px ${FONT_STACK}`;
             const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 210, 2);
             tipLines.forEach((tl, ti) => {
                 ctx.fillText(tl, 104, 1146 + ti * 34);
             });
 
-            ctx.fillStyle = '#0B2545';
+            ctx.fillStyle = pal.footBg;
             ctx.fillRect(0, H - 96, W, 96);
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = pal.footText;
             ctx.font = `800 24px ${FONT_STACK}`;
             ctx.textAlign = 'left';
             ctx.fillText('최가네부동산공인중개사사무소  |  choi114.com', 72, H - 40);
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#FCD34D';
+            ctx.fillStyle = pal.footAccent;
             ctx.fillText('밀어서 보기 →', W - 72, H - 40);
             ctx.textAlign = 'left';
         }
     }
 
-    // 9:16 Reels Motion Renderer inside Library Viewer
+    // 9:16 Reels Motion Renderer inside Library Viewer (Full 15-Theme Sync + Photo Support)
     function getMlReelsTotalDur(scenes) {
         return Math.max(1, (scenes || []).reduce((s, sc) => s + (Number(sc.duration) || 4), 0));
     }
@@ -630,6 +1010,7 @@
         }
         const scale = W / 720;
         const ctx = canvas.getContext('2d');
+        const pal = getMlThemePalette(item.theme);
         const scenes = item.reelsScenes;
         const totalDur = getMlReelsTotalDur(scenes);
         const clampedT = Math.max(0, Math.min(totalDur, timeSec));
@@ -640,34 +1021,69 @@
         const prog = Math.min(1, localT / Math.max(0.1, dur));
         const ease = 1 - Math.pow(1 - Math.min(1, localT / 0.42), 3);
 
+        ctx.textBaseline = 'alphabetic';
+
+        // Background: theme gradient (+ optional listing photo backdrop if saved with photoUrls)
         const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, idx % 2 === 0 ? '#0B2545' : '#081E3B');
-        bg.addColorStop(0.55, '#003891');
-        bg.addColorStop(1, '#061529');
+        bg.addColorStop(0, pal.bg0);
+        bg.addColorStop(0.55, pal.bg1);
+        bg.addColorStop(1, pal.bg2);
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
-        const gx = W * (0.2 + 0.6 * ((idx % 2 === 0) ? prog : (1 - prog)));
-        const gy = H * (0.24 + 0.08 * Math.sin(prog * Math.PI));
-        const glow = ctx.createRadialGradient(gx, gy, 20 * scale, gx, gy, 420 * scale);
-        glow.addColorStop(0, 'rgba(245, 158, 11, 0.25)');
-        glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
+        if (pal.dotGrid) drawMlDotGrid(ctx, W, H, 30 * scale);
+
+        const photoUrls = Array.isArray(item.photoUrls) ? item.photoUrls : [];
+        const photoUrl = (scene.type !== 'legal' && photoUrls.length > 0)
+            ? photoUrls[(scene.photoIdx >= 0 ? scene.photoIdx : idx) % photoUrls.length]
+            : '';
+        const photoImg = photoUrl ? ensureMlPhotoLoaded(photoUrl, () => {
+            if (_mlViewTab === 'reels' && !_mlReelPlaying) renderMlReelFrame(clampedT);
+        }) : null;
+
+        if (photoImg && !pal.light) {
+            ctx.save();
+            ctx.globalAlpha = 0.34;
+            drawMlCoverPhoto(ctx, photoImg, 0, 0, W, H, 1.04 + prog * 0.05);
+            ctx.restore();
+            const scrim = ctx.createLinearGradient(0, 0, 0, H);
+            scrim.addColorStop(0, 'rgba(6, 12, 24, 0.58)');
+            scrim.addColorStop(0.5, 'rgba(6, 12, 24, 0.36)');
+            scrim.addColorStop(1, 'rgba(6, 12, 24, 0.88)');
+            ctx.fillStyle = scrim;
+            ctx.fillRect(0, 0, W, H);
+        } else if (!pal.light) {
+            const gx = W * (0.2 + 0.6 * ((idx % 2 === 0) ? prog : (1 - prog)));
+            const gy = H * (0.24 + 0.08 * Math.sin(prog * Math.PI));
+            const glow = ctx.createRadialGradient(gx, gy, 20 * scale, gx, gy, 420 * scale);
+            glow.addColorStop(0, `rgba(${pal.glowRgb}, 0.25)`);
+            glow.addColorStop(1, `rgba(${pal.glowRgb}, 0)`);
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        if (pal.insetBorder) {
+            ctx.save();
+            ctx.strokeStyle = pal.insetBorder;
+            ctx.lineWidth = 1.6 * scale;
+            drawRoundRect(ctx, 22 * scale, 34 * scale, W - 44 * scale, H - 68 * scale, 18 * scale);
+            ctx.stroke();
+            ctx.restore();
+        }
 
         // Progress Bar
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillStyle = pal.light ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255,255,255,0.18)';
         ctx.fillRect(36 * scale, 54 * scale, W - 72 * scale, 6 * scale);
-        ctx.fillStyle = '#F59E0B';
+        ctx.fillStyle = pal.light ? pal.bar0 : pal.accent;
         ctx.fillRect(36 * scale, 54 * scale, (W - 72 * scale) * (clampedT / totalDur), 6 * scale);
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#FCD34D';
+        ctx.fillStyle = pal.light ? pal.lblColor : pal.accentBright;
         ctx.font = `800 ${Math.round(20 * scale)}px ${FONT_STACK}`;
         ctx.fillText('최가네부동산공인중개사사무소', 42 * scale, 102 * scale);
 
         ctx.textAlign = 'right';
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillStyle = pal.light ? '#64748B' : 'rgba(255,255,255,0.75)';
         ctx.font = `700 ${Math.round(18 * scale)}px ${FONT_STACK}`;
         ctx.fillText(`컷 ${idx + 1}/${scenes.length}`, W - 42 * scale, 102 * scale);
 
@@ -675,62 +1091,97 @@
         ctx.save();
         ctx.globalAlpha = ease;
 
+        // If light theme + listing photo, show sleek architectural photo preview frame above text
+        const showLightPhoto = Boolean(pal.light && photoImg);
+        if (showLightPhoto) {
+            const pX = 42 * scale, pY = 132 * scale, pW = W - 84 * scale, pH = 310 * scale;
+            ctx.save();
+            drawRoundRect(ctx, pX, pY, pW, pH, 22 * scale);
+            ctx.clip();
+            drawMlCoverPhoto(ctx, photoImg, pX, pY, pW, pH, 1.03 + prog * 0.04);
+            ctx.restore();
+            ctx.strokeStyle = pal.cardBorder;
+            ctx.lineWidth = 2 * scale;
+            drawRoundRect(ctx, pX, pY, pW, pH, 22 * scale);
+            ctx.stroke();
+        }
+
+        const badgeY = (showLightPhoto ? 474 : 230) * scale + offsetY;
         ctx.textAlign = 'center';
         ctx.font = `800 ${Math.round(23 * scale)}px ${FONT_STACK}`;
         const badgeTxt = scene.badge || `컷 #${idx + 1}`;
         const bw = Math.min(W - 88 * scale, ctx.measureText(badgeTxt).width + 52 * scale);
-        ctx.fillStyle = '#F59E0B';
-        drawRoundRect(ctx, (W - bw) / 2, 230 * scale + offsetY, bw, 52 * scale, 26 * scale);
+        ctx.fillStyle = pal.light ? pal.hlBg : pal.accent;
+        drawRoundRect(ctx, (W - bw) / 2, badgeY, bw, 52 * scale, 26 * scale);
         ctx.fill();
-        ctx.fillStyle = '#0B2545';
-        ctx.fillText(badgeTxt, W / 2, 264 * scale + offsetY);
+        if (pal.light) {
+            ctx.strokeStyle = pal.hlBorder;
+            ctx.lineWidth = 1.6 * scale;
+            ctx.stroke();
+        }
+        ctx.fillStyle = pal.light ? pal.hlInk : pal.accentInk;
+        ctx.fillText(badgeTxt, W / 2, badgeY + 34 * scale);
 
-        if (scene.bigStat) {
+        const statLabel = scene.bigStat || scene.eyebrow || '';
+        if (statLabel && !showLightPhoto) {
             const zoomStat = 0.94 + 0.06 * ease;
             ctx.save();
             ctx.translate(W / 2, 392 * scale + offsetY);
             ctx.scale(zoomStat, zoomStat);
-            ctx.fillStyle = '#FCD34D';
-            ctx.font = `900 ${Math.round(52 * scale)}px ${FONT_STACK}`;
-            ctx.fillText(scene.bigStat, 0, 0);
+            ctx.font = `900 ${Math.round(50 * scale)}px ${FONT_STACK}`;
+            if (pal.dotGrid) {
+                const sw = Math.min(W - 96 * scale, ctx.measureText(statLabel).width + 32 * scale);
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.78)';
+                drawRoundRect(ctx, -sw / 2, -46 * scale, sw, 58 * scale, 10 * scale);
+                ctx.fill();
+                ctx.fillStyle = '#1C1917';
+            } else {
+                ctx.fillStyle = pal.light ? pal.accentBright : pal.accentBright;
+            }
+            ctx.fillText(statLabel, 0, 0);
             ctx.restore();
         }
 
-        const cardTop = scene.bigStat ? 470 * scale : 350 * scale;
-        const cardH = scene.bigStat ? 390 * scale : 490 * scale;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        const cardTop = showLightPhoto ? 550 * scale : (statLabel ? 470 * scale : 350 * scale);
+        const cardH = showLightPhoto ? 345 * scale : (statLabel ? 390 * scale : 490 * scale);
+        ctx.fillStyle = pal.darkBody ? 'rgba(24, 26, 34, 0.94)' : (pal.light ? pal.cardBg : 'rgba(255, 255, 255, 0.96)');
         drawRoundRect(ctx, 42 * scale, cardTop + offsetY, W - 84 * scale, cardH, 28 * scale);
         ctx.fill();
+        if (pal.light || pal.darkBody) {
+            ctx.strokeStyle = pal.cardBorder;
+            ctx.lineWidth = 2 * scale;
+            ctx.stroke();
+        }
 
-        ctx.fillStyle = '#0B2545';
+        ctx.fillStyle = pal.valColor;
         ctx.font = `900 ${Math.round(35 * scale)}px ${FONT_STACK}`;
         const hLines = wrapCanvasLines(ctx, scene.headline || '', W - 144 * scale, 3);
-        let hy = cardTop + 86 * scale + offsetY;
+        let hy = cardTop + 82 * scale + offsetY;
         hLines.forEach(line => {
             ctx.fillText(line, W / 2, hy);
-            hy += 52 * scale;
+            hy += 50 * scale;
         });
 
-        ctx.fillStyle = '#F59E0B';
-        ctx.fillRect((W - 120 * scale) / 2, hy + 8 * scale, 120 * scale, 5 * scale);
+        ctx.fillStyle = pal.light ? pal.bar0 : pal.accent;
+        ctx.fillRect((W - 120 * scale) / 2, hy + 6 * scale, 120 * scale, 5 * scale);
 
-        ctx.fillStyle = '#334155';
+        ctx.fillStyle = pal.darkBody ? '#D6D3CD' : (pal.light ? pal.tipText : '#334155');
         ctx.font = `700 ${Math.round(22 * scale)}px ${FONT_STACK}`;
         const sLines = wrapCanvasLines(ctx, scene.subtext || '', W - 150 * scale, 6);
-        let sy = hy + 52 * scale;
+        let sy = hy + 48 * scale;
         sLines.forEach(line => {
             ctx.fillText(line, W / 2, sy);
-            sy += 34 * scale;
+            sy += 33 * scale;
         });
         ctx.restore();
 
         // Bottom caption bar
         const capTxt = scene.script || scene.headline || '';
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        ctx.fillStyle = pal.light ? pal.footBg : 'rgba(0, 0, 0, 0.56)';
         drawRoundRect(ctx, 36 * scale, 938 * scale, W - 72 * scale, 152 * scale, 22 * scale);
         ctx.fill();
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = pal.light ? pal.footText : '#FFFFFF';
         ctx.font = `700 ${Math.round(21 * scale)}px ${FONT_STACK}`;
         const capLines = wrapCanvasLines(ctx, capTxt, W - 124 * scale, 3);
         let cy = 984 * scale;
@@ -739,12 +1190,12 @@
             cy += 33 * scale;
         });
 
-        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.fillStyle = pal.light ? pal.lblColor : 'rgba(255,255,255,0.78)';
         ctx.font = `700 ${Math.round(17 * scale)}px ${FONT_STACK}`;
         ctx.fillText('choi114.com  |  010-3548-4000  |  최가네부동산로그', W / 2, 1146 * scale);
 
         const readout = document.getElementById('ml-reels-time');
-        if (readout) readout.textContent = `${clampedT.toFixed(1)}초 / ${totalDur.toFixed(1)}초`;
+        if (readout) readout.textContent = `${clampedT.toFixed(1)}초 / ${totalDur.toFixed(1)}초 · ${pal.label}`;
     }
 
     // =========================================================================
@@ -899,6 +1350,10 @@
 
                         <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                             <span>🕒 ${mlEsc(fmtDateShort(it.updatedAt || it.createdAt))}</span>
+                            ${(() => {
+                                const th = getMlThemePalette(it.theme);
+                                return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold border border-slate-200"><span class="w-2 h-2 rounded-full shrink-0" style="background:${mlEsc(th.dot)}"></span>${mlEsc(th.label)}</span>`;
+                            })()}
                             ${hasCards ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#003891] font-bold">카드 ${it.cards.length}장</span>` : ''}
                             ${hasReels ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">릴스 ${it.reelsScenes.length}컷</span>` : ''}
                             ${it.dmKeyword ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 font-bold">댓글 "${mlEsc(it.dmKeyword)}"</span>` : ''}
@@ -1122,10 +1577,36 @@
             `;
         }
 
+        const activePal = getMlThemePalette(item.theme);
+        const showThemeBar = (_mlViewTab === 'card' && hasCards) || (_mlViewTab === 'reels' && hasReels);
+        const themeBarHtml = showThemeBar ? `
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-xs sm:text-sm font-black text-[#0B2545]">🎨 디자인 테마 통일 (15종 · 카드뉴스·릴스 동시 적용)</span>
+                        <span class="block sm:inline sm:ml-2 text-[11px] font-bold text-slate-500">현재: ${mlEsc(activePal.label)} — ${mlEsc(activePal.desc)}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="window.mlApplySavedStudioTheme()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black cursor-pointer" title="9:16 릴스 스튜디오 또는 cardnews.html에 저장해 둔 내 기본 테마를 바로 적용합니다">✨ 내 스튜디오 기본 테마 적용</button>
+                        <button type="button" onclick="window.mlSaveActiveChanges()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer">💾 테마 저장</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
+                    ${ML_THEMES.map(th => {
+                        const sel = th.id === activePal.id;
+                        return `<button type="button" onclick="window.mlSetItemTheme('${mlEsc(th.id)}')" title="${mlEsc(th.desc)}" class="px-2.5 py-1.5 rounded-xl border text-left transition cursor-pointer min-w-0 flex items-center gap-1.5 ${sel ? 'border-[#003891] bg-[#0B2545] text-white shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'}">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10" style="background:${mlEsc(th.dot)}"></span>
+                            <span class="text-[11px] font-black truncate">${mlEsc(th.label)}</span>
+                        </button>`;
+                    }).join('')}
+                </div>
+            </div>
+        ` : '';
+
         viewer.innerHTML = `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#0B2545] text-white p-4 rounded-2xl">
                 <div class="min-w-0">
-                    <div class="text-[11px] font-bold text-amber-300">${mlEsc(item.category || '보관함 항목')}</div>
+                    <div class="text-[11px] font-bold text-amber-300">${mlEsc(item.category || '보관함 항목')} · ${mlEsc(activePal.label)}</div>
                     <h4 class="font-black text-sm sm:text-lg truncate">${mlEsc(item.title)}</h4>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -1136,6 +1617,7 @@
                     <button type="button" onclick="window.mlCloseDetail()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/60 text-white text-xs font-bold cursor-pointer">✕ 닫기</button>
                 </div>
             </div>
+            ${themeBarHtml}
             ${bodyHtml}
         `;
 
@@ -1153,6 +1635,21 @@
     // =========================================================================
     // WINDOW INTERACTION HANDLERS
     // =========================================================================
+    window.mlSetItemTheme = function (themeId) {
+        const item = getActiveItem();
+        if (!item) return;
+        const pal = getMlThemePalette(themeId);
+        item.theme = pal.id;
+        renderMediaLibraryList();
+        renderDetailViewer();
+        mlToast(`🎨 테마를 "${pal.label}"(으)로 변경했습니다! (저장하려면 [💾 테마 저장] 클릭)`);
+    };
+
+    window.mlApplySavedStudioTheme = function () {
+        const savedId = getUserSavedStudioTheme();
+        window.mlSetItemTheme(savedId);
+    };
+
     window.mlRefreshLibrary = async function () {
         mlToast('🔄 클라우드 보관함 최신 목록을 불러오는 중입니다...');
         await loadMediaLibrary(true);
@@ -1533,6 +2030,7 @@
             category: '직접 기획',
             title: cleanTitle,
             subtitle: '카드뉴스 + 9:16 릴스 올인원 초안',
+            theme: getUserSavedStudioTheme(),
             tags: ['최가네부동산', '기획콘텐츠'],
             dmKeyword: '정보',
             cards: [
