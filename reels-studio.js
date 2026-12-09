@@ -4190,6 +4190,11 @@
         const post = _rsSelectedPost || null;
         const propNo = post ? (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(post.id || '').slice(-4)) : '';
         const areaRaw = post ? (String(post.content || '').match(/(?:전용\s*면적|연면적|면적)\s*[:：]\s*([^\n]+)/)?.[1] || '').trim().slice(0, 26) : '';
+        const activeScene = _rsScenes[_rsActiveSceneIdx] || null;
+        const photoUrls = (_rsPhotos || []).map(p => p && p.url).filter(Boolean);
+        const selIdx = (activeScene && Number.isFinite(activeScene.photoIdx) && activeScene.photoIdx >= 0 && photoUrls.length > 0)
+            ? (activeScene.photoIdx % photoUrls.length)
+            : 0;
         window.openNanoBananaHelper({
             source: 'reels',
             mode: _rsMode,
@@ -4197,7 +4202,9 @@
             title: post ? (post.title || '') : ((_rsScenes[0] && _rsScenes[0].headline) || ''),
             location: (post && post.address) || '대구광역시',
             area: areaRaw,
-            thumbTitle: (_rsScenes[0] && _rsScenes[0].headline) || (post && post.title) || ''
+            thumbTitle: (_rsScenes[0] && _rsScenes[0].headline) || (post && post.title) || '',
+            photos: photoUrls,
+            selectedPhotoIdx: selIdx
         });
     };
 

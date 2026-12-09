@@ -3517,13 +3517,18 @@
             }
             const d = state.data || {};
             const meta = d.meta || {};
+            const activeUrl = getSlotImageUrl(d, state.activePhotoSlot);
+            const galleryUrls = (Array.isArray(d.gallery) ? d.gallery : []).map(g => g && g.url).filter(Boolean);
+            const merged = activeUrl ? [activeUrl, ...galleryUrls.filter(u => u !== activeUrl)] : galleryUrls;
             window.openNanoBananaHelper({
                 source: 'cardnews',
                 propNo: meta.propNo || '',
                 title: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Accent, d.s1 && d.s1.line2Main].filter(Boolean).join(' ') || meta.title || '',
                 location: meta.location || meta.shortLoc || '대구광역시',
                 area: meta.areaSummary || '',
-                thumbTitle: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Main].filter(Boolean).join(' ')
+                thumbTitle: [d.s1 && d.s1.line1, d.s1 && d.s1.line2Main].filter(Boolean).join(' '),
+                photos: merged,
+                selectedPhotoIdx: 0
             });
         };
         const sideNbBtn = document.getElementById('cn-open-nano-banana-btn');

@@ -1,13 +1,13 @@
 /**
- * 최가네부동산 0원 나노 바나나 3 (Google Nano Banana 3) 사진 보정 · 가상 시안 · 브랜드 스타일 프롬프트 도우미
- * - 유료 API 과금 0원: 무료 Gemini 웹/앱(gemini.google.com/images)과 1클릭 연동
- * - admin.html / reels-studio.js / cardnews.html / news-write.html 공용 독립 모듈
- * - 자체 스코프 CSS 내장 (Tailwind 미포함 페이지에서도 동일 UI 유지 · 390px 모바일 오버플로 0)
+ * 최가네부동산 0원 나노 바나나 3 (Google Nano Banana 3) 사진 보정 · 가상 시안 · 브랜드 스타일 프롬프트 도우미 (v2)
+ * - 유료 API 과금 0원: 무료/Ultra Gemini 웹(gemini.google.com/image)과 초간편 클립보드 연동
+ * - 매물 검색·선택 + 매물 사진 1클릭 클립보드 이미지 복사(Ctrl+V로 폴더 없이 Gemini에 바로 첨부!)
+ * - 시니어·모바일 친화 대형 가독성 폰트(15~22px) + 자체 스코프 CSS (Tailwind 미포함 페이지에서도 동일 UI)
  */
 (function () {
     'use strict';
 
-    const GEMINI_IMAGES_URL = 'https://gemini.google.com/images';
+    const GEMINI_IMAGE_URL = 'https://gemini.google.com/image';
     const GEMINI_APP_URL = 'https://gemini.google.com/app';
 
     const NB_INDUSTRIES = [
@@ -19,6 +19,9 @@
         { id: 'commerce', label: '🛍️ 공구·상품 컷', interior: '자연광이 들어오는 깔끔한 스튜디오 테이블 위 프리미엄 제품 연출컷', sign: '브랜드 상품' }
     ];
 
+    let _nbPostsCache = [];
+    let _nbPostSearch = '';
+    let _nbSelectedPostId = '';
     let _nbState = {
         propNo: '',
         title: '',
@@ -28,7 +31,9 @@
         industryId: 'cafe',
         shopName: 'OO한의원',
         customThumbTitle: '',
-        sourceHint: ''
+        sourceHint: '',
+        photos: [],
+        selectedPhotoIdx: 0
     };
 
     function nbEsc(str) {
@@ -40,137 +45,276 @@
             .replace(/'/g, '&#39;');
     }
 
+    function extractImageUrlsFromPost(post) {
+        if (!post) return [];
+        const urls = [];
+        const seen = new Set();
+        const add = (raw) => {
+            const u = String(raw || '').trim();
+            if (!u || seen.has(u)) return;
+            if (!/^https?:\/\/|^data:image\//i.test(u)) return;
+            if (/kakao|naver\.me|youtube|youtu\.be|map\.|blog\.naver/i.test(u) && !/\.(?:jpg|jpeg|png|webp|gif)(?:\?|$)/i.test(u)) return;
+            seen.add(u);
+            urls.push(u);
+        };
+        if (post.image) add(post.image);
+        if (Array.isArray(post.images)) post.images.forEach(add);
+        const content = String(post.content || '');
+        const mdRe = /!\[[^\]]*\]\(([^)\s]+)\)/g;
+        let m;
+        while ((m = mdRe.exec(content)) !== null) add(m[1]);
+        const htmlRe = /<img[^>]+src=["']([^"']+)["']/gi;
+        while ((m = htmlRe.exec(content)) !== null) add(m[1]);
+        return urls.slice(0, 16);
+    }
+
+    function detectIndustryFromText(txt, mode) {
+        const s = String(txt || '');
+        if (/한의원|병원|의원|치과|약국/.test(s)) return 'clinic';
+        if (/사무실|오피스|사옥/.test(s)) return 'office';
+        if (/식당|음식점|고기|호프|주점/.test(s)) return 'restaurant';
+        if (/네일|미용|뷰티|피부|스튜디오/.test(s)) return 'beauty';
+        if (mode === 'commerce') return 'commerce';
+        if (/카페|커피|베이커리/.test(s)) return 'cafe';
+        return _nbState.industryId || 'cafe';
+    }
+
+    function getPostPropNo(post) {
+        if (!post) return '';
+        if (typeof window.getPropertyDisplayNumber === 'function') {
+            try { return String(window.getPropertyDisplayNumber(post) || ''); } catch (_) {}
+        }
+        const m = `${post.title || ''} ${post.content || ''}`.match(/매물\s*번호\s*[:：]?\s*([0-9]{3,5})/);
+        return (m && m[1]) || String(post.id || '').slice(-4);
+    }
+
+    function applyPostToNbState(post) {
+        if (!post) return;
+        _nbSelectedPostId = String(post.id || '');
+        const propNo = getPostPropNo(post);
+        const content = String(post.content || '');
+        const areaMatch = content.match(/(?:전용\s*면적|연면적|면적)\s*[:：]\s*([^\n]+)/);
+        const areaRaw = areaMatch ? areaMatch[1].replace(/[*#`]/g, '').trim().slice(0, 30) : '';
+        _nbState.propNo = propNo;
+        _nbState.title = String(post.title || '').trim();
+        _nbState.location = String(post.address || '대구광역시').trim();
+        _nbState.area = areaRaw;
+        _nbState.customThumbTitle = _nbState.title.slice(0, 36);
+        _nbState.industryId = detectIndustryFromText(`${_nbState.title} ${_nbState.location}`, '');
+        _nbState.photos = extractImageUrlsFromPost(post);
+        _nbState.selectedPhotoIdx = 0;
+    }
+
+    async function ensurePostsLoaded() {
+        if (_nbPostsCache.length > 0) return _nbPostsCache;
+        try {
+            if (typeof window.getPosts === 'function') {
+                const list = await window.getPosts();
+                if (Array.isArray(list) && list.length > 0) {
+                    _nbPostsCache = list.filter(p => p && (!p.category || p.category === '매물리스트' || p.address));
+                    return _nbPostsCache;
+                }
+            }
+        } catch (_) {}
+        return _nbPostsCache;
+    }
+
     function ensureStyleInjected() {
-        if (document.getElementById('nb-helper-style')) return;
+        const existing = document.getElementById('nb-helper-style');
+        if (existing) existing.remove();
         const style = document.createElement('style');
         style.id = 'nb-helper-style';
         style.textContent = `
             .nb-backdrop {
                 position: fixed; inset: 0; z-index: 99990;
-                background: rgba(2, 6, 23, 0.72);
+                background: rgba(2, 6, 23, 0.76);
                 backdrop-filter: blur(4px);
                 display: flex; align-items: center; justify-content: center;
-                padding: 12px; box-sizing: border-box;
+                padding: 14px; box-sizing: border-box;
                 font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
             }
             .nb-backdrop.is-hidden { display: none !important; }
             .nb-modal {
-                width: 100%; max-width: 860px; max-height: 92vh;
+                width: 100%; max-width: 1060px; max-height: 94vh;
                 background: #FFFFFF; color: #0F172A;
-                border-radius: 20px; border: 1px solid #CBD5E1;
-                box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+                border-radius: 22px; border: 1px solid #CBD5E1;
+                box-shadow: 0 28px 70px rgba(2, 6, 23, 0.48);
                 display: flex; flex-direction: column; overflow: hidden;
                 box-sizing: border-box;
             }
             .nb-head {
                 background: linear-gradient(135deg, #0B2545 0%, #003891 100%);
-                color: #FFFFFF; padding: 16px 20px;
-                display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+                color: #FFFFFF; padding: 18px 24px;
+                display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
                 flex-shrink: 0;
             }
-            .nb-head-title { font-size: 17px; font-weight: 900; line-height: 1.35; margin: 0; }
-            .nb-head-sub { font-size: 12px; color: #BFDBFE; margin-top: 4px; line-height: 1.45; }
+            .nb-head-title { font-size: 22px; font-weight: 900; line-height: 1.35; margin: 0; letter-spacing: -0.02em; }
+            .nb-head-sub { font-size: 14.5px; color: #DBEAFE; margin-top: 5px; line-height: 1.5; font-weight: 600; }
             .nb-close {
-                width: 34px; height: 34px; border-radius: 10px;
-                background: rgba(255,255,255,0.14); color: #FFFFFF;
-                border: 1px solid rgba(255,255,255,0.22);
-                font-size: 20px; font-weight: 800; line-height: 1;
+                width: 42px; height: 42px; border-radius: 12px;
+                background: rgba(255,255,255,0.16); color: #FFFFFF;
+                border: 1px solid rgba(255,255,255,0.28);
+                font-size: 24px; font-weight: 800; line-height: 1;
                 cursor: pointer; flex-shrink: 0;
                 display: inline-flex; align-items: center; justify-content: center;
             }
-            .nb-close:hover { background: rgba(255,255,255,0.26); }
+            .nb-close:hover { background: rgba(255,255,255,0.28); }
             .nb-body {
-                padding: 16px 20px 20px; overflow-y: auto; overflow-x: hidden;
-                display: flex; flex-direction: column; gap: 14px;
+                padding: 18px 24px 24px; overflow-y: auto; overflow-x: hidden;
+                display: flex; flex-direction: column; gap: 16px;
                 box-sizing: border-box;
             }
             .nb-top-bar {
-                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-                background: #FEFCE8; border: 1px solid #FDE047; border-radius: 14px; padding: 12px 14px;
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+                background: #FEFCE8; border: 1.5px solid #FACC15; border-radius: 16px; padding: 14px 18px;
             }
-            .nb-top-bar-text { font-size: 12.5px; color: #713F12; font-weight: 700; line-height: 1.5; flex: 1 1 220px; min-width: 0; }
-            .nb-launch-group { display: flex; flex-wrap: wrap; gap: 6px; }
+            .nb-top-bar-text { font-size: 15px; color: #713F12; font-weight: 700; line-height: 1.65; flex: 1 1 300px; min-width: 0; }
+            .nb-launch-group { display: flex; flex-wrap: wrap; gap: 8px; }
             .nb-btn {
-                display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-                border-radius: 10px; font-size: 12.5px; font-weight: 800;
-                padding: 8px 12px; cursor: pointer; text-decoration: none;
-                border: 1px solid transparent; transition: all 0.15s ease;
+                display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+                border-radius: 11px; font-size: 15px; font-weight: 800;
+                padding: 10px 16px; min-height: 44px; cursor: pointer; text-decoration: none;
+                border: 1.5px solid transparent; transition: all 0.15s ease;
                 white-space: nowrap; box-sizing: border-box;
             }
             .nb-btn-primary { background: #003891; color: #FFFFFF; }
             .nb-btn-primary:hover { background: #002661; }
+            .nb-btn-emerald { background: #059669; color: #FFFFFF; }
+            .nb-btn-emerald:hover { background: #047857; }
             .nb-btn-gold { background: #F59E0B; color: #0F172A; }
             .nb-btn-gold:hover { background: #D97706; color: #FFFFFF; }
-            .nb-btn-ghost { background: #F8FAFC; color: #1E293B; border-color: #CBD5E1; }
+            .nb-btn-ghost { background: #F8FAFC; color: #0F172A; border-color: #CBD5E1; }
             .nb-btn-ghost:hover { background: #E2E8F0; }
+            .nb-photo-section {
+                background: #EFF6FF; border: 1.5px solid #93C5FD; border-radius: 16px;
+                padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
+            }
+            .nb-section-head {
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            }
+            .nb-section-title { font-size: 16.5px; font-weight: 900; color: #0B2545; line-height: 1.4; }
+            .nb-section-sub { font-size: 13.5px; color: #1E40AF; font-weight: 700; margin-top: 2px; }
+            .nb-post-picker {
+                display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            }
+            .nb-post-picker input, .nb-post-picker select {
+                border: 1.5px solid #93C5FD; border-radius: 10px;
+                padding: 9px 12px; font-size: 14.5px; font-weight: 700;
+                background: #FFFFFF; color: #0F172A; min-height: 44px; box-sizing: border-box;
+            }
+            .nb-post-picker input { flex: 1 1 180px; min-width: 0; }
+            .nb-post-picker select { flex: 2 1 280px; min-width: 0; max-width: 100%; }
+            .nb-photo-strip {
+                display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
+                max-height: 290px; overflow-y: auto; padding-right: 4px;
+            }
+            .nb-photo-card {
+                background: #FFFFFF; border: 2px solid #CBD5E1; border-radius: 12px;
+                overflow: hidden; display: flex; flex-direction: column;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .nb-photo-card.is-selected {
+                border-color: #003891; box-shadow: 0 0 0 3px rgba(0, 56, 145, 0.18);
+            }
+            .nb-photo-thumb-wrap {
+                position: relative; aspect-ratio: 16 / 10; background: #0F172A; cursor: pointer; overflow: hidden;
+            }
+            .nb-photo-thumb {
+                width: 100%; height: 100%; object-fit: cover; display: block;
+            }
+            .nb-photo-num {
+                position: absolute; top: 6px; left: 6px;
+                background: rgba(11, 37, 69, 0.88); color: #FFFFFF;
+                font-size: 12.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
+            }
+            .nb-photo-actions {
+                display: flex; gap: 5px; padding: 7px; background: #F8FAFC;
+            }
+            .nb-photo-btn {
+                flex: 1 1 0; min-height: 36px; border-radius: 8px;
+                font-size: 13px; font-weight: 900; padding: 5px 6px;
+                cursor: pointer; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+                display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+                white-space: nowrap;
+            }
+            .nb-photo-btn.primary { background: #003891; color: #FFFFFF; border-color: #003891; flex: 1.7 1 0; }
+            .nb-photo-btn.primary:hover { background: #002661; }
+            .nb-photo-btn:hover { background: #E2E8F0; }
+            .nb-photo-empty {
+                background: #FFFFFF; border: 1.5px dashed #93C5FD; border-radius: 12px;
+                padding: 14px 16px; font-size: 14.5px; color: #334155; font-weight: 700; line-height: 1.55;
+            }
             .nb-controls {
-                background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;
-                padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+                background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 16px;
+                padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
             }
             .nb-ctrl-grid {
-                display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px;
+                display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;
             }
-            .nb-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-            .nb-field label { font-size: 11px; font-weight: 800; color: #475569; }
+            .nb-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+            .nb-field label { font-size: 14px; font-weight: 800; color: #334155; }
             .nb-field input {
                 width: 100%; box-sizing: border-box;
-                border: 1px solid #CBD5E1; border-radius: 9px;
-                padding: 7px 10px; font-size: 12.5px; font-weight: 700; color: #0F172A;
-                background: #FFFFFF;
+                border: 1.5px solid #CBD5E1; border-radius: 10px;
+                padding: 10px 12px; font-size: 15.5px; font-weight: 700; color: #0F172A;
+                background: #FFFFFF; min-height: 44px;
             }
-            .nb-field input:focus { outline: none; border-color: #003891; box-shadow: 0 0 0 2px rgba(0,56,145,0.14); }
-            .nb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+            .nb-field input:focus { outline: none; border-color: #003891; box-shadow: 0 0 0 3px rgba(0,56,145,0.14); }
+            .nb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
             .nb-chip {
-                padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
-                background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; cursor: pointer;
-                transition: all 0.14s ease;
+                padding: 8px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 800;
+                background: #FFFFFF; color: #1E293B; border: 1.5px solid #CBD5E1; cursor: pointer;
+                transition: all 0.14s ease; min-height: 40px;
             }
             .nb-chip.is-active { background: #0B2545; color: #FFFFFF; border-color: #0B2545; }
             .nb-cards {
-                display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px;
+                display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px;
             }
             .nb-card {
-                border: 1px solid #E2E8F0; border-radius: 14px; background: #FFFFFF;
-                padding: 13px 14px; display: flex; flex-direction: column; gap: 8px;
-                box-shadow: 0 2px 8px rgba(15,23,42,0.04); min-width: 0;
+                border: 1.5px solid #CBD5E1; border-radius: 16px; background: #FFFFFF;
+                padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+                box-shadow: 0 3px 12px rgba(15,23,42,0.05); min-width: 0;
             }
-            .nb-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-            .nb-card-title { font-size: 13.5px; font-weight: 900; color: #0B2545; line-height: 1.35; }
+            .nb-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+            .nb-card-title { font-size: 16.5px; font-weight: 900; color: #0B2545; line-height: 1.4; }
             .nb-tool-pill {
-                font-size: 10.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
-                background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;
+                font-size: 12.5px; font-weight: 900; padding: 4px 10px; border-radius: 999px;
+                background: #EFF6FF; color: #1D4ED8; border: 1px solid #93C5FD;
                 white-space: nowrap; flex-shrink: 0;
             }
-            .nb-tool-pill.warn { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
-            .nb-card-desc { font-size: 11.5px; color: #475569; line-height: 1.45; }
+            .nb-tool-pill.warn { background: #FEF3C7; color: #92400E; border-color: #F59E0B; }
+            .nb-card-desc { font-size: 14px; color: #334155; line-height: 1.55; font-weight: 600; }
             .nb-prompt-box {
                 width: 100%; box-sizing: border-box;
-                min-height: 92px; max-height: 150px; resize: vertical;
-                border: 1px solid #CBD5E1; border-radius: 10px;
-                padding: 8px 10px; font-size: 11.5px; line-height: 1.5;
-                color: #1E293B; background: #F8FAFC; font-family: inherit;
+                min-height: 124px; max-height: 190px; resize: vertical;
+                border: 1.5px solid #CBD5E1; border-radius: 12px;
+                padding: 11px 13px; font-size: 14.5px; line-height: 1.6;
+                color: #0F172A; background: #F8FAFC; font-family: inherit; font-weight: 500;
             }
-            .nb-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-            .nb-card-actions .nb-btn { flex: 1 1 115px; font-size: 12px; padding: 7px 10px; }
+            .nb-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+            .nb-card-actions .nb-btn { flex: 1 1 140px; font-size: 14.5px; padding: 10px 12px; }
             .nb-legal-box {
-                background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: 12px;
-                padding: 11px 14px; font-size: 12px; color: #065F46; line-height: 1.55;
+                background: #ECFDF5; border: 1.5px solid #34D399; border-radius: 14px;
+                padding: 14px 18px; font-size: 14.5px; color: #065F46; line-height: 1.65; font-weight: 600;
             }
             .nb-toast {
-                position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+                position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
                 z-index: 99999; background: #0B2545; color: #FFFFFF;
-                padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 800;
-                box-shadow: 0 10px 30px rgba(2,6,23,0.35);
+                padding: 13px 22px; border-radius: 999px; font-size: 15.5px; font-weight: 800;
+                box-shadow: 0 12px 34px rgba(2,6,23,0.42);
                 opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
-                max-width: calc(100vw - 32px); text-align: center;
+                max-width: calc(100vw - 28px); text-align: center; line-height: 1.45;
             }
             .nb-toast.is-show { opacity: 1; }
-            @media (max-width: 520px) {
+            @media (max-width: 560px) {
                 .nb-backdrop { padding: 6px; }
-                .nb-head { padding: 13px 14px; }
-                .nb-body { padding: 12px 14px 16px; }
+                .nb-head { padding: 14px 16px; }
+                .nb-body { padding: 14px 14px 18px; }
+                .nb-head-title { font-size: 18px; }
+                .nb-head-sub { font-size: 13px; }
                 .nb-cards { grid-template-columns: 1fr; }
-                .nb-head-title { font-size: 15.5px; }
+                .nb-photo-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .nb-btn { font-size: 14px; padding: 9px 12px; }
             }
         `;
         document.head.appendChild(style);
@@ -188,7 +332,7 @@
         el.textContent = msg;
         el.classList.add('is-show');
         clearTimeout(_nbToastTimer);
-        _nbToastTimer = setTimeout(() => el.classList.remove('is-show'), 2600);
+        _nbToastTimer = setTimeout(() => el.classList.remove('is-show'), 3400);
     }
 
     async function copyNbText(text) {
@@ -208,6 +352,91 @@
             document.body.removeChild(ta);
             return true;
         } catch (_) {
+            return false;
+        }
+    }
+
+    function imageUrlToPngBlob(url) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const maxSide = 2048;
+                    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                    const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+                    const h = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    canvas.toBlob((blob) => {
+                        if (blob) resolve(blob);
+                        else reject(new Error('PNG 변환 실패'));
+                    }, 'image/png');
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            img.onerror = () => reject(new Error('이미지 로드 실패'));
+            img.src = url;
+        });
+    }
+
+    async function copyPhotoImageToClipboard(url, photoNum, openGeminiAfter = false) {
+        if (!url) {
+            showNbToast('복사할 매물 사진이 없습니다.');
+            return false;
+        }
+        showNbToast(`⏳ ${photoNum}번 사진을 클립보드에 복사하는 중...`);
+        try {
+            if (navigator.clipboard && typeof window.ClipboardItem === 'function') {
+                const pngBlob = await imageUrlToPngBlob(url);
+                await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': pngBlob })]);
+                if (openGeminiAfter) {
+                    showNbToast(`✅ ${photoNum}번 사진 복사 완료! 열린 Gemini 창에 Ctrl+V 하면 사진이 바로 올라갑니다.`);
+                    window.open(GEMINI_IMAGE_URL, '_blank', 'noopener,noreferrer');
+                } else {
+                    showNbToast(`✅ ${photoNum}번 사진 복사 완료! Gemini 입력창에서 Ctrl+V 눌러 바로 첨부하세요.`);
+                }
+                return true;
+            }
+        } catch (err) {
+            console.warn('[nano-banana] clipboard image copy fallback:', err);
+        }
+        // Fallback: download image cleanly so user has it immediately in Downloads
+        await downloadPhotoFile(url, photoNum);
+        if (openGeminiAfter) {
+            window.open(GEMINI_IMAGE_URL, '_blank', 'noopener,noreferrer');
+        }
+        showNbToast(`💾 브라우저 제한으로 ${photoNum}번 사진을 다운로드했습니다. Gemini 창에 끌어다 놓아주세요!`);
+        return false;
+    }
+
+    async function downloadPhotoFile(url, photoNum) {
+        const fname = `choi114_${_nbState.propNo || 'photo'}_${photoNum}.png`;
+        try {
+            const blob = await imageUrlToPngBlob(url);
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+            showNbToast(`💾 ${photoNum}번 사진 저장 완료 (${fname})`);
+            return true;
+        } catch (_) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
             return false;
         }
     }
@@ -307,13 +536,56 @@
         ];
     }
 
+    function buildPostOptionsHtml() {
+        const q = (_nbPostSearch || '').trim().toLowerCase();
+        const filtered = _nbPostsCache.filter(p => {
+            if (!q) return true;
+            const no = getPostPropNo(p);
+            const hay = `${no} ${p.title || ''} ${p.address || ''}`.toLowerCase();
+            return hay.includes(q);
+        }).slice(0, 80);
+
+        const headOpt = `<option value="">-- 내 매물 선택 (${_nbPostsCache.length}건 중 선택하면 사진 자동 로드) --</option>`;
+        return headOpt + filtered.map(p => {
+            const pid = String(p.id || '');
+            const no = getPostPropNo(p);
+            const imgCnt = extractImageUrlsFromPost(p).length;
+            const label = `[#${no}] ${String(p.title || '').slice(0, 38)} (사진 ${imgCnt}장)`;
+            return `<option value="${nbEsc(pid)}" ${pid === _nbSelectedPostId ? 'selected' : ''}>${nbEsc(label)}</option>`;
+        }).join('');
+    }
+
     function renderNbModalContent() {
         const host = document.getElementById('nb-helper-backdrop');
         if (!host) return;
         const presets = buildPromptPresets();
+        const photos = Array.isArray(_nbState.photos) ? _nbState.photos : [];
+        if (_nbState.selectedPhotoIdx >= photos.length) _nbState.selectedPhotoIdx = 0;
+        const selPhotoUrl = photos[_nbState.selectedPhotoIdx] || '';
+
         const indChips = NB_INDUSTRIES.map(ind => `
             <button type="button" class="nb-chip${ind.id === _nbState.industryId ? ' is-active' : ''}" data-nb-ind="${nbEsc(ind.id)}">${nbEsc(ind.label)}</button>
         `).join('');
+
+        const photosHtml = photos.length > 0
+            ? `<div class="nb-photo-strip">
+                ${photos.map((url, idx) => `
+                    <div class="nb-photo-card${idx === _nbState.selectedPhotoIdx ? ' is-selected' : ''}">
+                        <div class="nb-photo-thumb-wrap" data-nb-select-photo="${idx}" title="클릭하여 작업할 사진 선택">
+                            <img class="nb-photo-thumb" crossorigin="anonymous" src="${nbEsc(url)}" alt="매물 사진 ${idx + 1}" loading="lazy" />
+                            <span class="nb-photo-num">${idx === _nbState.selectedPhotoIdx ? '✓ ' : ''}사진 ${idx + 1}</span>
+                        </div>
+                        <div class="nb-photo-actions">
+                            <button type="button" class="nb-photo-btn primary" data-nb-copy-photo="${idx}" title="사진 자체를 클립보드에 복사 (Gemini에 Ctrl+V)">📋 사진 복사</button>
+                            <button type="button" class="nb-photo-btn" data-nb-save-photo="${idx}" title="원본 PNG 다운로드">💾 저장</button>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`
+            : `<div class="nb-photo-empty">
+                위 <b>내 매물 선택</b>에서 매물을 고르시면 등록된 현장 사진이 여기에 바로 나타납니다.
+                폴더에서 사진을 일일이 찾을 필요 없이 <b>[📋 사진 복사]</b>를 누르고 Gemini에서 <b>Ctrl+V</b> 하세요!
+            </div>`;
 
         const cardsHtml = presets.map(p => `
             <div class="nb-card">
@@ -335,19 +607,37 @@
                 <div class="nb-head">
                     <div style="min-width:0;">
                         <h2 id="nb-modal-heading" class="nb-head-title">🍌 구글 나노 바나나 3 (0원) 사진 보정 · 가상 시안 도우미</h2>
-                        <div class="nb-head-sub">유료 API 과금 없이 무료 Gemini 이미지 편집기에서 바로 쓰는 최가네 전용 6종 원클릭 프롬프트${_nbState.propNo ? ` · 매물 #${nbEsc(_nbState.propNo)}` : ''}</div>
+                        <div class="nb-head-sub">대표님 Gemini Ultra/무료 계정으로 추가 과금 0원 · 폴더에서 사진 찾을 필요 없이 1클릭 복사 → Ctrl+V${_nbState.propNo ? ` · 현재 매물 #${nbEsc(_nbState.propNo)}` : ''}</div>
                     </div>
                     <button type="button" class="nb-close" id="nb-close-btn" aria-label="닫기">×</button>
                 </div>
                 <div class="nb-body">
                     <div class="nb-top-bar">
                         <div class="nb-top-bar-text">
-                            <strong>사용 순서 (30초 완성):</strong> ① 아래 카드에서 <b>[🍌 복사 + Gemini 열기]</b> 클릭 → ② Gemini에 현장 사진 업로드 후 <b>Ctrl+V 붙여넣기</b> → ③ 완성된 이미지를 저장해 카드뉴스·릴스·매물 사진으로 업로드!
+                            <strong>초간편 2단계 (폴더 검색 0회!):</strong><br/>
+                            ① 아래 내 매물 사진에서 <b>[🖼️ 사진 복사 + Gemini 열기]</b> 클릭 → 열린 Gemini 입력창에 <b>Ctrl+V</b> (사진 바로 첨부!)<br/>
+                            ② 이 창에서 원하는 카드의 <b>[📋 프롬프트 복사]</b> 클릭 → Gemini 입력창에 <b>Ctrl+V</b> → 전송!
                         </div>
                         <div class="nb-launch-group">
-                            <a href="${GEMINI_IMAGES_URL}" target="_blank" rel="noopener noreferrer" class="nb-btn nb-btn-gold">🍌 Gemini 이미지 편집기</a>
+                            ${selPhotoUrl ? `<button type="button" id="nb-copy-sel-photo-go" class="nb-btn nb-btn-emerald">🖼️ ${_nbState.selectedPhotoIdx + 1}번 사진 복사 + Gemini 열기</button>` : ''}
+                            <a href="${GEMINI_IMAGE_URL}" target="_blank" rel="noopener noreferrer" class="nb-btn nb-btn-gold">🍌 Gemini 이미지 열기</a>
                             <a href="${GEMINI_APP_URL}" target="_blank" rel="noopener noreferrer" class="nb-btn nb-btn-ghost">✨ Gemini 앱</a>
                         </div>
+                    </div>
+
+                    <div class="nb-photo-section">
+                        <div class="nb-section-head">
+                            <div>
+                                <div class="nb-section-title">🖼️ 내 매물 사진 바로 복사 (${photos.length}장 로드됨)</div>
+                                <div class="nb-section-sub">※ 구글 보안 정책상 외부 사이트에서 Gemini로 자동 첨부는 불가하지만, [📋 사진 복사] → Gemini에서 Ctrl+V로 폴더 없이 바로 올릴 수 있습니다!</div>
+                            </div>
+                        </div>
+                        ${_nbPostsCache.length > 0 ? `
+                        <div class="nb-post-picker">
+                            <input type="text" id="nb-post-search" value="${nbEsc(_nbPostSearch)}" placeholder="매물번호·동네·제목 검색 (예: 1848, 수성구)..." />
+                            <select id="nb-post-select" aria-label="작업할 매물 선택">${buildPostOptionsHtml()}</select>
+                        </div>` : ''}
+                        ${photosHtml}
                     </div>
 
                     <div class="nb-controls">
@@ -370,7 +660,7 @@
                             </div>
                         </div>
                         <div>
-                            <div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:6px;">가상 인테리어 · 간판 추천 업종 선택</div>
+                            <div style="font-size:14px;font-weight:800;color:#334155;margin-bottom:8px;">가상 인테리어 · 간판 추천 업종 선택</div>
                             <div class="nb-chips">${indChips}</div>
                         </div>
                     </div>
@@ -389,6 +679,53 @@
 
         const closeBtn = host.querySelector('#nb-close-btn');
         if (closeBtn) closeBtn.addEventListener('click', closeNanoBananaHelper);
+
+        const copySelGoBtn = host.querySelector('#nb-copy-sel-photo-go');
+        if (copySelGoBtn && selPhotoUrl) {
+            copySelGoBtn.addEventListener('click', () => {
+                copyPhotoImageToClipboard(selPhotoUrl, _nbState.selectedPhotoIdx + 1, true);
+            });
+        }
+
+        const postSearchEl = host.querySelector('#nb-post-search');
+        const postSelectEl = host.querySelector('#nb-post-select');
+        if (postSearchEl && postSelectEl) {
+            postSearchEl.addEventListener('input', () => {
+                _nbPostSearch = postSearchEl.value;
+                postSelectEl.innerHTML = buildPostOptionsHtml();
+            });
+            postSelectEl.addEventListener('change', () => {
+                const picked = _nbPostsCache.find(p => String(p.id) === String(postSelectEl.value));
+                if (picked) {
+                    applyPostToNbState(picked);
+                    renderNbModalContent();
+                    showNbToast(`✅ 매물 #${_nbState.propNo} 사진 ${_nbState.photos.length}장을 불러왔습니다!`);
+                }
+            });
+        }
+
+        host.querySelectorAll('[data-nb-select-photo]').forEach(el => {
+            el.addEventListener('click', () => {
+                const idx = Number(el.dataset.nbSelectPhoto) || 0;
+                _nbState.selectedPhotoIdx = idx;
+                renderNbModalContent();
+            });
+        });
+
+        host.querySelectorAll('[data-nb-copy-photo]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.nbCopyPhoto) || 0;
+                _nbState.selectedPhotoIdx = idx;
+                copyPhotoImageToClipboard(photos[idx], idx + 1, false);
+            });
+        });
+
+        host.querySelectorAll('[data-nb-save-photo]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.nbSavePhoto) || 0;
+                downloadPhotoFile(photos[idx], idx + 1);
+            });
+        });
 
         const bindInput = (id, key) => {
             const el = host.querySelector('#' + id);
@@ -419,7 +756,7 @@
                 const ta = host.querySelector(`textarea[data-nb-prompt-id="${btn.dataset.nbCopy}"]`);
                 const txt = ta ? ta.value : '';
                 const ok = await copyNbText(txt);
-                showNbToast(ok ? '📋 프롬프트를 복사했습니다! Gemini에 붙여넣기 하세요.' : '⚠️ 복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
+                showNbToast(ok ? '📋 프롬프트를 복사했습니다! Gemini 입력창에 Ctrl+V 하세요.' : '⚠️ 복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
             });
         });
 
@@ -428,8 +765,8 @@
                 const ta = host.querySelector(`textarea[data-nb-prompt-id="${btn.dataset.nbGo}"]`);
                 const txt = ta ? ta.value : '';
                 await copyNbText(txt);
-                showNbToast('🍌 프롬프트 복사 완료! 새 창 Gemini에 사진 올리고 Ctrl+V 하세요.');
-                window.open(GEMINI_IMAGES_URL, '_blank', 'noopener,noreferrer');
+                showNbToast('🍌 프롬프트 복사 완료! Gemini에 Ctrl+V 하고, 사진은 위 [📋 사진 복사]로 Ctrl+V 하세요.');
+                window.open(GEMINI_IMAGE_URL, '_blank', 'noopener,noreferrer');
             });
         });
     }
@@ -447,7 +784,7 @@
         if (host) host.classList.add('is-hidden');
     }
 
-    function openNanoBananaHelper(context = {}) {
+    async function openNanoBananaHelper(context = {}) {
         ensureStyleInjected();
         const ctx = context && typeof context === 'object' ? context : {};
         _nbState.propNo = String(ctx.propNo || '').trim();
@@ -457,14 +794,24 @@
         _nbState.trade = String(ctx.trade || '').trim();
         _nbState.sourceHint = String(ctx.source || '').trim();
         _nbState.customThumbTitle = String(ctx.thumbTitle || ctx.title || '').trim();
+        _nbState.industryId = detectIndustryFromText(`${_nbState.title} ${_nbState.location}`, ctx.mode);
 
-        const titleAll = `${_nbState.title} ${_nbState.location}`;
-        if (/한의원|병원|의원|치과|약국/.test(titleAll)) _nbState.industryId = 'clinic';
-        else if (/사무실|오피스|사옥/.test(titleAll)) _nbState.industryId = 'office';
-        else if (/식당|음식점|고기|호프|주점/.test(titleAll)) _nbState.industryId = 'restaurant';
-        else if (/네일|미용|뷰티|피부|스튜디오/.test(titleAll)) _nbState.industryId = 'beauty';
-        else if (ctx.mode === 'commerce') _nbState.industryId = 'commerce';
-        else if (/카페|커피|베이커리/.test(titleAll)) _nbState.industryId = 'cafe';
+        if (Array.isArray(ctx.photos) && ctx.photos.length > 0) {
+            const uniq = [];
+            const seen = new Set();
+            ctx.photos.forEach(u => {
+                const s = String(u || '').trim();
+                if (s && !seen.has(s) && /^https?:\/\/|^data:image\//i.test(s)) {
+                    seen.add(s);
+                    uniq.push(s);
+                }
+            });
+            _nbState.photos = uniq.slice(0, 16);
+            _nbState.selectedPhotoIdx = Math.max(0, Math.min(_nbState.photos.length - 1, Number(ctx.selectedPhotoIdx) || 0));
+        } else if (ctx.source === 'admin') {
+            _nbState.photos = [];
+            _nbState.selectedPhotoIdx = 0;
+        }
 
         let host = document.getElementById('nb-helper-backdrop');
         if (!host) {
@@ -484,6 +831,25 @@
 
         renderNbModalContent();
         host.classList.remove('is-hidden');
+
+        // Load full listing catalog in background so user can switch/pick any listing's photos without leaving modal
+        const posts = await ensurePostsLoaded();
+        if (posts.length > 0 && !host.classList.contains('is-hidden')) {
+            if (_nbState.propNo) {
+                const matched = posts.find(p => getPostPropNo(p) === _nbState.propNo);
+                if (matched) {
+                    _nbSelectedPostId = String(matched.id || '');
+                    if (_nbState.photos.length === 0) {
+                        _nbState.photos = extractImageUrlsFromPost(matched);
+                    }
+                }
+            } else if (_nbState.photos.length === 0 && ctx.source === 'admin') {
+                // Auto-select latest listing with photos when opened from Admin top bar so photos appear immediately!
+                const latestWithPhoto = posts.find(p => !p.isPrivate && extractImageUrlsFromPost(p).length > 0) || posts[0];
+                if (latestWithPhoto) applyPostToNbState(latestWithPhoto);
+            }
+            renderNbModalContent();
+        }
     }
 
     window.openNanoBananaHelper = openNanoBananaHelper;
