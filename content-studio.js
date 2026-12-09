@@ -346,10 +346,12 @@
                         <div class="flex flex-wrap gap-1.5 shrink-0">
                             <button type="button" onclick="csLoadMorningDraft('realestate')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer">📥 부동산 원고 열기</button>
                             <button type="button" onclick="csLoadMorningDraft('sidehustle')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs cursor-pointer">📥 투잡 수익형 열기</button>
+                            <button type="button" id="cs-publish-morning-btn" onclick="csPublishMorningDraftToSite('realestate')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-sm" title="오늘 아침 7시 부동산 원고를 홈페이지 [부동산 소식]에 바로 발행하고 IndexNow 색인을 요청합니다">🚀 홈페이지 [부동산 소식] 1클릭 발행</button>
                             <button type="button" id="cs-expand-re-btn" onclick="csExpandMorningDraftWithAi('realestate')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs cursor-pointer" title="오늘의 실데이터 원고를 Vercel Gemini AI로 심화 확장합니다">✨ AI 심화 확장(본업)</button>
                             <button type="button" id="cs-expand-sh-btn" onclick="csExpandMorningDraftWithAi('sidehustle')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs cursor-pointer" title="오늘의 투잡 가이드를 Vercel Gemini AI로 심화 확장합니다">✨ AI 심화 확장(투잡)</button>
                         </div>
                     </div>
+                    <div id="cs-publish-result-bar" class="hidden pt-2 border-t border-amber-200/80 dark:border-amber-800/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2"></div>
                 </div>
 
                 <!-- Step 1: Trend Discovery -->
@@ -436,9 +438,17 @@
                             <h3 class="font-black text-sm sm:text-base text-slate-900 dark:text-white">3. 생성 완료 — 플랫폼별 맞춤 원고</h3>
                             <p id="cs-osmu-meta" class="text-[11px] font-bold text-emerald-700 mt-0.5"></p>
                         </div>
-                        <div class="flex flex-wrap gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="csHumanizeAllOsmu()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold cursor-pointer">🧹 전체 AI 말투 빼기</button>
                             <button type="button" onclick="csSaveCurrentToMemoWarehouse()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer">💾 메모창고 저장</button>
+                            <select id="cs-publish-category" class="rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-slate-800 py-1.5 px-2 cursor-pointer" title="홈페이지 부동산 소식 카테고리">
+                                <option value="상업용 매물 가이드">📘 상업용 매물 가이드</option>
+                                <option value="부동산 뉴스">📰 부동산 뉴스</option>
+                                <option value="수성구 소식">📍 수성구 소식</option>
+                                <option value="정부 정책">🏛️ 정부 정책</option>
+                                <option value="부동산 상식">💡 부동산 상식</option>
+                            </select>
+                            <button type="button" id="cs-publish-current-btn" onclick="csPublishCurrentOsmuToSite()" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer shadow-sm" title="현재 편집된 원고를 홈페이지 [부동산 소식] 게시판에 발행하고 IndexNow 색인을 요청합니다">🌐 홈페이지 발행 (+색인)</button>
                         </div>
                     </div>
 
@@ -1855,6 +1865,8 @@ ${chapters.map(ch => `
                 fallback: false,
                 qualityReport: pack.qualityAudit || { copyrightSafe: true, originalityScore: 100, warnings: [] }
             });
+            const catSel = document.getElementById('cs-publish-category');
+            if (catSel) catSel.value = inferSiteNewsCategory(pack.topic, pack.niche || track);
             csToast(`📥 아침 7시 [${track === 'realestate' ? '부동산 본업' : '투잡 수익형'}] 실데이터 4채널 원고를 불러왔습니다.`);
         }
     };
@@ -1882,5 +1894,269 @@ ${chapters.map(ch => `
         }
         csToast('✨ 아침 7시 실데이터를 바탕으로 Vercel Gemini AI 심화 확장을 시작합니다...');
         await window.csGenerateOsmuPack();
+    };
+
+    // ------------------------------------------------------------------------
+    // 1-CLICK WEBSITE PUBLISH (홈페이지 부동산 소식 발행 + IndexNow 자동 색인)
+    // ------------------------------------------------------------------------
+    function inferSiteNewsCategory(topic, niche) {
+        const t = String(topic || '');
+        const n = String(niche || '');
+        if (/수성구|범어|만촌|수성동|두산동|황금동|지산동|시지/.test(t)) return '수성구 소식';
+        if (n === 'grant' || n === 'tax' || /정책|지원금|대출|세금|절세|보조금|규제|법령/.test(t)) return '정부 정책';
+        if (n === 'realestate' || /상가|사무실|빌딩|임대|매매|권리금|상권|창업|시세/.test(t)) return '상업용 매물 가이드';
+        if (/상식|체크리스트|주의사항|가이드|비교/.test(t)) return '부동산 상식';
+        return '부동산 뉴스';
+    }
+
+    function pickRepresentativeCoverImage(textBody, postsList) {
+        const fallbackCover = 'https://www.choi114.com/og_home.jpg';
+        if (!Array.isArray(postsList) || postsList.length === 0) return fallbackCover;
+        const text = String(textBody || '');
+        const candidateIds = [];
+        const candidateNos = [];
+        const idRe = /news-detail\?id=(\d+)/g;
+        let m;
+        while ((m = idRe.exec(text)) !== null) candidateIds.push(m[1]);
+        const noRe = /(?:#|매물번호\s*#?)(\d{3,5})/g;
+        while ((m = noRe.exec(text)) !== null) candidateNos.push(m[1]);
+
+        const extractFirstCleanPhoto = (post) => {
+            if (!post) return '';
+            const c = String(post.content || '');
+            const mdImg = c.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+            if (mdImg && mdImg[1]) return mdImg[1];
+            const htmlImg = c.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+            if (htmlImg && htmlImg[1]) return htmlImg[1];
+            if (post.image && /^https?:\/\//i.test(post.image)) return post.image;
+            return '';
+        };
+
+        for (const id of candidateIds) {
+            const p = postsList.find(x => String(x.id) === String(id));
+            const u = extractFirstCleanPhoto(p);
+            if (u) return u;
+        }
+        for (const no of candidateNos) {
+            const p = postsList.find(x => {
+                if (typeof window.getPropertyDisplayNumber === 'function') {
+                    try { if (String(window.getPropertyDisplayNumber(x)) === String(no)) return true; } catch (_) {}
+                }
+                return new RegExp(`매물\\s*번호\\s*[:：]?\\s*${no}(?!\\d)`).test(`${x.title || ''} ${x.content || ''}`);
+            });
+            const u = extractFirstCleanPhoto(p);
+            if (u) return u;
+        }
+        return fallbackCover;
+    }
+
+    function buildSitePostMarkdown({ title, rawMarkdown, fallbackBody, factSheet, coverUrl, tags }) {
+        let body = String(rawMarkdown || '').trim();
+        if (body) {
+            body = body
+                .replace(/<!--\s*ADSENSE_SLOT\s*-->/gi, '')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+        } else {
+            body = String(fallbackBody || '').trim();
+        }
+
+        const safeTitleForAlt = String(title || '최가네부동산 리포트').replace(/[\[\]()]/g, '').trim();
+        const coverLine = coverUrl && !body.includes(coverUrl)
+            ? `![${safeTitleForAlt}](${coverUrl})\n\n`
+            : '';
+
+        const cautionBlock = (factSheet && factSheet.caution && !body.includes(factSheet.caution.slice(0, 18)))
+            ? `\n\n> **안내**: ${String(factSheet.caution).trim()}`
+            : '';
+
+        const tagStr = Array.isArray(tags) && tags.length > 0
+            ? `\n\n${tags.map(t => (String(t).startsWith('#') ? t : `#${String(t).replace(/^#+/, '')}`)).join(' ')}`
+            : '';
+
+        const hasLegalFooter = /제27260-2024-00085호/.test(body) && /수성동1가\s*72-3/.test(body);
+        const legalFooter = hasLegalFooter ? '' : [
+            '',
+            '---',
+            '### 🏢 상담 및 개업공인중개사 안내',
+            '- **중개사무소 명칭**: 최가네부동산공인중개사사무소',
+            '- **대표자**: 최이명 (대표 공인중개사)',
+            '- **소재지**: 대구광역시 수성구 수성동1가 72-3',
+            '- **연락처**: 010-3548-4000 / 053-768-4000',
+            '- **등록번호**: 제27260-2024-00085호 (매수신청대리인 등록 제12-25-18호)',
+            '- **실매물 지도**: [www.choi114.com/map](https://www.choi114.com/map)'
+        ].join('\n');
+
+        return `${coverLine}${body}${cautionBlock}${tagStr}${legalFooter}`.trim();
+    }
+
+    function renderPublishResultBar(post, category, isUpdate) {
+        const bar = document.getElementById('cs-publish-result-bar');
+        const banner = document.getElementById('cs-morning-banner');
+        if (banner) banner.classList.remove('hidden');
+        if (!bar || !post) return;
+        const postUrl = `/news-detail?id=${encodeURIComponent(String(post.id))}`;
+        const listUrl = `/property-news?category=${encodeURIComponent(String(category || '상업용 매물 가이드'))}`;
+        bar.innerHTML = `
+            <span class="min-w-0 break-words">✅ <strong>${esc(category)}</strong>에 ${isUpdate ? '업데이트' : '신규 발행'} 완료 · 📡 네이버·Bing(IndexNow) 색인 자동 요청됨!</span>
+            <span class="flex flex-wrap gap-1.5 shrink-0">
+                <a href="${esc(postUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-black no-underline">📄 발행 글 보기 ↗</a>
+                <a href="${esc(listUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-900 text-[11px] font-extrabold no-underline">📰 부동산 소식 목록 ↗</a>
+            </span>
+        `;
+        bar.classList.remove('hidden');
+    }
+
+    async function publishArticleToWebsite({ title, category, rawMarkdown, fallbackBody, factSheet, tags, triggerBtn }) {
+        if (typeof window.savePost !== 'function') {
+            csToast('⚠️ 게시글 저장 모듈(db.js)을 찾을 수 없습니다. 페이지를 새로고침해 주세요.');
+            return null;
+        }
+        const cleanTitle = String(title || '').trim();
+        if (!cleanTitle) {
+            csToast('⚠️ 발행할 글 제목이 비어 있습니다.');
+            return null;
+        }
+        const safeCategory = String(category || '상업용 매물 가이드').trim();
+
+        const origLabel = triggerBtn ? triggerBtn.innerHTML : '';
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.innerHTML = '⏳ 발행 · 색인 요청 중...';
+        }
+
+        try {
+            let existingPosts = [];
+            try {
+                if (typeof window.getPosts === 'function') {
+                    const loaded = await window.getPosts();
+                    if (Array.isArray(loaded)) existingPosts = loaded;
+                }
+            } catch (_) {}
+
+            const normTitle = cleanTitle.replace(/\s+/g, '').toLowerCase();
+            const existing = existingPosts.find(p =>
+                p && p.category !== '매물리스트' && String(p.title || '').replace(/\s+/g, '').toLowerCase() === normTitle
+            );
+            let targetId = '';
+            if (existing) {
+                const okUpdate = window.confirm(`이미 같은 제목의 글이 홈페이지 [${existing.category || '부동산 소식'}]에 등록되어 있습니다.\n기존 글을 최신 내용으로 업데이트할까요?`);
+                if (!okUpdate) return null;
+                targetId = String(existing.id);
+            } else {
+                const okCreate = window.confirm(`아래 글을 홈페이지 [${safeCategory}] 게시판에 공개 발행하고 IndexNow 검색 색인을 요청할까요?\n\n제목: ${cleanTitle}`);
+                if (!okCreate) return null;
+            }
+
+            const coverUrl = pickRepresentativeCoverImage(`${rawMarkdown || ''}\n${fallbackBody || ''}`, existingPosts);
+            const markdownContent = buildSitePostMarkdown({
+                title: cleanTitle,
+                rawMarkdown,
+                fallbackBody,
+                factSheet,
+                coverUrl,
+                tags
+            });
+
+            const saved = await window.savePost({
+                id: targetId || undefined,
+                title: cleanTitle,
+                category: safeCategory,
+                content: markdownContent,
+                address: '대구광역시 수성구 수성동1가 72-3',
+                coordinates: [35.8581, 128.6172],
+                isPrivate: false
+            });
+
+            let savedPost = (saved && saved.id) ? saved : null;
+            if (!savedPost) {
+                try {
+                    const latestRaw = localStorage.getItem('latest_saved_post');
+                    if (latestRaw) savedPost = JSON.parse(latestRaw);
+                } catch (_) {}
+            }
+            if (savedPost && savedPost.id) {
+                renderPublishResultBar(savedPost, safeCategory, Boolean(targetId));
+            }
+            if (typeof window.loadDashboardList === 'function') {
+                try { window.loadDashboardList(); } catch (_) {}
+            }
+            csToast(`🚀 홈페이지 [${safeCategory}] ${targetId ? '업데이트' : '발행'} + IndexNow 색인 요청 완료!`);
+            return savedPost;
+        } catch (err) {
+            console.error('[content-studio] publish to website failed:', err);
+            csToast(`❌ 홈페이지 발행 실패: ${(err && err.message) || 'GitHub 동기화 설정을 확인해 주세요.'}`);
+            return null;
+        } finally {
+            if (triggerBtn) {
+                triggerBtn.disabled = false;
+                triggerBtn.innerHTML = origLabel;
+            }
+        }
+    }
+
+    window.csPublishMorningDraftToSite = async function (track = 'realestate') {
+        if (!_dailyDraftCache || !_dailyDraftCache[track]) {
+            await fetchDailyMorningDraft();
+        }
+        if (!_dailyDraftCache || !_dailyDraftCache[track]) {
+            csToast('발행할 아침 7시 배달 원고가 없습니다. 먼저 배달함을 새로고침해 주세요.');
+            return;
+        }
+        const pack = _dailyDraftCache[track];
+        const osmu = pack.osmu || {};
+        const ti = osmu.tistoryAdsense || {};
+        const nb = osmu.naverBlog || {};
+        const title = String(ti.title || nb.title || pack.topic || '').trim();
+        const category = inferSiteNewsCategory(title, pack.niche || track);
+        const btn = document.getElementById('cs-publish-morning-btn');
+        await publishArticleToWebsite({
+            title,
+            category,
+            rawMarkdown: ti.bodyMarkdown || '',
+            fallbackBody: nb.body || '',
+            factSheet: osmu.factSheet || null,
+            tags: ti.tags || nb.tags || [],
+            triggerBtn: btn
+        });
+    };
+
+    window.csPublishCurrentOsmuToSite = async function () {
+        const tiTitleEl = document.getElementById('cs-tistory-title');
+        const tiMdEl = document.getElementById('cs-tistory-md');
+        const nbTitleEl = document.getElementById('cs-naver-title');
+        const nbBodyEl = document.getElementById('cs-naver-body');
+        const nbTagsEl = document.getElementById('cs-naver-tags');
+        const catSel = document.getElementById('cs-publish-category');
+        const topicEl = document.getElementById('cs-topic-input');
+
+        const title = String(
+            (tiTitleEl && tiTitleEl.value.trim()) ||
+            (nbTitleEl && nbTitleEl.value.trim()) ||
+            (topicEl && topicEl.value.trim()) ||
+            ''
+        ).trim();
+        const rawMarkdown = String((tiMdEl && tiMdEl.value) || '').trim();
+        const fallbackBody = String((nbBodyEl && nbBodyEl.value) || '').trim();
+        if (!title || (!rawMarkdown && !fallbackBody)) {
+            csToast('⚠️ 먼저 4채널 원고를 생성하거나 아침 7시 원고를 열어주세요.');
+            return;
+        }
+        const tags = String((nbTagsEl && nbTagsEl.value) || '')
+            .split(/[\s,]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        const category = (catSel && catSel.value) || inferSiteNewsCategory(title, _selectedNiche);
+        const btn = document.getElementById('cs-publish-current-btn');
+
+        await publishArticleToWebsite({
+            title,
+            category,
+            rawMarkdown,
+            fallbackBody,
+            factSheet: (_lastOsmu && _lastOsmu.factSheet) || null,
+            tags,
+            triggerBtn: btn
+        });
     };
 })();

@@ -33,8 +33,11 @@ export default async function handler(req, res) {
   const analyticsPath = 'data/analytics.json';
   const token = (process.env.GITHUB_TOKEN || '').trim();
 
-  // GET: Fetch search logs or full analytics summary from GitHub API (with local file fallback)
+  // GET: Fetch search logs or full analytics summary from GitHub API (admin only)
   if (req.method === 'GET') {
+    if (!isAuthorizedAdmin(req)) {
+      return res.status(401).json({ error: '관리자 인증이 필요합니다.' });
+    }
     const type = req.query?.type || 'search';
     const targetPath = type === 'analytics' ? analyticsPath : searchLogsPath;
     for (const rName of [repo, legacyRepo]) {

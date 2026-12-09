@@ -3411,9 +3411,9 @@
                         <button type="button" class="ratio-tab" data-ratio-btn="1x1">블로그 1:1 (1080×1080)</button>
                     </div>
                     <div class="export-btns">
-                        <button type="button" id="cn-quick-save-btn" class="exp-btn save">
+                        <button type="button" id="cn-quick-save-btn" class="exp-btn save" title="카드뉴스 목록과 관리자 [카드·릴스 보관함]에 동시 클라우드 저장합니다">
                             <span class="material-symbols-outlined">save</span>
-                            <span>목록에 저장</span>
+                            <span>통합 보관함 저장</span>
                         </button>
                         <button type="button" id="cn-export-4x5" class="exp-btn">
                             <span class="material-symbols-outlined">download</span>
@@ -3482,7 +3482,7 @@
                     <div class="cn-stage-wrap">
                         <div class="cn-stage-hint">✋ 아래 사진을 마우스·손가락으로 끌어서 원하는 부분(예: 테이블)이 나오게 옮겨주세요</div>
                         <div id="cn-modal-frame" class="cn-modal-frame">
-                            <img id="cn-modal-img" class="cn-photo-img" crossorigin="anonymous" src="" alt="편집 사진 미리보기" />
+                            <img id="cn-modal-img" class="cn-photo-img" crossorigin="anonymous" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="편집 사진 미리보기" />
                             <div class="cn-stage-grid"></div>
                             <div id="cn-modal-stage-badge" class="cn-stage-badge">크기 100% · 가로 50% · 세로 50%</div>
                         </div>
@@ -3614,7 +3614,8 @@
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
                         loadScript('nano-banana-helper.js?v=20261209_v3'),
-                        loadScript('cardnews-generator.js?v=20261209_v2')
+                        loadScript('media-library.js?v=20261209_v1'),
+                        loadScript('cardnews-generator.js?v=20261209_v3')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

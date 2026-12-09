@@ -1406,6 +1406,151 @@
         return syncedCloud;
     }
 
+    function buildMediaLibraryBundleFromCardNews(d, projectId, projectName) {
+        const s1 = d.s1 || {};
+        const s2 = d.s2 || {};
+        const s3 = d.s3 || {};
+        const s4 = d.s4 || {};
+        const s5 = d.s5 || {};
+        const s6 = d.s6 || {};
+        const s7 = d.s7 || {};
+        const s8 = d.s8 || {};
+        const specs = Array.isArray(d.specs) ? d.specs : [];
+
+        const photoUrls = [];
+        const seenPhotos = new Set();
+        const pushPhoto = (u) => {
+            const url = String(u || '').trim();
+            if (!url || seenPhotos.has(url) || !/^https?:\/\//i.test(url)) return;
+            seenPhotos.add(url);
+            photoUrls.push(url);
+        };
+        if (d.images && typeof d.images === 'object') {
+            Object.values(d.images).forEach(pushPhoto);
+        }
+        if (Array.isArray(d.gallery)) {
+            d.gallery.forEach(g => pushPhoto(g && g.url));
+        }
+
+        const cards = [
+            {
+                kind: 'cover',
+                kicker: s1.ribbonRight || (d.listingNo ? `매물번호 ${d.listingNo}` : '추천 실매물'),
+                title: [s1.line1, s1.line2Accent, s1.line2Main].filter(Boolean).join(' ') || projectName,
+                highlight: s1.priceText || '',
+                points: [
+                    s1.subTags ? `핵심 태그 | ${s1.subTags}` : '',
+                    ...(Array.isArray(s2.cards) ? s2.cards.slice(0, 3).map(c => `${c.label || '조건'} | ${c.value || ''}`) : [])
+                ].filter(Boolean),
+                tip: `${s1.ribbonLeft || BROKER.shortOffice} · ${s1.siteText || BROKER.website}`
+            },
+            {
+                badgeNo: s2.badgeNum || '01',
+                kicker: s2.badgeLabel || '핵심 조건 요약',
+                title: `${s2.titleAccent || '핵심 조건'} ${s2.titleMain || '한눈에 보기'}`.trim(),
+                highlight: s1.priceText || s2.subNo || '',
+                points: (Array.isArray(s2.cards) ? s2.cards : []).map(c => `${c.label || '항목'} | ${c.value || ''}`),
+                tip: [s2.footLeft, s2.footRight].filter(Boolean).join(' · ')
+            },
+            {
+                badgeNo: s3.badgeNum || '02',
+                kicker: s3.badgeLabel || '입지 · 노출 강점',
+                title: [s3.titleTop, `${s3.titleBotNavy || ''} ${s3.titleBotGold || ''}`.trim()].filter(Boolean).join(' · '),
+                highlight: s1.subTags || s1.line1 || '',
+                points: (Array.isArray(s3.points) ? s3.points : []).map(p => `${p.title || '입지 포인트'} | ${p.desc || ''}`),
+                tip: `${s3.footerOffice || BROKER.office} · ${s3.footerDesc || '대구 상업용 부동산 전문'}`
+            },
+            {
+                badgeNo: s4.badgeNum || '03',
+                kicker: s4.badgeLabel || '시설 · 옵션',
+                title: `${s4.titleTop || ''} ${s4.titleBot || ''}`.trim() || '현장 시설 · 옵션 요약',
+                highlight: d.listingNo ? `매물번호 ${d.listingNo} 내부·설비 체크` : '내부·설비 체크',
+                points: (Array.isArray(s4.items) ? s4.items : []).map(it => `${it.title || '옵션'} | ${it.desc || ''}`),
+                tip: `${s4.footerOffice || BROKER.office} · ${s4.footerDesc || '대구 상업용 부동산 전문'}`
+            },
+            {
+                badgeNo: '04',
+                kicker: '공간 활용 · 추천 업종',
+                title: [s5.head1, s5.headAccent, s5.head2].filter(Boolean).join(' ') || '공간 활용 예시',
+                highlight: `${s5.recLabel || '추천 업종'}: ${s5.recBiz || '상가·사무실 다용도'}`,
+                points: (Array.isArray(s5.cols) ? s5.cols : []).map(c => `${[c.floor, c.sub].filter(Boolean).join(' ')} | ${c.desc || ''}`),
+                tip: s5.recBiz || ''
+            },
+            {
+                badgeNo: s6.badgeNum || '05',
+                kicker: s6.badgeLabel || '현장 핵심 정리',
+                title: [s6.title1, s6.title2, s6.title3].filter(Boolean).join(' '),
+                highlight: s6.quote || '',
+                points: (Array.isArray(s6.kpis) ? s6.kpis : []).map(k => `${k.big || '포인트'} | ${k.desc || ''}`),
+                tip: `${BROKER.office} (${BROKER.phone})`
+            },
+            {
+                badgeNo: '06',
+                kicker: '공인중개사법 표시·광고 의무 기재사항',
+                title: s7.title || (d.listingNo ? `매물번호 ${d.listingNo} 상세 정보` : '상세 정보'),
+                highlight: s7.footerLine1 || `${BROKER.office} | 대표 ${BROKER.rep} | ${BROKER.phone}`,
+                points: specs.slice(0, 10).map(sp => `${sp.key || '항목'} | ${String(sp.value || '').replace(/\n/g, ' ')}`),
+                tip: s7.footerLine2 || `${BROKER.address} | 등록번호 ${BROKER.regNo}`
+            },
+            {
+                kind: 'closing',
+                kicker: s8.pill || '상가 · 사무실 · 사옥 중개 전문',
+                title: String(s8.headline || '현장 투어 · 맞춤 상담').replace(/\n/g, ' '),
+                highlight: `${s8.repPrefix || `${BROKER.shortOffice} 대표소장`} ${s8.repName || BROKER.rep} · ${s8.phone || BROKER.phone}`,
+                points: [
+                    `전화 상담 | ${s8.phone || BROKER.phone} ${s8.tel || ''}`.trim(),
+                    `실매물 지도 | ${s8.ch1Val || BROKER.website} (매물번호 ${d.listingNo || ''})`,
+                    `개업공인중개사 | ${s8.legal1 || `${BROKER.office} | 대표 ${BROKER.rep}`}`,
+                    `소재지·등록 | ${s8.legal2 || BROKER.address} · ${s8.legal3 || `등록번호 ${BROKER.regNoFull}`}`
+                ],
+                tip: [s8.trustLine1, s8.trustLine2].filter(Boolean).join(' · ')
+            }
+        ];
+
+        const igCaption = buildCaptionText(d);
+        const blogTitle = buildBlogTitle(d);
+        const threadsCopy = [
+            `[매물번호 ${d.listingNo || ''}] ${[s1.line1, s1.line2Accent, s1.line2Main].filter(Boolean).join(' ')}`,
+            s1.priceText ? `• 거래조건: ${s1.priceText}` : '',
+            s6.quote ? `• 현장요약: ${s6.quote}` : '',
+            `• 실매물 지도: https://www.choi114.com/news-detail?id=${d.id || ''}`,
+            `• 문의: ${BROKER.office} 대표 ${BROKER.rep} (${BROKER.phone})`
+        ].filter(Boolean).join('\n');
+
+        return {
+            id: `ml_${projectId}`,
+            sourceProjectId: String(projectId || ''),
+            kind: 'cardnews',
+            category: d.isSale ? '매매 매물 카드뉴스' : '임대 매물 카드뉴스',
+            title: projectName,
+            subtitle: [s1.priceText, s1.subTags].filter(Boolean).join(' · '),
+            tags: [
+                d.listingNo ? `매물#${d.listingNo}` : '',
+                d.isSale ? '매매' : '임대',
+                '카드뉴스8장',
+                '표시광고법준수'
+            ].filter(Boolean),
+            status: 'draft',
+            propNo: String(d.listingNo || ''),
+            postId: String(d.id || ''),
+            coverThumb: (d.images && d.images.cover) || photoUrls[0] || '',
+            mode: 'property',
+            theme: normalizeThemeId(d.theme || state.theme || 'classic'),
+            photoUrls: photoUrls.slice(0, 8),
+            cards,
+            copies: {
+                instagram: igCaption,
+                threads: threadsCopy,
+                blog: `${blogTitle}\n\n${igCaption}`
+            },
+            facts: specs.map(sp => ({
+                label: sp.key || '',
+                value: String(sp.value || '').replace(/\n/g, ' '),
+                source: `최가네부동산 매물번호 #${d.listingNo || ''}`
+            }))
+        };
+    }
+
     async function saveCurrentProject(asCopy = false) {
         if (!state.data || state.isSaving) return;
         if (document.activeElement && document.activeElement.hasAttribute('data-edit-path')) {
@@ -1443,7 +1588,26 @@
 
             renderLibraryList();
             const synced = await persistLibraryToStorage();
-            showToast(synced ? '✅ 보관함에 저장 및 클라우드 동기화 완료!' : '✅ 보관함에 저장되었습니다 (브라우저 로컬 저장)');
+
+            // 통합 [카드·릴스 보관함](media-library.json) 자동 동기화
+            let mlSynced = false;
+            if (typeof window.saveToMediaLibrary === 'function') {
+                try {
+                    const mlBundle = buildMediaLibraryBundleFromCardNews(snapshot, item.projectId, item.projectName);
+                    const mlRes = await window.saveToMediaLibrary(mlBundle, { silent: true });
+                    mlSynced = Boolean(mlRes && mlRes.synced);
+                } catch (mlErr) {
+                    console.warn('[cardnews] unified media-library sync skipped:', mlErr);
+                }
+            }
+
+            if (synced && mlSynced) {
+                showToast('✅ 카드뉴스 목록 + 관리자 [카드·릴스 보관함] 동시 클라우드 저장 완료!');
+            } else if (synced) {
+                showToast('✅ 보관함에 저장 및 클라우드 동기화 완료!');
+            } else {
+                showToast('✅ 보관함에 저장되었습니다 (브라우저 로컬 저장)');
+            }
         } finally {
             state.isSaving = false;
         }

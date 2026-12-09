@@ -561,6 +561,8 @@
             dmKeyword: String(rawItem.dmKeyword !== undefined ? rawItem.dmKeyword : ((prev && prev.dmKeyword) || '')).trim(),
             propNo: String(rawItem.propNo !== undefined ? rawItem.propNo : ((prev && prev.propNo) || '')).trim(),
             postId: String(rawItem.postId !== undefined ? rawItem.postId : ((prev && prev.postId) || '')).trim(),
+            sourceProjectId: String(rawItem.sourceProjectId !== undefined ? rawItem.sourceProjectId : ((prev && prev.sourceProjectId) || '')).trim(),
+            coverThumb: String(rawItem.coverThumb !== undefined ? rawItem.coverThumb : ((prev && prev.coverThumb) || '')).trim(),
             mode: String(rawItem.mode !== undefined ? rawItem.mode : ((prev && prev.mode) || '')).trim(),
             theme: String(rawItem.theme !== undefined ? rawItem.theme : ((prev && prev.theme) || '')).trim(),
             photoUrls: Array.isArray(rawItem.photoUrls) ? rawItem.photoUrls.slice(0, 8) : ((prev && Array.isArray(prev.photoUrls)) ? prev.photoUrls : []),
@@ -1324,7 +1326,15 @@
     window.mountMediaLibraryTool = mountMediaLibraryTool;
 
     function getAllMergedItems() {
-        return [..._mlItems.map(x => Object.assign({ source: 'media_library' }, x)), ..._cnItems]
+        const syncedCnIds = new Set();
+        _mlItems.forEach(x => {
+            if (x && x.sourceProjectId) syncedCnIds.add(String(x.sourceProjectId));
+            if (x && typeof x.id === 'string' && x.id.startsWith('ml_cn_')) {
+                syncedCnIds.add(x.id.slice(3));
+            }
+        });
+        const uniqueCnItems = _cnItems.filter(cn => !syncedCnIds.has(String(cn.id)));
+        return [..._mlItems.map(x => Object.assign({ source: 'media_library' }, x)), ...uniqueCnItems]
             .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
     }
 
@@ -1430,11 +1440,14 @@
                     <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                         ${isCnOnly ? `
                             <a href="cardnews.html?id=${encodeURIComponent(it.postId || '')}&no=${encodeURIComponent(it.listingNo || '')}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black">🎨 cardnews.html에서 열기 →</a>
+                            <button type="button" onclick="window.mlOpenNanoBananaById('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold cursor-pointer" title="이 매물 사진을 나노바나나3 도우미로 바로 열기">🍌 나노바나나3</button>
                         ` : `
                             ${hasCards ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'card')" class="px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🎨 카드뉴스 (${it.cards.length}장)</button>` : ''}
                             ${hasReels ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'reels')" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 9:16 릴스</button>` : ''}
                             ${hasCopies ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'copy')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer">📋 캡션·블로그</button>` : ''}
                             ${hasReels ? `<button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold cursor-pointer" title="15종 통일 테마·BGM 믹서가 있는 9:16 릴스 스튜디오로 불러오기">✨ 릴스스튜디오</button>` : ''}
+                            ${(it.sourceProjectId || (it.kind === 'cardnews' && it.postId)) ? `<a href="cardnews.html?id=${encodeURIComponent(it.postId || '')}&no=${encodeURIComponent(it.propNo || it.listingNo || '')}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#003891] border border-blue-200 text-xs font-extrabold no-underline" title="cardnews.html 상세 편집기에서 열기">↗ 편집기</a>` : ''}
+                            <button type="button" onclick="window.mlOpenNanoBananaById('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold cursor-pointer" title="0원 나노바나나3 사진 보정·가상 시안 도우미로 바로 열기">🍌 나노바나나3</button>
                             <button type="button" onclick="window.mlDeleteItem('${mlEsc(it.id)}')" class="ml-auto px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">삭제</button>
                         `}
                     </div>
@@ -1710,6 +1723,7 @@
                     ${hasReels ? `<button type="button" onclick="window.mlSwitchViewTab('reels')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'reels' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">🎬 9:16 릴스 (${item.reelsScenes.length}컷)</button>` : ''}
                     <button type="button" onclick="window.mlSwitchViewTab('copy')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'copy' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">📋 캡션·블로그</button>
                     ${hasFacts ? `<button type="button" onclick="window.mlSwitchViewTab('facts')" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${_mlViewTab === 'facts' ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">✅ 팩트 출처</button>` : ''}
+                    <button type="button" onclick="window.mlOpenNanoBanana()" class="px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-black cursor-pointer" title="현재 항목의 매물·사진으로 0원 나노바나나3 사진 보정·가상 시안 도우미를 바로 엽니다">🍌 나노바나나3</button>
                     <button type="button" onclick="window.mlCloseDetail()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/60 text-white text-xs font-bold cursor-pointer">✕ 닫기</button>
                 </div>
             </div>
@@ -1736,6 +1750,50 @@
     // =========================================================================
     // WINDOW INTERACTION HANDLERS
     // =========================================================================
+    window.mlOpenNanoBanana = function () {
+        if (typeof window.openNanoBananaHelper !== 'function') {
+            mlToast('⚠️ 나노바나나3 도우미 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+            return;
+        }
+        const item = getActiveItem();
+        if (!item) {
+            window.openNanoBananaHelper({ source: 'media-library' });
+            return;
+        }
+        window.openNanoBananaHelper({
+            source: 'media-library',
+            propNo: item.propNo || item.listingNo || '',
+            title: item.title || '',
+            thumbTitle: item.title || '',
+            mode: item.mode || '',
+            photos: Array.isArray(item.photoUrls) && item.photoUrls.length > 0
+                ? item.photoUrls
+                : (item.coverThumb ? [item.coverThumb] : [])
+        });
+    };
+
+    window.mlOpenNanoBananaById = function (id) {
+        if (typeof window.openNanoBananaHelper !== 'function') {
+            mlToast('⚠️ 나노바나나3 도우미 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+            return;
+        }
+        const item = getAllMergedItems().find(x => String(x.id) === String(id));
+        if (!item) {
+            window.openNanoBananaHelper({ source: 'media-library' });
+            return;
+        }
+        window.openNanoBananaHelper({
+            source: 'media-library',
+            propNo: item.propNo || item.listingNo || '',
+            title: item.title || '',
+            thumbTitle: item.title || '',
+            mode: item.mode || '',
+            photos: Array.isArray(item.photoUrls) && item.photoUrls.length > 0
+                ? item.photoUrls
+                : (item.coverThumb ? [item.coverThumb] : [])
+        });
+    };
+
     window.mlEditBrandText = function (key, val) {
         const item = getActiveItem();
         if (!item) return;
