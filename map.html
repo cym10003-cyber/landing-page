@@ -448,11 +448,21 @@ if(window.location.hostname.endsWith(".vercel.app")){window.location.replace("ht
                 </div>
                 <div id="desktop-filter-chips" class="flex flex-wrap gap-1"></div>
             </div>
-            <div class="flex justify-between items-center text-xs text-muted pt-0.5">
-                <span>총 <strong id="list-count" class="text-primary font-bold">0</strong>개의 매물 등록됨</span>
-                <button id="mobile-to-map-btn" class="md:hidden bg-primary text-white px-3 py-1.5 rounded font-semibold text-xs flex items-center gap-xs border-0 cursor-pointer">
-                    <span class="material-symbols-outlined text-[14px]">map</span> 지도 보기
-                </button>
+            <div class="flex flex-wrap justify-between items-center gap-1.5 text-xs text-muted pt-0.5">
+                <span class="whitespace-nowrap">총 <strong id="list-count" class="text-primary font-bold">0</strong>개의 매물 등록됨</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <label for="map-sort-select" class="sr-only">정렬 기준</label>
+                    <select id="map-sort-select" class="text-[11px] font-bold text-ink bg-surface-container-lowest border border-hairline rounded-md px-2 py-1 focus:ring-primary focus:border-primary cursor-pointer">
+                        <option value="random">랜덤 추천순</option>
+                        <option value="newest">최신 등록순</option>
+                        <option value="rent_asc">월세 낮은순 (임대만)</option>
+                        <option value="sale_asc">매매가 낮은순 (매매만)</option>
+                        <option value="area_desc">면적 넓은순</option>
+                    </select>
+                    <button id="mobile-to-map-btn" class="md:hidden bg-primary text-white px-2.5 py-1 rounded font-semibold text-xs flex items-center gap-xs border-0 cursor-pointer whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[14px]">map</span> 지도 보기
+                    </button>
+                </div>
             </div>
         </div>
         <!-- Scrollable list items -->
@@ -1341,7 +1351,16 @@ ${conditionBlock}
                 });
             }
         }
-        return processed.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+        return processed.sort((a, b) => getMapRandomRank(a.id) - getMapRandomRank(b.id));
+    }
+
+    const mapRandomRankMap = new Map();
+    function getMapRandomRank(id) {
+        const key = String(id || '');
+        if (!mapRandomRankMap.has(key)) {
+            mapRandomRankMap.set(key, Math.random());
+        }
+        return mapRandomRankMap.get(key);
     }
 
     window.handleCardClick = function(id) {
@@ -2117,12 +2136,27 @@ ${conditionBlock}
             }
         });
         if (filterResetBtn) {
-            if (currentFilterId === 'all') {
+            if (currentFilterId === 'all' && currentMapSortMode === 'random') {
                 filterResetBtn.classList.add('hidden');
             } else {
                 filterResetBtn.classList.remove('hidden');
             }
         }
+    }
+
+    let currentMapSortMode = 'random';
+    const mapSortSelect = document.getElementById('map-sort-select');
+    if (mapSortSelect) {
+        mapSortSelect.value = currentMapSortMode;
+        mapSortSelect.addEventListener('change', () => {
+            currentMapSortMode = mapSortSelect.value || 'random';
+            if (currentMapSortMode === 'rent_asc' && currentFilterId === 'sale') {
+                currentFilterId = 'all';
+            } else if (currentMapSortMode === 'sale_asc' && currentFilterId === 'floor1') {
+                currentFilterId = 'all';
+            }
+            applyFilters({ preserveOpen: false });
+        });
     }
 
     window.setSmartFilter = function(filterId) {
@@ -2131,14 +2165,69 @@ ${conditionBlock}
         } else {
             currentFilterId = filterId;
         }
+        if (currentFilterId === 'sale' && currentMapSortMode === 'rent_asc') {
+            currentMapSortMode = 'sale_asc';
+            if (mapSortSelect) mapSortSelect.value = 'sale_asc';
+        } else if (currentFilterId === 'floor1' && currentMapSortMode === 'sale_asc') {
+            currentMapSortMode = 'random';
+            if (mapSortSelect) mapSortSelect.value = 'random';
+        }
         applyFilters({ preserveOpen: false });
     };
 
     if (filterResetBtn) {
         filterResetBtn.addEventListener('click', () => {
             syncMapSearchInputs('');
+            currentMapSortMode = 'random';
+            if (mapSortSelect) mapSortSelect.value = 'random';
             window.setSmartFilter('all');
         });
+    }
+
+    function getMapPropMeta(p) {
+        const post = p && p.original ? p.original : p;
+        return (typeof ensurePostMeta === 'function' ? ensurePostMeta(post) : (post && post._meta)) || {};
+    }
+
+    function sortMapProperties(list, mode) {
+        const arr = [...list];
+        if (mode === 'newest') {
+            return arr.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+        }
+        if (mode === 'rent_asc') {
+            return arr.sort((a, b) => {
+                const am = getMapPropMeta(a);
+                const bm = getMapPropMeta(b);
+                const ar = (!am.isSale && am.rentWon > 0) ? am.rentWon : Number.POSITIVE_INFINITY;
+                const br = (!bm.isSale && bm.rentWon > 0) ? bm.rentWon : Number.POSITIVE_INFINITY;
+                if (ar !== br) return ar - br;
+                const ad = am.depositWon > 0 ? am.depositWon : Number.POSITIVE_INFINITY;
+                const bd = bm.depositWon > 0 ? bm.depositWon : Number.POSITIVE_INFINITY;
+                if (ad !== bd) return ad - bd;
+                return Number(b.id || 0) - Number(a.id || 0);
+            });
+        }
+        if (mode === 'sale_asc') {
+            return arr.sort((a, b) => {
+                const am = getMapPropMeta(a);
+                const bm = getMapPropMeta(b);
+                const as = (am.isSale && am.saleWon > 0) ? am.saleWon : Number.POSITIVE_INFINITY;
+                const bs = (bm.isSale && bm.saleWon > 0) ? bm.saleWon : Number.POSITIVE_INFINITY;
+                if (as !== bs) return as - bs;
+                return Number(b.id || 0) - Number(a.id || 0);
+            });
+        }
+        if (mode === 'area_desc') {
+            return arr.sort((a, b) => {
+                const am = getMapPropMeta(a);
+                const bm = getMapPropMeta(b);
+                const ap = (am.pyeong > 0) ? am.pyeong : -1;
+                const bp = (bm.pyeong > 0) ? bm.pyeong : -1;
+                if (ap !== bp) return bp - ap;
+                return Number(b.id || 0) - Number(a.id || 0);
+            });
+        }
+        return arr.sort((a, b) => getMapRandomRank(a.id) - getMapRandomRank(b.id));
     }
 
     function applyFilters(opts = {}) {
@@ -2163,10 +2252,23 @@ ${conditionBlock}
             });
         }
 
+        // 1.5. Trade-type alignment for explicit price sorts (hide sales on rent_asc, hide rentals on sale_asc)
+        if (currentMapSortMode === 'rent_asc') {
+            filtered = filtered.filter(p => {
+                const m = getMapPropMeta(p);
+                return !m.isSale && m.rentWon > 0;
+            });
+        } else if (currentMapSortMode === 'sale_asc') {
+            filtered = filtered.filter(p => {
+                const m = getMapPropMeta(p);
+                return m.isSale && m.saleWon > 0;
+            });
+        }
+
         // 2. Keyword query search
         if (query) {
             filtered = filtered.filter(p => {
-                const meta = (p.original && p.original._meta) ? p.original._meta : {};
+                const meta = getMapPropMeta(p);
                 const isPureDigits = /^\d+$/.test(query);
                 if (isPureDigits) {
                     if (meta.propNo && String(meta.propNo) === query) return true;
@@ -2192,7 +2294,7 @@ ${conditionBlock}
             });
         }
 
-        activeProperties = filtered;
+        activeProperties = sortMapProperties(filtered, currentMapSortMode);
         renderListAndMarkers(activeProperties, { preserveOpen });
         updateFilterChipUI();
 
