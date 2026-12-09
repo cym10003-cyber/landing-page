@@ -2416,31 +2416,158 @@
         });
     }
 
+    function getCardNewsComplianceAudit(d) {
+        if (!d) return { ok: true, warnings: [], items: [], brokerItems: [], passedCount: 0, totalCount: 0, brokerOk: true };
+        const s8 = d.s8 || {};
+        const s7 = d.s7 || {};
+        const allText = [
+            d.s1 && Object.values(d.s1).join(' '),
+            d.s2 && d.s2.titleMain,
+            d.s3 && [d.s3.titleTop, d.s3.titleBotNavy, d.s3.titleBotGold, ...(d.s3.points || []).map(p => `${p.title} ${p.desc}`)].join(' '),
+            d.s4 && [d.s4.titleTop, d.s4.titleBot, ...(d.s4.items || []).map(i => `${i.title} ${i.desc}`)].join(' '),
+            d.s5 && [d.s5.head1, d.s5.headAccent, d.s5.head2, d.s5.recBiz].join(' '),
+            d.s6 && [d.s6.title1, d.s6.title2, d.s6.title3, d.s6.quote].join(' '),
+            s7.title, s7.footerLine1, s7.footerLine2,
+            s8.legal1, s8.legal2, s8.legal3
+        ].filter(Boolean).join('\n');
+
+        const legalBlob = `${s7.footerLine1 || ''} ${s7.footerLine2 || ''} ${s8.legal1 || ''} ${s8.legal2 || ''} ${s8.legal3 || ''} ${s8.phone || ''} ${s8.repName || ''}`;
+        const broker = {
+            office: /최가네부동산/.test(legalBlob) ? BROKER.office : (s8.legal1 || ''),
+            rep: (s8.repName || '').trim() || (/최이명/.test(legalBlob) ? BROKER.rep : ''),
+            addr: (s8.legal2 || '').trim() || (/수성동1가/.test(legalBlob) ? BROKER.address : ''),
+            reg: (/제27260-2024-00085호|등록번호/.test(legalBlob)) ? BROKER.regNoFull : '',
+            phone: (s8.phone || '').trim() || (/010-3548-4000/.test(legalBlob) ? BROKER.phone : '')
+        };
+
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.auditStatutory18 === 'function') {
+            return window.ChoiCopyWriter.auditStatutory18({
+                specs: d.specs || [],
+                allText,
+                isSale: Boolean(d.isSale),
+                hasLegalScene: true,
+                broker
+            });
+        }
+        const warnings = verifyLegalSpecsFromList(d.specs, d.isSale);
+        return { ok: warnings.length === 0, warnings, items: [], brokerItems: [], passedCount: (d.specs || []).length, totalCount: (d.specs || []).length, brokerOk: true };
+    }
+
+    function repairCardNewsStatutory18() {
+        if (!state.data) return;
+        const d = state.data;
+        const cw = window.ChoiCopyWriter;
+
+        // 1) 원문 스펙 재인식 복구 (누락된 항목이 원문에 있으면 복원)
+        const postObj = resolveCurrentListingPost();
+        if (postObj) {
+            const fresh = parseListingData(state.posts, postObj, state.includeBuildingPhotos);
+            const curKeys = new Set((d.specs || []).map(sp => normalizeSpecKey(sp.rawKey || sp.key)));
+            (fresh.specs || []).forEach(fsp => {
+                const nk = normalizeSpecKey(fsp.rawKey || fsp.key);
+                if (!curKeys.has(nk)) {
+                    d.specs.push({ ...fsp });
+                    curKeys.add(nk);
+                }
+            });
+        }
+
+        // 2) 면적 ㎡ 누락 자동 환산 + 방향 기준점 누락 자동 보정
+        if (cw) {
+            (d.specs || []).forEach(sp => {
+                const nk = normalizeSpecKey(sp.rawKey || sp.key);
+                if (/^(전용면적|공급면적|계약면적|연면적|대지면적|건축면적|면적)/.test(nk) && !/㎡|m2|m²/i.test(sp.value || '')) {
+                    sp.value = cw.autoAppendSqmIfMissing(sp.value);
+                }
+                if (/^방향/.test(nk) && !/기준|출입구|거실|창|정문|도로|베란다/.test(sp.value || '')) {
+                    sp.value = cw.ensureDirectionReference(sp.value);
+                }
+            });
+        }
+
+        // 3) 여전히 누락된 18종 필수 항목은 확인용 스텁 추가
+        if (cw && typeof cw.getMissingStatutoryFixes === 'function') {
+            const recheck = getCardNewsComplianceAudit(d);
+            const fixes = cw.getMissingStatutoryFixes(recheck);
+            fixes.forEach(fx => {
+                if (fx.id === 'area' && (d.specs || []).some(sp => /면적/.test(sp.key || ''))) return;
+                if (fx.id === 'direction' && (d.specs || []).some(sp => /방향/.test(sp.key || ''))) return;
+                d.specs.push({ key: fx.key, rawKey: fx.key, value: fx.value });
+            });
+        }
+
+        // 4) 7p·8p 개업공인중개사 5요소 & 금지 표현 자동 보정
+        d.s7.title = `매물번호 ${d.listingNo} 상세 정보`;
+        d.s7.footerLine1 = `${BROKER.office}  |  대표 ${BROKER.rep}  |  ${BROKER.phone}`;
+        d.s7.footerLine2 = `${BROKER.address}  |  등록번호 ${BROKER.regNo}  |  매수신청대리인 ${BROKER.auctionReg}`;
+        d.s8.repName = d.s8.repName || BROKER.rep;
+        d.s8.phone = d.s8.phone || BROKER.phone;
+        d.s8.legal1 = `${BROKER.office}  |  대표 ${BROKER.rep}`;
+        d.s8.legal2 = BROKER.address;
+        d.s8.legal3 = `등록번호 ${BROKER.regNoFull}  |  매수신청대리인 ${BROKER.auctionReg}`;
+        if (d.s1 && /\bswipe\b/i.test(d.s1.swipeText || '')) d.s1.swipeText = '밀어서 보기 →';
+        if (cw && typeof cw.stripAiTone === 'function' && d.s6 && d.s6.quote) {
+            d.s6.quote = cw.stripAiTone(d.s6.quote);
+        }
+
+        state.activeEditSlide = 6; // 7p 상세정보표 탭으로 바로 안내
+        state.dirty = true;
+        refreshAllViews();
+        showToast('🔧 18종 필수 항목(㎡·방향 기준점 포함)과 개업공인중개사 5요소를 자동 보완했습니다! 7p 표를 확인해 주세요.');
+    }
+
     function renderComplianceBanner() {
         const box = document.getElementById('cn-compliance-box');
         if (!box || !state.data) return;
         const d = state.data;
-        const warnings = verifyLegalSpecsFromList(d.specs, d.isSale);
+        const audit = getCardNewsComplianceAudit(d);
         const relNote = (d.relatedUsed && d.relatedUsed.length)
             ? `<span class="cn-chip cn-chip-info">동일 건물 보조사진: ${esc(d.relatedUsed.join(', '))}</span>`
             : `<span class="cn-chip cn-chip-neutral">해당 매물 본문 사진만 사용</span>`;
 
-        if (warnings.length === 0) {
+        const totalCnt = audit.totalCount || (d.isSale ? 16 : 18);
+        const passedCnt = audit.passedCount || 0;
+        const pillsHtml = Array.isArray(audit.items) && audit.items.length
+            ? `<div class="cn-comp-pills">${audit.items.map(it =>
+                `<span class="cn-comp-pill${it.ok ? '' : ' is-miss'}" title="${esc(it.reason || it.value || it.label)}">${it.ok ? '✓' : '✕'} ${esc(it.label)}</span>`
+            ).join('')}</div>`
+            : '';
+        const brokerHtml = Array.isArray(audit.brokerItems) && audit.brokerItems.length
+            ? `<div class="cn-comp-broker-row"><span style="font-size:11px;font-weight:900;opacity:.8;">중개사 5요소:</span>${audit.brokerItems.map(b =>
+                `<span class="cn-comp-pill${b.ok ? '' : ' is-miss'}">${b.ok ? '✓' : '✕'} ${esc(b.label)}</span>`
+            ).join('')}</div>`
+            : '';
+
+        if (audit.ok) {
             box.className = 'cn-compliance is-ok';
             box.innerHTML = `
-                <div class="cn-comp-left">
-                    <span class="cn-comp-badge">🛡️ 과태료 안전 검증 통과</span>
-                    <span class="cn-comp-text">법정 기재사항 <b>${d.specs.length}개 항목</b> · 방향 기준점 · 개업공인중개사 정보 · <b>${esc(d.s8.ch3Val)}</b> 정상 반영</span>
+                <div class="cn-comp-top">
+                    <div class="cn-comp-left">
+                        <span class="cn-comp-badge">🛡️ 과태료 안전 검증 통과 (${passedCnt}/${totalCnt}종 + 5요소)</span>
+                        <span class="cn-comp-text">면적(㎡) · 방향 기준점 · 개업공인중개사 5요소 · <b>${esc(d.s8.ch3Val)}</b> 정상 반영</span>
+                    </div>
+                    <div class="cn-comp-right">${relNote}</div>
                 </div>
-                <div class="cn-comp-right">${relNote}</div>`;
+                <details class="cn-comp-details">
+                    <summary>📋 법정 ${totalCnt}종 · 개업공인중개사 5요소 상세 점검표 보기</summary>
+                    ${pillsHtml}${brokerHtml}
+                </details>`;
         } else {
             box.className = 'cn-compliance is-warn';
             box.innerHTML = `
-                <div class="cn-comp-left">
-                    <span class="cn-comp-badge">⚠️ 법정 표기 점검 필요 (${warnings.length}건)</span>
-                    <span class="cn-comp-text">${warnings.map(esc).join(' / ')}</span>
+                <div class="cn-comp-top">
+                    <div class="cn-comp-left">
+                        <span class="cn-comp-badge">⚠️ 법정 ${passedCnt}/${totalCnt}종 점검 필요 (${audit.warnings.length}건)</span>
+                        <span class="cn-comp-text">${audit.warnings.map(esc).join(' / ')}</span>
+                    </div>
+                    <div class="cn-comp-right">
+                        <button type="button" id="cn-repair-legal-btn" class="cn-comp-repair-btn">🔧 원문 18종 · 5요소 자동 보완</button>
+                        ${relNote}
+                    </div>
                 </div>
-                <div class="cn-comp-right">${relNote}</div>`;
+                ${pillsHtml}${brokerHtml}`;
+            const repBtn = document.getElementById('cn-repair-legal-btn');
+            if (repBtn) repBtn.addEventListener('click', repairCardNewsStatutory18);
         }
     }
 
@@ -3362,6 +3489,13 @@
 
     async function exportZip(ratios) {
         if (!state.data || state.isExporting) return;
+        const audit = getCardNewsComplianceAudit(state.data);
+        if (!audit.ok) {
+            const msg = `⚠️ 공인중개사법 표시·광고 18종 점검 경고 (${audit.passedCount}/${audit.totalCount}종):\n- ${audit.warnings.join('\n- ')}\n\n상단 [🔧 원문 18종 · 5요소 자동 보완] 버튼으로 먼저 보완하시는 것을 권장합니다.\n그래도 지금 ZIP으로 저장할까요?`;
+            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(msg)) {
+                return { ok: false, cancelled: true };
+            }
+        }
         state.isExporting = true;
         try {
             const zip = new window.JSZip();
@@ -4047,6 +4181,8 @@
         setDesignTheme,
         applyEditorialRewrite,
         runAiEditorialPolish,
+        getCardNewsComplianceAudit,
+        repairCardNewsStatutory18,
         setPreviewMode,
         gotoPreviewSlide,
         renderSlideToBlob,

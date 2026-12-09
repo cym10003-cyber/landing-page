@@ -1012,17 +1012,76 @@
             border-radius: 14px;
             padding: 12px 16px;
             display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: max(calc(12.5px * var(--uf, 1)), var(--ufloor, 0px));
+            min-width: 0;
+            max-width: 100%;
+        }
+        .cn-compliance.is-ok { background: var(--ok-bg); border: 1.5px solid var(--ok-border); color: var(--ok-ink); }
+        .cn-compliance.is-warn { background: var(--warn-bg); border: 2px solid var(--warn-border); color: var(--warn-ink); }
+        .cn-comp-top {
+            display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            font-size: max(calc(12.5px * var(--uf, 1)), var(--ufloor, 0px));
+            gap: 8px;
+            min-width: 0;
         }
-        .cn-compliance.is-ok { background: var(--ok-bg); border: 1.5px solid var(--ok-border); color: var(--ok-ink); }
-        .cn-compliance.is-warn { background: var(--warn-bg); border: 1.5px solid var(--warn-border); color: var(--warn-ink); }
-        .cn-comp-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .cn-comp-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+        .cn-comp-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
         .cn-comp-badge { font-weight: 900; }
-        .cn-comp-text { font-weight: 600; }
+        .cn-comp-text { font-weight: 600; word-break: keep-all; }
+        .cn-comp-repair-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: none;
+            background: var(--navy);
+            color: #FFFFFF;
+            font-size: max(calc(11.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .cn-comp-repair-btn:hover { background: var(--blue); }
+        .cn-comp-details summary {
+            cursor: pointer;
+            font-size: max(calc(11.5px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            user-select: none;
+        }
+        .cn-comp-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 7px;
+        }
+        .cn-comp-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: max(calc(11px * var(--uf, 1)), var(--ufloor, 0px));
+            font-weight: 800;
+            border: 1px solid #A7F3D0;
+            background: rgba(255, 255, 255, 0.9);
+            color: #065F46;
+        }
+        .cn-comp-pill.is-miss {
+            border-color: #FDA4AF;
+            background: #FFE4E6;
+            color: #9F1239;
+        }
+        .cn-comp-broker-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(0, 0, 0, 0.08);
+        }
         .cn-chip {
             display: inline-block;
             padding: 4px 10px;
@@ -3732,11 +3791,11 @@
                     await Promise.all([
                         loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'),
                         loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'),
-                        loadScript('copy-writer.js?v=20261209_v1'),
+                        loadScript('copy-writer.js?v=20261209_v2'),
                         loadScript('photo-enhancer.js?v=20261209_v1'),
                         loadScript('nano-banana-helper.js?v=20261209_v3'),
                         loadScript('media-library.js?v=20261209_v1'),
-                        loadScript('cardnews-generator.js?v=20261209_v5')
+                        loadScript('cardnews-generator.js?v=20261209_v6')
                     ]);
                     if (typeof window.mountCardNewsStudio === 'function') {
                         window.mountCardNewsStudio();

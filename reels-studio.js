@@ -562,35 +562,45 @@
     }
 
     // =========================================================================
-    // COMPLIANCE VALIDATOR (공인중개사법 표시광고법 무결점 검증)
+    // =========================================================================
+    // COMPLIANCE VALIDATOR (공인중개사법 표시광고법 18종 + 5요소 정밀 검증기)
     // =========================================================================
     function checkReelsCompliance() {
-        if (_rsMode !== 'realestate') return { ok: true, warnings: [] };
+        if (_rsMode !== 'realestate') return { ok: true, warnings: [], items: [], brokerItems: [], passedCount: 0, totalCount: 0, brokerOk: true };
         const allSceneText = _rsScenes.map(s => `${s.badge || ''} ${s.eyebrow || ''} ${s.headline || ''} ${s.subtext || ''} ${s.script || ''}`).join('\n');
         const allGlobalText = Object.values(_rsTexts || {}).join('\n');
         const allText = `${allSceneText}\n${allGlobalText}`;
+        const legalSc = _rsScenes.find(s => s && s.type === 'legal');
+        const isSale = _rsSelectedPost ? Boolean(_rsSelectedPost.isSale) : undefined;
+
+        if (typeof window !== 'undefined' && window.ChoiCopyWriter && typeof window.ChoiCopyWriter.auditStatutory18 === 'function') {
+            return window.ChoiCopyWriter.auditStatutory18({
+                legalText: legalSc ? String(legalSc.subtext || '') : '',
+                allText,
+                isSale,
+                hasLegalScene: Boolean(legalSc),
+                broker: {
+                    office: _rsTexts.officeName,
+                    rep: _rsTexts.officeRep,
+                    addr: _rsTexts.officeAddr,
+                    reg: _rsTexts.officeReg,
+                    phone: _rsTexts.officePhone
+                }
+            });
+        }
+
         const warnings = [];
-        if (FORBIDDEN_AD_RE.test(allText)) {
-            warnings.push('허위·과장 우려 표현(무조건/100% 보장 등)이 감지되었습니다. 문구를 수정해 주세요.');
-        }
-        if (/swipe/i.test(allText)) {
-            warnings.push('영어 "swipe" 대신 한글 "밀어서 보기 →"를 사용해 주세요.');
-        }
-        if (!_rsScenes.some(s => s.type === 'legal')) {
-            warnings.push('마지막 법정 표기 씬(개업공인중개사 5요소 + 매물 상세정보)이 누락되었습니다.');
-        }
-        if (!/㎡|m2|m²/i.test(allText)) {
-            warnings.push('면적 표기에 제곱미터(㎡) 병기가 확인되지 않았습니다.');
-        }
-        if (!/기준|출입구|거실|창/.test(allText)) {
-            warnings.push('방향 표기에 기준점(예: 건물 1층 주출입구 기준) 포함 여부를 확인해 주세요.');
-        }
+        if (FORBIDDEN_AD_RE.test(allText)) warnings.push('허위·과장 우려 표현(무조건/100% 보장 등)이 감지되었습니다.');
+        if (/swipe/i.test(allText)) warnings.push('영어 "swipe" 대신 한글 "밀어서 보기 →"를 사용해 주세요.');
+        if (!legalSc) warnings.push('마지막 법정 표기 씬(개업공인중개사 5요소 + 매물 상세정보)이 누락되었습니다.');
+        if (!/㎡|m2|m²/i.test(allText)) warnings.push('면적 표기에 제곱미터(㎡) 병기가 확인되지 않았습니다.');
+        if (!/기준|출입구|거실|창/.test(allText)) warnings.push('방향 표기에 기준점(예: 건물 1층 주출입구 기준) 포함 여부를 확인해 주세요.');
         if (!String(_rsTexts.officeName || '').trim() || !String(_rsTexts.officeRep || '').trim() ||
             !String(_rsTexts.officeAddr || '').trim() || !String(_rsTexts.officeReg || '').trim() ||
             !String(_rsTexts.officePhone || '').trim()) {
             warnings.push('개업공인중개사 5요소(사무소명·대표자·소재지·등록번호·연락처) 중 비어 있는 항목이 있습니다.');
         }
-        return { ok: warnings.length === 0, warnings };
+        return { ok: warnings.length === 0, warnings, items: [], brokerItems: [], passedCount: 0, totalCount: 0, brokerOk: true };
     }
 
     function updateRsCompliancePanel() {
@@ -604,17 +614,130 @@
         const chk = checkReelsCompliance();
         const aiCount = _rsScenes.filter(sc => sc && sc.type !== 'legal' && sc.aiStaged).length;
         const aiNoteHtml = aiCount > 0
-            ? `<div class="mt-1 text-[11px] text-amber-800 font-extrabold">🛡️ AI 가상 연출 안전 배지 적용됨 (${aiCount}개 씬 — 실제 현황 구분 표기 완료)</div>`
+            ? `<div class="mt-1.5 text-[11px] text-amber-800 font-extrabold">🛡️ AI 가상 연출 안전 배지 적용됨 (${aiCount}개 씬 — 실제 현황 구분 표기 완료)</div>`
             : '';
+
+        const totalCnt = chk.totalCount || 18;
+        const passedCnt = chk.passedCount || 0;
+        const pillsHtml = Array.isArray(chk.items) && chk.items.length
+            ? `<div class="flex flex-wrap gap-1 mt-2">${chk.items.map(it =>
+                `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10.5px] font-extrabold border ${it.ok ? 'bg-white/90 border-emerald-200 text-emerald-800' : 'bg-rose-100 border-rose-300 text-rose-800'}" title="${rsEsc(it.reason || it.value || it.label)}">${it.ok ? '✓' : '✕'} ${rsEsc(it.label)}</span>`
+            ).join('')}</div>`
+            : '';
+        const brokerPillsHtml = Array.isArray(chk.brokerItems) && chk.brokerItems.length
+            ? `<div class="flex flex-wrap gap-1 mt-1.5 pt-1.5 border-t border-black/10"><span class="text-[10px] font-black text-slate-600 mr-1 self-center">중개사 5요소:</span>${chk.brokerItems.map(b =>
+                `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border ${b.ok ? 'bg-white/90 border-emerald-200 text-emerald-800' : 'bg-rose-100 border-rose-300 text-rose-800'}">${b.ok ? '✓' : '✕'} ${rsEsc(b.label)}</span>`
+            ).join('')}</div>`
+            : '';
+
         if (chk.ok) {
-            el.className = 'text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900 font-bold';
-            el.innerHTML = '✅ <strong>공인중개사법 표시·광고 검증 통과</strong> — 개업공인중개사 5요소(등록번호 제27260-2024-00085호), 면적(㎡), 방향 기준점 및 금지어 점검 완료!' + aiNoteHtml;
+            el.className = 'text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900 font-bold min-w-0';
+            el.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span>✅ <strong>표시·광고 ${passedCnt}/${totalCnt}종 + 중개사 5요소 무결점 통과</strong></span>
+                    <span class="text-[10.5px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-black">과태료 안전 · ㎡·방향기준점 완료</span>
+                </div>
+                <details class="mt-1.5">
+                    <summary class="cursor-pointer text-[11px] font-extrabold text-emerald-800 hover:underline select-none">📋 법정 ${totalCnt}종 · 개업공인중개사 5요소 상세 점검표 보기</summary>
+                    ${pillsHtml}${brokerPillsHtml}
+                </details>
+                ${aiNoteHtml}`;
         } else {
-            el.className = 'text-xs p-3 rounded-xl border bg-amber-50 border-amber-300 text-amber-950 font-bold space-y-1';
-            el.innerHTML = `<div>⚠️ <strong>표시광고법 발행 전 확인 항목 (${chk.warnings.length}건):</strong></div>` +
-                chk.warnings.map(w => `<div class="text-[11px]">• ${rsEsc(w)}</div>`).join('') + aiNoteHtml;
+            el.className = 'text-xs p-3 rounded-xl border-2 bg-amber-50 border-amber-400 text-amber-950 font-bold space-y-1.5 min-w-0';
+            el.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span>⚠️ <strong>표시·광고 ${passedCnt}/${totalCnt}종 — 발행 전 보완 필요 (${chk.warnings.length}건)</strong></span>
+                    <button type="button" onclick="window.rsRepairStatutory18()" class="px-2.5 py-1 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white text-[11px] font-black cursor-pointer">🔧 원문 18종 · 5요소 자동 보완</button>
+                </div>
+                <div class="space-y-0.5">
+                    ${chk.warnings.map(w => `<div class="text-[11px] text-rose-800 font-extrabold">• ${rsEsc(w)}</div>`).join('')}
+                </div>
+                ${pillsHtml}${brokerPillsHtml}${aiNoteHtml}`;
         }
     }
+
+    window.rsRepairStatutory18 = function () {
+        if (_rsMode !== 'realestate') return;
+        const cw = window.ChoiCopyWriter;
+        // 1) 개업공인중개사 5요소 누락 시 공식 기본값 복원
+        const defTexts = getDefaultRsTexts(_rsMode, _rsPropNo);
+        ['officeName', 'officeRep', 'officeAddr', 'officeReg', 'officePhone'].forEach(k => {
+            if (!String(_rsTexts[k] || '').trim()) {
+                _rsTexts[k] = defTexts[k];
+                _rsTextsDirty[k] = false;
+            }
+        });
+        syncRsGlobalTextInputs();
+
+        // 2) 법정 필수 씬이 삭제됐으면 복원, 있으면 원문 18종 복원 + 누락 항목 자동 보완
+        let legalSc = _rsScenes.find(s => s && s.type === 'legal');
+        const det = _rsSelectedPost ? extractPostDetails(_rsSelectedPost) : { statLines: _rsStatutoryLines || [] };
+        const baseLines = buildCompleteStatutoryLines(det.statLines, _rsStatutoryLines || []);
+        if (!legalSc) {
+            legalSc = {
+                id: 'sc5',
+                type: 'legal',
+                photoIdx: -1,
+                duration: 4.2,
+                badge: `매물번호 ${_rsPropNo || ''} 상세 정보`,
+                eyebrow: '',
+                headline: _rsTexts.officeName || '최가네부동산공인중개사사무소',
+                subtext: baseLines.join('\n'),
+                script: '최가네부동산공인중개사사무소 대표소장 최이명, 상담 문의 010-3548-4000입니다.'
+            };
+            _rsScenes.push(legalSc);
+        } else {
+            // 기존 법정 씬에 원문 라인이 비어있거나 크게 줄어든 경우 원문 복원 우선
+            const curLineCnt = String(legalSc.subtext || '').split('\n').filter(Boolean).length;
+            if (baseLines.length > curLineCnt) {
+                legalSc.subtext = baseLines.join('\n');
+            }
+            legalSc.headline = _rsTexts.officeName || '최가네부동산공인중개사사무소';
+        }
+
+        // 3) ㎡ 누락 면적 / 방향 기준점 누락 자동 보정 + 여전히 누락된 항목은 확인용 스텁 추가
+        if (cw && typeof cw.auditStatutory18 === 'function') {
+            let lines = String(legalSc.subtext || '').split('\n').map(l => l.trim()).filter(Boolean);
+            lines = lines.map(line => {
+                if (/(?:면적|전용|공급|연면적|대지)\s*[:：]/.test(line) && !/㎡|m2|m²/i.test(line)) {
+                    return cw.autoAppendSqmIfMissing(line);
+                }
+                if (/방향\s*[:：]/.test(line) && !/기준|출입구|거실|창|정문|도로|베란다/.test(line)) {
+                    return cw.ensureDirectionReference(line);
+                }
+                return line;
+            });
+            legalSc.subtext = lines.join('\n');
+
+            const recheck = checkReelsCompliance();
+            const fixes = cw.getMissingStatutoryFixes(recheck);
+            if (fixes.length > 0) {
+                fixes.forEach(fx => {
+                    if (fx.id === 'area' && lines.some(l => /면적\s*[:：]/.test(l))) return;
+                    if (fx.id === 'direction' && lines.some(l => /방향\s*[:：]/.test(l))) return;
+                    lines.push(`✅ ${fx.key} : ${fx.value}`);
+                });
+                legalSc.subtext = lines.join('\n');
+            }
+            // 4) 금지어·swipe가 있으면 1~4번 씬에서 자동 정제
+            _rsScenes.forEach(sc => {
+                if (!sc || sc.type === 'legal') return;
+                ['badge', 'eyebrow', 'headline', 'subtext', 'script'].forEach(k => {
+                    if (typeof sc[k] === 'string' && sc[k]) {
+                        sc[k] = cw.stripAiTone(sc[k]).replace(/\bswipe\b/gi, '밀어서 보기 →');
+                    }
+                });
+            });
+        }
+
+        const legalIdx = _rsScenes.findIndex(s => s && s.type === 'legal');
+        if (legalIdx >= 0) _rsActiveSceneIdx = legalIdx;
+        renderRsScenesList();
+        updateRsCompliancePanel();
+        updateScriptDurationHint();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast('🔧 18종 필수 항목(㎡·방향 기준점 포함)과 개업공인중개사 5요소를 자동 보완했습니다! 5번 법정 씬의 값을 확인해 주세요.');
+    };
 
     // =========================================================================
     // CANVAS 9:16 MOTION RENDERER (HyperFrames-style Scene Engine)

@@ -1991,6 +1991,247 @@
         return raw;
     }
 
+    // =========================================================================
+    // 7. 공인중개사법 표시·광고 18종 + 개업공인중개사 5요소 정밀 검증기 (카드뉴스·릴스 공통)
+    // =========================================================================
+    function normLegalKey(k) {
+        return String(k || '').replace(/[\s()（）:：✅]/g, '').trim();
+    }
+
+    function parseLegalPairsFromText(text) {
+        const out = [];
+        const lines = String(text || '').split(/\r?\n/);
+        for (const rawLine of lines) {
+            const line = rawLine.replace(/^✅\s*/, '').trim();
+            if (!line) continue;
+            // Reels 5번 법정 씬의 "항목1 : 값1  |  항목2 : 값2" 2단 병렬 형식도 정확히 분리
+            const segs = line.split(/\s+\|\s+/);
+            for (const seg of segs) {
+                const m = seg.replace(/^✅\s*/, '').trim().match(/^([^:：]{1,28}?)\s*[:：]\s*(.+)$/);
+                if (m) {
+                    out.push({ key: m[1].trim(), value: m[2].trim() });
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 부동산 매물 광고 18종(매매 16종) + 개업공인중개사 5요소 + 금지어 항목별 전수 검증
+     * @param {Object} opts
+     * @param {Array<{key:string, value:string, rawKey?:string}>} [opts.specs] - 카드뉴스 7p 스펙 배열
+     * @param {string} [opts.legalText] - 릴스 5번 법정 씬 텍스트
+     * @param {string} [opts.allText] - 전체 슬라이드/씬 문구 (금지어·swipe 검출용)
+     * @param {boolean} [opts.isSale] - 매매 여부 (미전달 시 거래형태/매매가로 자동 판별)
+     * @param {boolean} [opts.hasLegalScene] - 릴스 법정 씬 존재 여부 (카드뉴스는 true)
+     * @param {Object} [opts.broker] - { office, rep, addr, reg, phone }
+     */
+    function auditStatutory18(opts) {
+        const o = opts || {};
+        const pairs = [];
+        if (Array.isArray(o.specs)) {
+            o.specs.forEach(sp => {
+                if (!sp) return;
+                const k = String(sp.rawKey || sp.key || '').trim();
+                const v = String(sp.value || '').trim();
+                if (k && v) pairs.push({ key: k, value: v });
+            });
+        }
+        if (o.legalText) {
+            parseLegalPairsFromText(o.legalText).forEach(p => pairs.push(p));
+        }
+
+        const findByPatterns = (patterns) => {
+            for (const p of pairs) {
+                const nk = normLegalKey(p.key);
+                for (const pat of patterns) {
+                    if (pat instanceof RegExp ? pat.test(nk) : nk.includes(normLegalKey(pat))) {
+                        return p;
+                    }
+                }
+            }
+            return null;
+        };
+
+        const tradePair = findByPatterns([/^거래형태$/]);
+        const salePair = findByPatterns([/^매매가/, /^매매금액/]);
+        const isSale = typeof o.isSale === 'boolean'
+            ? o.isSale
+            : (Boolean(salePair) || Boolean(tradePair && /매매/.test(tradePair.value)));
+
+        // 면적 항목(전용/공급/계약/연면적/대지/면적) 모두 수집해 ㎡ 병기 여부 확인
+        const areaPairs = pairs.filter(p => /^(전용면적|공급면적|계약면적|연면적|대지면적|건축면적|면적)/.test(normLegalKey(p.key)));
+        const areaJoined = areaPairs.map(p => p.value).join(' ');
+        const areaHasSqm = /㎡|m2|m²/i.test(areaJoined);
+
+        // 항목별 정밀 정의 (임대 18종 / 매매 16종)
+        const defs = [
+            { id: 'loc', label: '위치(소재지)', pats: [/^위치/, /^소재지/], stubKey: '위치', stubVal: '대구광역시 (지번·동 확인)' },
+            {
+                id: 'area',
+                label: '면적(㎡ 병기)',
+                customCheck: () => {
+                    if (!areaPairs.length) return { ok: false, value: '', reason: '면적 항목 누락' };
+                    if (!areaHasSqm) return { ok: false, value: areaPairs[0].value, reason: '제곱미터(㎡) 병기 누락' };
+                    return { ok: true, value: areaPairs[0].value, reason: '' };
+                },
+                stubKey: '전용면적',
+                stubVal: '약 00평 (00.0㎡)'
+            }
+        ];
+
+        if (isSale) {
+            defs.push(
+                { id: 'salePrice', label: '매매가', pats: [/^매매가/, /^매매금액/, /^가격/], stubKey: '매매가', stubVal: '매매가 확인 필요' }
+            );
+        } else {
+            defs.push(
+                { id: 'deposit', label: '보증금', pats: [/^보증금/, /^가격/], stubKey: '보증금', stubVal: '보증금 확인 필요' },
+                { id: 'rent', label: '월세', pats: [/^월세/, /^임대료/, /^가격/], stubKey: '월세', stubVal: '월세 확인 필요 (부가세별도)' }
+            );
+        }
+
+        defs.push(
+            { id: 'commonFee', label: '공용관리비', pats: [/^공용관리비/, /^관리비/], stubKey: '공용관리비', stubVal: '없음 (확인 필요)' },
+            {
+                id: 'indivFee',
+                label: '개별관리비',
+                customCheck: () => {
+                    const p = findByPatterns([/^개별관리비/]);
+                    if (p) return { ok: true, value: p.value, reason: '' };
+                    const mgmt = findByPatterns([/^관리비/, /^공용관리비/]);
+                    if (mgmt && /개별|모든\s*관리비|전기|수도|실비/.test(mgmt.value)) {
+                        return { ok: true, value: mgmt.value, reason: '' };
+                    }
+                    return { ok: false, value: '', reason: '개별관리비 누락' };
+                },
+                stubKey: '개별관리비',
+                stubVal: '실비정산'
+            }
+        );
+
+        if (!isSale) {
+            defs.push(
+                { id: 'premium', label: '권리금(시설비)', pats: [/^권리금/, /^시설비/], stubKey: '권리금(시설비)', stubVal: '무권리 (확인 필요)' }
+            );
+        }
+
+        defs.push(
+            { id: 'rooms', label: '방 수', pats: [/^방수/, /^방갯수/], stubKey: '방 수', stubVal: '해당사항없음' },
+            { id: 'baths', label: '욕실 수', pats: [/^욕실수/, /^화장실/], stubKey: '욕실 수', stubVal: '1개 (현장 확인)' },
+            { id: 'parking', label: '주차대수', pats: [/^주차/], stubKey: '주차', stubVal: '대장 확인 필요' },
+            { id: 'elevator', label: '엘리베이터', pats: [/^엘리베이터/, /^승강기/], stubKey: '엘리베이터', stubVal: '없음 (현장 확인)' },
+            { id: 'totalFloor', label: '총 층수', pats: [/^총층/], stubKey: '총 층수', stubVal: '대장 확인 필요' },
+            { id: 'targetFloor', label: '해당 층수', pats: [/^해당층/, /^층수/], stubKey: '해당 층수', stubVal: '현장 확인 필요' },
+            {
+                id: 'direction',
+                label: '방향(기준점)',
+                customCheck: () => {
+                    const p = findByPatterns([/^방향/]);
+                    if (!p) return { ok: false, value: '', reason: '방향 항목 누락' };
+                    const hasRef = /기준|출입구|거실|창|정문|도로|베란다/.test(p.value);
+                    if (!hasRef) return { ok: false, value: p.value, reason: '방향 기준점(예: 건물 1층 주출입구 기준) 누락' };
+                    return { ok: true, value: p.value, reason: '' };
+                },
+                stubKey: '방향',
+                stubVal: '남향 (건물 1층 주출입구 기준)'
+            },
+            { id: 'usage', label: '중개대상물 종류', pats: [/^중개대상물/, /^건축물용도/, /^용도/], stubKey: '중개대상물 종류', stubVal: '근린생활시설 (건축물대장 확인)' },
+            { id: 'approval', label: '사용승인일', pats: [/^사용승인/, /^준공일/], stubKey: '사용승인일', stubVal: '건축물대장 확인 필요' },
+            { id: 'tradeType', label: '거래형태', pats: [/^거래형태/], stubKey: '거래형태', stubVal: isSale ? '매매계약' : '임대차계약 (월세)' },
+            { id: 'moveIn', label: '입주가능일', pats: [/^입주가능일/, /^입주일/], stubKey: '입주가능일', stubVal: '즉시 입주 (협의 가능)' }
+        );
+
+        const items = defs.map(def => {
+            if (typeof def.customCheck === 'function') {
+                const r = def.customCheck();
+                return { id: def.id, label: def.label, ok: r.ok, value: r.value, reason: r.reason, stubKey: def.stubKey, stubVal: def.stubVal };
+            }
+            const found = findByPatterns(def.pats);
+            if (!found) {
+                return { id: def.id, label: def.label, ok: false, value: '', reason: `${def.label} 누락`, stubKey: def.stubKey, stubVal: def.stubVal };
+            }
+            return { id: def.id, label: def.label, ok: true, value: found.value, reason: '', stubKey: def.stubKey, stubVal: def.stubVal };
+        });
+
+        // 개업공인중개사 법정 5요소 검증
+        const b = o.broker || {};
+        const brokerItems = [
+            { id: 'office', label: '중개사무소 명칭', ok: Boolean(String(b.office || '').trim()) },
+            { id: 'rep', label: '대표자 성명', ok: Boolean(String(b.rep || '').trim()) },
+            { id: 'addr', label: '사무소 소재지', ok: Boolean(String(b.addr || '').trim()) },
+            { id: 'reg', label: '등록번호', ok: Boolean(String(b.reg || '').trim()) },
+            { id: 'phone', label: '연락처', ok: Boolean(String(b.phone || '').trim()) }
+        ];
+        const brokerMissing = brokerItems.filter(x => !x.ok);
+        const brokerOk = brokerMissing.length === 0;
+
+        // 전체 문구 금지어·브랜드 가드레일 검증
+        const allText = String(o.allText || '');
+        const warnings = [];
+        if (o.hasLegalScene === false) {
+            warnings.push('마지막 법정 필수 씬(18종 상세 정보 + 개업공인중개사 5요소)이 누락되었습니다.');
+        }
+
+        const missingItems = items.filter(it => !it.ok);
+        if (missingItems.length > 0) {
+            warnings.push(`법정 필수 항목 점검 필요 (${missingItems.length}건): ${missingItems.map(m => m.reason || m.label).join(', ')}`);
+        }
+        if (!brokerOk) {
+            warnings.push(`개업공인중개사 5요소 누락: ${brokerMissing.map(m => m.label).join(', ')}`);
+        }
+        const forbiddenMatch = allText.match(/(무조건\s*대박|100%\s*(?:수익|보장|확정|만족|완벽)|확정\s*수익|최저가\s*보장|원금\s*보장|권리금\s*무조건|투자\s*성공\s*보장|절대\s*손해\s*없)/i);
+        if (forbiddenMatch) {
+            warnings.push(`과장·허위 우려 표현 감지("${forbiddenMatch[0]}") — 과태료 예방을 위해 문구를 수정해 주세요.`);
+        }
+        if (/\bswipe\b/i.test(allText)) {
+            warnings.push('영어 "swipe" 대신 한글 "밀어서 보기 →"를 사용해 주세요.');
+        }
+        if (/매물정보\s*18종\s*상세표/.test(allText)) {
+            warnings.push('"매물정보 18종 상세표" 대신 "매물번호 XXXX 상세 정보" 표기를 사용해 주세요.');
+        }
+
+        const passedCount = items.filter(it => it.ok).length;
+        return {
+            ok: warnings.length === 0,
+            isSale,
+            passedCount,
+            totalCount: items.length,
+            items,
+            missingItems,
+            brokerItems,
+            brokerOk,
+            warnings
+        };
+    }
+
+    function autoAppendSqmIfMissing(val) {
+        const s = String(val || '').trim();
+        if (!s || /㎡|m2|m²/i.test(s)) return s;
+        const m = s.match(/([\d,.]+)\s*평/);
+        if (!m) return s;
+        const py = parseFloat(m[1].replace(/,/g, ''));
+        if (!py || !Number.isFinite(py)) return s;
+        const sqm = (py * 3.3058).toFixed(1);
+        return s.replace(m[0], `${m[0]} (${sqm}㎡)`);
+    }
+
+    function ensureDirectionReference(val) {
+        const s = String(val || '').trim();
+        if (!s || /기준|출입구|거실|창|정문|도로|베란다/.test(s)) return s;
+        return `${s} (건물 1층 주출입구 기준)`;
+    }
+
+    function getMissingStatutoryFixes(auditResult) {
+        if (!auditResult || !Array.isArray(auditResult.missingItems)) return [];
+        return auditResult.missingItems.map(it => ({
+            id: it.id,
+            key: it.stubKey,
+            value: it.stubVal,
+            reason: it.reason
+        }));
+    }
+
     function getSavedStyle() {
         try {
             const v = localStorage.getItem(STYLE_STORAGE_KEY);
@@ -2006,7 +2247,7 @@
     }
 
     const api = {
-        VERSION: '20261209_v1',
+        VERSION: '20261209_v2',
         WRITER_STYLES,
         getSavedStyle,
         setSavedStyle,
@@ -2020,7 +2261,11 @@
         composeInstagramCaption,
         composeBlogTitle,
         composeReelsScenes,
-        polishWithAi
+        polishWithAi,
+        auditStatutory18,
+        autoAppendSqmIfMissing,
+        ensureDirectionReference,
+        getMissingStatutoryFixes
     };
 
     if (typeof module !== 'undefined' && module.exports) {
