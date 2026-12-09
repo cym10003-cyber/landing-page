@@ -14,23 +14,25 @@
     const THEME_LOCAL_KEY = 'choi_cardnews_theme_v1';
 
     const CN_THEMES = [
-        // 릴스 디자인 테마 8종 완벽 동기화 (RS_THEMES 동일 순서 · 동일 ID)
-        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (릴스 연동)', swatches: ['#0B1628', '#E8C574', '#FAF8F4'] },
-        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 반투명 글래스 카드 (릴스 연동)', swatches: ['#0B2545', '#38BDF8', '#F0F7FF'] },
-        { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임 (릴스 연동)', swatches: ['#FFFFFF', '#003891', '#C89B3C'] },
-        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 블랙 · 시그널 하이라이트 (릴스 연동)', swatches: ['#111318', '#FACC15', '#F4F4F6'] },
-        { id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리 (릴스 연동)', swatches: ['#F6F2EA', '#B89146', '#3B2F1E'] },
-        { id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 와이드 사진 · 군더더기 제로 (릴스 연동)', swatches: ['#FFFFFF', '#0F172A', '#003891'] },
-        { id: 'midnight_gold', label: '🖤 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임 (릴스 연동)', swatches: ['#081122', '#D4AF37', '#FAF8F2'] },
-        { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막 (릴스 연동)', swatches: ['#07152B', '#60A5FA', '#E8C574'] },
-        // 카드뉴스 기본 & 추가 깔끔 테마 4종
+        // 릴스·카드뉴스·보관함 15종 100% 통일 (RS_THEMES · ML_THEMES 동일 순서 · 동일 ID)
+        { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (15종 통일)', swatches: ['#0B1628', '#E8C574', '#FAF8F4'] },
+        { id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: 'The Diary Of A CEO · 매트 옵시디언 · 크림·골드', swatches: ['#0A0B0E', '#E8C574', '#F5F0E6'] },
+        { id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: 'Ali Abdaal · 도트 페이퍼 · 파스텔 형광펜 스윕', swatches: ['#FBF9F4', '#FDE68A', '#1C1917'] },
+        { id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: 'Dr. Arthur Brooks · 딥슬레이트 · 스카이 코발트', swatches: ['#0A1324', '#60A5FA', '#F8FAFC'] },
+        { id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 반투명 글래스 카드', swatches: ['#0B2545', '#38BDF8', '#F0F7FF'] },
+        { id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임', swatches: ['#FFFFFF', '#003891', '#C89B3C'] },
+        { id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 블랙 · 시그널 하이라이트', swatches: ['#111318', '#FACC15', '#F4F4F6'] },
+        { id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리', swatches: ['#F6F2EA', '#B89146', '#3B2F1E'] },
+        { id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 와이드 사진 · 군더더기 제로', swatches: ['#FFFFFF', '#0F172A', '#003891'] },
+        { id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임', swatches: ['#081122', '#D4AF37', '#FAF8F2'] },
+        { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막', swatches: ['#07152B', '#60A5FA', '#E8C574'] },
         { id: 'classic', label: '🏢 최가네 클래식', desc: '딥 네이비 · 앰버 골드 · 신뢰감 기본형', swatches: ['#002661', '#F59E0B', '#F3F6FB'] },
         { id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지 · 감성 인테리어', swatches: ['#2D231E', '#C28550', '#FAF6F1'] },
         { id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드 · 사옥/병의원', swatches: ['#0F352C', '#E5C17B', '#F3F7F5'] },
         { id: 'monochrome_slate', label: '▫️ 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오 · 군더더기 제로', swatches: ['#111827', '#64748B', '#F8FAFC'] }
     ];
 
-    const LIGHT_GALLERY_THEMES = new Set(['minimal_white', 'warm_ivory', 'clean_frame']);
+    const LIGHT_GALLERY_THEMES = new Set(['minimal_white', 'warm_ivory', 'clean_frame', 'ali_paper']);
 
     function isLightGalleryTheme(themeId) {
         return LIGHT_GALLERY_THEMES.has(normalizeThemeId(themeId));

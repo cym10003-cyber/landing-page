@@ -57,8 +57,19 @@
         { id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리', dot: '#D6C4A1' },
         { id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 와이드 사진 · 군더더기 제로', dot: '#0F172A' },
         { id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 빌딩 · 샴페인 골드 인셋 프레임', dot: '#D4AF37' },
-        { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막', dot: '#60A5FA' }
+        { id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '사진 85% 노출 · 다큐멘터리 자막', dot: '#60A5FA' },
+        { id: 'classic', label: '🏢 최가네 클래식', desc: '딥 네이비 · 앰버 골드 · 신뢰감 기본형 (카드뉴스 통일)', dot: '#F59E0B' },
+        { id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지 · 감성 인테리어 (카드뉴스 통일)', dot: '#C28550' },
+        { id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드 · 사옥/병의원 (카드뉴스 통일)', dot: '#E5C17B' },
+        { id: 'monochrome_slate', label: '▫️ 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오 · 군더더기 제로 (카드뉴스 통일)', dot: '#64748B' }
     ];
+
+    const RS_DARK_ACCENT_MAP = {
+        classic: { bg0: '#0B2545', bg1: '#003891', bg2: '#071B36', scrim: '8, 22, 48', accent: '#F59E0B', bright: '#FCD34D', border: 'rgba(245, 158, 11, 0.44)', pillBg: 'rgba(11, 37, 69, 0.80)' },
+        warm_sand: { bg0: '#2D231E', bg1: '#43332B', bg2: '#1A1310', scrim: '26, 18, 14', accent: '#C28550', bright: '#E7B98A', border: 'rgba(231, 185, 138, 0.46)', pillBg: 'rgba(45, 35, 30, 0.82)' },
+        sage_forest: { bg0: '#0F352C', bg1: '#174D40', bg2: '#081D18', scrim: '9, 28, 23', accent: '#E5C17B', bright: '#F4DCA6', border: 'rgba(229, 193, 123, 0.44)', pillBg: 'rgba(15, 53, 44, 0.82)' },
+        monochrome_slate: { bg0: '#111827', bg1: '#1F2937', bg2: '#090D16', scrim: '10, 14, 22', accent: '#CBD5E1', bright: '#F8FAFC', border: 'rgba(203, 213, 225, 0.36)', pillBg: 'rgba(17, 24, 39, 0.82)' }
+    };
 
     const RS_BGM_PRESETS = [
         { id: 'lofi_lounge', label: '☕ 모던 로파이 라운지 (상가·카페 추천)', bpm: 84 },
@@ -1714,6 +1725,7 @@
         // =====================================================================
         const isDoac = _rsTheme === 'doac_noir';
         const isArthur = _rsTheme === 'arthur_editorial';
+        const darkExtra = RS_DARK_ACCENT_MAP[_rsTheme] || null;
         const smartHoriz = Boolean(photoObj && photoObj.img && shouldUseSmartHorizontalFrame(photoObj.img, W, H));
         const photoShowcaseOpts = {
             padX: (_rsTheme === 'midnight_gold' || isDoac) ? 34 : 26,
@@ -1721,8 +1733,9 @@
             minH: 370,
             centerY: 424 * scale,
             radius: isArthur ? 16 : 20,
-            borderColor: (_rsTheme === 'midnight_gold' || isDoac) ? 'rgba(232, 197, 116, 0.44)'
-                : (isArthur ? 'rgba(96, 165, 250, 0.34)' : 'rgba(255, 255, 255, 0.24)')
+            borderColor: darkExtra ? darkExtra.border
+                : ((_rsTheme === 'midnight_gold' || isDoac) ? 'rgba(232, 197, 116, 0.44)'
+                    : (isArthur ? 'rgba(96, 165, 250, 0.34)' : 'rgba(255, 255, 255, 0.24)'))
         };
 
         if (photoObj && photoObj.img) {
@@ -1745,7 +1758,11 @@
             }
         } else {
             const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
-            if (isDoac) {
+            if (darkExtra) {
+                bg.addColorStop(0, darkExtra.bg0);
+                bg.addColorStop(0.55, darkExtra.bg1);
+                bg.addColorStop(1, darkExtra.bg2);
+            } else if (isDoac) {
                 bg.addColorStop(0, '#14151B');
                 bg.addColorStop(0.55, '#0A0B0E');
                 bg.addColorStop(1, '#050608');
@@ -1763,7 +1780,7 @@
         }
 
         // Top vignette
-        const scrimRgb = isDoac ? '7, 8, 11' : (isArthur ? '9, 15, 28' : '5, 11, 22');
+        const scrimRgb = darkExtra ? darkExtra.scrim : (isDoac ? '7, 8, 11' : (isArthur ? '9, 15, 28' : '5, 11, 22'));
         const topGrad = ctx.createLinearGradient(0, 0, 0, 230 * scale);
         topGrad.addColorStop(0, _rsTheme === 'cinema_lower' ? `rgba(${scrimRgb}, 0.48)` : `rgba(${scrimRgb}, 0.68)`);
         topGrad.addColorStop(0.6, `rgba(${scrimRgb}, 0.22)`);
@@ -1798,7 +1815,7 @@
             ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
             ctx.shadowBlur = 34 * scale;
             ctx.shadowOffsetY = 12 * scale;
-            ctx.fillStyle = isDoac ? '#08090C' : '#060E1C';
+            ctx.fillStyle = darkExtra ? darkExtra.bg2 : (isDoac ? '#08090C' : '#060E1C');
             drawRoundRect(ctx, pX, cY, cW, cH, rad);
             ctx.fill();
             ctx.restore();
@@ -1843,7 +1860,10 @@
             const capW = Math.min(520 * scale, capTextW + 52 * scale);
             const capH = 42 * scale;
 
-            if (_rsTheme === 'glass_card') {
+            if (darkExtra) {
+                ctx.fillStyle = darkExtra.pillBg;
+                ctx.strokeStyle = darkExtra.border;
+            } else if (_rsTheme === 'glass_card') {
                 ctx.fillStyle = 'rgba(0, 56, 145, 0.88)';
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
             } else if (_rsTheme === 'midnight_gold' || isDoac) {
@@ -1861,7 +1881,7 @@
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = (_rsTheme === 'cinema_lower' || isArthur) ? '#60A5FA' : '#E8C574';
+            ctx.fillStyle = darkExtra ? darkExtra.accent : ((_rsTheme === 'cinema_lower' || isArthur) ? '#60A5FA' : '#E8C574');
             ctx.beginPath();
             ctx.arc(padX + 20 * scale, topY + capH / 2, 4.2 * scale, 0, Math.PI * 2);
             ctx.fill();
@@ -2290,18 +2310,20 @@
         } else {
             const blockTopY = footerDivY - bottomGap - totalContentH + ySlide;
             contentTopAnchorY = blockTopY;
+            const accentHex = darkExtra ? darkExtra.accent : '#E8C574';
+            const brightHex = darkExtra ? darkExtra.bright : '#E8C574';
 
             if (eyebrowText) {
                 ctx.save();
                 ctx.globalAlpha = easeOut;
                 const barW = 42 * scale * easeOut;
-                ctx.fillStyle = '#E8C574';
+                ctx.fillStyle = accentHex;
                 drawRoundRect(ctx, padX, blockTopY + 6 * scale, Math.max(4 * scale, barW), 3.5 * scale, 2 * scale);
                 ctx.fill();
 
                 ctx.textAlign = 'left';
                 setCanvasFont(ctx, 700, 16 * scale, 0.09);
-                ctx.fillStyle = '#E8C574';
+                ctx.fillStyle = brightHex;
                 ctx.fillText(eyebrowText, padX + 54 * scale, blockTopY + 13 * scale);
                 ctx.restore();
             }
@@ -2324,8 +2346,8 @@
                 drawMotionHeadlineLine(ctx, line, padX, drawY, headFontSz, scale, {
                     align: 'left',
                     baseColor: '#FFFFFF',
-                    accentColor: '#E8C574',
-                    markerColor: 'rgba(232, 197, 116, 0.30)',
+                    accentColor: brightHex,
+                    markerColor: darkExtra ? darkExtra.border : 'rgba(232, 197, 116, 0.30)',
                     localT,
                     lineIdx: li,
                     totalLines: headLines.length,
@@ -2343,12 +2365,12 @@
             if (chipLayout) {
                 drawChipsLayout(ctx, chipLayout, padX, subTopY + subShift, scale, chipFontSz, {
                     chipBg: 'rgba(255, 255, 255, 0.11)',
-                    chipBorder: 'rgba(255, 255, 255, 0.22)',
-                    chipKey: '#E8C574',
+                    chipBorder: darkExtra ? darkExtra.border : 'rgba(255, 255, 255, 0.22)',
+                    chipKey: brightHex,
                     chipVal: '#FFFFFF'
                 });
             } else if (subLines.length) {
-                ctx.fillStyle = 'rgba(232, 197, 116, 0.85)';
+                ctx.fillStyle = accentHex;
                 drawRoundRect(ctx, padX, subTopY + 4 * scale + subShift, 3.5 * scale, Math.max(24 * scale, subBlockH - 8 * scale), 2 * scale);
                 ctx.fill();
 
@@ -2390,7 +2412,7 @@
             if (wmRight) {
                 ctx.textAlign = 'right';
                 setCanvasFont(ctx, 700, 16 * scale, -0.01);
-                ctx.fillStyle = '#E8C574';
+                ctx.fillStyle = darkExtra ? darkExtra.bright : '#E8C574';
                 ctx.fillText(wmRight, W - padX, footTextY);
             }
             ctx.restore();
@@ -3439,6 +3461,21 @@
         rsToast('↺ 영상 고정 문구를 기본값으로 복원했습니다.');
     };
 
+    window.rsSwitchGlobalTextsKorean = function () {
+        const isRe = _rsMode === 'realestate';
+        _rsTexts.brandTop = isRe ? '최가네부동산' : '추천 PICK';
+        _rsTexts.eyebrowSub = isRe ? `최가네부동산${_rsPropNo ? ' · 매물번호 ' + _rsPropNo : ''}` : '핵심 추천 포인트';
+        _rsTexts.legalEyebrow = '매물 공식 상세 스펙';
+        _rsTextsDirty.brandTop = true;
+        _rsTextsDirty.eyebrowSub = true;
+        _rsTextsDirty.legalEyebrow = true;
+        syncRsGlobalTextInputs();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        ensurePretendardCanvasFonts(_rsTexts.brandTop + ' ' + _rsTexts.eyebrowSub + ' ' + _rsTexts.legalEyebrow)
+            .then(() => renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8));
+        rsToast('🇰🇷 영문 고정 문구(CHOI REAL ESTATE 등)를 한글로 전환했습니다!');
+    };
+
     window.rsCopyHyperFramesSpec = function () {
         const qCfg = RS_QUALITIES[_rsQuality] || RS_QUALITIES.fhd;
         const spec = {
@@ -3613,7 +3650,7 @@
                             매물 · 공구 9:16 고화질 릴스/쇼츠 스튜디오 (스타일 시스템 · 브루 · BGM · 전체 편집)
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            1080×1920 Full HD(2K 지원) · 11종 글로벌 레퍼런스 Pretendard 테마(DOAC·Ali·Arthur 포함) · 키네틱/형광펜 자막 모션 · 내 스타일 시스템 자동 재사용 · 브루 AI 목소리/자막 싱크 · BGM 믹싱까지 1클릭 완성!
+                            1080×1920 Full HD(2K 지원) · 15종 통일 Pretendard 테마(카드뉴스·보관함 100% 연동) · 키네틱/형광펜 자막 모션 · 내 스타일 시스템 자동 재사용 · 브루 AI 목소리/자막 싱크 · BGM 믹싱까지 1클릭 완성!
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -3678,32 +3715,35 @@
                             <div id="rs-scenes-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
                         </div>
 
-                        <!-- 100% Editable Global Fixed Texts Panel -->
-                        <details class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 group">
+                        <!-- 100% Editable Global Fixed Texts Panel (Open by default so CHOI REAL ESTATE etc. are immediately editable!) -->
+                        <details open class="bg-amber-50/40 rounded-xl border-2 border-amber-200 p-3.5 group">
                             <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2 list-none select-none">
-                                <span class="text-xs font-black text-[#0B2545]">✏️ 영상 내 모든 고정 문구 직접 수정 (상단 영문 · 하단 서명 · 전화번호 · 법정 씬)</span>
-                                <span class="text-[11px] font-bold text-[#003891]">펼치기/접기 ▾</span>
+                                <span class="text-xs font-black text-[#0B2545]">✏️ 상단 영문(CHOI REAL ESTATE) · 하단 서명 · 연락처 · 법정 씬 전체 수정</span>
+                                <span class="text-[11px] font-bold text-[#003891]">접기/펼치기 ▾</span>
                             </summary>
-                            <div class="mt-3 pt-3 border-t border-slate-200 space-y-3">
+                            <div class="mt-3 pt-3 border-t border-amber-200/80 space-y-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-[11px] text-slate-500">비워 두면 해당 문구는 영상에서 깔끔하게 숨겨집니다. (수정 즉시 미리보기 반영)</span>
-                                    <button type="button" onclick="window.rsResetGlobalTexts()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 cursor-pointer">↺ 기본값 복원</button>
+                                    <span class="text-[11px] text-slate-600 font-semibold">글자를 지우면(빈칸) 영상에서 깔끔하게 숨겨집니다 · 수정 즉시 우측 미리보기 반영</span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <button type="button" onclick="window.rsSwitchGlobalTextsKorean()" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-black cursor-pointer">🇰🇷 영문 → 한글 전환</button>
+                                        <button type="button" onclick="window.rsResetGlobalTexts()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 cursor-pointer">↺ 기본값 복원</button>
+                                    </div>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <label class="block space-y-1">
-                                        <span class="text-[10.5px] font-extrabold text-slate-600">상단 브랜드 영문 (화이트/아이보리 테마)</span>
+                                        <span class="text-[10.5px] font-extrabold text-slate-700">상단 브랜드 문구 (CHOI REAL ESTATE · 화이트/페이퍼/아이보리)</span>
                                         <input type="text" id="rs-txt-brandTop" value="${rsEsc(_rsTexts.brandTop)}" oninput="window.rsEditGlobalText('brandTop', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
                                     </label>
                                     <label class="block space-y-1">
-                                        <span class="text-[10.5px] font-extrabold text-slate-600">메인 제목 위 소제목 (예: CHOI REAL ESTATE)</span>
+                                        <span class="text-[10.5px] font-extrabold text-slate-700">메인 제목 위 소제목 (CHOI REAL ESTATE · NO.xxxx)</span>
                                         <input type="text" id="rs-txt-eyebrowSub" value="${rsEsc(_rsTexts.eyebrowSub)}" oninput="window.rsEditGlobalText('eyebrowSub', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
                                     </label>
                                     <label class="block space-y-1">
-                                        <span class="text-[10.5px] font-extrabold text-slate-600">하단 왼쪽 서명 (사무소·등록번호)</span>
+                                        <span class="text-[10.5px] font-extrabold text-slate-700">하단 왼쪽 서명 (사무소·등록번호)</span>
                                         <input type="text" id="rs-txt-footerLeft" value="${rsEsc(_rsTexts.footerLeft)}" oninput="window.rsEditGlobalText('footerLeft', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
                                     </label>
                                     <label class="block space-y-1">
-                                        <span class="text-[10.5px] font-extrabold text-slate-600">하단 오른쪽 연락처</span>
+                                        <span class="text-[10.5px] font-extrabold text-slate-700">하단 오른쪽 연락처</span>
                                         <input type="text" id="rs-txt-footerRight" value="${rsEsc(_rsTexts.footerRight)}" oninput="window.rsEditGlobalText('footerRight', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
                                     </label>
                                 </div>
@@ -3875,7 +3915,7 @@
                         <!-- 11-Theme Visual Identity & Style Component Library Switcher -->
                         <div class="w-full max-w-[380px] space-y-2">
                             <div class="flex items-center justify-between gap-2 px-0.5">
-                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (11종)</span>
+                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (15종 · 통일)</span>
                                 <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">${rsEsc(activeThemeObj.desc)}</span>
                             </div>
                             <div class="grid grid-cols-2 gap-1.5">
@@ -4480,17 +4520,8 @@
             _rsPropNo = '';
         }
 
-        const fallbackThemeMap = {
-            classic: 'editorial',
-            warm_sand: 'warm_ivory',
-            sage_forest: 'midnight_gold',
-            monochrome_slate: 'doac_noir'
-        };
-        const resolvedRsTheme = (item.theme && RS_THEMES.some(th => th.id === item.theme))
-            ? item.theme
-            : (item.theme && fallbackThemeMap[item.theme] ? fallbackThemeMap[item.theme] : '');
-        if (resolvedRsTheme) {
-            window.rsSetTheme(resolvedRsTheme);
+        if (item.theme && RS_THEMES.some(th => th.id === item.theme)) {
+            window.rsSetTheme(item.theme);
         }
 
         const rawScenes = Array.isArray(item.reelsScenes) ? item.reelsScenes : [];
@@ -4524,7 +4555,7 @@
             renderPreviewFrame(0.8);
             ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
         }
-        rsToast(`🎬 보관함 "${rsTrimWords(item.title || '릴스', 24)}" 프로젝트를 릴스 스튜디오(11테마·BGM)로 불러왔습니다!`);
+        rsToast(`🎬 보관함 "${rsTrimWords(item.title || '릴스', 24)}" 프로젝트를 릴스 스튜디오(15테마·BGM)로 불러왔습니다!`);
     }
 
     window.openReelsStudioFromLibrary = function (item) {

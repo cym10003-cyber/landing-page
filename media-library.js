@@ -14,9 +14,10 @@
     const ML_LOCAL_KEY = 'choi_media_library_v1';
     const ML_GH_PATH = 'data/media-library.json';
     const CN_GH_PATH = 'data/cardnews.json';
-    const FONT_STACK = '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+    const FONT_STACK = '"Pretendard", "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 
     let _mlMounted = false;
+    let _mlFontsReady = false;
     let _mlPendingOpen = null;
     let _mlContainerId = 'bs-medialib-mount';
     let _mlItems = [];       // items from media-library.json (editable/deletable)
@@ -42,22 +43,11 @@
     const _mlPhotoCache = new Map();
 
     // =========================================================================
-    // UNIFIED 15-THEME DESIGN SYSTEM (Synced with reels-studio.js 11종 + cardnews.html 12종)
+    // UNIFIED 15-THEME DESIGN SYSTEM (Synced 1:1 with reels-studio.js & cardnews.html)
     // =========================================================================
     const ML_THEMES = [
         {
-            id: 'classic', label: '🏢 최가네 클래식', desc: '딥 네이비 · 앰버 골드 (2027 기본형)', dot: '#F59E0B', light: false,
-            bg0: '#0B2545', bg1: '#003891', bg2: '#071B36', glowRgb: '245, 158, 11',
-            accent: '#F59E0B', accentBright: '#FCD34D', accentInk: '#0B2545',
-            pageBg: '#F4F7FB', hdr0: '#0B2545', hdr1: '#003891', kickerText: '#DBEAFE',
-            hlBg: '#FEF3C7', hlBorder: '#F59E0B', hlInk: '#78350F',
-            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#003891', bar1: '#3B82F6',
-            lblColor: '#003891', valColor: '#0F172A',
-            tipBg: '#EFF6FF', tipBorder: '#93C5FD', tipTitle: '#003891', tipText: '#1E293B',
-            footBg: '#0B2545', footText: '#FFFFFF', footAccent: '#FCD34D'
-        },
-        {
-            id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 네이비 · 샴페인 골드 (릴스·카드뉴스 연동)', dot: '#E8C574', light: false,
+            id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 네이비 · 샴페인 골드 (15종 통일)', dot: '#E8C574', light: false,
             bg0: '#0B1628', bg1: '#14274A', bg2: '#060C18', glowRgb: '232, 197, 116',
             accent: '#E8C574', accentBright: '#F3DC9B', accentInk: '#0B1628',
             pageBg: '#FAF8F4', hdr0: '#0B1628', hdr1: '#152C52', kickerText: '#E8C574',
@@ -68,7 +58,7 @@
             footBg: '#0B1628', footText: '#FAF8F4', footAccent: '#E8C574', insetBorder: 'rgba(232, 197, 116, 0.32)'
         },
         {
-            id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: '매트 옵시디언 · 크림·샴페인 골드 (릴스 연동)', dot: '#E8C574', light: false,
+            id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: '매트 옵시디언 · 크림·샴페인 골드 (15종 통일)', dot: '#E8C574', light: false,
             bg0: '#14151B', bg1: '#0A0B0E', bg2: '#050608', glowRgb: '232, 197, 116',
             accent: '#E8C574', accentBright: '#F5E1A4', accentInk: '#0A0B0E',
             pageBg: '#111217', hdr0: '#090A0D', hdr1: '#171922', kickerText: '#E8C574',
@@ -79,7 +69,7 @@
             footBg: '#050608', footText: '#F5F0E6', footAccent: '#E8C574', insetBorder: 'rgba(232, 197, 116, 0.42)', darkBody: true
         },
         {
-            id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: '도트 페이퍼 · 파스텔 형광펜 스윕 (릴스 연동)', dot: '#FDE68A', light: true, dotGrid: true,
+            id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: '도트 페이퍼 · 파스텔 형광펜 스윕 (15종 통일)', dot: '#FDE68A', light: true, dotGrid: true,
             bg0: '#FBF9F4', bg1: '#FBF9F4', bg2: '#F5F0E4', glowRgb: '253, 230, 138',
             accent: '#FDE68A', accentBright: '#D97706', accentInk: '#1C1917',
             pageBg: '#FBF9F4', hdr0: '#FBF9F4', hdr1: '#F5F0E4', kickerText: '#B45309',
@@ -90,7 +80,7 @@
             footBg: '#1C1917', footText: '#FBF9F4', footAccent: '#FDE68A'
         },
         {
-            id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: '딥 슬레이트 · 스카이 코발트 (릴스 연동)', dot: '#60A5FA', light: false,
+            id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: '딥 슬레이트 · 스카이 코발트 (15종 통일)', dot: '#60A5FA', light: false,
             bg0: '#111E36', bg1: '#0A1324', bg2: '#060B16', glowRgb: '96, 165, 250',
             accent: '#60A5FA', accentBright: '#93C5FD', accentInk: '#060B16',
             pageBg: '#F8FAFC', hdr0: '#0A1324', hdr1: '#162745', kickerText: '#93C5FD',
@@ -101,7 +91,7 @@
             footBg: '#0A1324', footText: '#F8FAFC', footAccent: '#60A5FA'
         },
         {
-            id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 · 스카이 블루 글래스 (릴스·카드뉴스 연동)', dot: '#38BDF8', light: false,
+            id: 'glass_card', label: '💎 프로스트 글래스', desc: '모던 네이비 · 스카이 블루 글래스', dot: '#38BDF8', light: false,
             bg0: '#0B2545', bg1: '#0F3D7A', bg2: '#061529', glowRgb: '56, 189, 248',
             accent: '#38BDF8', accentBright: '#7DD3FC', accentInk: '#061529',
             pageBg: '#F0F7FF', hdr0: '#0B2545', hdr1: '#0C4A6E', kickerText: '#BAE6FD',
@@ -112,7 +102,7 @@
             footBg: '#0B2545', footText: '#F0F9FF', footAccent: '#38BDF8'
         },
         {
-            id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임 (릴스·카드뉴스 연동)', dot: '#CBD5E1', light: true,
+            id: 'minimal_white', label: '🏛️ 갤러리 화이트', desc: '건축 매거진 화이트 프레임', dot: '#CBD5E1', light: true,
             bg0: '#F8FAFC', bg1: '#FFFFFF', bg2: '#F1F5F9', glowRgb: '0, 56, 145',
             accent: '#003891', accentBright: '#C89B3C', accentInk: '#FFFFFF',
             pageBg: '#F8FAFC', hdr0: '#FFFFFF', hdr1: '#F8FAFC', kickerText: '#003891',
@@ -123,7 +113,7 @@
             footBg: '#0B2545', footText: '#FFFFFF', footAccent: '#E8C574'
         },
         {
-            id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 블랙 · 시그널 옐로 (릴스·카드뉴스 연동)', dot: '#FACC15', light: false,
+            id: 'bold_shorts', label: '🔥 임팩트 숏폼', desc: '고대비 블랙 · 시그널 옐로', dot: '#FACC15', light: false,
             bg0: '#111318', bg1: '#181C26', bg2: '#090A0D', glowRgb: '250, 204, 21',
             accent: '#FACC15', accentBright: '#FEF08A', accentInk: '#111318',
             pageBg: '#F4F4F6', hdr0: '#111318', hdr1: '#1E2433', kickerText: '#FACC15',
@@ -134,7 +124,7 @@
             footBg: '#111318', footText: '#FFFFFF', footAccent: '#FACC15'
         },
         {
-            id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리 (릴스·카드뉴스 연동)', dot: '#D6C4A1', light: true,
+            id: 'warm_ivory', label: '🤍 웜 아이보리', desc: '킨포크 감성 아이보리 · 골드 테두리', dot: '#D6C4A1', light: true,
             bg0: '#F6F2EA', bg1: '#FAF7F0', bg2: '#EFE8DA', glowRgb: '184, 145, 70',
             accent: '#B89146', accentBright: '#8C6825', accentInk: '#FFFDF9',
             pageBg: '#F6F2EA', hdr0: '#FAF7F0', hdr1: '#F6F2EA', kickerText: '#8C6825',
@@ -145,7 +135,7 @@
             footBg: '#3B2F1E', footText: '#FAF7F0', footAccent: '#E8C574', insetBorder: 'rgba(184, 145, 70, 0.45)'
         },
         {
-            id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 프레임 · 군더더기 제로 (릴스·카드뉴스 연동)', dot: '#0F172A', light: true,
+            id: 'clean_frame', label: '🖼️ 클린 미니멀', desc: '순백 프레임 · 군더더기 제로', dot: '#0F172A', light: true,
             bg0: '#FFFFFF', bg1: '#FFFFFF', bg2: '#F8FAFC', glowRgb: '15, 23, 42',
             accent: '#0F172A', accentBright: '#003891', accentInk: '#FFFFFF',
             pageBg: '#FFFFFF', hdr0: '#FFFFFF', hdr1: '#FFFFFF', kickerText: '#003891',
@@ -156,7 +146,7 @@
             footBg: '#0F172A', footText: '#FFFFFF', footAccent: '#93C5FD'
         },
         {
-            id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 미드나잇 · 샴페인 골드 인셋 프레임 (릴스·카드뉴스 연동)', dot: '#D4AF37', light: false,
+            id: 'midnight_gold', label: '👑 미드나잇 골드', desc: 'VIP 미드나잇 · 샴페인 골드 인셋 프레임', dot: '#D4AF37', light: false,
             bg0: '#081122', bg1: '#0D1B36', bg2: '#040914', glowRgb: '212, 175, 55',
             accent: '#D4AF37', accentBright: '#F1D783', accentInk: '#081122',
             pageBg: '#FAF8F2', hdr0: '#081122', hdr1: '#102142', kickerText: '#F1D783',
@@ -167,7 +157,7 @@
             footBg: '#081122', footText: '#FAF8F2', footAccent: '#D4AF37', insetBorder: 'rgba(212, 175, 55, 0.55)'
         },
         {
-            id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '다큐멘터리 네이비 · 스카이 포인트 (릴스·카드뉴스 연동)', dot: '#60A5FA', light: false,
+            id: 'cinema_lower', label: '🎬 시네마 로어서드', desc: '다큐멘터리 네이비 · 스카이 포인트', dot: '#60A5FA', light: false,
             bg0: '#07152B', bg1: '#0E294D', bg2: '#040C1A', glowRgb: '96, 165, 250',
             accent: '#60A5FA', accentBright: '#E8C574', accentInk: '#07152B',
             pageBg: '#F4F8FC', hdr0: '#07152B', hdr1: '#0E2B52', kickerText: '#93C5FD',
@@ -178,7 +168,18 @@
             footBg: '#07152B', footText: '#FFFFFF', footAccent: '#60A5FA'
         },
         {
-            id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지 (카드뉴스 연동)', dot: '#C28550', light: false,
+            id: 'classic', label: '🏢 최가네 클래식', desc: '딥 네이비 · 앰버 골드 · 신뢰감 기본형', dot: '#F59E0B', light: false,
+            bg0: '#0B2545', bg1: '#003891', bg2: '#071B36', glowRgb: '245, 158, 11',
+            accent: '#F59E0B', accentBright: '#FCD34D', accentInk: '#0B2545',
+            pageBg: '#F4F7FB', hdr0: '#0B2545', hdr1: '#003891', kickerText: '#DBEAFE',
+            hlBg: '#FEF3C7', hlBorder: '#F59E0B', hlInk: '#78350F',
+            cardBg: '#FFFFFF', cardBorder: '#CBD5E1', bar0: '#003891', bar1: '#3B82F6',
+            lblColor: '#003891', valColor: '#0F172A',
+            tipBg: '#EFF6FF', tipBorder: '#93C5FD', tipTitle: '#003891', tipText: '#1E293B',
+            footBg: '#0B2545', footText: '#FFFFFF', footAccent: '#FCD34D'
+        },
+        {
+            id: 'warm_sand', label: '🌿 웜 샌드 베이지', desc: '에스프레소 브라운 · 린넨 베이지', dot: '#C28550', light: false,
             bg0: '#2D231E', bg1: '#43332B', bg2: '#1D1612', glowRgb: '194, 133, 80',
             accent: '#C28550', accentBright: '#E7B98A', accentInk: '#1D1612',
             pageBg: '#FAF6F1', hdr0: '#2D231E', hdr1: '#4A372D', kickerText: '#E7B98A',
@@ -189,7 +190,7 @@
             footBg: '#2D231E', footText: '#FAF6F1', footAccent: '#E7B98A'
         },
         {
-            id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드 (카드뉴스 연동)', dot: '#E5C17B', light: false,
+            id: 'sage_forest', label: '🌲 세이지 포레스트', desc: '딥 포레스트 그린 · 샴페인 골드', dot: '#E5C17B', light: false,
             bg0: '#0F352C', bg1: '#174D40', bg2: '#09221C', glowRgb: '229, 193, 123',
             accent: '#E5C17B', accentBright: '#F4DCA6', accentInk: '#09221C',
             pageBg: '#F3F7F5', hdr0: '#0F352C', hdr1: '#195446', kickerText: '#E5C17B',
@@ -200,7 +201,7 @@
             footBg: '#0F352C', footText: '#F3F7F5', footAccent: '#E5C17B'
         },
         {
-            id: 'monochrome_slate', label: '▫️ 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오 (카드뉴스 연동)', dot: '#64748B', light: false,
+            id: 'monochrome_slate', label: '▫️ 모노 블랙 & 실버', desc: '무채색 건축 포트폴리오', dot: '#64748B', light: false,
             bg0: '#111827', bg1: '#1F2937', bg2: '#090D16', glowRgb: '148, 163, 184',
             accent: '#E2E8F0', accentBright: '#CBD5E1', accentInk: '#111827',
             pageBg: '#F8FAFC', hdr0: '#111827', hdr1: '#1F2937', kickerText: '#CBD5E1',
@@ -214,7 +215,65 @@
 
     function getMlThemePalette(themeId) {
         const clean = String(themeId || '').trim();
-        return ML_THEMES.find(t => t.id === clean) || ML_THEMES[0];
+        return ML_THEMES.find(t => t.id === clean) || ML_THEMES.find(t => t.id === 'classic') || ML_THEMES[0];
+    }
+
+    function getDefaultMlBrandTexts() {
+        return {
+            brandTop: '최가네부동산공인중개사사무소',
+            tipTitle: '💡 최가네부동산 실무 체크포인트',
+            cardFooterLeft: '최가네부동산공인중개사사무소  |  choi114.com',
+            cardFooterRight: '밀어서 보기 →',
+            reelsFooter: 'choi114.com  |  010-3548-4000  |  최가네부동산로그'
+        };
+    }
+
+    function getItemBrandTexts(item) {
+        const defs = getDefaultMlBrandTexts();
+        const custom = (item && item.brandTexts && typeof item.brandTexts === 'object') ? item.brandTexts : {};
+        return {
+            brandTop: custom.brandTop !== undefined ? String(custom.brandTop) : defs.brandTop,
+            tipTitle: custom.tipTitle !== undefined ? String(custom.tipTitle) : defs.tipTitle,
+            cardFooterLeft: custom.cardFooterLeft !== undefined ? String(custom.cardFooterLeft) : defs.cardFooterLeft,
+            cardFooterRight: custom.cardFooterRight !== undefined ? String(custom.cardFooterRight) : defs.cardFooterRight,
+            reelsFooter: custom.reelsFooter !== undefined ? String(custom.reelsFooter) : defs.reelsFooter
+        };
+    }
+
+    async function ensureMlPretendardFonts(extraText) {
+        if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return false;
+        const item = getActiveItem();
+        const itemTxt = item
+            ? [
+                item.title || '',
+                ...(item.cards || []).map(c => `${c.kicker || ''} ${c.title || ''} ${c.highlight || ''} ${(c.points || []).join(' ')} ${c.tip || ''}`),
+                ...(item.reelsScenes || []).map(s => `${s.badge || ''} ${s.bigStat || ''} ${s.headline || ''} ${s.subtext || ''} ${s.script || ''}`),
+                ...Object.values(getItemBrandTexts(item))
+            ].join(' ')
+            : '';
+        const sample = (
+            '최가네부동산공인중개사사무소 대표 최이명 대구광역시 수성구 2027년 새해 달라지는 것 밀어서 보기 0123456789평㎡억원만원·/|' +
+            itemTxt + ' ' + (extraText || '')
+        ).slice(0, 900);
+        const weights = [400, 600, 700, 800, 900];
+        try {
+            await Promise.all(weights.map(w =>
+                Promise.race([
+                    document.fonts.load(`${w} 44px "Pretendard"`, sample),
+                    new Promise(r => setTimeout(r, 2500))
+                ]).catch(() => {})
+            ));
+            await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2000))]);
+            _mlFontsReady = document.fonts.check('800 32px "Pretendard"', '최가네부동산');
+            const badge = document.getElementById('ml-font-status');
+            if (badge) {
+                badge.textContent = _mlFontsReady ? '✓ Pretendard 적용됨' : 'Pretendard 로딩';
+                badge.className = _mlFontsReady
+                    ? 'px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold'
+                    : 'px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-extrabold';
+            }
+        } catch (_) {}
+        return _mlFontsReady;
     }
 
     function getUserSavedStudioTheme() {
@@ -505,6 +564,9 @@
             mode: String(rawItem.mode !== undefined ? rawItem.mode : ((prev && prev.mode) || '')).trim(),
             theme: String(rawItem.theme !== undefined ? rawItem.theme : ((prev && prev.theme) || '')).trim(),
             photoUrls: Array.isArray(rawItem.photoUrls) ? rawItem.photoUrls.slice(0, 8) : ((prev && Array.isArray(prev.photoUrls)) ? prev.photoUrls : []),
+            brandTexts: (rawItem.brandTexts && typeof rawItem.brandTexts === 'object')
+                ? Object.assign({}, (prev && prev.brandTexts) || {}, rawItem.brandTexts)
+                : ((prev && prev.brandTexts) || undefined),
             cards: nextCards,
             reelsScenes: nextReels,
             copies: nextCopies,
@@ -608,6 +670,7 @@
         if (!item || !canvas || !Array.isArray(item.cards) || item.cards.length === 0) return;
         const slide = item.cards[_mlCardIdx] || item.cards[0];
         const pal = getMlThemePalette(item.theme);
+        const bt = getItemBrandTexts(item);
         const ctx = canvas.getContext('2d');
         const W = 1080, H = 1350;
         ctx.clearRect(0, 0, W, H);
@@ -640,7 +703,7 @@
                 ctx.textAlign = 'left';
                 ctx.fillStyle = pal.lblColor;
                 ctx.font = `800 28px ${FONT_STACK}`;
-                ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
+                if (bt.brandTop.trim()) ctx.fillText(bt.brandTop, 72, 92);
 
                 ctx.textAlign = 'right';
                 ctx.fillStyle = '#64748B';
@@ -762,7 +825,7 @@
                 ctx.textAlign = 'left';
                 ctx.fillStyle = pal.accentBright;
                 ctx.font = `800 28px ${FONT_STACK}`;
-                ctx.fillText('최가네부동산공인중개사사무소', 72, 92);
+                if (bt.brandTop.trim()) ctx.fillText(bt.brandTop, 72, 92);
 
                 ctx.textAlign = 'right';
                 ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -952,13 +1015,14 @@
 
             ctx.fillStyle = pal.tipTitle;
             ctx.font = `900 24px ${FONT_STACK}`;
-            ctx.fillText('💡 최가네부동산 실무 체크포인트', 104, 1106);
+            if (bt.tipTitle.trim()) ctx.fillText(bt.tipTitle, 104, 1106);
 
             ctx.fillStyle = pal.tipText;
             ctx.font = `700 24px ${FONT_STACK}`;
             const tipLines = wrapCanvasLines(ctx, slide.tip || '', W - 210, 2);
+            const tipStartY = bt.tipTitle.trim() ? 1146 : 1122;
             tipLines.forEach((tl, ti) => {
-                ctx.fillText(tl, 104, 1146 + ti * 34);
+                ctx.fillText(tl, 104, tipStartY + ti * 34);
             });
 
             ctx.fillStyle = pal.footBg;
@@ -966,10 +1030,10 @@
             ctx.fillStyle = pal.footText;
             ctx.font = `800 24px ${FONT_STACK}`;
             ctx.textAlign = 'left';
-            ctx.fillText('최가네부동산공인중개사사무소  |  choi114.com', 72, H - 40);
+            if (bt.cardFooterLeft.trim()) ctx.fillText(bt.cardFooterLeft, 72, H - 40);
             ctx.textAlign = 'right';
             ctx.fillStyle = pal.footAccent;
-            ctx.fillText('밀어서 보기 →', W - 72, H - 40);
+            if (bt.cardFooterRight.trim()) ctx.fillText(bt.cardFooterRight, W - 72, H - 40);
             ctx.textAlign = 'left';
         }
     }
@@ -1011,6 +1075,7 @@
         const scale = W / 720;
         const ctx = canvas.getContext('2d');
         const pal = getMlThemePalette(item.theme);
+        const bt = getItemBrandTexts(item);
         const scenes = item.reelsScenes;
         const totalDur = getMlReelsTotalDur(scenes);
         const clampedT = Math.max(0, Math.min(totalDur, timeSec));
@@ -1080,7 +1145,7 @@
         ctx.textAlign = 'left';
         ctx.fillStyle = pal.light ? pal.lblColor : pal.accentBright;
         ctx.font = `800 ${Math.round(20 * scale)}px ${FONT_STACK}`;
-        ctx.fillText('최가네부동산공인중개사사무소', 42 * scale, 102 * scale);
+        if (bt.brandTop.trim()) ctx.fillText(bt.brandTop, 42 * scale, 102 * scale);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = pal.light ? '#64748B' : 'rgba(255,255,255,0.75)';
@@ -1136,7 +1201,7 @@
                 ctx.fill();
                 ctx.fillStyle = '#1C1917';
             } else {
-                ctx.fillStyle = pal.light ? pal.accentBright : pal.accentBright;
+                ctx.fillStyle = pal.accentBright;
             }
             ctx.fillText(statLabel, 0, 0);
             ctx.restore();
@@ -1192,7 +1257,7 @@
 
         ctx.fillStyle = pal.light ? pal.lblColor : 'rgba(255,255,255,0.78)';
         ctx.font = `700 ${Math.round(17 * scale)}px ${FONT_STACK}`;
-        ctx.fillText('choi114.com  |  010-3548-4000  |  최가네부동산로그', W / 2, 1146 * scale);
+        if (bt.reelsFooter.trim()) ctx.fillText(bt.reelsFooter, W / 2, 1146 * scale);
 
         const readout = document.getElementById('ml-reels-time');
         if (readout) readout.textContent = `${clampedT.toFixed(1)}초 / ${totalDur.toFixed(1)}초 · ${pal.label}`;
@@ -1214,12 +1279,13 @@
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">
                             <span class="px-2.5 py-0.5 rounded-full bg-[#0B2545] text-amber-300 text-[11px] font-black">☁️ GitHub 클라우드 자동 동기화</span>
                             <span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#003891] border border-blue-200 text-[11px] font-extrabold">PC · 스마트폰 어디서나 열람 &amp; 다운로드</span>
+                            <span id="ml-font-status" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-extrabold">Pretendard 확인 중...</span>
                         </div>
                         <h3 class="font-black text-base sm:text-xl text-[#0B2545] dark:text-white">
                             🗂️ 카드뉴스 · 9:16 릴스 통합 제작 보관함
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            지금까지 만든 정보형 카드뉴스·릴스 세트, 9:16 릴스 영상, 매물 카드뉴스를 한 목록에서 관리하고 PNG·영상·캡션을 언제든 다시 내려받을 수 있습니다.
+                            지금까지 만든 정보형 카드뉴스·릴스 세트, 9:16 릴스 영상, 매물 카드뉴스를 한 목록에서 관리하고 15종 통일 테마·전체 글자 수정·Pretendard PNG/영상을 바로 내려받을 수 있습니다.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -1248,6 +1314,7 @@
         await loadMediaLibrary(false);
         renderMediaLibraryList();
         _mlMounted = true;
+        ensureMlPretendardFonts();
         if (_mlPendingOpen) {
             const req = _mlPendingOpen;
             _mlPendingOpen = null;
@@ -1367,7 +1434,7 @@
                             ${hasCards ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'card')" class="px-3 py-2 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🎨 카드뉴스 (${it.cards.length}장)</button>` : ''}
                             ${hasReels ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'reels')" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 9:16 릴스</button>` : ''}
                             ${hasCopies ? `<button type="button" onclick="window.mlOpenItem('${mlEsc(it.id)}', 'copy')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer">📋 캡션·블로그</button>` : ''}
-                            ${hasReels ? `<button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold cursor-pointer" title="11종 테마·BGM 믹서가 있는 9:16 릴스 스튜디오로 불러오기">✨ 릴스스튜디오</button>` : ''}
+                            ${hasReels ? `<button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(it.id)}')" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold cursor-pointer" title="15종 통일 테마·BGM 믹서가 있는 9:16 릴스 스튜디오로 불러오기">✨ 릴스스튜디오</button>` : ''}
                             <button type="button" onclick="window.mlDeleteItem('${mlEsc(it.id)}')" class="ml-auto px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">삭제</button>
                         `}
                     </div>
@@ -1470,7 +1537,7 @@
                                 <button type="button" onclick="window.mlDownloadReelSrt()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold cursor-pointer">📝 .SRT 자막 저장</button>
                                 <button type="button" onclick="window.mlPreviewReelTts()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer">🔊 무료 TTS</button>
                                 <button type="button" onclick="window.mlStopReelTts()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold cursor-pointer">⏹</button>
-                                <button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(item.id)}')" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black cursor-pointer">✨ 릴스 스튜디오(11테마·BGM)로 열기 →</button>
+                                <button type="button" onclick="window.mlSendToReelsStudio('${mlEsc(item.id)}')" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black cursor-pointer">✨ 릴스 스튜디오(15테마·BGM)로 열기 →</button>
                             </div>
                             <div class="bg-white/10 p-2.5 rounded-xl space-y-1.5">
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -1578,17 +1645,18 @@
         }
 
         const activePal = getMlThemePalette(item.theme);
+        const bt = getItemBrandTexts(item);
         const showThemeBar = (_mlViewTab === 'card' && hasCards) || (_mlViewTab === 'reels' && hasReels);
         const themeBarHtml = showThemeBar ? `
             <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <span class="text-xs sm:text-sm font-black text-[#0B2545]">🎨 디자인 테마 통일 (15종 · 카드뉴스·릴스 동시 적용)</span>
+                        <span class="text-xs sm:text-sm font-black text-[#0B2545]">🎨 디자인 테마 통일 (15종 · 카드뉴스·릴스·보관함 100% 동일)</span>
                         <span class="block sm:inline sm:ml-2 text-[11px] font-bold text-slate-500">현재: ${mlEsc(activePal.label)} — ${mlEsc(activePal.desc)}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                         <button type="button" onclick="window.mlApplySavedStudioTheme()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black cursor-pointer" title="9:16 릴스 스튜디오 또는 cardnews.html에 저장해 둔 내 기본 테마를 바로 적용합니다">✨ 내 스튜디오 기본 테마 적용</button>
-                        <button type="button" onclick="window.mlSaveActiveChanges()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer">💾 테마 저장</button>
+                        <button type="button" onclick="window.mlSaveActiveChanges()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer">💾 테마·문구 저장</button>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
@@ -1600,6 +1668,34 @@
                         </button>`;
                     }).join('')}
                 </div>
+                <details class="pt-2 border-t border-slate-200">
+                    <summary class="cursor-pointer text-[11px] sm:text-xs font-black text-[#003891] select-none">✏️ 상단 상호 · 하단 서명 · 팁 제목 등 고정 문구 전체 수정 (비우면 숨김) ▾</summary>
+                    <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <label class="block space-y-1">
+                            <span class="text-[10.5px] font-extrabold text-slate-600">상단 상호 (카드 표지·마무리 &amp; 릴스 상단)</span>
+                            <input type="text" value="${mlEsc(bt.brandTop)}" oninput="window.mlEditBrandText('brandTop', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                        </label>
+                        <label class="block space-y-1">
+                            <span class="text-[10.5px] font-extrabold text-slate-600">카드 본문 팁 박스 제목</span>
+                            <input type="text" value="${mlEsc(bt.tipTitle)}" oninput="window.mlEditBrandText('tipTitle', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                        </label>
+                        <label class="block space-y-1">
+                            <span class="text-[10.5px] font-extrabold text-slate-600">카드 하단 왼쪽 서명</span>
+                            <input type="text" value="${mlEsc(bt.cardFooterLeft)}" oninput="window.mlEditBrandText('cardFooterLeft', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                        </label>
+                        <label class="block space-y-1">
+                            <span class="text-[10.5px] font-extrabold text-slate-600">카드 하단 오른쪽 안내</span>
+                            <input type="text" value="${mlEsc(bt.cardFooterRight)}" oninput="window.mlEditBrandText('cardFooterRight', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                        </label>
+                        <label class="block space-y-1 sm:col-span-2">
+                            <span class="text-[10.5px] font-extrabold text-slate-600">9:16 릴스 하단 바 (웹사이트·전화·블로그명)</span>
+                            <div class="flex gap-1.5">
+                                <input type="text" value="${mlEsc(bt.reelsFooter)}" oninput="window.mlEditBrandText('reelsFooter', this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                <button type="button" onclick="window.mlResetBrandTexts()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 cursor-pointer shrink-0">↺ 복원</button>
+                            </div>
+                        </label>
+                    </div>
+                </details>
             </div>
         ` : '';
 
@@ -1623,18 +1719,42 @@
 
         if (_mlViewTab === 'card' && hasCards) {
             renderMlCardCanvas();
-            if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(() => renderMlCardCanvas());
-            }
+            ensureMlPretendardFonts().then(() => {
+                if (_mlViewTab === 'card') renderMlCardCanvas();
+            });
         }
         if (_mlViewTab === 'reels' && hasReels) {
             renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, _mlReelIdx) + 1.0);
+            ensureMlPretendardFonts().then(() => {
+                if (_mlViewTab === 'reels' && !_mlReelPlaying) {
+                    renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, _mlReelIdx) + 1.0);
+                }
+            });
         }
     }
 
     // =========================================================================
     // WINDOW INTERACTION HANDLERS
     // =========================================================================
+    window.mlEditBrandText = function (key, val) {
+        const item = getActiveItem();
+        if (!item) return;
+        if (!item.brandTexts || typeof item.brandTexts !== 'object') {
+            item.brandTexts = getDefaultMlBrandTexts();
+        }
+        item.brandTexts[key] = String(val == null ? '' : val);
+        if (_mlViewTab === 'card') renderMlCardCanvas();
+        if (_mlViewTab === 'reels') renderMlReelFrame(getMlReelSceneStart(item.reelsScenes, _mlReelIdx) + 1.0);
+    };
+
+    window.mlResetBrandTexts = function () {
+        const item = getActiveItem();
+        if (!item) return;
+        item.brandTexts = getDefaultMlBrandTexts();
+        renderDetailViewer();
+        mlToast('↺ 상단·하단 고정 문구를 기본값으로 복원했습니다.');
+    };
+
     window.mlSetItemTheme = function (themeId) {
         const item = getActiveItem();
         if (!item) return;
@@ -1642,7 +1762,7 @@
         item.theme = pal.id;
         renderMediaLibraryList();
         renderDetailViewer();
-        mlToast(`🎨 테마를 "${pal.label}"(으)로 변경했습니다! (저장하려면 [💾 테마 저장] 클릭)`);
+        mlToast(`🎨 테마를 "${pal.label}"(으)로 변경했습니다! (저장하려면 [💾 테마·문구 저장] 클릭)`);
     };
 
     window.mlApplySavedStudioTheme = function () {
@@ -1719,17 +1839,18 @@
         renderMlCardCanvas();
     };
 
-    window.mlDownloadCurrentCardPng = function () {
+    window.mlDownloadCurrentCardPng = async function () {
         const item = getActiveItem();
         const canvas = document.getElementById('ml-card-canvas');
         if (!item || !canvas) return;
+        await ensureMlPretendardFonts();
         renderMlCardCanvas();
         const safeName = String(item.title || '카드뉴스').replace(/[^\w가-힣-]+/g, '_').slice(0, 32);
         const a = document.createElement('a');
         a.href = canvas.toDataURL('image/png');
         a.download = `최가네_${safeName}_${String(_mlCardIdx + 1).padStart(2, '0')}P.png`;
         a.click();
-        mlToast(`🎨 ${_mlCardIdx + 1}P 고화질 PNG(1080×1350) 저장 완료!`);
+        mlToast(`🎨 ${_mlCardIdx + 1}P 고화질 Pretendard PNG(1080×1350) 저장 완료!`);
     };
 
     window.mlDownloadAllCardsPng = async function () {
@@ -1738,6 +1859,7 @@
         const btn = document.getElementById('ml-btn-dl-all');
         const saved = _mlCardIdx;
         if (btn) btn.disabled = true;
+        await ensureMlPretendardFonts();
         const safeName = String(item.title || '카드뉴스').replace(/[^\w가-힣-]+/g, '_').slice(0, 32);
         for (let i = 0; i < item.cards.length; i++) {
             _mlCardIdx = i;
@@ -1903,6 +2025,7 @@
 
         let audioCtx = null, audioSrc = null;
         try {
+            await ensureMlPretendardFonts();
             const canvas = document.getElementById('ml-reels-canvas');
             renderMlReelFrame(0);
             const tracks = [...canvas.captureStream(30).getVideoTracks()];
