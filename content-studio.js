@@ -337,13 +337,13 @@
             <!-- SUB-TAB 1: 4-CHANNEL FACTORY -->
             <div id="cs-view-factory" class="space-y-4">
                 <!-- 07:00 AM Auto-Delivered Draft Banner -->
-                <div id="cs-morning-banner" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 sm:p-4 space-y-2">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div id="cs-morning-banner" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+                    <div class="flex flex-col gap-2.5">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-amber-900 dark:text-amber-200" id="cs-morning-title">🌅 아침 7시 무인 콘텐츠 공장 배달함</div>
                             <div class="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 break-words" id="cs-morning-desc"></div>
                         </div>
-                        <div class="flex flex-wrap gap-1.5 shrink-0">
+                        <div class="flex flex-wrap gap-1.5 min-w-0">
                             <button type="button" onclick="csLoadMorningDraft('realestate')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-extrabold text-xs cursor-pointer">📥 부동산 원고 열기</button>
                             <button type="button" onclick="csLoadMorningDraft('sidehustle')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs cursor-pointer">📥 투잡 수익형 열기</button>
                             <button type="button" id="cs-publish-morning-btn" onclick="csPublishMorningDraftToSite('realestate')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-sm" title="오늘 아침 7시 부동산 원고를 홈페이지 [부동산 소식]에 바로 발행하고 IndexNow 색인을 요청합니다">🚀 홈페이지 [부동산 소식] 1클릭 발행</button>

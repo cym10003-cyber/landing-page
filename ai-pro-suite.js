@@ -445,9 +445,9 @@
                 <div id="${prefix}-key-panel" class="hidden pt-3 border-t border-slate-200 space-y-2.5">
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                         <input type="text" id="${prefix}-key-input" value="${esc(saved)}" placeholder="data.go.kr 일반 인증키 (Encoding / Decoding 자동 인식)" class="sm:col-span-6 rounded-lg border-slate-300 bg-white text-sm font-mono p-2.5" />
-                        <div class="sm:col-span-3 flex items-center gap-1.5">
+                        <div class="sm:col-span-3 flex items-center gap-1.5 min-w-0">
                             <span class="text-xs font-extrabold text-slate-600 shrink-0">만료일:</span>
-                            <input type="date" id="${prefix}-expiry-input" value="${esc(exp.dateStr)}" class="flex-1 rounded-lg border-slate-300 bg-white text-sm font-bold p-2" />
+                            <input type="date" id="${prefix}-expiry-input" value="${esc(exp.dateStr)}" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-sm font-bold p-2" />
                         </div>
                         <button type="button" onclick="window._aiProSaveKey('${prefix}')" class="sm:col-span-2 px-3.5 py-2.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white font-black text-sm cursor-pointer">💾 저장·조회</button>
                         <button type="button" onclick="window._aiProClearKey('${prefix}')" class="sm:col-span-1 px-2.5 py-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm cursor-pointer">비움</button>

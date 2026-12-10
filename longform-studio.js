@@ -1622,11 +1622,11 @@
                 </div>
             </div>
             ${a.fixes && a.fixes.length ? `<div class="mb-2 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">✨ 자동 교정 적용: ${lfEsc(a.fixes.join(' · '))}</div>` : ''}
-            <div class="space-y-1">
+            <div class="space-y-1.5">
                 ${a.checks.map(ch => `
-                    <div class="flex items-start justify-between gap-2 text-[11px] px-2 py-1 rounded-lg ${ch.ok ? 'bg-emerald-50/60 text-emerald-900' : 'bg-amber-50 text-amber-900'}">
+                    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-0.5 sm:gap-2 text-[11px] px-2.5 py-1.5 rounded-lg ${ch.ok ? 'bg-emerald-50/60 text-emerald-900' : 'bg-amber-50 text-amber-900'}">
                         <span class="font-extrabold shrink-0">${ch.ok ? '✅' : '⚠️'} ${lfEsc(ch.title)}</span>
-                        <span class="text-right opacity-85">${lfEsc(ch.msg)}</span>
+                        <span class="sm:text-right opacity-85 pl-5 sm:pl-0 break-words">${lfEsc(ch.msg)}</span>
                     </div>
                 `).join('')}
             </div>
