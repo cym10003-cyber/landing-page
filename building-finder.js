@@ -1213,6 +1213,12 @@
                             <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer"
                                 class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] font-extrabold text-[11px] text-center transition whitespace-nowrap">카카오맵</a>
                         </div>
+                        <button type="button" onclick="window.__bfOpenRoadview('${state.prefix}', ${idx}, this)"
+                            class="py-1.5 px-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-[11px] cursor-pointer transition whitespace-nowrap flex items-center justify-center gap-1 shadow-xs"
+                            title="해당 건물의 카카오맵 360° 거리 로드뷰로 바로 이동합니다">
+                            <span class="material-symbols-outlined text-[14px]">streetview</span>
+                            <span>로드뷰 보기</span>
+                        </button>
                         <button type="button" onclick="window.__bfCopyAddr('${state.prefix}', ${idx}, 'summary')"
                             class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-[11px] cursor-pointer transition whitespace-nowrap">📋 제원 요약 복사</button>
                         ${state.embedded ? `
@@ -1439,6 +1445,153 @@
             window.switchBrokerSuiteSubTab('contract');
         }
         notify(`계약서 소재지에 "${r.jibunAddr}" 입력 완료!`);
+    };
+
+    const _roadviewCoordCache = new Map();
+
+    async function fetchArcGisExactCoords(query) {
+        const q = String(query || '').trim();
+        if (!q) return null;
+        try {
+            const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&countryCode=KOR&outFields=Addr_type,Match_addr&maxLocations=3`;
+            const res = await fetch(url);
+            if (!res.ok) return null;
+            const data = await res.json();
+            const candidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+            const exactTypes = new Set(['PointAddress', 'StreetAddress', 'Subaddress', 'StreetAddressExt', 'StreetInt', 'POI']);
+            for (const cand of candidates) {
+                if (!cand || !cand.location || cand.score < 80) continue;
+                const addrType = cand.attributes && cand.attributes.Addr_type ? String(cand.attributes.Addr_type) : '';
+                if (!exactTypes.has(addrType)) continue;
+                const lat = Number(cand.location.y);
+                const lng = Number(cand.location.x);
+                if (lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132) return [lat, lng];
+            }
+            const top = candidates[0];
+            if (top && top.location && top.score >= 78) {
+                const lat = Number(top.location.y);
+                const lng = Number(top.location.x);
+                if (lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132) return [lat, lng];
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    async function fetchNominatimCoords(query) {
+        const q = String(query || '').trim();
+        if (!q) return null;
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&accept-language=ko&countrycodes=kr&limit=1&q=${encodeURIComponent(q)}`;
+            const res = await fetch(url);
+            if (!res.ok) return null;
+            const arr = await res.json();
+            if (Array.isArray(arr) && arr[0]) {
+                const lat = Number(arr[0].lat);
+                const lng = Number(arr[0].lon);
+                if (lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132) return [lat, lng];
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    async function resolveAddressCoordsForRoadview(roadAddr, jibunAddr) {
+        const cacheKey = `${roadAddr || ''}|${jibunAddr || ''}`;
+        if (_roadviewCoordCache.has(cacheKey)) {
+            return _roadviewCoordCache.get(cacheKey);
+        }
+        // Prefer road address first (building entrance directly faces the street for clearest Roadview!)
+        const queries = [String(roadAddr || '').trim(), String(jibunAddr || '').trim()].filter(Boolean);
+        for (const q of queries) {
+            if (typeof window.geocodeKoreanAddressToCoords === 'function') {
+                try {
+                    const hit = await window.geocodeKoreanAddressToCoords(q, '', { exactOnly: true });
+                    if (Array.isArray(hit) && hit.length === 2 && hit[0] >= 33 && hit[0] <= 39 && hit[1] >= 124 && hit[1] <= 132) {
+                        _roadviewCoordCache.set(cacheKey, hit);
+                        return hit;
+                    }
+                } catch (_) {}
+            }
+            const arcHit = await fetchArcGisExactCoords(q);
+            if (arcHit) {
+                _roadviewCoordCache.set(cacheKey, arcHit);
+                return arcHit;
+            }
+        }
+        for (const q of queries) {
+            const nomHit = await fetchNominatimCoords(q);
+            if (nomHit) {
+                _roadviewCoordCache.set(cacheKey, nomHit);
+                return nomHit;
+            }
+        }
+        return null;
+    }
+
+    window.__bfOpenRoadview = async function (prefix, idx, btnEl) {
+        const st = _instances.get(prefix);
+        if (!st || !st.renderedRows[idx]) return;
+        const r = st.renderedRows[idx].primary;
+        const roadAddr = String(r.roadAddr || '').trim();
+        const jibunAddr = String(r.jibunAddr || '').trim();
+        const displayAddr = roadAddr || jibunAddr;
+        if (!displayAddr) return;
+
+        const cacheKey = `${roadAddr}|${jibunAddr}`;
+        if (_roadviewCoordCache.has(cacheKey)) {
+            const [lat, lng] = _roadviewCoordCache.get(cacheKey);
+            const rvUrl = `https://map.kakao.com/link/roadview/${lat.toFixed(6)},${lng.toFixed(6)}`;
+            window.open(rvUrl, '_blank', 'noopener,noreferrer');
+            return;
+        }
+
+        // Open new tab synchronously inside user gesture to avoid mobile/desktop popup blockers
+        let rvWin = null;
+        try {
+            rvWin = window.open('about:blank', '_blank');
+            if (rvWin && rvWin.document) {
+                rvWin.document.open();
+                rvWin.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>카카오 로드뷰 이동 중...</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:24px}.box{background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px 24px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.t{font-size:18px;font-weight:900;margin-bottom:8px}.a{font-size:14px;color:#93c5fd;font-weight:700;word-break:keep-all}</style></head><body><div class="box"><div class="t">📷 카카오 로드뷰 위치로 이동 중...</div><div class="a">${escHtml(displayAddr)}</div></div></body></html>`);
+                rvWin.document.close();
+            }
+        } catch (_) {
+            rvWin = null;
+        }
+
+        const origHtml = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<span>⏳</span><span>좌표 조회 중...</span>';
+        }
+
+        try {
+            const coords = await resolveAddressCoordsForRoadview(roadAddr, jibunAddr);
+            const targetUrl = coords
+                ? `https://map.kakao.com/link/roadview/${coords[0].toFixed(6)},${coords[1].toFixed(6)}`
+                : `https://map.kakao.com/?q=${encodeURIComponent(displayAddr)}`;
+
+            if (!coords) {
+                notify('정확한 좌표를 찾지 못해 카카오맵 검색 화면으로 연결했습니다.');
+            }
+            if (rvWin && !rvWin.closed) {
+                try { rvWin.opener = null; } catch (_) {}
+                rvWin.location.replace(targetUrl);
+            } else {
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+            }
+        } catch (_) {
+            const fallbackUrl = `https://map.kakao.com/?q=${encodeURIComponent(displayAddr)}`;
+            if (rvWin && !rvWin.closed) {
+                try { rvWin.opener = null; } catch (_) {}
+                rvWin.location.replace(fallbackUrl);
+            } else {
+                window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+            }
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origHtml;
+            }
+        }
     };
 
     window.mountBuildingFinder = mountBuildingFinder;
