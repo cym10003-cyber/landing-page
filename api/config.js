@@ -3791,6 +3791,152 @@ async function handleCronDispatch(req, res, githubToken, expectedPw) {
   }
 }
 
+async function fetchKakaoBuildingAddress(query) {
+  const q = String(query || '').trim();
+  if (!q) return null;
+  try {
+    const url = `https://search.map.kakao.com/mapsearch/map.daum?callback=cb&q=${encodeURIComponent(q)}&msFlag=A&sort=0`;
+    const r = await fetch(url, {
+      headers: {
+        'Referer': 'https://map.kakao.com/',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+      }
+    });
+    if (!r.ok) return null;
+    const txt = await r.text();
+    const m = txt.match(/cb\(([\s\S]*)\);?\s*$/);
+    if (!m) return null;
+    const json = JSON.parse(m[1]);
+    const list = Array.isArray(json && json.address) ? json.address : [];
+    const hit = list.find(a => a && a.lat && a.lon);
+    if (!hit) return null;
+    const lat = Number(hit.lat);
+    const lng = Number(hit.lon);
+    const x = Number(hit.x);
+    const y = Number(hit.y);
+    if (!(lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132)) return null;
+    return {
+      lat,
+      lng,
+      x: Number.isFinite(x) ? x : null,
+      y: Number.isFinite(y) ? y : null,
+      matchedAddr: String(hit.addr || q)
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function handleRoadviewResolve(req, res, body) {
+  const roadAddr = String((body && body.roadAddr) || '').trim();
+  const jibunAddr = String((body && body.jibunAddr) || '').trim();
+  const fallbackAddr = roadAddr || jibunAddr;
+  if (!fallbackAddr) {
+    return res.status(400).json({ ok: false, error: '조회할 주소가 필요합니다.' });
+  }
+
+  let bldg = null;
+  for (const q of [roadAddr, jibunAddr].filter(Boolean)) {
+    bldg = await fetchKakaoBuildingAddress(q);
+    if (bldg) break;
+  }
+  if (!bldg && typeof geocodeKoreanPlaceServer === 'function') {
+    for (const q of [roadAddr, jibunAddr].filter(Boolean)) {
+      try {
+        const g = await geocodeKoreanPlaceServer(q);
+        if (g && Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lng))) {
+          bldg = { lat: Number(g.lat), lng: Number(g.lng), x: null, y: null, matchedAddr: q };
+          break;
+        }
+      } catch (_) {}
+    }
+  }
+  if (!bldg) {
+    return res.status(200).json({
+      ok: false,
+      fallbackUrl: `https://map.kakao.com/?q=${encodeURIComponent(fallbackAddr)}`
+    });
+  }
+
+  try {
+    const linkUrl = `https://map.kakao.com/link/roadview/${bldg.lat.toFixed(6)},${bldg.lng.toFixed(6)}`;
+    const rvRes = await fetch(linkUrl, {
+      redirect: 'manual',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+      }
+    });
+    const loc = rvRes.headers.get('location') || '';
+    const parsed = new URL(loc, 'https://map.kakao.com');
+    const panoid = parsed.searchParams.get('panoid');
+    const defaultPan = Number(parsed.searchParams.get('pan') || 0);
+    const urlX = Number(parsed.searchParams.get('urlX'));
+    const urlY = Number(parsed.searchParams.get('urlY'));
+
+    if (!panoid || !Number.isFinite(urlX) || !Number.isFinite(urlY)) {
+      return res.status(200).json({
+        ok: true,
+        url: linkUrl,
+        lat: bldg.lat,
+        lng: bldg.lng,
+        matchedAddr: bldg.matchedAddr
+      });
+    }
+
+    let pan = defaultPan;
+    let distM = 0;
+
+    if (bldg.x !== null && bldg.y !== null) {
+      const dx = bldg.x - urlX;
+      const dy = bldg.y - urlY;
+      distM = Math.hypot(dx, dy) * 0.4;
+      if (distM >= 2.0) {
+        pan = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+      }
+    } else {
+      try {
+        const nodeRes = await fetch(`https://rv.map.kakao.com/roadview-search/v2/node/${encodeURIComponent(panoid)}?SERVICE=glpano`);
+        if (nodeRes.ok) {
+          const nj = await nodeRes.json();
+          const st = nj && nj.street_view && nj.street_view.street;
+          if (st && st.wgsy && st.wgsx) {
+            const camLat = Number(st.wgsy);
+            const camLng = Number(st.wgsx);
+            const dN = (bldg.lat - camLat) * 111320;
+            const dE = (bldg.lng - camLng) * 111320 * Math.cos((camLat * Math.PI) / 180);
+            distM = Math.hypot(dN, dE);
+            if (distM >= 2.0) {
+              pan = ((Math.atan2(dE, dN) * 180) / Math.PI + 360) % 360;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    const panStr = pan.toFixed(1);
+    const directUrl = `https://map.kakao.com/?panoid=${encodeURIComponent(panoid)}&pan=${panStr}&rvPan=${panStr}&tilt=0&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW&urlX=${Math.round(urlX)}&urlY=${Math.round(urlY)}`;
+    return res.status(200).json({
+      ok: true,
+      url: directUrl,
+      panoid,
+      pan: Number(panStr),
+      defaultPan: Number(defaultPan.toFixed(1)),
+      distM: Number(distM.toFixed(1)),
+      lat: bldg.lat,
+      lng: bldg.lng,
+      matchedAddr: bldg.matchedAddr
+    });
+  } catch (_) {
+    return res.status(200).json({
+      ok: true,
+      url: `https://map.kakao.com/link/roadview/${bldg.lat.toFixed(6)},${bldg.lng.toFixed(6)}`,
+      lat: bldg.lat,
+      lng: bldg.lng,
+      matchedAddr: bldg.matchedAddr
+    });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -3853,7 +3999,8 @@ export default async function handler(req, res) {
         reqUrl.includes('action=threads-publish') ? 'threads-publish' :
         reqUrl.includes('action=osmu-generate') ? 'osmu-generate' :
         reqUrl.includes('action=trend-research') ? 'trend-research' :
-        reqUrl.includes('action=editorial-copy') ? 'editorial-copy' : '');
+        reqUrl.includes('action=editorial-copy') ? 'editorial-copy' :
+        reqUrl.includes('action=roadview') ? 'roadview' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -3890,6 +4037,9 @@ export default async function handler(req, res) {
     }
     if (action === 'editorial-copy') {
       return await handleEditorialCopy(req, res, body);
+    }
+    if (action === 'roadview') {
+      return await handleRoadviewResolve(req, res, body);
     }
 
     const activeChain = getGeminiModelChain(false);

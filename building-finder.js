@@ -1527,6 +1527,44 @@
         return null;
     }
 
+    const _roadviewUrlCache = new Map();
+
+    async function resolveBuildingFacingRoadviewUrl(roadAddr, jibunAddr) {
+        const cacheKey = `${roadAddr || ''}|${jibunAddr || ''}`;
+        if (_roadviewUrlCache.has(cacheKey)) {
+            return _roadviewUrlCache.get(cacheKey);
+        }
+
+        // 1. Primary: call authenticated /api/config action=roadview (exact Kakao parcel coords + camera->building bearing pan/rvPan)
+        try {
+            const headers = Object.assign(
+                { 'Content-Type': 'application/json' },
+                (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
+            );
+            const res = await fetch('/api/config?action=roadview', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ action: 'roadview', roadAddr, jibunAddr })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.ok && data.url) {
+                    _roadviewUrlCache.set(cacheKey, data.url);
+                    return data.url;
+                }
+            }
+        } catch (_) {}
+
+        // 2. Fallback: client-side geocoder -> Kakao Roadview link
+        const coords = await resolveAddressCoordsForRoadview(roadAddr, jibunAddr);
+        if (coords) {
+            const fallbackRv = `https://map.kakao.com/link/roadview/${coords[0].toFixed(6)},${coords[1].toFixed(6)}`;
+            _roadviewUrlCache.set(cacheKey, fallbackRv);
+            return fallbackRv;
+        }
+        return '';
+    }
+
     window.__bfOpenRoadview = async function (prefix, idx, btnEl) {
         const st = _instances.get(prefix);
         if (!st || !st.renderedRows[idx]) return;
@@ -1537,10 +1575,8 @@
         if (!displayAddr) return;
 
         const cacheKey = `${roadAddr}|${jibunAddr}`;
-        if (_roadviewCoordCache.has(cacheKey)) {
-            const [lat, lng] = _roadviewCoordCache.get(cacheKey);
-            const rvUrl = `https://map.kakao.com/link/roadview/${lat.toFixed(6)},${lng.toFixed(6)}`;
-            window.open(rvUrl, '_blank', 'noopener,noreferrer');
+        if (_roadviewUrlCache.has(cacheKey)) {
+            window.open(_roadviewUrlCache.get(cacheKey), '_blank', 'noopener,noreferrer');
             return;
         }
 
@@ -1550,7 +1586,7 @@
             rvWin = window.open('about:blank', '_blank');
             if (rvWin && rvWin.document) {
                 rvWin.document.open();
-                rvWin.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>카카오 로드뷰 이동 중...</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:24px}.box{background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px 24px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.t{font-size:18px;font-weight:900;margin-bottom:8px}.a{font-size:14px;color:#93c5fd;font-weight:700;word-break:keep-all}</style></head><body><div class="box"><div class="t">📷 카카오 로드뷰 위치로 이동 중...</div><div class="a">${escHtml(displayAddr)}</div></div></body></html>`);
+                rvWin.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>카카오 로드뷰 이동 중...</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:24px}.box{background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px 24px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.t{font-size:18px;font-weight:900;margin-bottom:8px}.a{font-size:14px;color:#93c5fd;font-weight:700;word-break:keep-all}</style></head><body><div class="box"><div class="t">📷 건물 정면 로드뷰로 이동 중...</div><div class="a">${escHtml(displayAddr)}</div></div></body></html>`);
                 rvWin.document.close();
             }
         } catch (_) {
@@ -1560,16 +1596,14 @@
         const origHtml = btnEl ? btnEl.innerHTML : '';
         if (btnEl) {
             btnEl.disabled = true;
-            btnEl.innerHTML = '<span>⏳</span><span>좌표 조회 중...</span>';
+            btnEl.innerHTML = '<span>⏳</span><span>방향 맞추는 중...</span>';
         }
 
         try {
-            const coords = await resolveAddressCoordsForRoadview(roadAddr, jibunAddr);
-            const targetUrl = coords
-                ? `https://map.kakao.com/link/roadview/${coords[0].toFixed(6)},${coords[1].toFixed(6)}`
-                : `https://map.kakao.com/?q=${encodeURIComponent(displayAddr)}`;
+            const directUrl = await resolveBuildingFacingRoadviewUrl(roadAddr, jibunAddr);
+            const targetUrl = directUrl || `https://map.kakao.com/?q=${encodeURIComponent(displayAddr)}`;
 
-            if (!coords) {
+            if (!directUrl) {
                 notify('정확한 좌표를 찾지 못해 카카오맵 검색 화면으로 연결했습니다.');
             }
             if (rvWin && !rvWin.closed) {
