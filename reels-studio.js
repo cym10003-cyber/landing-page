@@ -23,7 +23,11 @@
     let _rsStatutoryLines = [];
     let _rsPropNo = '';
     let _rsQuality = 'fhd'; // 'fhd' (1080x1920 default) | 'qhd' (1440x2560) | 'hd' (720x1280)
-    let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'cover' (always crop full-bleed)
+    let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'wide_pan' (horizontal full-width left<->right panorama scan) | 'cover' (always crop full-bleed)
+    let _rsPhotoOrder = 'original'; // 'original' | 'portrait_first' | 'landscape_first'
+    let _rsSafeZone = false; // preview-only 9:16 Reels/Shorts Safe Zone overlay (auto-hidden during recording)
+    let _rsTtsVoiceUri = '';
+    try { _rsTtsVoiceUri = localStorage.getItem('choi_reels_tts_voice_v1') || ''; } catch (_) {}
     let _rsTheme = 'editorial';
     let _rsMotionStyle = 'editorial_reveal'; // 'editorial_reveal' | 'kinetic_word' | 'marker_sweep'
     let _rsFontsReady = false;
@@ -328,16 +332,51 @@
         return null;
     }
 
+    function rsClassifyImgOrientation(img) {
+        if (!img || !img.naturalWidth || !img.naturalHeight) return 'square';
+        const w = img.naturalWidth, h = img.naturalHeight;
+        if (w > h * 1.06) return 'landscape';
+        if (h > w * 1.06) return 'portrait';
+        return 'square';
+    }
+
+    function rsSortPhotosByOrder(list, orderMode) {
+        const arr = (list || []).slice();
+        if (orderMode === 'portrait_first') {
+            const rank = o => (o === 'portrait' ? 0 : (o === 'square' ? 1 : 2));
+            arr.sort((a, b) => rank(a.orientation) - rank(b.orientation) || ((a._origIdx || 0) - (b._origIdx || 0)));
+        } else if (orderMode === 'landscape_first') {
+            const rank = o => (o === 'landscape' ? 0 : (o === 'square' ? 1 : 2));
+            arr.sort((a, b) => rank(a.orientation) - rank(b.orientation) || ((a._origIdx || 0) - (b._origIdx || 0)));
+        } else {
+            arr.sort((a, b) => (a._origIdx || 0) - (b._origIdx || 0));
+        }
+        return arr;
+    }
+
+    let _rsPhotoLoadSeq = 0;
+
     async function loadPhotosPool(urls) {
+        const seq = ++_rsPhotoLoadSeq;
         const cleanUrls = [...new Set((urls || []).filter(Boolean))].slice(0, 14);
-        const loaded = await Promise.all(cleanUrls.map(async u => {
+        const loaded = await Promise.all(cleanUrls.map(async (u, idx) => {
             const img = await loadCorsImage(u);
             const workingUrl = (img && (img.currentSrc || img.src)) || u;
-            return { url: u, displayUrl: workingUrl, img, loaded: Boolean(img) };
+            return {
+                url: u,
+                displayUrl: workingUrl,
+                img,
+                loaded: Boolean(img),
+                orientation: rsClassifyImgOrientation(img),
+                _origIdx: idx
+            };
         }));
-        _rsPhotos = loaded.filter(x => x.loaded).slice(0, 8);
+        if (seq !== _rsPhotoLoadSeq) return; // Discard stale load if user already switched listing
+        const ok = loaded.filter(x => x.loaded).slice(0, 8);
+        _rsPhotos = rsSortPhotosByOrder(ok, _rsPhotoOrder);
         renderRsPhotoStrip();
         await ensurePretendardCanvasFonts();
+        if (seq !== _rsPhotoLoadSeq) return;
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
     }
 
@@ -346,8 +385,11 @@
         const content = String((post && post.content) || '');
         const mdPhotos = [...content.matchAll(/!\[.*?\]\((https?:\/\/[^\s)]+)\)/g)].map(m => m[1]);
         const htmlPhotos = [...content.matchAll(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi)].map(m => m[1]);
+        const arrPhotos = (post && Array.isArray(post.images))
+            ? post.images.map(u => String(u || '').trim()).filter(u => /^https?:\/\//i.test(u))
+            : [];
         const thumbPhotos = (post && post.thumbnail && /^https?:\/\//i.test(String(post.thumbnail))) ? [String(post.thumbnail)] : [];
-        const photos = [...new Set([...mdPhotos, ...htmlPhotos, ...thumbPhotos])];
+        const photos = [...new Set([...mdPhotos, ...htmlPhotos, ...arrPhotos, ...thumbPhotos])];
         const plain = rsClean(content);
         const lines = plain.split('\n').map(l => l.trim()).filter(Boolean);
         // Only statutory ✅ key : value lines (exclude ✅ brokerage track record lines without colon)
@@ -875,6 +917,35 @@
         ctx.restore();
     }
 
+    function drawWidePanPhoto(ctx, img, boxX, boxY, boxW, boxH, progress, sceneIdx) {
+        if (!img || !img.width || !img.height) return;
+        const coverScale = Math.max(boxW / img.width, boxH / img.height);
+        const dw = img.width * coverScale;
+        const dh = img.height * coverScale;
+        const overflowX = Math.max(0, dw - boxW);
+        const p = Math.max(0, Math.min(1, Number(progress) || 0));
+        const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(boxX, boxY, boxW, boxH);
+        ctx.clip();
+        if (overflowX > 24) {
+            // Smooth full-width left <-> right panorama sweep across 100% of horizontal interior photo (0% bars!)
+            const tPan = (sceneIdx % 2 === 0) ? ease : (1 - ease);
+            const dx = boxX - overflowX * tPan;
+            const dy = boxY + (boxH - dh) / 2;
+            ctx.drawImage(img, dx, dy, dw, dh);
+        } else {
+            // Vertical / square photo: smooth alternating Ken Burns zoom
+            const z = (sceneIdx % 2 === 0) ? (1.02 + ease * 0.08) : (1.10 - ease * 0.07);
+            const zw = dw * z;
+            const zh = dh * z;
+            ctx.drawImage(img, boxX + (boxW - zw) / 2, boxY + (boxH - zh) / 2, zw, zh);
+        }
+        ctx.restore();
+    }
+
     function getBlurredBackdropCanvas(photoObj) {
         if (!photoObj || !photoObj.img) return null;
         if (photoObj._blurCanvas) return photoObj._blurCanvas;
@@ -897,7 +968,7 @@
     }
 
     function shouldUseSmartHorizontalFrame(img, boxW, boxH) {
-        if (_rsPhotoFit === 'cover' || !img || !img.width || !img.height) return false;
+        if (_rsPhotoFit === 'cover' || _rsPhotoFit === 'wide_pan' || !img || !img.width || !img.height) return false;
         const imgAspect = img.width / img.height;
         const boxAspect = boxW / boxH;
         // Trigger sharp showcase framing whenever photo is noticeably wider than frame (prevents >1.7x blurry crop)
@@ -1014,6 +1085,34 @@
                 ctx.fill();
             }
         }
+        drawSafeZoneGuide(ctx, W, ctx.canvas ? ctx.canvas.height : Math.round(W * 16 / 9), scale);
+    }
+
+    function drawSafeZoneGuide(ctx, W, H, scale) {
+        if (!_rsSafeZone || _rsRecording) return;
+        ctx.save();
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+        ctx.fillRect(0, 0, W, H * 0.12);                      // Top platform UI danger zone
+        ctx.fillRect(0, H * 0.80, W, H * 0.20);               // Bottom caption/button danger zone
+        ctx.fillRect(W * 0.83, H * 0.44, W * 0.17, H * 0.36); // Right like/comment/share rail
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.90)';
+        ctx.lineWidth = Math.max(2, 2.5 * scale);
+        ctx.setLineDash([8 * scale, 6 * scale]);
+        ctx.strokeRect(W * 0.04, H * 0.13, W * 0.78, H * 0.66);
+        ctx.setLineDash([]);
+        setCanvasFont(ctx, 800, 17 * scale, -0.01);
+        const safeLabel = '✅ 9:16 릴스·쇼츠 안전영역 (녹화 시 자동 숨김)';
+        const lblW = ctx.measureText(safeLabel).width + 22 * scale;
+        const lblH = 30 * scale;
+        const lblX = W * 0.43 - lblW / 2;
+        const lblY = H * 0.138;
+        ctx.fillStyle = 'rgba(6, 78, 59, 0.88)';
+        drawRoundRect(ctx, lblX, lblY, lblW, lblH, 15 * scale);
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(safeLabel, W * 0.43, lblY + 21 * scale);
+        ctx.restore();
     }
 
     function drawAiStagingBadge(ctx, rightX, topY, scale, labelText) {
@@ -1663,12 +1762,21 @@
         drawRoundRect(ctx, fX, fY, fW, fH, fRad);
         ctx.clip();
         if (photoObj && photoObj.img) {
-            const z = isHorizSmart ? (1.0 + Math.max(0, kbZoom - 1.0) * 0.55) : kbZoom;
-            drawCoverPhoto(ctx, photoObj.img, fX, fY, fW, fH, z, kbPanX * (isHorizSmart ? 0.55 : 1), kbPanY * (isHorizSmart ? 0.5 : 1));
-            if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
-                ctx.globalAlpha = crossAlpha;
-                drawCoverPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.04, 0, 0);
-                ctx.globalAlpha = 1;
+            if (_rsPhotoFit === 'wide_pan') {
+                drawWidePanPhoto(ctx, photoObj.img, fX, fY, fW, fH, progress, idx);
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.globalAlpha = crossAlpha;
+                    drawWidePanPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.0, Math.max(0, idx - 1));
+                    ctx.globalAlpha = 1;
+                }
+            } else {
+                const z = isHorizSmart ? (1.0 + Math.max(0, kbZoom - 1.0) * 0.55) : kbZoom;
+                drawCoverPhoto(ctx, photoObj.img, fX, fY, fW, fH, z, kbPanX * (isHorizSmart ? 0.55 : 1), kbPanY * (isHorizSmart ? 0.5 : 1));
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.globalAlpha = crossAlpha;
+                    drawCoverPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.04, 0, 0);
+                    ctx.globalAlpha = 1;
+                }
             }
         } else {
             const ng = ctx.createLinearGradient(fX, fY, fX + fW, fY + fH);
@@ -1838,6 +1946,18 @@
         drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
     }
 
+    function syncPreviewTimeUi(t, totalDur, idx, qCfg) {
+        const timeLabel = document.getElementById('rs-time-label');
+        if (timeLabel) {
+            timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
+        }
+        const scrub = document.getElementById('rs-scrubber');
+        if (scrub && totalDur > 0 && document.activeElement !== scrub) {
+            const maxVal = Number(scrub.max) || 1000;
+            scrub.value = String(Math.max(0, Math.min(maxVal, Math.round((t / totalDur) * maxVal))));
+        }
+    }
+
     function renderPreviewFrame(globalTimeSec) {
         const canvas = document.getElementById('rs-canvas');
         if (!canvas || _rsScenes.length === 0) return;
@@ -1876,10 +1996,7 @@
         if (scene.type === 'legal') {
             drawLegalSlide(ctx, W, H, scale, scene, easeOut);
             drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
-            const timeLabel = document.getElementById('rs-time-label');
-            if (timeLabel) {
-                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
-            }
+            syncPreviewTimeUi(t, totalDur, idx, qCfg);
             return;
         }
 
@@ -1915,10 +2032,7 @@
                 photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
                 badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
             });
-            const timeLabel = document.getElementById('rs-time-label');
-            if (timeLabel) {
-                timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
-            }
+            syncPreviewTimeUi(t, totalDur, idx, qCfg);
             return;
         }
 
@@ -1942,7 +2056,15 @@
         };
 
         if (photoObj && photoObj.img) {
-            if (smartHoriz) {
+            if (_rsPhotoFit === 'wide_pan') {
+                drawWidePanPhoto(ctx, photoObj.img, 0, 0, W, H, progress, idx);
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.save();
+                    ctx.globalAlpha = crossAlpha;
+                    drawWidePanPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.0, Math.max(0, idx - 1));
+                    ctx.restore();
+                }
+            } else if (smartHoriz) {
                 // First render silky GPU-smooth ambient bokeh backdrop full-bleed
                 const blurCanvas = getBlurredBackdropCanvas(photoObj);
                 if (blurCanvas) {
@@ -2628,10 +2750,7 @@
         // Top Instagram-native Segmented Story Progress Bar
         drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
 
-        const timeLabel = document.getElementById('rs-time-label');
-        if (timeLabel) {
-            timeLabel.textContent = `${t.toFixed(1)}초 / ${totalDur.toFixed(1)}초 (씬 ${idx + 1}/${_rsScenes.length}) · ${qCfg.short}`;
-        }
+        syncPreviewTimeUi(t, totalDur, idx, qCfg);
     }
 
     // =========================================================================
@@ -3358,6 +3477,40 @@
         rsToast('📝 타임코드 자막 파일(.srt)이 다운로드되었습니다!');
     };
 
+    function getKoreanSpeechVoices() {
+        if (!('speechSynthesis' in window)) return [];
+        const all = window.speechSynthesis.getVoices() || [];
+        const ko = all.filter(v => /ko/i.test(String(v.lang || '')) || /korean|한국|sunhi|injoon|hyunsu|heami|yuna/i.test(String(v.name || '')));
+        // Prioritize natural/neural online voices (Microsoft SunHi/InJoon/Hyunsu, Google Korean)
+        ko.sort((a, b) => {
+            const score = v => (/natural|online|neural/i.test(v.name) ? 0 : (/google/i.test(v.name) ? 1 : 2));
+            return score(a) - score(b) || a.name.localeCompare(b.name);
+        });
+        return ko;
+    }
+
+    function populateRsTtsVoices() {
+        const sel = document.getElementById('rs-tts-voice');
+        if (!sel) return;
+        const voices = getKoreanSpeechVoices();
+        if (!voices.length) {
+            sel.innerHTML = '<option value="">🎙️ 기본 한국어 음성</option>';
+            return;
+        }
+        const savedOk = _rsTtsVoiceUri && voices.some(v => v.voiceURI === _rsTtsVoiceUri);
+        const activeUri = savedOk ? _rsTtsVoiceUri : voices[0].voiceURI;
+        _rsTtsVoiceUri = activeUri;
+        sel.innerHTML = voices.map(v => {
+            const cleanName = String(v.name || '').replace(/Microsoft\s+/i, '').replace(/\s*-\s*Korean\s*\(South Korea\)/i, '').replace(/\s*Online\s*\(Natural\)/i, ' (AI 자연음)');
+            return `<option value="${rsEsc(v.voiceURI)}" ${v.voiceURI === activeUri ? 'selected' : ''}>🎙️ ${rsEsc(cleanName)}</option>`;
+        }).join('');
+    }
+
+    window.rsSetTtsVoice = function (uri) {
+        _rsTtsVoiceUri = String(uri || '');
+        try { localStorage.setItem('choi_reels_tts_voice_v1', _rsTtsVoiceUri); } catch (_) {}
+    };
+
     window.rsPreviewBrowserTts = function () {
         if (!('speechSynthesis' in window)) {
             return rsToast('이 브라우저는 음성 미리듣기를 지원하지 않습니다.');
@@ -3369,8 +3522,12 @@
         const utter = new SpeechSynthesisUtterance(txt);
         utter.lang = 'ko-KR';
         utter.rate = rate;
+        const selUri = (document.getElementById('rs-tts-voice') || {}).value || _rsTtsVoiceUri;
+        const voices = getKoreanSpeechVoices();
+        const chosen = voices.find(v => v.voiceURI === selUri) || voices[0];
+        if (chosen) utter.voice = chosen;
         window.speechSynthesis.speak(utter);
-        rsToast('🔊 브라우저 무료 한국어 음성으로 호흡을 미리 듣는 중입니다...');
+        rsToast(`🔊 ${chosen ? chosen.name.split(' ')[0] : '무료 한국어'} 음성으로 호흡을 미리 듣는 중입니다...`);
     };
 
     window.rsStopBrowserTts = function () {
@@ -3714,7 +3871,8 @@
             if (saved.theme && RS_THEMES.some(t => t.id === saved.theme)) _rsTheme = saved.theme;
             if (saved.motionStyle && RS_MOTION_STYLES.some(m => m.id === saved.motionStyle)) _rsMotionStyle = saved.motionStyle;
             if (saved.quality && RS_QUALITIES[saved.quality]) _rsQuality = saved.quality;
-            if (saved.photoFit === 'smart' || saved.photoFit === 'cover') _rsPhotoFit = saved.photoFit;
+            if (saved.photoFit === 'smart' || saved.photoFit === 'wide_pan' || saved.photoFit === 'cover') _rsPhotoFit = saved.photoFit;
+            if (saved.photoOrder === 'original' || saved.photoOrder === 'portrait_first' || saved.photoOrder === 'landscape_first') _rsPhotoOrder = saved.photoOrder;
             if (saved.bgmPreset && RS_BGM_PRESETS.some(b => b.id === saved.bgmPreset)) _rsBgmPreset = saved.bgmPreset;
             if (typeof saved.voiceVol === 'number' && isFinite(saved.voiceVol)) _rsVoiceVol = Math.max(0, Math.min(1.5, saved.voiceVol));
             if (typeof saved.bgmVol === 'number' && isFinite(saved.bgmVol)) _rsBgmVol = Math.max(0, Math.min(1.0, saved.bgmVol));
@@ -3746,6 +3904,7 @@
             motionStyle: _rsMotionStyle,
             quality: _rsQuality,
             photoFit: _rsPhotoFit,
+            photoOrder: _rsPhotoOrder,
             bgmPreset: _rsBgmPreset,
             voiceVol: _rsVoiceVol,
             bgmVol: _rsBgmVol,
@@ -3776,6 +3935,7 @@
         _rsMotionStyle = 'editorial_reveal';
         _rsQuality = 'fhd';
         _rsPhotoFit = 'smart';
+        _rsPhotoOrder = 'original';
         _rsBgmPreset = 'lofi_lounge';
         _rsVoiceVol = 1.0;
         _rsBgmVol = 0.18;
@@ -3784,6 +3944,11 @@
         refreshAutoRsTexts(true);
         const qSel = document.getElementById('rs-quality-select'); if (qSel) qSel.value = _rsQuality;
         const pfSel = document.getElementById('rs-photofit-select'); if (pfSel) pfSel.value = _rsPhotoFit;
+        const poSel = document.getElementById('rs-photo-order-select'); if (poSel) poSel.value = _rsPhotoOrder;
+        if (_rsPhotos.length > 0) {
+            _rsPhotos = rsSortPhotosByOrder(_rsPhotos, _rsPhotoOrder);
+            renderRsPhotoStrip();
+        }
         const mSel = document.getElementById('rs-motion-select'); if (mSel) mSel.value = _rsMotionStyle;
         const bgmSel = document.getElementById('rs-bgm-preset-select'); if (bgmSel) bgmSel.value = _rsBgmPreset;
         const duckChk = document.getElementById('rs-autoduck-chk'); if (duckChk) duckChk.checked = true;
@@ -3864,9 +4029,10 @@
                         <select id="rs-quality-select" onchange="window.rsSetQuality(this.value)" class="rounded-xl border-slate-300 bg-slate-50 text-xs font-extrabold py-2 px-3">
                             ${qualityOptionsHtml}
                         </select>
-                        <select id="rs-photofit-select" onchange="window.rsSetPhotoFit(this.value)" class="rounded-xl border-slate-300 bg-slate-50 text-xs font-extrabold py-2 px-2.5" title="가로 매물 사진이 세로 화면에서 확대되어 흐려지는 것을 방지합니다">
-                            <option value="smart" ${_rsPhotoFit === 'smart' ? 'selected' : ''}>✨ 가로사진 초선명 맞춤 (권장)</option>
-                            <option value="cover" ${_rsPhotoFit === 'cover' ? 'selected' : ''}>📐 세로 꽉 채우기 (크롭)</option>
+                        <select id="rs-photofit-select" onchange="window.rsSetPhotoFit(this.value)" class="rounded-xl border-slate-300 bg-slate-50 text-xs font-extrabold py-2 px-2.5 max-w-full" title="가로 매물 사진을 스마트 블러 또는 와이드 파노라마 훑기로 자동 변환합니다">
+                            <option value="smart" ${_rsPhotoFit === 'smart' ? 'selected' : ''}>✨ 스마트 블러 (가로=초선명 맞춤 · 권장)</option>
+                            <option value="wide_pan" ${_rsPhotoFit === 'wide_pan' ? 'selected' : ''}>🎥 와이드 파노라마 훑기 (가로=풀화면 좌↔우)</option>
+                            <option value="cover" ${_rsPhotoFit === 'cover' ? 'selected' : ''}>📐 세로 꽉 채우기 (중앙 크롭)</option>
                         </select>
                         <button type="button" onclick="window.rsSaveToMediaLibrary()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer shadow-xs" title="현재 릴스 대본·자막·테마를 홈페이지 카드·릴스 보관함에 저장합니다">💾 보관함 저장</button>
                         <button type="button" onclick="window.rsCopyHyperFramesSpec()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">📋 JSON</button>
@@ -3901,8 +4067,13 @@
                         <!-- Photo Upload / Pool -->
                         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장 · 고해상도 원본 직접 추가 가능)</span>
+                                <span class="text-xs font-black text-[#0B2545]">🖼️ 사용 사진 (<span id="rs-photo-count">0</span>장<span id="rs-photo-ori-summary" class="text-slate-500 font-bold"></span>)</span>
                                 <div class="flex flex-wrap items-center gap-1.5">
+                                    <select id="rs-photo-order-select" onchange="window.rsSetPhotoOrder(this.value)" class="rounded-lg border-slate-300 bg-white text-[11px] font-extrabold py-1.5 px-2" title="가로·세로 사진 배치 순서 선택">
+                                        <option value="original" ${_rsPhotoOrder === 'original' ? 'selected' : ''}>📋 원본 순서</option>
+                                        <option value="portrait_first" ${_rsPhotoOrder === 'portrait_first' ? 'selected' : ''}>📱 세로 우선</option>
+                                        <option value="landscape_first" ${_rsPhotoOrder === 'landscape_first' ? 'selected' : ''}>🖥️ 가로 우선</option>
+                                    </select>
                                     <button type="button" onclick="window.rsOpenPhotoEnhancer()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-xs font-black cursor-pointer" title="100% 영구 무료 브라우저 1클릭 매물 사진 자동 보정 (밝기·역광·색감·수평·선명도)">
                                         ✨ 0원 사진 보정
                                     </button>
@@ -4044,6 +4215,9 @@
                                     <button type="button" onclick="window.rsDownloadSrtSubtitles()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs cursor-pointer">📝 .SRT 내보내기</button>
                                     <button type="button" onclick="window.rsPreviewBrowserTts()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs cursor-pointer">🔊 무료 TTS 미리듣기</button>
                                     <button type="button" onclick="window.rsStopBrowserTts()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs cursor-pointer">⏹ 정지</button>
+                                    <select id="rs-tts-voice" onchange="window.rsSetTtsVoice(this.value)" class="rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold px-2 py-1.5 max-w-[180px]" title="브라우저 무료 한국어 성우 목소리 선택">
+                                        <option value="">🎙️ 기본 한국어 음성</option>
+                                    </select>
                                     <select id="rs-tts-rate" class="rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold px-2 py-1.5">
                                         <option value="0.95">0.95x</option>
                                         <option value="1.05" selected>1.05x (권장)</option>
@@ -4175,7 +4349,13 @@
                         <div class="w-full max-w-[330px] bg-slate-950 rounded-[28px] p-2.5 shadow-2xl border-4 border-slate-800">
                             <canvas id="rs-canvas" width="1080" height="1920" class="w-full aspect-[9/16] rounded-[20px] bg-[#0B2545] block"></canvas>
                         </div>
-                        <div id="rs-time-label" class="text-xs font-black text-slate-600 text-center">0.0초 / 0.0초 · 1080×1920 FHD · 12Mbps</div>
+                        <div class="w-full max-w-[340px] px-1">
+                            <input type="range" id="rs-scrubber" min="0" max="1000" step="1" value="0" oninput="window.rsSeekPreview(this.value)" aria-label="릴스 타임라인 탐색" title="드래그해서 와이드 파노라마 훑기·자막 타이밍을 구간별로 즉시 확인합니다" class="w-full h-1.5 accent-[#003891] cursor-pointer" />
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <div id="rs-time-label" class="text-xs font-black text-slate-600 text-center">0.0초 / 0.0초 · 1080×1920 FHD · 12Mbps</div>
+                            <button type="button" id="rs-safezone-btn" onclick="window.rsToggleSafeZone()" class="px-2 py-0.5 rounded-full border text-[11px] font-extrabold cursor-pointer ${_rsSafeZone ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}" title="인스타 릴스·유튜브 쇼츠 UI 버튼 가림 영역을 미리보기에서 확인합니다 (녹화 시 자동 숨김)">📱 안전영역</button>
+                        </div>
                         <div class="w-full max-w-[380px] grid grid-cols-2 gap-2">
                             <button type="button" id="rs-play-btn" onclick="window.rsTogglePreviewPlay()" class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm cursor-pointer shadow-xs">▶ 미리보기 재생</button>
                             <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-[#003891] to-[#0B2545] hover:from-[#004dc1] hover:to-[#071933] text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 고화질 영상 생성</button>
@@ -4190,6 +4370,10 @@
 
         _rsMounted = true;
         populateRsPostDropdown();
+        populateRsTtsVoices();
+        if ('speechSynthesis' in window) {
+            try { window.speechSynthesis.onvoiceschanged = populateRsTtsVoices; } catch (_) {}
+        }
 
         if (_rsPendingOsmuPayload) {
             const p = _rsPendingOsmuPayload;
@@ -4317,11 +4501,42 @@
     };
 
     window.rsSetPhotoFit = function (fitMode) {
-        _rsPhotoFit = fitMode === 'cover' ? 'cover' : 'smart';
+        _rsPhotoFit = (fitMode === 'cover' || fitMode === 'wide_pan') ? fitMode : 'smart';
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
-        rsToast(_rsPhotoFit === 'smart'
-            ? '✨ 가로사진 초선명 맞춤(블러 배경 액자)으로 변경했습니다.'
-            : '📐 세로 꽉 채우기(크롭) 모드로 변경했습니다.');
+        const msgMap = {
+            smart: '✨ 스마트 블러 (가로=초선명 맞춤 · 세로=풀화면)으로 변경했습니다.',
+            wide_pan: '🎥 와이드 파노라마 훑기 (가로=풀화면 좌↔우 전체 스캔 · 여백 0%)으로 변경했습니다.',
+            cover: '📐 세로 꽉 채우기 (중앙 크롭) 모드로 변경했습니다.'
+        };
+        rsToast(msgMap[_rsPhotoFit]);
+    };
+
+    window.rsSetPhotoOrder = function (orderMode) {
+        _rsPhotoOrder = (orderMode === 'portrait_first' || orderMode === 'landscape_first') ? orderMode : 'original';
+        _rsPhotos = rsSortPhotosByOrder(_rsPhotos, _rsPhotoOrder);
+        renderRsPhotoStrip();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        const label = _rsPhotoOrder === 'portrait_first' ? '📱 세로 사진 우선' : (_rsPhotoOrder === 'landscape_first' ? '🖥️ 가로 사진 우선' : '📋 원본 순서');
+        rsToast(`사진 배치 순서를 [${label}]로 정렬했습니다.`);
+    };
+
+    window.rsToggleSafeZone = function () {
+        _rsSafeZone = !_rsSafeZone;
+        const btn = document.getElementById('rs-safezone-btn');
+        if (btn) {
+            btn.className = `px-2 py-0.5 rounded-full border text-[11px] font-extrabold cursor-pointer ${_rsSafeZone ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}`;
+        }
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        rsToast(_rsSafeZone ? '📱 9:16 릴스·쇼츠 안전영역 가이드를 켰습니다 (녹화 시 자동 숨김).' : '안전영역 가이드를 껐습니다.');
+    };
+
+    window.rsSeekPreview = function (sliderVal) {
+        if (_rsRecording) return;
+        if (_rsPlaying) stopRsPlayback();
+        const totalDur = getTotalDuration();
+        if (totalDur <= 0) return;
+        const ratio = Math.max(0, Math.min(1, Number(sliderVal) / 1000));
+        renderPreviewFrame(ratio * totalDur);
     };
 
     window.rsUploadPhotos = async function (inputEl) {
@@ -4336,10 +4551,19 @@
             });
             if (dataUrl) {
                 const img = await loadCorsImage(dataUrl);
-                if (img) _rsPhotos.unshift({ url: dataUrl, img, loaded: true });
+                if (img) {
+                    _rsPhotos.unshift({
+                        url: dataUrl,
+                        displayUrl: dataUrl,
+                        img,
+                        loaded: true,
+                        orientation: rsClassifyImgOrientation(img),
+                        _origIdx: -(_rsPhotos.length + 1)
+                    });
+                }
             }
         }
-        _rsPhotos = _rsPhotos.slice(0, 10);
+        _rsPhotos = rsSortPhotosByOrder(_rsPhotos.slice(0, 10), _rsPhotoOrder);
         renderRsPhotoStrip();
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
         inputEl.value = '';
@@ -4378,8 +4602,14 @@
 
     function renderRsPhotoStrip() {
         const cntEl = document.getElementById('rs-photo-count');
+        const oriEl = document.getElementById('rs-photo-ori-summary');
         const strip = document.getElementById('rs-photo-strip');
         if (cntEl) cntEl.textContent = String(_rsPhotos.length);
+        if (oriEl) {
+            const landCnt = _rsPhotos.filter(p => (p.orientation || rsClassifyImgOrientation(p.img)) === 'landscape').length;
+            const portCnt = _rsPhotos.filter(p => (p.orientation || rsClassifyImgOrientation(p.img)) === 'portrait').length;
+            oriEl.textContent = _rsPhotos.length > 0 ? ` · 가로 ${landCnt} · 세로 ${portCnt}` : '';
+        }
         if (!strip) return;
         if (_rsPhotos.length === 0) {
             strip.innerHTML = `<div class="text-xs text-slate-400 py-2">등록된 사진이 없습니다. 상단 [+ 사진 올리기]를 누르거나 사진을 포함한 매물을 선택해 주세요.</div>`;
@@ -4388,9 +4618,13 @@
         strip.innerHTML = _rsPhotos.map((p, idx) => {
             const srcUrl = p.displayUrl || (p.img && (p.img.currentSrc || p.img.src)) || p.url || '';
             const corsAttr = (srcUrl.startsWith('data:') || srcUrl.startsWith('blob:')) ? '' : ' crossorigin="anonymous"';
+            const ori = p.orientation || rsClassifyImgOrientation(p.img);
+            const oriLabel = ori === 'landscape' ? '가로' : (ori === 'portrait' ? '세로' : '정방');
+            const oriCls = ori === 'portrait' ? 'bg-emerald-600/85' : (ori === 'landscape' ? 'bg-blue-600/85' : 'bg-slate-700/85');
             return `
-            <button type="button" onclick="window.rsAssignPhotoToActiveScene(${idx})" class="relative w-14 h-20 rounded-lg overflow-hidden border-2 border-slate-300 hover:border-[#003891] shrink-0 cursor-pointer" title="현재 선택된 씬에 이 사진 적용 (${p.img ? p.img.naturalWidth + '×' + p.img.naturalHeight : ''})">
+            <button type="button" onclick="window.rsAssignPhotoToActiveScene(${idx})" class="relative w-14 h-20 rounded-lg overflow-hidden border-2 border-slate-300 hover:border-[#003891] shrink-0 cursor-pointer" title="현재 선택된 씬에 이 사진 적용 (${oriLabel} · ${p.img ? p.img.naturalWidth + '×' + p.img.naturalHeight : ''})">
                 <img src="${rsEsc(srcUrl)}" data-orig-url="${rsEsc(p.url || '')}"${corsAttr} onerror="window.rsHandleThumbImgError && window.rsHandleThumbImgError(this, ${idx})" alt="" class="w-full h-full object-cover" />
+                <span class="absolute top-0.5 left-0.5 ${oriCls} text-white text-[9px] font-black px-1 rounded leading-tight">${oriLabel}</span>
                 <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] font-black px-1 rounded">${idx + 1}</span>
             </button>
         `;
@@ -4412,7 +4646,7 @@
         const post = _rsSelectedPost || null;
         const propNo = post ? (typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(post) : String(post.id || '').slice(-4)) : '';
         const activeScene = _rsScenes[_rsActiveSceneIdx] || null;
-        const photoUrls = (_rsPhotos || []).map(p => p && p.url).filter(Boolean);
+        const photoUrls = (_rsPhotos || []).map(p => p && (p.displayUrl || p.url)).filter(Boolean);
         const selIdx = (activeScene && Number.isFinite(activeScene.photoIdx) && activeScene.photoIdx >= 0 && photoUrls.length > 0)
             ? (activeScene.photoIdx % photoUrls.length)
             : 0;
@@ -4427,13 +4661,15 @@
                 if (!out || !out.dataUrl) return;
                 const img = await loadCorsImage(out.dataUrl);
                 if (!img) return;
-                const matchIdx = out.originalUrl ? _rsPhotos.findIndex(p => p && p.url === out.originalUrl) : -1;
+                const matchIdx = out.originalUrl ? _rsPhotos.findIndex(p => p && (p.url === out.originalUrl || p.displayUrl === out.originalUrl)) : -1;
+                const ori = rsClassifyImgOrientation(img);
                 if (matchIdx >= 0) {
-                    _rsPhotos[matchIdx] = { url: out.dataUrl, img, loaded: true };
+                    const prevOrigIdx = Number.isFinite(_rsPhotos[matchIdx]._origIdx) ? _rsPhotos[matchIdx]._origIdx : matchIdx;
+                    _rsPhotos[matchIdx] = { url: out.dataUrl, displayUrl: out.dataUrl, img, loaded: true, orientation: ori, _origIdx: prevOrigIdx };
                     if (_rsScenes[_rsActiveSceneIdx]) _rsScenes[_rsActiveSceneIdx].photoIdx = matchIdx;
                 } else {
-                    _rsPhotos.unshift({ url: out.dataUrl, img, loaded: true });
-                    _rsPhotos = _rsPhotos.slice(0, 10);
+                    _rsPhotos.unshift({ url: out.dataUrl, displayUrl: out.dataUrl, img, loaded: true, orientation: ori, _origIdx: -(_rsPhotos.length + 1) });
+                    _rsPhotos = rsSortPhotosByOrder(_rsPhotos.slice(0, 10), _rsPhotoOrder);
                     if (_rsScenes[_rsActiveSceneIdx]) _rsScenes[_rsActiveSceneIdx].photoIdx = 0;
                 }
                 renderRsPhotoStrip();
