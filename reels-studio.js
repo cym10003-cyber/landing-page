@@ -33,6 +33,30 @@
     let _rsSafeZone = false; // preview-only 9:16 Reels/Shorts Safe Zone overlay (auto-hidden during recording)
     let _rsTtsVoiceUri = '';
     try { _rsTtsVoiceUri = localStorage.getItem('choi_reels_tts_voice_v1') || ''; } catch (_) {}
+    const RS_DUB_LANGUAGES = [
+        { code: 'ko', flag: '🇰🇷', name: '한국어 (원본)', native: '한국어', bcp47: 'ko-KR' },
+        { code: 'en', flag: '🇺🇸', name: '영어', native: 'English', bcp47: 'en-US' },
+        { code: 'ja', flag: '🇯🇵', name: '일본어', native: '日本語', bcp47: 'ja-JP' },
+        { code: 'zh-CN', flag: '🇨🇳', name: '중국어(간체)', native: '中文', bcp47: 'zh-CN' },
+        { code: 'es', flag: '🇪🇸', name: '스페인어', native: 'Español', bcp47: 'es-ES' },
+        { code: 'pt', flag: '🇧🇷', name: '포르투갈어', native: 'Português', bcp47: 'pt-BR' },
+        { code: 'hi', flag: '🇮🇳', name: '힌디어', native: 'हिन्दी', bcp47: 'hi-IN' },
+        { code: 'fr', flag: '🇫🇷', name: '프랑스어', native: 'Français', bcp47: 'fr-FR' },
+        { code: 'de', flag: '🇩🇪', name: '독일어', native: 'Deutsch', bcp47: 'de-DE' },
+        { code: 'vi', flag: '🇻🇳', name: '베트남어', native: 'Tiếng Việt', bcp47: 'vi-VN' },
+        { code: 'th', flag: '🇹🇭', name: '태국어', native: 'ไทย', bcp47: 'th-TH' },
+        { code: 'id', flag: '🇮🇩', name: '인도네시아어', native: 'Bahasa Indonesia', bcp47: 'id-ID' },
+        { code: 'ru', flag: '🇷🇺', name: '러시아어', native: 'Русский', bcp47: 'ru-RU' },
+        { code: 'ar', flag: '🇸🇦', name: '아랍어', native: 'العربية', bcp47: 'ar-SA' },
+        { code: 'it', flag: '🇮🇹', name: '이탈리아어', native: 'Italiano', bcp47: 'it-IT' },
+        { code: 'tr', flag: '🇹🇷', name: '튀르키예어', native: 'Türkçe', bcp47: 'tr-TR' }
+    ];
+    let _rsDubLang = 'ko';
+    let _rsDubTranslateScreen = true;
+    let _rsDubOriginalSnapshot = null; // Backup of original Korean scenes/texts before dubbing
+    let _rsDubBusy = false;
+    let _rsDubLastAudioBlob = null;
+    let _rsDubLastLang = 'ko';
     let _rsTheme = 'editorial';
     let _rsMotionStyle = 'editorial_reveal'; // 'editorial_reveal' | 'kinetic_word' | 'marker_sweep'
     let _rsFontsReady = false;
@@ -3513,31 +3537,40 @@
         rsToast('📝 타임코드 자막 파일(.srt)이 다운로드되었습니다!');
     };
 
-    function getKoreanSpeechVoices() {
+    function getSpeechVoicesForLang(langCode) {
         if (!('speechSynthesis' in window)) return [];
         const all = window.speechSynthesis.getVoices() || [];
-        const ko = all.filter(v => /ko/i.test(String(v.lang || '')) || /korean|한국|sunhi|injoon|hyunsu|heami|yuna/i.test(String(v.name || '')));
-        // Prioritize natural/neural online voices (Microsoft SunHi/InJoon/Hyunsu, Google Korean)
-        ko.sort((a, b) => {
+        const meta = RS_DUB_LANGUAGES.find(l => l.code === langCode) || RS_DUB_LANGUAGES[0];
+        const prefix = String(meta.code || 'ko').split('-')[0].toLowerCase();
+        const matched = all.filter(v => {
+            const vl = String(v.lang || '').toLowerCase();
+            if (prefix === 'ko') return vl.startsWith('ko') || /korean|한국|sunhi|injoon|hyunsu|heami|yuna/i.test(String(v.name || ''));
+            return vl.startsWith(prefix);
+        });
+        matched.sort((a, b) => {
             const score = v => (/natural|online|neural/i.test(v.name) ? 0 : (/google/i.test(v.name) ? 1 : 2));
             return score(a) - score(b) || a.name.localeCompare(b.name);
         });
-        return ko;
+        return matched;
     }
 
     function populateRsTtsVoices() {
         const sel = document.getElementById('rs-tts-voice');
         if (!sel) return;
-        const voices = getKoreanSpeechVoices();
+        const meta = RS_DUB_LANGUAGES.find(l => l.code === _rsDubLang) || RS_DUB_LANGUAGES[0];
+        const voices = getSpeechVoicesForLang(_rsDubLang);
         if (!voices.length) {
-            sel.innerHTML = '<option value="">🎙️ 기본 한국어 음성</option>';
+            sel.innerHTML = `<option value="">🎙️ 기본 ${rsEsc(meta.name)} 음성</option>`;
             return;
         }
         const savedOk = _rsTtsVoiceUri && voices.some(v => v.voiceURI === _rsTtsVoiceUri);
         const activeUri = savedOk ? _rsTtsVoiceUri : voices[0].voiceURI;
         _rsTtsVoiceUri = activeUri;
         sel.innerHTML = voices.map(v => {
-            const cleanName = String(v.name || '').replace(/Microsoft\s+/i, '').replace(/\s*-\s*Korean\s*\(South Korea\)/i, '').replace(/\s*Online\s*\(Natural\)/i, ' (AI 자연음)');
+            const cleanName = String(v.name || '')
+                .replace(/Microsoft\s+/i, '')
+                .replace(/\s*-\s*Korean\s*\(South Korea\)/i, '')
+                .replace(/\s*Online\s*\(Natural\)/i, ' (AI 자연음)');
             return `<option value="${rsEsc(v.voiceURI)}" ${v.voiceURI === activeUri ? 'selected' : ''}>🎙️ ${rsEsc(cleanName)}</option>`;
         }).join('');
     }
@@ -3547,6 +3580,207 @@
         try { localStorage.setItem('choi_reels_tts_voice_v1', _rsTtsVoiceUri); } catch (_) {}
     };
 
+    window.rsSetDubLang = function (langCode) {
+        _rsDubLang = RS_DUB_LANGUAGES.some(l => l.code === langCode) ? langCode : 'ko';
+        populateRsTtsVoices();
+    };
+
+    window.rsSetDubTranslateScreen = function (checked) {
+        _rsDubTranslateScreen = Boolean(checked);
+    };
+
+    function rsBase64ToUint8Array(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+    }
+
+    window.rsRunMultilingualDub = async function () {
+        if (_rsDubBusy) return;
+        const langSel = document.getElementById('rs-dub-lang-select');
+        const targetLang = (langSel && langSel.value) || _rsDubLang || 'en';
+        _rsDubLang = targetLang;
+        const meta = RS_DUB_LANGUAGES.find(l => l.code === targetLang) || RS_DUB_LANGUAGES[1];
+
+        if (!_rsScenes || _rsScenes.length === 0) {
+            return rsToast('먼저 매물이나 릴스 씬을 구성해 주세요.');
+        }
+
+        // Snapshot original Korean project once so user can always switch languages or restore Korean cleanly
+        if (!_rsDubOriginalSnapshot) {
+            _rsDubOriginalSnapshot = {
+                scenes: _rsScenes.map(s => ({ ...s })),
+                texts: { ..._rsTexts }
+            };
+        }
+
+        const baseScenes = _rsDubOriginalSnapshot.scenes.map(s => ({ ...s }));
+        const statusEl = document.getElementById('rs-dub-status');
+        const btn = document.getElementById('rs-dub-run-btn');
+        _rsDubBusy = true;
+        if (btn) { btn.disabled = true; btn.textContent = `⏳ ${meta.flag} ${meta.name} 번역·더빙 생성 중...`; }
+        if (statusEl) statusEl.textContent = `⏳ ${meta.flag} ${meta.name}(${meta.native}) 대본 번역 및 AI 더빙 MP3 생성 중...`;
+
+        try {
+            const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
+            let workingScenes = baseScenes.map(s => ({ ...s }));
+            let trEngine = 'original';
+
+            // 1) Translate narration + optional on-screen headlines/subtexts (non-legal scenes preserve statutory compliance!)
+            if (targetLang !== 'ko') {
+                const payloadTexts = [];
+                const mapSlots = [];
+                workingScenes.forEach((sc, idx) => {
+                    payloadTexts.push(String(sc.script || '').trim());
+                    mapSlots.push({ idx, field: 'script' });
+                    if (_rsDubTranslateScreen && sc.type !== 'legal') {
+                        payloadTexts.push(String(sc.headline || '').trim());
+                        mapSlots.push({ idx, field: 'headline' });
+                        payloadTexts.push(String(sc.subtext || '').trim());
+                        mapSlots.push({ idx, field: 'subtext' });
+                    }
+                });
+
+                const trResp = await fetch('/api/config?action=translate-dub', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders },
+                    body: JSON.stringify({
+                        texts: payloadTexts,
+                        targetLang,
+                        sourceLang: 'ko'
+                    })
+                });
+                const trJson = await trResp.json().catch(() => ({}));
+                if (!trResp.ok || !trJson.ok || !Array.isArray(trJson.translations)) {
+                    throw new Error(trJson.error || `번역 API 오류 (HTTP ${trResp.status})`);
+                }
+                trEngine = trJson.engine || 'google_free';
+                mapSlots.forEach((slot, i) => {
+                    const val = trJson.translations[i];
+                    if (val) workingScenes[slot.idx][slot.field] = val;
+                });
+            }
+
+            // Apply translated scenes and build synced SRT cues
+            _rsScenes = workingScenes;
+            let cursor = 0;
+            const dubbedCues = [];
+            _rsScenes.forEach(sc => {
+                const d = Number(sc.duration) || 3.5;
+                const spk = String(sc.script || sc.headline || '').trim();
+                if (spk) dubbedCues.push({ start: cursor, end: cursor + d, text: spk });
+                cursor += d;
+            });
+            _rsSrtCues = dubbedCues;
+            _rsSrtName = `dub_${targetLang}_${_rsPropNo || 'reels'}.srt`;
+            _rsSrtDuration = cursor;
+
+            // 2) Synthesize real downloadable MP3 voiceover via server /api/config?action=tts-audio
+            const fullScript = _rsScenes.map(s => String(s.script || '').trim()).filter(Boolean).join('. ');
+            const ttsResp = await fetch('/api/config?action=tts-audio', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...authHeaders },
+                body: JSON.stringify({ text: fullScript, lang: targetLang })
+            });
+            const ttsJson = await ttsResp.json().catch(() => ({}));
+
+            let audioAttached = false;
+            if (ttsResp.ok && ttsJson.ok && ttsJson.audioBase64) {
+                const mp3Bytes = rsBase64ToUint8Array(ttsJson.audioBase64);
+                const mp3Blob = new Blob([mp3Bytes], { type: 'audio/mpeg' });
+                const mp3File = new File([mp3Blob], `dub_${targetLang}_${_rsPropNo || 'reels'}.mp3`, { type: 'audio/mpeg' });
+                _rsDubLastAudioBlob = mp3Blob;
+                _rsDubLastLang = targetLang;
+
+                if (_rsAudioUrl) URL.revokeObjectURL(_rsAudioUrl);
+                _rsAudioFile = mp3File;
+                _rsAudioName = mp3File.name;
+                _rsAudioUrl = URL.createObjectURL(mp3Blob);
+                _rsAudioBuffer = null;
+
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    const tmpCtx = new AudioCtx();
+                    _rsAudioBuffer = await tmpCtx.decodeAudioData(mp3Bytes.buffer.slice(0));
+                    _rsAudioDuration = _rsAudioBuffer.duration || 0;
+                    await tmpCtx.close();
+                } catch (_) {}
+
+                const audioEl = document.getElementById('rs-voice-preview-audio');
+                if (audioEl) {
+                    audioEl.src = _rsAudioUrl;
+                    audioEl.classList.remove('hidden');
+                }
+                const aStat = document.getElementById('rs-audio-status');
+                if (aStat) {
+                    aStat.textContent = `✅ ${meta.flag} ${meta.name} AI 더빙 MP3 자동 연결됨 (${(_rsAudioDuration || 0).toFixed(1)}초 · 영상 렌더링 시 BGM과 자동 믹싱!)`;
+                }
+                if (_rsAutoSyncAudio && _rsAudioDuration >= 2) {
+                    syncScenesToTargetDuration(_rsAudioDuration, false);
+                    // Re-sync SRT cues after scene durations adjust
+                    let c2 = 0;
+                    _rsSrtCues = _rsScenes.map(sc => {
+                        const d = Number(sc.duration) || 3.5;
+                        const cue = { start: c2, end: c2 + d, text: String(sc.script || sc.headline || '').trim() };
+                        c2 += d;
+                        return cue;
+                    }).filter(c => c.text);
+                    _rsSrtDuration = c2;
+                }
+                audioAttached = true;
+            }
+
+            renderRsScenesList();
+            updateScriptDurationHint();
+            populateRsTtsVoices();
+            renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.5);
+
+            const dlAudioBtn = document.getElementById('rs-dub-dl-mp3-btn');
+            if (dlAudioBtn) dlAudioBtn.classList.toggle('hidden', !audioAttached);
+            const restoreBtn = document.getElementById('rs-dub-restore-btn');
+            if (restoreBtn) restoreBtn.classList.remove('hidden');
+
+            if (statusEl) {
+                statusEl.textContent = audioAttached
+                    ? `✅ ${meta.flag} ${meta.name} 더빙 완성! (번역: ${trEngine} · 오디오 ${(_rsAudioDuration || 0).toFixed(1)}초 · 바로 [▶ 미리보기] 또는 [🔴 고화질 영상 생성] 가능!)`
+                    : `✅ ${meta.flag} ${meta.name} 대본·자막 번역 완료! (아래 [🔊 무료 TTS 미리듣기]로 음성을 확인하세요)`;
+            }
+            rsToast(`🌍 ${meta.flag} ${meta.name} 다국어 더빙이 완성되어 영상 오디오에 자동 연결되었습니다!`);
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `⚠️ 더빙 오류: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+            rsToast(`⚠️ 다국어 더빙 실패: ${err && err.message ? err.message : '오류'}`);
+        } finally {
+            _rsDubBusy = false;
+            if (btn) { btn.disabled = false; btn.textContent = '🌍 선택 언어로 번역 + AI 더빙 생성'; }
+        }
+    };
+
+    window.rsDownloadDubAudio = function () {
+        if (!_rsDubLastAudioBlob) return rsToast('먼저 [🌍 선택 언어로 번역 + AI 더빙 생성]을 실행해 주세요.');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(_rsDubLastAudioBlob);
+        a.download = `youtube_audio_${_rsDubLastLang}_${_rsPropNo || 'reels'}.mp3`;
+        a.click();
+        rsToast(`🎵 유튜브 스튜디오 다국어 오디오 트랙(${_rsDubLastLang}.mp3)을 다운로드했습니다!`);
+    };
+
+    window.rsRestoreKoreanOriginal = function () {
+        if (!_rsDubOriginalSnapshot) return rsToast('복원할 원본 한국어 데이터가 없습니다.');
+        _rsScenes = _rsDubOriginalSnapshot.scenes.map(s => ({ ...s }));
+        _rsTexts = { ..._rsDubOriginalSnapshot.texts };
+        _rsDubLang = 'ko';
+        const sel = document.getElementById('rs-dub-lang-select');
+        if (sel) sel.value = 'ko';
+        populateRsTtsVoices();
+        renderRsScenesList();
+        updateScriptDurationHint();
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.5);
+        const st = document.getElementById('rs-dub-status');
+        if (st) st.textContent = '🇰🇷 한국어 원본 대본·화면 문구로 복원되었습니다.';
+        rsToast('🇰🇷 한국어 원본 릴스 내용으로 복원했습니다!');
+    };
+
     window.rsPreviewBrowserTts = function () {
         if (!('speechSynthesis' in window)) {
             return rsToast('이 브라우저는 음성 미리듣기를 지원하지 않습니다.');
@@ -3554,16 +3788,17 @@
         window.speechSynthesis.cancel();
         const txt = getFullNarrationScript();
         if (!txt) return rsToast('읽어줄 나레이션 대본이 없습니다.');
+        const meta = RS_DUB_LANGUAGES.find(l => l.code === _rsDubLang) || RS_DUB_LANGUAGES[0];
         const rate = parseFloat((document.getElementById('rs-tts-rate') || {}).value || '1.05') || 1.05;
         const utter = new SpeechSynthesisUtterance(txt);
-        utter.lang = 'ko-KR';
+        utter.lang = meta.bcp47 || 'ko-KR';
         utter.rate = rate;
         const selUri = (document.getElementById('rs-tts-voice') || {}).value || _rsTtsVoiceUri;
-        const voices = getKoreanSpeechVoices();
+        const voices = getSpeechVoicesForLang(_rsDubLang);
         const chosen = voices.find(v => v.voiceURI === selUri) || voices[0];
         if (chosen) utter.voice = chosen;
         window.speechSynthesis.speak(utter);
-        rsToast(`🔊 ${chosen ? chosen.name.split(' ')[0] : '무료 한국어'} 음성으로 호흡을 미리 듣는 중입니다...`);
+        rsToast(`🔊 ${meta.flag} ${chosen ? chosen.name.split(' ')[0] : meta.name} 음성으로 미리 듣는 중입니다...`);
     };
 
     window.rsStopBrowserTts = function () {
@@ -4269,6 +4504,27 @@
                                 <div id="rs-script-dur-hint" class="text-[11px] font-bold text-sky-200"></div>
                             </div>
 
+                            <!-- 0. 16-Language Global AI Dubbing Studio (pnQUKnmPkFg) -->
+                            <div class="bg-indigo-500/20 border border-indigo-400/40 rounded-xl p-3 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-xs font-black text-indigo-200">🌍 0) 16개국 무료 AI 다국어 더빙 &amp; 유튜브 오디오 트랙 (₩0)</div>
+                                    <span class="px-2 py-0.5 rounded-full bg-indigo-400/25 text-indigo-100 text-[10.5px] font-extrabold">번역 + MP3 자동 합성</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <select id="rs-dub-lang-select" onchange="window.rsSetDubLang(this.value)" class="flex-1 min-w-[155px] rounded-lg bg-slate-900 border border-indigo-400/50 text-white text-xs font-extrabold px-2.5 py-2">
+                                        ${RS_DUB_LANGUAGES.map(l => `<option value="${l.code}" ${l.code === _rsDubLang ? 'selected' : ''}>${l.flag} ${rsEsc(l.name)} (${rsEsc(l.native)})</option>`).join('')}
+                                    </select>
+                                    <button type="button" id="rs-dub-run-btn" onclick="window.rsRunMultilingualDub()" class="px-3 py-2 rounded-lg bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white font-black text-xs cursor-pointer shadow-xs">🌍 선택 언어로 번역 + AI 더빙 생성</button>
+                                    <button type="button" id="rs-dub-dl-mp3-btn" onclick="window.rsDownloadDubAudio()" class="hidden px-2.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs cursor-pointer">🎵 더빙 MP3 저장</button>
+                                    <button type="button" id="rs-dub-restore-btn" onclick="window.rsRestoreKoreanOriginal()" class="hidden px-2.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-xs cursor-pointer">🇰🇷 한국어 복원</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-indigo-100 cursor-pointer select-none">
+                                    <input type="checkbox" id="rs-dub-screen-chk" ${_rsDubTranslateScreen ? 'checked' : ''} onchange="window.rsSetDubTranslateScreen(this.checked)" class="rounded border-indigo-400 text-indigo-400" />
+                                    <span>화면 자막(헤드라인·서브)도 선택 언어로 함께 번역 (마지막 법정 표기 씬은 한국어 유지)</span>
+                                </label>
+                                <div id="rs-dub-status" class="text-[11px] font-bold text-sky-200 empty:hidden"></div>
+                            </div>
+
                             <!-- 1. Narration Audio Upload (Vrew / VoiceStudio / Mic) -->
                             <div class="bg-white/10 rounded-xl p-3 space-y-2">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4522,15 +4778,21 @@
         const found = _rsAllPosts.find(m => String(m.id) === String(postId));
         if (!found) return;
         _rsCurrentLibraryId = '';
+        _rsDubOriginalSnapshot = null;
+        _rsDubLang = 'ko';
         _rsSelectedPost = found;
         const sel = document.getElementById('rs-post-select');
         if (sel && sel.value !== String(found.id)) sel.value = String(found.id);
+        const dubSel = document.getElementById('rs-dub-lang-select');
+        if (dubSel) dubSel.value = 'ko';
         buildScenesFromListing(found);
         rsToast(`🏢 매물번호 #${found.propNo} 사진·법정정보로 9:16 릴스를 구성했습니다!`);
     };
 
     window.rsSetMode = function (mode) {
         _rsCurrentLibraryId = '';
+        _rsDubOriginalSnapshot = null;
+        _rsDubLang = 'ko';
         _rsMode = mode;
         ['realestate', 'commerce'].forEach(m => {
             const btn = document.getElementById(`rs-mode-${m}`);

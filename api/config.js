@@ -3937,6 +3937,237 @@ async function handleRoadviewResolve(req, res, body) {
   }
 }
 
+const GLOBAL_DUB_LANGS = {
+  ko: { tl: 'ko', name: 'Korean (한국어)' },
+  en: { tl: 'en', name: 'English' },
+  ja: { tl: 'ja', name: 'Japanese (日本語)' },
+  'zh-CN': { tl: 'zh-CN', name: 'Chinese Simplified (中文)' },
+  es: { tl: 'es', name: 'Spanish (Español)' },
+  pt: { tl: 'pt', name: 'Portuguese (Português)' },
+  hi: { tl: 'hi', name: 'Hindi (हिन्दी)' },
+  fr: { tl: 'fr', name: 'French (Français)' },
+  de: { tl: 'de', name: 'German (Deutsch)' },
+  vi: { tl: 'vi', name: 'Vietnamese (Tiếng Việt)' },
+  th: { tl: 'th', name: 'Thai (ไทย)' },
+  id: { tl: 'id', name: 'Indonesian' },
+  ru: { tl: 'ru', name: 'Russian (Русский)' },
+  ar: { tl: 'ar', name: 'Arabic (العربية)' },
+  it: { tl: 'it', name: 'Italian (Italiano)' },
+  tr: { tl: 'tr', name: 'Turkish (Türkçe)' }
+};
+
+async function googleFreeTranslateOne(text, targetTl, sourceTl = 'auto') {
+  const clean = String(text || '').trim();
+  if (!clean || targetTl === sourceTl) return clean;
+  const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceTl)}&tl=${encodeURIComponent(targetTl)}&dt=t&q=${encodeURIComponent(clean.slice(0, 1800))}`;
+  const r = await fetch(u, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  if (Array.isArray(j) && Array.isArray(j[0])) {
+    return j[0].map(seg => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('').trim() || clean;
+  }
+  return clean;
+}
+
+async function handleTranslateDub(req, res, body) {
+  const rawTexts = Array.isArray(body && body.texts) ? body.texts : [];
+  const texts = rawTexts.slice(0, 60).map(t => String(t == null ? '' : t).trim().slice(0, 1200));
+  if (!texts.length) {
+    return res.status(400).json({ ok: false, error: '번역할 문장이 비어 있습니다.' });
+  }
+  const targetKey = String((body && body.targetLang) || 'en').trim();
+  const sourceKey = String((body && body.sourceLang) || 'ko').trim();
+  const targetMeta = GLOBAL_DUB_LANGS[targetKey] || GLOBAL_DUB_LANGS[targetKey.split('-')[0]] || GLOBAL_DUB_LANGS.en;
+  const sourceMeta = GLOBAL_DUB_LANGS[sourceKey] || { tl: 'auto', name: sourceKey };
+
+  if (targetMeta.tl === sourceMeta.tl) {
+    return res.status(200).json({ ok: true, targetLang: targetKey, engine: 'original', translations: texts });
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const preferAi = body && body.useAi !== false;
+
+  if (apiKey && preferAi) {
+    try {
+      const prompt = [
+        `You are a native ${targetMeta.name} YouTube & Shorts dubbing script translator for Choi Real Estate (최가네부동산).`,
+        `Translate each item in the input array from ${sourceMeta.name} into natural spoken ${targetMeta.name}.`,
+        'Rules:',
+        '- Keep each line concise and natural for voiceover timing.',
+        '- Preserve exact numbers, areas (㎡), phone numbers, and brand name (Choi Real Estate).',
+        `- Return ONLY valid JSON: { "translations": [ ...exactly ${texts.length} strings... ] }`,
+        '',
+        JSON.stringify(texts)
+      ].join('\n');
+      const aiRes = await callGeminiOsmuJson(
+        apiKey,
+        prompt,
+        String((body && body.model) || ''),
+        (v) => v && Array.isArray(v.translations) && v.translations.length === texts.length
+      );
+      if (aiRes.ok && aiRes.parsed && Array.isArray(aiRes.parsed.translations)) {
+        return res.status(200).json({
+          ok: true,
+          targetLang: targetKey,
+          engine: `gemini:${aiRes.modelLabel || aiRes.modelId || 'AI'}`,
+          translations: aiRes.parsed.translations.map((x, i) => String(x || '').trim() || texts[i])
+        });
+      }
+    } catch (_) {}
+  }
+
+  // Graceful ₩0 Google Translate fallback (4 concurrent)
+  const out = new Array(texts.length);
+  const batchSize = 4;
+  for (let i = 0; i < texts.length; i += batchSize) {
+    const slice = texts.slice(i, i + batchSize);
+    const done = await Promise.all(slice.map(async (t) => {
+      if (!t) return '';
+      try {
+        return await googleFreeTranslateOne(t, targetMeta.tl, sourceMeta.tl);
+      } catch (_) {
+        return t;
+      }
+    }));
+    done.forEach((v, k) => { out[i + k] = v; });
+  }
+  return res.status(200).json({ ok: true, targetLang: targetKey, engine: 'google_free', translations: out });
+}
+
+function splitTtsChunksServer(text, maxLen = 165) {
+  const clean = String(text || '').replace(/\[+([^\]]+)\]+/g, '$1').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+  const parts = clean.split(/(?<=[.!?。！？,，、;；])\s*/).map(s => s.trim()).filter(Boolean);
+  const chunks = [];
+  let cur = '';
+  for (const p of parts) {
+    if (p.length > maxLen) {
+      if (cur) { chunks.push(cur); cur = ''; }
+      const words = p.split(' ');
+      if (words.length > 1) {
+        let wbuf = '';
+        for (const w of words) {
+          if (wbuf && (wbuf.length + 1 + w.length) > maxLen) { chunks.push(wbuf); wbuf = w; }
+          else wbuf = (wbuf ? wbuf + ' ' : '') + w;
+        }
+        if (wbuf) chunks.push(wbuf);
+      } else {
+        for (let i = 0; i < p.length; i += maxLen) chunks.push(p.slice(i, i + maxLen));
+      }
+    } else if (cur && (cur.length + 1 + p.length) > maxLen) {
+      chunks.push(cur);
+      cur = p;
+    } else {
+      cur = cur ? `${cur} ${p}` : p;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.slice(0, 24);
+}
+
+async function fetchGoogleTtsChunkMp3(chunk, tl) {
+  const u = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(chunk)}`;
+  const r = await fetch(u, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      'Referer': 'https://translate.google.com/'
+    }
+  });
+  if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
+  const ab = await r.arrayBuffer();
+  return Buffer.from(ab);
+}
+
+async function handleTtsAudio(req, res, body) {
+  const langKey = String((body && body.lang) || 'ko').trim();
+  const meta = GLOBAL_DUB_LANGS[langKey] || GLOBAL_DUB_LANGS[langKey.split('-')[0]] || GLOBAL_DUB_LANGS.en;
+  const text = String((body && body.text) || '').trim();
+  if (!text) {
+    return res.status(400).json({ ok: false, error: '음성으로 변환할 대본이 비어 있습니다.' });
+  }
+  const chunks = splitTtsChunksServer(text, 165);
+  if (!chunks.length) {
+    return res.status(400).json({ ok: false, error: '유효한 텍스트가 없습니다.' });
+  }
+  try {
+    const buffers = new Array(chunks.length);
+    const concurrency = 4;
+    for (let i = 0; i < chunks.length; i += concurrency) {
+      const slice = chunks.slice(i, i + concurrency);
+      const resBatch = await Promise.all(slice.map(ch => fetchGoogleTtsChunkMp3(ch, meta.tl)));
+      resBatch.forEach((b, k) => { buffers[i + k] = b; });
+    }
+    const merged = Buffer.concat(buffers.filter(Boolean));
+    if (merged.length < 128) {
+      return res.status(502).json({ ok: false, error: '음성 MP3 데이터가 비어 있습니다.' });
+    }
+    return res.status(200).json({
+      ok: true,
+      lang: langKey,
+      tl: meta.tl,
+      mimeType: 'audio/mpeg',
+      bytes: merged.length,
+      chunkCount: chunks.length,
+      audioBase64: merged.toString('base64')
+    });
+  } catch (err) {
+    return res.status(200).json({
+      ok: false,
+      fallbackBrowserTts: true,
+      error: `서버 무료 TTS 합성 중 일시 오류(${err && err.message ? err.message : 'network'}) — 브라우저 내장 TTS로 전환합니다.`
+    });
+  }
+}
+
+async function handleLongformPlan(req, res, body) {
+  const topic = String((body && body.topic) || '').trim().slice(0, 240);
+  if (!topic) {
+    return res.status(400).json({ ok: false, error: '주제 한 줄을 입력해 주세요.' });
+  }
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({ ok: false, fallback: true, reason: 'no_api_key' });
+  }
+  const styleName = String((body && body.styleName) || '이슈 리포트').trim().slice(0, 60);
+  const numChapters = Math.max(3, Math.min(6, Number(body && body.numChapters) || 5));
+  const targetMinutes = Math.max(1, Math.min(12, Number(body && body.targetMinutes) || 3));
+  const statsSummary = String((body && body.statsSummary) || '').trim().slice(0, 900);
+  const totalCuts = Math.max(8, Math.min(18, numChapters * 2 + 2));
+
+  const prompt = [
+    '당신은 대한민국 최상위 유튜브 롱폼 다큐·정보·부동산 채널 PD입니다.',
+    `주제: "${topic}"`,
+    `비주얼 스타일: ${styleName}`,
+    `구성: ${numChapters}개 챕터, 총 ${totalCuts}컷 (목표 ${targetMinutes}분).`,
+    statsSummary ? `참고 실데이터(최가네부동산): ${statsSummary}` : '',
+    '규칙:',
+    '- 각 컷의 headline은 22자 이내로 임팩트 있게 작성.',
+    '- layout은 hero_title, stat_kpi, key_points, compare_vs, checklist, quote_story, timeline_step, messenger, cta_outro 중 다양하게 배정(연속 동일 레이아웃 지양).',
+    '- 부동산 관련 주제라면 반드시 전용면적 ㎡ 병기와 개업공인중개사 5요소(최가네부동산공인중개사사무소 · 대표 최이명 · 제27260-2024-00085호 · 대구 수성구 수성동1가 72-3 · 010-3548-4000)를 마지막 컷에 포함.',
+    '- 오직 JSON만 반환: { "title": "...", "chapters": ["1장 제목", ...], "cuts": [{ "chapter_idx": 0, "chapter_title": "...", "layout": "hero_title", "badge": "...", "headline": "...", "subline": "...", "items": ["...", "..."], "narration": "자연스러운 한국어 성우 대사 2~3문장", "duration": 7.5 }] }'
+  ].filter(Boolean).join('\n');
+
+  try {
+    const aiRes = await callGeminiOsmuJson(
+      apiKey,
+      prompt,
+      String((body && body.model) || ''),
+      (v) => v && Array.isArray(v.cuts) && v.cuts.length >= 6
+    );
+    if (aiRes.ok && aiRes.parsed) {
+      return res.status(200).json({
+        ok: true,
+        engine: `gemini:${aiRes.modelLabel || aiRes.modelId || 'AI'}`,
+        plan: aiRes.parsed
+      });
+    }
+  } catch (_) {}
+  return res.status(200).json({ ok: false, fallback: true, reason: 'gemini_fallback' });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -4000,7 +4231,10 @@ export default async function handler(req, res) {
         reqUrl.includes('action=osmu-generate') ? 'osmu-generate' :
         reqUrl.includes('action=trend-research') ? 'trend-research' :
         reqUrl.includes('action=editorial-copy') ? 'editorial-copy' :
-        reqUrl.includes('action=roadview') ? 'roadview' : '');
+        reqUrl.includes('action=roadview') ? 'roadview' :
+        reqUrl.includes('action=translate-dub') ? 'translate-dub' :
+        reqUrl.includes('action=tts-audio') ? 'tts-audio' :
+        reqUrl.includes('action=longform-plan') ? 'longform-plan' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -4040,6 +4274,15 @@ export default async function handler(req, res) {
     }
     if (action === 'roadview') {
       return await handleRoadviewResolve(req, res, body);
+    }
+    if (action === 'translate-dub') {
+      return await handleTranslateDub(req, res, body);
+    }
+    if (action === 'tts-audio') {
+      return await handleTtsAudio(req, res, body);
+    }
+    if (action === 'longform-plan') {
+      return await handleLongformPlan(req, res, body);
     }
 
     const activeChain = getGeminiModelChain(false);
