@@ -186,6 +186,8 @@
         activeCutIdx: 0,
         audit: null,
         dubLang: 'ko',
+        appliedDubLang: 'ko',
+        dubAudioLang: 'ko',
         dubTranslateScreen: true,
         dubAudioBlob: null,
         dubAudioBuffer: null,
@@ -440,10 +442,22 @@
         const cuts = STATE.plan.cuts;
         const fixes = [];
 
-        // 1. Headline overflow (<= 24 chars)
-        const longHeads = cuts.filter(c => String(c.headline || '').replace(/\n/g, '').length > 26);
+        // 1. Headline overflow (<= 26 chars for CJK/Korean, <= 64 chars for Latin/mixed dubbed scripts)
+        const maxHeadLen = (s) => {
+            const clean = String(s || '');
+            const cjk = (clean.match(/[가-힣ぁ-ゔァ-ヴー一-龥]/g) || []).length;
+            return (clean.length > 0 && (cjk / clean.length) >= 0.4) ? 26 : 64;
+        };
+        const longHeads = cuts.filter(c => {
+            const clean = String(c.headline || '').replace(/\n/g, '');
+            return clean.length > maxHeadLen(clean);
+        });
         if (autoFix && longHeads.length) {
-            longHeads.forEach(c => { c.headline = String(c.headline || '').slice(0, 23) + '…'; });
+            longHeads.forEach(c => {
+                const clean = String(c.headline || '').replace(/\n/g, '');
+                const lim = maxHeadLen(clean) - 3;
+                c.headline = clean.slice(0, lim) + '…';
+            });
             fixes.push(`긴 헤드라인 ${longHeads.length}건 축약`);
         }
 
@@ -461,10 +475,10 @@
         }
         if (autoFix && dupLayouts) fixes.push(`연속 동일 레이아웃 ${dupLayouts}건 다양화`);
 
-        // 3. Cut duration pacing (3.0 ~ 16.0s)
-        const badDur = cuts.filter(c => Number(c.duration) < 3 || Number(c.duration) > 16);
+        // 3. Cut duration pacing (2.0 ~ 18.0s)
+        const badDur = cuts.filter(c => Number(c.duration) < 2 || Number(c.duration) > 18);
         if (autoFix && badDur.length) {
-            badDur.forEach(c => { c.duration = Math.max(4.0, Math.min(12.0, Number(c.duration) || 7.0)); });
+            badDur.forEach(c => { c.duration = Math.max(3.5, Math.min(12.0, Number(c.duration) || 7.0)); });
             fixes.push(`컷 호흡 길이 ${badDur.length}건 보정`);
         }
 
@@ -477,7 +491,7 @@
 
         // 5. Hook & CTA
         const hasHook = cuts.length >= 2 && Boolean(String(cuts[0].headline || '').trim());
-        const hasCta = cuts.length >= 2 && /(문의|구독|상담|010-3548-4000|최가네)/.test(JSON.stringify(cuts[cuts.length - 1]));
+        const hasCta = cuts.length >= 2 && /(문의|구독|상담|010-3548-4000|최가네|subscribe|contact|call)/i.test(JSON.stringify(cuts[cuts.length - 1]));
         if (autoFix && !hasCta && cuts.length) {
             cuts[cuts.length - 1].subline = '상담문의 010-3548-4000 · choi114.com';
             fixes.push('엔딩 CTA 자동 보강');
@@ -486,7 +500,8 @@
         // 6. Real-estate ad compliance (5 elements + ㎡)
         const fullTxt = JSON.stringify(cuts);
         const isRe = STATE.plan.isRealEstate || /(상가|매물|부동산|임대|대구|수성)/.test(fullTxt);
-        const hasOffice5 = !isRe || (fullTxt.includes('최가네부동산') && fullTxt.includes('제27260-2024-00085호') && fullTxt.includes('010-3548-4000'));
+        const check5 = (txt) => txt.includes('최가네부동산') && txt.includes('최이명') && txt.includes('제27260-2024-00085호') && txt.includes('수성동1가 72-3') && txt.includes('010-3548-4000');
+        const hasOffice5 = !isRe || check5(fullTxt);
         const hasSqm = !isRe || /㎡|제곱미터/.test(fullTxt);
         if (autoFix && isRe && (!hasOffice5 || !hasSqm)) {
             const last = cuts[cuts.length - 1];
@@ -498,18 +513,21 @@
 
         // Re-evaluate after autoFix
         const fTxt2 = JSON.stringify(cuts);
-        const r1 = cuts.every(c => String(c.headline || '').replace(/\n/g, '').length <= 26);
+        const r1 = cuts.every(c => {
+            const clean = String(c.headline || '').replace(/\n/g, '');
+            return clean.length <= maxHeadLen(clean);
+        });
         let r2 = true;
         for (let i = 1; i < cuts.length; i++) if (cuts[i].layout === cuts[i - 1].layout) r2 = false;
-        const r3 = cuts.every(c => Number(c.duration) >= 3 && Number(c.duration) <= 16);
+        const r3 = cuts.every(c => Number(c.duration) >= 2 && Number(c.duration) <= 18);
         const r4 = cuts.every(c => Boolean(String(c.narration || '').trim()));
-        const r5 = hasHook && (/(문의|구독|상담|010-3548-4000|최가네)/.test(JSON.stringify(cuts[cuts.length - 1] || {})));
-        const r6 = !isRe || (fTxt2.includes('최가네부동산') && fTxt2.includes('제27260-2024-00085호') && fTxt2.includes('010-3548-4000') && /㎡|제곱미터/.test(fTxt2));
+        const r5 = hasHook && (/(문의|구독|상담|010-3548-4000|최가네|subscribe|contact|call)/i.test(JSON.stringify(cuts[cuts.length - 1] || {})));
+        const r6 = !isRe || (check5(fTxt2) && /㎡|제곱미터/.test(fTxt2));
 
         const checks = [
-            { ok: r1, title: '1. 자막·헤드라인 넘침 검사', msg: r1 ? '모든 컷 헤드라인이 안전 길이 이내입니다.' : '26자를 초과하는 긴 헤드라인이 있습니다.' },
+            { ok: r1, title: '1. 자막·헤드라인 넘침 검사', msg: r1 ? '모든 컷 헤드라인이 안전 길이 이내입니다.' : '권장 길이(한글 26자/영문 64자)를 초과한 헤드라인이 있습니다.' },
             { ok: r2, title: '2. 화면 지루함 방지 (레이아웃 다양성)', msg: r2 ? '연속된 컷마다 시각 구성이 자연스럽게 전환됩니다.' : '연속으로 같은 레이아웃을 쓰는 컷이 있습니다.' },
-            { ok: r3, title: '3. 컷 호흡·템포 점검 (3~16초 권장)', msg: r3 ? '모든 컷이 최적 호흡을 유지합니다.' : '너무 짧거나 긴 컷이 있습니다.' },
+            { ok: r3, title: '3. 컷 호흡·템포 점검 (2~18초 권장)', msg: r3 ? '모든 컷이 최적 호흡을 유지합니다.' : '너무 짧거나 긴 컷이 있습니다.' },
             { ok: r4, title: '4. AI 성우 내레이션 누락 점검', msg: r4 ? `전체 ${cuts.length}컷 모두 성우 대사가 준비되었습니다.` : '대사가 비어 있는 컷이 있습니다.' },
             { ok: r5, title: '5. 오프닝 훅 & 엔딩 CTA 점검', msg: r5 ? '오프닝 훅과 엔딩 행동유도(CTA)가 갖춰졌습니다.' : '마지막 컷에 상담/구독 CTA를 넣어주세요.' },
             { ok: r6, title: '6. 부동산 표시·광고법 안전 점검', msg: r6 ? '㎡ 병기 및 개업공인중개사 5요소 기준 통과!' : '부동산 주제에는 개업공인중개사 5요소와 ㎡ 병기가 필요합니다.' }
@@ -680,8 +698,11 @@
             ctx.fillStyle = active ? (isDarkHex(style.accent) ? '#FFFFFF' : '#111827') : style.muted;
             ctx.font = `800 ${Math.round(11.5 * sc)}px ${LF_FONT}`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            const lbl = String(chTitle || `${ci + 1}장`).slice(0, 14);
-            ctx.fillText(lbl, x + pillW / 2, topY + pillH / 2 + 0.5);
+            const rawLbl = String(chTitle || (STATE.appliedDubLang === 'ko' ? `${ci + 1}장` : `CH ${ci + 1}`));
+            const lbl = (pillW < 115 * sc)
+                ? (STATE.appliedDubLang === 'ko' ? `${ci + 1}장` : `CH ${ci + 1}`)
+                : rawLbl.slice(0, 14);
+            ctx.fillText(lbl, x + pillW / 2, topY + pillH / 2 + 0.5, Math.max(20, pillW - 14 * sc));
         });
 
         // Style & Cut Counter Pill (offset clear of popup_book ribbon)
@@ -773,35 +794,67 @@
                 by += bh + 16 * sc;
             });
         } else if (layout === 'comparison') {
-            const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, safeX, contentTop, safeW, sc, 36, true);
+            const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, safeX, contentTop, safeW, sc, 34, true);
             const items = cut.items || [];
             const leftItems = items.slice(0, Math.ceil(items.length / 2));
             const rightItems = items.slice(Math.ceil(items.length / 2));
-            const colY = Math.max(contentTop + 145 * sc, headEndY + 24 * sc);
-            const colW = (safeW - 24 * sc) / 2;
-            const colH = H - colY - 96 * sc;
-            [[leftItems, safeX, style.accent, 'OPTION A · 추천'], [rightItems, safeX + colW + 24 * sc, style.accent2, 'OPTION B · 주의']].forEach(([arr, cx, col, hdr]) => {
-                ctx.fillStyle = rgba(style.surface, 0.94);
-                roundRectPath(ctx, cx, colY, colW, colH, 18 * sc);
-                ctx.fill();
-                ctx.strokeStyle = rgba(col, 0.55);
-                ctx.lineWidth = 2.5 * sc;
-                ctx.stroke();
-                ctx.fillStyle = col;
-                ctx.font = `900 ${Math.round(16 * sc)}px ${LF_FONT}`;
-                ctx.fillText(hdr, cx + 24 * sc, colY + 38 * sc);
-                ctx.fillStyle = style.text;
-                ctx.font = `700 ${Math.round(20 * sc)}px ${fontFam}`;
-                let iy = colY + 80 * sc;
-                arr.forEach(it => {
-                    const ls = wrapCanvasLines(ctx, it, colW - 48 * sc, 2);
-                    ls.forEach(l => { ctx.fillText(l, cx + 24 * sc, iy); iy += 30 * sc; });
-                    iy += 16 * sc;
+            const colY = Math.max(contentTop + 145 * sc, headEndY + 22 * sc);
+            const isPortrait = H > W;
+            const pairs = [
+                [leftItems, style.accent, STATE.appliedDubLang === 'ko' ? 'OPTION A · 추천' : 'OPTION A · RECOMMENDED'],
+                [rightItems, style.accent2, STATE.appliedDubLang === 'ko' ? 'OPTION B · 주의' : 'OPTION B · CAUTION']
+            ];
+            if (isPortrait) {
+                const availH = H - colY - 120 * sc;
+                const boxH = Math.max(150 * sc, (availH - 20 * sc) / 2);
+                pairs.forEach(([arr, col, hdr], pi) => {
+                    const cy = colY + pi * (boxH + 20 * sc);
+                    ctx.fillStyle = rgba(style.surface, 0.94);
+                    roundRectPath(ctx, safeX, cy, safeW, boxH, 18 * sc);
+                    ctx.fill();
+                    ctx.strokeStyle = rgba(col, 0.55);
+                    ctx.lineWidth = 2.5 * sc;
+                    ctx.stroke();
+                    ctx.fillStyle = col;
+                    ctx.font = `900 ${Math.round(16 * sc)}px ${LF_FONT}`;
+                    ctx.fillText(hdr, safeX + 22 * sc, cy + 34 * sc);
+                    ctx.fillStyle = style.text;
+                    ctx.font = `700 ${Math.round(18 * sc)}px ${fontFam}`;
+                    let iy = cy + 68 * sc;
+                    arr.forEach(it => {
+                        const ls = wrapCanvasLines(ctx, it, safeW - 44 * sc, 2);
+                        ls.forEach(l => { ctx.fillText(l, safeX + 22 * sc, iy); iy += 26 * sc; });
+                        iy += 10 * sc;
+                    });
                 });
-            });
+            } else {
+                const colW = (safeW - 24 * sc) / 2;
+                const colH = H - colY - 96 * sc;
+                pairs.forEach(([arr, col, hdr], pi) => {
+                    const cx = safeX + pi * (colW + 24 * sc);
+                    ctx.fillStyle = rgba(style.surface, 0.94);
+                    roundRectPath(ctx, cx, colY, colW, colH, 18 * sc);
+                    ctx.fill();
+                    ctx.strokeStyle = rgba(col, 0.55);
+                    ctx.lineWidth = 2.5 * sc;
+                    ctx.stroke();
+                    ctx.fillStyle = col;
+                    ctx.font = `900 ${Math.round(16 * sc)}px ${LF_FONT}`;
+                    ctx.fillText(hdr, cx + 24 * sc, colY + 38 * sc);
+                    ctx.fillStyle = style.text;
+                    ctx.font = `700 ${Math.round(20 * sc)}px ${fontFam}`;
+                    let iy = colY + 80 * sc;
+                    arr.forEach(it => {
+                        const ls = wrapCanvasLines(ctx, it, colW - 48 * sc, 2);
+                        ls.forEach(l => { ctx.fillText(l, cx + 24 * sc, iy); iy += 30 * sc; });
+                        iy += 16 * sc;
+                    });
+                });
+            }
         } else if (layout === 'stat_kpi') {
             const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, safeX, contentTop + 10 * sc, safeW, sc, 48, true);
-            drawBulletCards(ctx, style, fontFam, cut.items || [], safeX, Math.max(contentTop + 210 * sc, headEndY + 26 * sc), safeW, sc, 3);
+            const kpiCols = W > H ? 3 : 1;
+            drawBulletCards(ctx, style, fontFam, cut.items || [], safeX, Math.max(contentTop + 210 * sc, headEndY + 26 * sc), safeW, sc, kpiCols);
         } else if (layout === 'quote') {
             const boxY = contentTop + 34 * sc;
             const boxH = H - boxY - 96 * sc;
@@ -851,7 +904,7 @@
         let curY = y;
         if (badge) {
             ctx.font = `900 ${Math.round(14 * sc)}px ${LF_FONT}`;
-            const bw = ctx.measureText(badge).width + 26 * sc;
+            const bw = Math.min(maxW, ctx.measureText(badge).width + 26 * sc);
             const bx = centered ? (x + (maxW - bw) / 2) : x;
             ctx.fillStyle = rgba(style.accent, 0.22);
             roundRectPath(ctx, bx, curY, bw, 30 * sc, 15 * sc);
@@ -859,7 +912,7 @@
             ctx.fillStyle = style.accent;
             ctx.textAlign = centered ? 'center' : 'left';
             ctx.textBaseline = 'middle';
-            ctx.fillText(badge, centered ? x + maxW / 2 : bx + 13 * sc, curY + 15.5 * sc);
+            ctx.fillText(badge.slice(0, 40), centered ? x + maxW / 2 : bx + 13 * sc, curY + 15.5 * sc);
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             curY += 44 * sc;
         }
@@ -874,8 +927,11 @@
         if (cut.subline) {
             ctx.fillStyle = style.muted;
             ctx.font = `700 ${Math.round(19 * sc)}px ${LF_FONT}`;
-            curY += 32 * sc;
-            ctx.fillText(String(cut.subline).slice(0, 56), centered ? x + maxW / 2 : x, curY);
+            const sLines = wrapCanvasLines(ctx, String(cut.subline), maxW, 2);
+            sLines.forEach(sl => {
+                curY += 28 * sc;
+                ctx.fillText(sl, centered ? x + maxW / 2 : x, curY);
+            });
         }
         ctx.textAlign = 'left';
         return curY;
@@ -900,23 +956,28 @@
                 ctx.font = `900 ${Math.round(14 * sc)}px ${LF_FONT}`;
                 ctx.fillText(`0${i + 1}`, cx + 20 * sc, y + 32 * sc);
                 ctx.fillStyle = style.text;
-                ctx.font = `700 ${Math.round(20 * sc)}px ${fontFam}`;
+                ctx.font = `700 ${Math.round(19 * sc)}px ${fontFam}`;
                 const ls = wrapCanvasLines(ctx, it, cw - 40 * sc, 3);
-                ls.forEach((l, li) => ctx.fillText(l, cx + 20 * sc, y + 68 * sc + li * 30 * sc));
+                ls.forEach((l, li) => ctx.fillText(l, cx + 20 * sc, y + 66 * sc + li * 28 * sc));
             });
         } else {
             let cy = y;
-            list.forEach((it, i) => {
+            list.forEach((it) => {
+                ctx.font = `700 ${Math.round(19 * sc)}px ${fontFam}`;
+                const ls = wrapCanvasLines(ctx, String(it), maxW - 44 * sc, 2);
+                const rowH = (ls.length > 1 ? 74 : 56) * sc;
                 ctx.fillStyle = rgba(style.surface, 0.90);
-                roundRectPath(ctx, x, cy, maxW, 58 * sc, 14 * sc);
+                roundRectPath(ctx, x, cy, maxW, rowH, 14 * sc);
                 ctx.fill();
                 ctx.fillStyle = style.accent;
-                roundRectPath(ctx, x, cy, 8 * sc, 58 * sc, 4 * sc);
+                roundRectPath(ctx, x, cy, 8 * sc, rowH, 4 * sc);
                 ctx.fill();
                 ctx.fillStyle = style.text;
-                ctx.font = `700 ${Math.round(21 * sc)}px ${fontFam}`;
-                ctx.fillText(String(it).slice(0, 52), x + 26 * sc, cy + 37 * sc);
-                cy += 70 * sc;
+                ls.forEach((ln, li) => {
+                    const baseLine = ls.length > 1 ? (cy + 30 * sc + li * 26 * sc) : (cy + 35 * sc);
+                    ctx.fillText(ln, x + 24 * sc, baseLine);
+                });
+                cy += rowH + 12 * sc;
             });
         }
     }
@@ -1052,7 +1113,7 @@
                         items: Array.isArray(c.items) ? c.items : [],
                         narration: c.narration || '',
                         duration: Number(c.duration) || 7.5,
-                        photo_url: photos[idx % photos.length] || ''
+                        photo_url: photos.length ? (photos[idx % photos.length] || '') : ''
                     })),
                     engine: j.engine || 'gemini',
                     isRealEstate: /(상가|매물|부동산|임대|대구|수성|빌딩)/.test(topic) || styleObj.category === 'realestate' || Boolean(selMeta)
@@ -1064,12 +1125,22 @@
             built = buildLocalLongformPlan(topic, STATE.numChapters, styleObj, selMeta);
         }
 
+        stopPlayback();
+        if (STATE.dubAudioUrl) URL.revokeObjectURL(STATE.dubAudioUrl);
         STATE.plan = built;
         STATE.originalKoreanPlan = JSON.parse(JSON.stringify(built));
         STATE.dubLang = 'ko';
+        STATE.appliedDubLang = 'ko';
+        STATE.dubAudioLang = 'ko';
         STATE.dubAudioBlob = null;
         STATE.dubAudioBuffer = null;
+        STATE.dubAudioUrl = '';
+        STATE.dubAudioDur = 0;
         STATE.activeCutIdx = 0;
+        const langSelReset = document.getElementById('lf-web-dub-lang');
+        if (langSelReset) langSelReset.value = 'ko';
+        const dubStReset = document.getElementById('lf-web-dub-status');
+        if (dubStReset) dubStReset.textContent = '';
 
         // Preload attached listing photos
         const photoUrls = [...new Set(built.cuts.map(c => c.photo_url).filter(Boolean))];
@@ -1089,7 +1160,7 @@
         STATE.dubLang = targetLang;
         const meta = LF_DUB_LANGUAGES.find(l => l.code === targetLang) || LF_DUB_LANGUAGES[1];
 
-        if (!STATE.originalKoreanPlan) {
+        if (!STATE.originalKoreanPlan || STATE.appliedDubLang === 'ko') {
             STATE.originalKoreanPlan = JSON.parse(JSON.stringify(STATE.plan));
         }
 
@@ -1107,6 +1178,12 @@
             if (targetLang !== 'ko') {
                 const payloadTexts = [basePlan.title];
                 const slots = [{ kind: 'title' }];
+                if (STATE.dubTranslateScreen && Array.isArray(basePlan.chapters)) {
+                    basePlan.chapters.forEach((ch, chi) => {
+                        payloadTexts.push(String(ch || ''));
+                        slots.push({ kind: 'chapter', chi });
+                    });
+                }
                 basePlan.cuts.forEach((c, ci) => {
                     payloadTexts.push(c.narration || '');
                     slots.push({ kind: 'cut', ci, field: 'narration' });
@@ -1136,26 +1213,57 @@
                     const v = trJson.translations[i];
                     if (!v) return;
                     if (sl.kind === 'title') basePlan.title = v;
+                    else if (sl.kind === 'chapter') basePlan.chapters[sl.chi] = v;
                     else if (sl.kind === 'item') basePlan.cuts[sl.ci].items[sl.ii] = v;
                     else basePlan.cuts[sl.ci][sl.field] = v;
                 });
+                if (STATE.dubTranslateScreen && Array.isArray(basePlan.chapters)) {
+                    basePlan.cuts.forEach(c => {
+                        const chIdx = Number(c.chapter_idx) || 0;
+                        if (basePlan.chapters[chIdx]) c.chapter_title = basePlan.chapters[chIdx];
+                    });
+                }
             }
 
             STATE.plan = basePlan;
+            STATE.appliedDubLang = targetLang;
 
-            // Generate real downloadable MP3 voiceover for the entire long-form narration
-            const fullNarr = basePlan.cuts.map(c => String(c.narration || '').trim()).filter(Boolean).join('. ');
-            const ttsResp = await fetch('/api/config?action=tts-audio', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ text: fullNarr, lang: targetLang })
+            // Generate real downloadable MP3 voiceover in safe batches (prevents truncation even on 15~20 cut scripts!)
+            const narrBatches = [];
+            let curBatch = '';
+            basePlan.cuts.forEach(c => {
+                const seg = String(c.narration || '').trim();
+                if (!seg) return;
+                if (curBatch && (curBatch.length + seg.length + 2) > 2200) {
+                    narrBatches.push(curBatch);
+                    curBatch = seg;
+                } else {
+                    curBatch = curBatch ? `${curBatch}. ${seg}` : seg;
+                }
             });
-            const ttsJson = await ttsResp.json().catch(() => ({}));
-            if (ttsResp.ok && ttsJson.ok && ttsJson.audioBase64) {
-                const mp3Bytes = base64ToUint8(ttsJson.audioBase64);
+            if (curBatch) narrBatches.push(curBatch);
+
+            const byteParts = [];
+            for (const bTxt of narrBatches) {
+                const ttsResp = await fetch('/api/config?action=tts-audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders },
+                    body: JSON.stringify({ text: bTxt, lang: targetLang })
+                });
+                const ttsJson = await ttsResp.json().catch(() => ({}));
+                if (ttsResp.ok && ttsJson.ok && ttsJson.audioBase64) {
+                    byteParts.push(base64ToUint8(ttsJson.audioBase64));
+                }
+            }
+            if (byteParts.length) {
+                const totalBytes = byteParts.reduce((s, a) => s + a.length, 0);
+                const mp3Bytes = new Uint8Array(totalBytes);
+                let off = 0;
+                byteParts.forEach(a => { mp3Bytes.set(a, off); off += a.length; });
                 const blob = new Blob([mp3Bytes], { type: 'audio/mpeg' });
                 if (STATE.dubAudioUrl) URL.revokeObjectURL(STATE.dubAudioUrl);
                 STATE.dubAudioBlob = blob;
+                STATE.dubAudioLang = targetLang;
                 STATE.dubAudioUrl = URL.createObjectURL(blob);
                 try {
                     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1175,6 +1283,7 @@
                 }
             }
 
+            runSelfCheck(false);
             renderAllDynamicPanels();
             if (stEl) {
                 stEl.textContent = STATE.dubAudioBlob
@@ -1187,7 +1296,7 @@
             lfToast(`⚠️ 롱폼 다국어 더빙 실패: ${err.message}`);
         } finally {
             STATE.busy = false;
-            if (btn) { btn.disabled = false; btn.textContent = '🌍 선택 언어로 전체 컷 번역 + AI 더빙 MP3 생성'; }
+            if (btn) { btn.disabled = false; btn.textContent = '🎙️ 선택 언어 AI 음성·더빙 MP3 생성'; }
         }
     }
 
@@ -1333,10 +1442,12 @@
 
             recorder.stop();
             const blob = await doneP;
+            const dlUrl = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `longform_s${String(STATE.styleNum).padStart(2, '0')}_${STATE.dubLang}_${Date.now()}.${ext}`;
+            a.href = dlUrl;
+            a.download = `longform_s${String(STATE.styleNum).padStart(2, '0')}_${STATE.appliedDubLang}_${Date.now()}.${ext}`;
             a.click();
+            setTimeout(() => URL.revokeObjectURL(dlUrl), 4000);
             lfToast(`🎉 ${W}×${H} 롱폼 영상(.${ext})이 다운로드되었습니다!`);
         } catch (err) {
             lfToast(`⚠️ 영상 렌더링 오류: ${err && err.message ? err.message : '오류'}`);
@@ -1344,6 +1455,28 @@
             try { if (audioCtx) await audioCtx.close(); } catch (_) {}
             STATE.recording = false;
             if (btn) { btn.disabled = false; btn.textContent = origHtml || '🔴 롱폼 영상 생성 (.mp4/.webm)'; }
+        }
+    }
+
+    function lfCopySafe(text, okMsg) {
+        const s = String(text || '').trim();
+        if (!s) return lfToast('복사할 내용이 없습니다.');
+        const legacy = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+                lfToast(okMsg || '복사되었습니다!');
+            } catch (_) { lfToast('복사에 실패했습니다.'); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(s).then(() => lfToast(okMsg || '복사되었습니다!')).catch(legacy);
+        } else legacy();
+    }
+
+    function syncKoreanSnapshotIfKo() {
+        if (STATE.appliedDubLang === 'ko' && STATE.plan) {
+            STATE.originalKoreanPlan = JSON.parse(JSON.stringify(STATE.plan));
         }
     }
 
@@ -1383,10 +1516,12 @@
     function renderCutSheetPanel() {
         const listEl = document.getElementById('lf-web-cuts-list');
         const metaEl = document.getElementById('lf-web-cuts-meta');
+        const titleInp = document.getElementById('lf-web-plan-title');
         if (!listEl || !STATE.plan) return;
         const cuts = STATE.plan.cuts || [];
         const total = getTotalDuration();
         if (metaEl) metaEl.textContent = `${(STATE.plan.chapters || []).length}챕터 · ${cuts.length}컷 · 예상 ${Math.floor(total / 60)}분 ${Math.round(total % 60)}초`;
+        if (titleInp && titleInp.value !== STATE.plan.title) titleInp.value = STATE.plan.title || '';
 
         listEl.innerHTML = cuts.map((c, i) => `
             <div class="p-3 rounded-xl border-2 transition ${i === STATE.activeCutIdx ? 'border-[#003891] bg-blue-50/40' : 'border-slate-200 bg-white'} space-y-2 min-w-0">
@@ -1397,6 +1532,10 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-1">
                         <button type="button" onclick="window.lfWebSelectCut(${i})" class="px-2 py-1 rounded-lg bg-[#003891] text-white text-[11px] font-extrabold cursor-pointer">👁️ 미리보기</button>
+                        <label class="px-2 py-1 rounded-lg ${c.photo_url ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'} hover:bg-emerald-200 text-[11px] font-extrabold cursor-pointer">
+                            📷 ${c.photo_url ? '사진변경' : '사진'}
+                            <input type="file" accept="image/*" class="hidden" onchange="window.lfWebUploadCutPhoto(${i}, this)" />
+                        </label>
                         <button type="button" onclick="window.lfWebMoveCut(${i}, -1)" class="px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">↑</button>
                         <button type="button" onclick="window.lfWebMoveCut(${i}, 1)" class="px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">↓</button>
                         <button type="button" onclick="window.lfWebDelCut(${i})" class="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">✕</button>
@@ -1467,10 +1606,10 @@
         const aud = document.getElementById('lf-web-dub-audio');
         if (aud) {
             if (STATE.dubAudioUrl) { aud.src = STATE.dubAudioUrl; aud.classList.remove('hidden'); }
-            else { aud.classList.add('hidden'); }
+            else { aud.pause(); aud.removeAttribute('src'); aud.load(); aud.classList.add('hidden'); }
         }
         const restBtn = document.getElementById('lf-web-dub-restore-btn');
-        if (restBtn) restBtn.classList.toggle('hidden', STATE.dubLang === 'ko');
+        if (restBtn) restBtn.classList.toggle('hidden', STATE.appliedDubLang === 'ko');
     }
 
     async function mountLongformStudioTool(mountId) {
@@ -1545,6 +1684,7 @@
                                 <button type="button" onclick="window.lfWebCopyScript()" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#003891] text-xs font-extrabold cursor-pointer">📋 전체 대본 복사</button>
                             </div>
                         </div>
+                        <input type="text" id="lf-web-plan-title" oninput="window.lfWebEditTitle(this.value)" placeholder="유튜브 영상 제목" class="w-full rounded-xl border-slate-300 bg-slate-50 text-xs sm:text-sm font-black p-2" />
                         <div id="lf-web-cuts-list" class="space-y-2.5 max-h-[820px] overflow-y-auto pr-1"></div>
                     </div>
 
@@ -1555,9 +1695,9 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="text-sm font-black text-[#0B2545]">④ 첫 페이지 / 선택 컷 즉시 미리보기</div>
                                 <div class="flex items-center gap-1.5">
-                                    <button type="button" onclick="window.lfWebSelectCut(STATE_PREV)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">⏮ 이전</button>
+                                    <button type="button" onclick="window.lfWebSelectCut('prev')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">⏮ 이전</button>
                                     <span id="lf-web-cut-counter" class="text-xs font-black text-slate-700 px-1">1 / 6</span>
-                                    <button type="button" onclick="window.lfWebSelectCut(STATE_NEXT)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">다음 ⏭</button>
+                                    <button type="button" onclick="window.lfWebSelectCut('next')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">다음 ⏭</button>
                                     <button type="button" onclick="window.lfWebDownloadThumb()" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer">🖼️ 썸네일 PNG</button>
                                 </div>
                             </div>
@@ -1577,7 +1717,7 @@
                                     <select id="lf-web-dub-lang" onchange="window.lfWebSetDubLang(this.value)" class="flex-1 min-w-[155px] rounded-lg bg-slate-900 border border-indigo-400/50 text-white text-xs font-extrabold px-2.5 py-2">
                                         ${LF_DUB_LANGUAGES.map(l => `<option value="${l.code}">${l.flag} ${lfEsc(l.name)} (${lfEsc(l.native)})</option>`).join('')}
                                     </select>
-                                    <button type="button" id="lf-web-dub-btn" onclick="window.lfWebRunDub()" class="px-3 py-2 rounded-lg bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white font-black text-xs cursor-pointer">🌍 선택 언어로 전체 컷 번역 + AI 더빙 MP3 생성</button>
+                                    <button type="button" id="lf-web-dub-btn" onclick="window.lfWebRunDub()" class="px-3 py-2 rounded-lg bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white font-black text-xs cursor-pointer">🎙️ 선택 언어 AI 음성·더빙 MP3 생성</button>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <button type="button" id="lf-web-dub-mp3-btn" onclick="window.lfWebDownloadDubMp3()" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs cursor-pointer">🎵 유튜브 오디오(.mp3) 저장</button>
@@ -1586,7 +1726,7 @@
                                 </div>
                                 <label class="inline-flex items-center gap-1.5 text-[11px] text-indigo-100 cursor-pointer select-none">
                                     <input type="checkbox" checked onchange="window.lfWebSetDubScreen(this.checked)" class="rounded border-indigo-400 text-indigo-400" />
-                                    <span>화면 슬라이드 제목·설명도 번역 언어로 전환 (마지막 법정 표기 컷은 한국어 유지)</span>
+                                    <span>화면 슬라이드 제목·설명·항목도 번역 언어로 전환 (마지막 법정 표기 컷은 한국어 유지)</span>
                                 </label>
                                 <div id="lf-web-dub-status" class="text-[11px] font-bold text-sky-200 empty:hidden"></div>
                                 <audio id="lf-web-dub-audio" controls class="hidden w-full h-9"></audio>
@@ -1629,10 +1769,9 @@
         renderAllDynamicPanels();
     }
 
-    // Global Window Bindings
-    window.STATE_PREV = '__PREV__';
-    window.STATE_NEXT = '__NEXT__';
+    // Global Window Bindings (clean — zero generic global pollution)
     window.mountLongformStudioTool = mountLongformStudioTool;
+    window.lfWebStopPlay = stopPlayback;
     window.lfWebSelectStyle = (num) => {
         const s = getStyle(num);
         STATE.styleNum = s.num;
@@ -1671,11 +1810,16 @@
         if (sNum) window.lfWebSelectStyle(sNum);
         generatePlan();
     };
+    window.lfWebEditTitle = (val) => {
+        if (!STATE.plan) return;
+        STATE.plan.title = String(val || '');
+        syncKoreanSnapshotIfKo();
+    };
     window.lfWebSelectCut = (idx) => {
         if (!STATE.plan || !STATE.plan.cuts.length) return;
         let next = idx;
-        if (idx === '__PREV__') next = STATE.activeCutIdx - 1;
-        else if (idx === '__NEXT__') next = STATE.activeCutIdx + 1;
+        if (idx === 'prev') next = STATE.activeCutIdx - 1;
+        else if (idx === 'next') next = STATE.activeCutIdx + 1;
         STATE.activeCutIdx = Math.max(0, Math.min(STATE.plan.cuts.length - 1, Number(next) || 0));
         renderCutSheetPanel();
         renderCanvasPreview();
@@ -1684,7 +1828,33 @@
         if (!STATE.plan || !STATE.plan.cuts[i]) return;
         if (field === 'items') STATE.plan.cuts[i].items = String(val || '').split('\n').map(x => x.trim()).filter(Boolean);
         else STATE.plan.cuts[i][field] = val;
+        if (field === 'narration') {
+            STATE.plan.cuts[i].duration = Math.max(3.5, Math.min(15.0, Math.round((String(val || '').length / 5.5) * 10) / 10));
+            const metaEl = document.getElementById('lf-web-cuts-meta');
+            const total = getTotalDuration();
+            if (metaEl) metaEl.textContent = `${(STATE.plan.chapters || []).length}챕터 · ${STATE.plan.cuts.length}컷 · 예상 ${Math.floor(total / 60)}분 ${Math.round(total % 60)}초`;
+        }
+        syncKoreanSnapshotIfKo();
         if (i === STATE.activeCutIdx) renderCanvasPreview();
+    };
+    window.lfWebUploadCutPhoto = (i, inputEl) => {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file || !STATE.plan || !STATE.plan.cuts[i]) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const dataUrl = String(reader.result || '');
+            if (!dataUrl) return;
+            await loadCorsPhoto(dataUrl);
+            STATE.plan.cuts[i].photo_url = dataUrl;
+            STATE.plan.cuts[i].layout = 'photo_showcase';
+            syncKoreanSnapshotIfKo();
+            STATE.activeCutIdx = i;
+            renderCutSheetPanel();
+            renderCanvasPreview();
+            lfToast(`🖼️ #${i + 1} 컷에 사진이 적용되었습니다!`);
+        };
+        reader.readAsDataURL(file);
+        inputEl.value = '';
     };
     window.lfWebMoveCut = (i, dir) => {
         if (!STATE.plan) return;
@@ -1692,6 +1862,7 @@
         if (j < 0 || j >= STATE.plan.cuts.length) return;
         const tmp = STATE.plan.cuts[i]; STATE.plan.cuts[i] = STATE.plan.cuts[j]; STATE.plan.cuts[j] = tmp;
         STATE.activeCutIdx = j;
+        syncKoreanSnapshotIfKo();
         renderCutSheetPanel();
         renderCanvasPreview();
     };
@@ -1699,6 +1870,7 @@
         if (!STATE.plan || STATE.plan.cuts.length <= 2) return lfToast('최소 2컷은 유지해야 합니다.');
         STATE.plan.cuts.splice(i, 1);
         STATE.activeCutIdx = Math.max(0, Math.min(STATE.activeCutIdx, STATE.plan.cuts.length - 1));
+        syncKoreanSnapshotIfKo();
         renderAllDynamicPanels();
     };
     window.lfWebAddCut = () => {
@@ -1711,10 +1883,12 @@
             narration: '추가로 꼭 확인해야 할 핵심 내용을 정리해 드립니다.', duration: 6.5, photo_url: ''
         });
         STATE.activeCutIdx = STATE.plan.cuts.length - 1;
+        syncKoreanSnapshotIfKo();
         renderAllDynamicPanels();
     };
     window.lfWebRunAudit = (autoFix) => {
         runSelfCheck(Boolean(autoFix));
+        syncKoreanSnapshotIfKo();
         renderAllDynamicPanels();
         if (autoFix) lfToast(`🪄 자동 교정 완료! 검수 점수: ${STATE.audit.score}점 (${STATE.audit.passed}/${STATE.audit.total})`);
     };
@@ -1723,29 +1897,42 @@
     window.lfWebRunDub = runLongformMultilingualDub;
     window.lfWebDownloadDubMp3 = () => {
         if (!STATE.dubAudioBlob) return lfToast('먼저 다국어 AI 더빙 MP3를 생성해 주세요.');
+        const audioCode = STATE.dubAudioLang || STATE.appliedDubLang || 'ko';
+        const dlUrl = URL.createObjectURL(STATE.dubAudioBlob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(STATE.dubAudioBlob);
-        a.download = `youtube_longform_audio_${STATE.dubLang}.mp3`;
+        a.href = dlUrl;
+        a.download = `youtube_longform_audio_${audioCode}.mp3`;
         a.click();
-        lfToast(`🎵 유튜브 다국어 오디오 트랙(${STATE.dubLang}.mp3)이 저장되었습니다!`);
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+        lfToast(`🎵 유튜브 다국어 오디오 트랙(${audioCode}.mp3)이 저장되었습니다!`);
     };
     window.lfWebDownloadSrt = () => {
         const blob = new Blob([buildSrtText()], { type: 'text/plain;charset=utf-8' });
+        const dlUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `longform_${STATE.dubLang}.srt`;
+        a.href = dlUrl;
+        a.download = `longform_${STATE.appliedDubLang}.srt`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
         lfToast('📝 자막 파일(.srt)이 저장되었습니다!');
     };
     window.lfWebRestoreKorean = () => {
         if (!STATE.originalKoreanPlan) return;
+        stopPlayback();
         STATE.plan = JSON.parse(JSON.stringify(STATE.originalKoreanPlan));
         STATE.dubLang = 'ko';
+        STATE.appliedDubLang = 'ko';
+        STATE.dubAudioLang = 'ko';
+        if (STATE.dubAudioUrl) URL.revokeObjectURL(STATE.dubAudioUrl);
         STATE.dubAudioBlob = null;
         STATE.dubAudioBuffer = null;
         STATE.dubAudioUrl = '';
+        STATE.dubAudioDur = 0;
         const sel = document.getElementById('lf-web-dub-lang');
         if (sel) sel.value = 'ko';
+        const stEl = document.getElementById('lf-web-dub-status');
+        if (stEl) stEl.textContent = '🇰🇷 한국어 원본 컷시트로 복원되었습니다.';
+        runSelfCheck(false);
         renderAllDynamicPanels();
         lfToast('🇰🇷 한국어 원본 컷시트로 복원했습니다.');
     };
@@ -1763,10 +1950,10 @@
     window.lfWebCopyScript = () => {
         if (!STATE.plan) return;
         const txt = STATE.plan.cuts.map((c, i) => `[컷 ${i + 1} · ${c.chapter_title}]\n${c.narration}`).join('\n\n');
-        navigator.clipboard?.writeText(txt).then(() => lfToast('📋 전체 대본이 복사되었습니다!'));
+        lfCopySafe(txt, '📋 전체 대본이 복사되었습니다!');
     };
     window.lfWebCopyChapters = () => {
-        navigator.clipboard?.writeText(buildYoutubeChaptersText()).then(() => lfToast('📋 유튜브 챕터 타임스탬프가 복사되었습니다!'));
+        lfCopySafe(buildYoutubeChaptersText(), '📋 유튜브 챕터 타임스탬프가 복사되었습니다!');
     };
     window.lfWebSetBgm = (id) => { STATE.bgmPreset = id; };
     window.lfWebSetQuality = (q) => { STATE.quality = q === 'fhd' ? 'fhd' : 'hd'; };

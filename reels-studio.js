@@ -52,6 +52,7 @@
         { code: 'tr', flag: '🇹🇷', name: '튀르키예어', native: 'Türkçe', bcp47: 'tr-TR' }
     ];
     let _rsDubLang = 'ko';
+    let _rsDubAppliedLang = 'ko';
     let _rsDubTranslateScreen = true;
     let _rsDubOriginalSnapshot = null; // Backup of original Korean scenes/texts before dubbing
     let _rsDubBusy = false;
@@ -3596,6 +3597,41 @@
         return bytes;
     }
 
+    let _rsDubAudioOwned = false;
+    let _rsDubSrtOwned = false;
+
+    function resetRsDubOwnedAssets() {
+        if (_rsDubAudioOwned) {
+            if (_rsAudioUrl) URL.revokeObjectURL(_rsAudioUrl);
+            _rsAudioFile = null;
+            _rsAudioName = '';
+            _rsAudioUrl = '';
+            _rsAudioBuffer = null;
+            _rsAudioDuration = 0;
+            _rsDubAudioOwned = false;
+            _rsDubLastAudioBlob = null;
+            const audioEl = document.getElementById('rs-voice-preview-audio');
+            if (audioEl) { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); audioEl.classList.add('hidden'); }
+            const aStat = document.getElementById('rs-audio-status');
+            if (aStat) aStat.textContent = '';
+        }
+        if (_rsDubSrtOwned) {
+            _rsSrtCues = [];
+            _rsSrtName = '';
+            _rsSrtDuration = 0;
+            _rsSrtDisplayMode = 'off';
+            _rsDubSrtOwned = false;
+            const srtModeSel = document.getElementById('rs-srt-mode-select');
+            if (srtModeSel) srtModeSel.value = 'off';
+            const srtStat = document.getElementById('rs-srt-status');
+            if (srtStat) srtStat.textContent = '';
+        }
+        const dlBtn = document.getElementById('rs-dub-dl-mp3-btn');
+        if (dlBtn) dlBtn.classList.add('hidden');
+        const restBtn = document.getElementById('rs-dub-restore-btn');
+        if (restBtn) restBtn.classList.add('hidden');
+    }
+
     window.rsRunMultilingualDub = async function () {
         if (_rsDubBusy) return;
         const langSel = document.getElementById('rs-dub-lang-select');
@@ -3607,8 +3643,9 @@
             return rsToast('먼저 매물이나 릴스 씬을 구성해 주세요.');
         }
 
-        // Snapshot original Korean project once so user can always switch languages or restore Korean cleanly
-        if (!_rsDubOriginalSnapshot) {
+        // Refresh Korean backup whenever scenes are still in Korean (_rsDubAppliedLang === 'ko')
+        // so edits made right before selecting another language in the dropdown are NEVER lost!
+        if (!_rsDubOriginalSnapshot || _rsDubAppliedLang === 'ko') {
             _rsDubOriginalSnapshot = {
                 scenes: _rsScenes.map(s => ({ ...s })),
                 texts: { ..._rsTexts }
@@ -3664,6 +3701,7 @@
 
             // Apply translated scenes and build synced SRT cues
             _rsScenes = workingScenes;
+            _rsDubAppliedLang = targetLang;
             let cursor = 0;
             const dubbedCues = [];
             _rsScenes.forEach(sc => {
@@ -3675,6 +3713,14 @@
             _rsSrtCues = dubbedCues;
             _rsSrtName = `dub_${targetLang}_${_rsPropNo || 'reels'}.srt`;
             _rsSrtDuration = cursor;
+            _rsDubSrtOwned = true;
+            // Prevent double overlapping text when screen headlines/subtexts are already translated;
+            // show clean subtitle bar overlay only when keeping Korean slides with foreign dub!
+            _rsSrtDisplayMode = (targetLang !== 'ko' && !_rsDubTranslateScreen) ? 'overlay' : 'off';
+            const srtModeSel = document.getElementById('rs-srt-mode-select');
+            if (srtModeSel) srtModeSel.value = _rsSrtDisplayMode;
+            const srtStat = document.getElementById('rs-srt-status');
+            if (srtStat) srtStat.textContent = `✅ ${meta.flag} ${meta.name} 번역 자막 동기화됨 (${dubbedCues.length}줄 · [📝 .SRT 내보내기] 가능)`;
 
             // 2) Synthesize real downloadable MP3 voiceover via server /api/config?action=tts-audio
             const fullScript = _rsScenes.map(s => String(s.script || '').trim()).filter(Boolean).join('. ');
@@ -3698,6 +3744,7 @@
                 _rsAudioName = mp3File.name;
                 _rsAudioUrl = URL.createObjectURL(mp3Blob);
                 _rsAudioBuffer = null;
+                _rsDubAudioOwned = true;
 
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -3718,7 +3765,6 @@
                 }
                 if (_rsAutoSyncAudio && _rsAudioDuration >= 2) {
                     syncScenesToTargetDuration(_rsAudioDuration, false);
-                    // Re-sync SRT cues after scene durations adjust
                     let c2 = 0;
                     _rsSrtCues = _rsScenes.map(sc => {
                         const d = Number(sc.duration) || 3.5;
@@ -3739,7 +3785,7 @@
             const dlAudioBtn = document.getElementById('rs-dub-dl-mp3-btn');
             if (dlAudioBtn) dlAudioBtn.classList.toggle('hidden', !audioAttached);
             const restoreBtn = document.getElementById('rs-dub-restore-btn');
-            if (restoreBtn) restoreBtn.classList.remove('hidden');
+            if (restoreBtn) restoreBtn.classList.toggle('hidden', targetLang === 'ko');
 
             if (statusEl) {
                 statusEl.textContent = audioAttached
@@ -3758,18 +3804,24 @@
 
     window.rsDownloadDubAudio = function () {
         if (!_rsDubLastAudioBlob) return rsToast('먼저 [🌍 선택 언어로 번역 + AI 더빙 생성]을 실행해 주세요.');
+        const dlUrl = URL.createObjectURL(_rsDubLastAudioBlob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(_rsDubLastAudioBlob);
+        a.href = dlUrl;
         a.download = `youtube_audio_${_rsDubLastLang}_${_rsPropNo || 'reels'}.mp3`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
         rsToast(`🎵 유튜브 스튜디오 다국어 오디오 트랙(${_rsDubLastLang}.mp3)을 다운로드했습니다!`);
     };
 
     window.rsRestoreKoreanOriginal = function () {
         if (!_rsDubOriginalSnapshot) return rsToast('복원할 원본 한국어 데이터가 없습니다.');
+        stopRsPlayback();
         _rsScenes = _rsDubOriginalSnapshot.scenes.map(s => ({ ...s }));
         _rsTexts = { ..._rsDubOriginalSnapshot.texts };
         _rsDubLang = 'ko';
+        _rsDubAppliedLang = 'ko';
+        // Cleanly detach foreign dubbed MP3 & SRT so restored Korean reel does NOT play Japanese/English audio!
+        resetRsDubOwnedAssets();
         const sel = document.getElementById('rs-dub-lang-select');
         if (sel) sel.value = 'ko';
         populateRsTtsVoices();
@@ -3777,8 +3829,8 @@
         updateScriptDurationHint();
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.5);
         const st = document.getElementById('rs-dub-status');
-        if (st) st.textContent = '🇰🇷 한국어 원본 대본·화면 문구로 복원되었습니다.';
-        rsToast('🇰🇷 한국어 원본 릴스 내용으로 복원했습니다!');
+        if (st) st.textContent = '🇰🇷 한국어 원본 대본·화면 문구로 복원되었습니다 (다국어 오디오·자막도 안전 해제됨).';
+        rsToast('🇰🇷 한국어 원본 릴스 내용으로 완전히 복원했습니다!');
     };
 
     window.rsPreviewBrowserTts = function () {
@@ -4777,22 +4829,34 @@
     window.rsSelectPost = function (postId) {
         const found = _rsAllPosts.find(m => String(m.id) === String(postId));
         if (!found) return;
+        stopRsPlayback();
         _rsCurrentLibraryId = '';
         _rsDubOriginalSnapshot = null;
         _rsDubLang = 'ko';
+        _rsDubAppliedLang = 'ko';
+        resetRsDubOwnedAssets();
         _rsSelectedPost = found;
         const sel = document.getElementById('rs-post-select');
         if (sel && sel.value !== String(found.id)) sel.value = String(found.id);
         const dubSel = document.getElementById('rs-dub-lang-select');
         if (dubSel) dubSel.value = 'ko';
+        const dubSt = document.getElementById('rs-dub-status');
+        if (dubSt) dubSt.textContent = '';
         buildScenesFromListing(found);
         rsToast(`🏢 매물번호 #${found.propNo} 사진·법정정보로 9:16 릴스를 구성했습니다!`);
     };
 
     window.rsSetMode = function (mode) {
+        stopRsPlayback();
         _rsCurrentLibraryId = '';
         _rsDubOriginalSnapshot = null;
         _rsDubLang = 'ko';
+        _rsDubAppliedLang = 'ko';
+        resetRsDubOwnedAssets();
+        const dubSel = document.getElementById('rs-dub-lang-select');
+        if (dubSel) dubSel.value = 'ko';
+        const dubSt = document.getElementById('rs-dub-status');
+        if (dubSt) dubSt.textContent = '';
         _rsMode = mode;
         ['realestate', 'commerce'].forEach(m => {
             const btn = document.getElementById(`rs-mode-${m}`);

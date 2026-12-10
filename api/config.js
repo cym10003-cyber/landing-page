@@ -3973,7 +3973,7 @@ async function googleFreeTranslateOne(text, targetTl, sourceTl = 'auto') {
 
 async function handleTranslateDub(req, res, body) {
   const rawTexts = Array.isArray(body && body.texts) ? body.texts : [];
-  const texts = rawTexts.slice(0, 60).map(t => String(t == null ? '' : t).trim().slice(0, 1200));
+  const texts = rawTexts.slice(0, 200).map(t => String(t == null ? '' : t).trim().slice(0, 1200));
   if (!texts.length) {
     return res.status(400).json({ ok: false, error: '번역할 문장이 비어 있습니다.' });
   }
@@ -3989,7 +3989,7 @@ async function handleTranslateDub(req, res, body) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   const preferAi = body && body.useAi !== false;
 
-  if (apiKey && preferAi) {
+  if (apiKey && preferAi && texts.length <= 75) {
     try {
       const prompt = [
         `You are a native ${targetMeta.name} YouTube & Shorts dubbing script translator for Choi Real Estate (최가네부동산).`,
@@ -4018,9 +4018,9 @@ async function handleTranslateDub(req, res, body) {
     } catch (_) {}
   }
 
-  // Graceful ₩0 Google Translate fallback (4 concurrent)
+  // Graceful ₩0 Google Translate fallback (6 concurrent — handles up to 200 items swiftly)
   const out = new Array(texts.length);
-  const batchSize = 4;
+  const batchSize = 6;
   for (let i = 0; i < texts.length; i += batchSize) {
     const slice = texts.slice(i, i + batchSize);
     const done = await Promise.all(slice.map(async (t) => {
@@ -4065,7 +4065,7 @@ function splitTtsChunksServer(text, maxLen = 165) {
     }
   }
   if (cur) chunks.push(cur);
-  return chunks.slice(0, 24);
+  return chunks.slice(0, 48);
 }
 
 async function fetchGoogleTtsChunkMp3(chunk, tl) {
@@ -4094,7 +4094,7 @@ async function handleTtsAudio(req, res, body) {
   }
   try {
     const buffers = new Array(chunks.length);
-    const concurrency = 4;
+    const concurrency = 5;
     for (let i = 0; i < chunks.length; i += concurrency) {
       const slice = chunks.slice(i, i + concurrency);
       const resBatch = await Promise.all(slice.map(ch => fetchGoogleTtsChunkMp3(ch, meta.tl)));

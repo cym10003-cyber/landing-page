@@ -394,6 +394,9 @@
             window.mountReelsStudioTool('bs-reels-mount');
             _bsReelsMounted = true;
         }
+        if (sub !== 'longform' && typeof window.lfWebStopPlay === 'function') {
+            window.lfWebStopPlay();
+        }
         if (sub === 'longform' && !_bsLongformMounted && typeof window.mountLongformStudioTool === 'function') {
             window.mountLongformStudioTool('bs-longform-mount');
             _bsLongformMounted = true;
