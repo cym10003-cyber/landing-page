@@ -698,25 +698,28 @@
             padding-bottom: 6px !important;
             line-height: 1.2 !important;
         }
+        /* Protect A4 Mobile PDF Capture from screen large-text scaling */
+        .pdf-capture-a4 {
+            --uf: 1 !important;
+            --ufloor: 0px !important;
+        }
         /* Customer Large Text Readability Mode (Screen only; A4 Print & Mobile PDF keep exact institutional sizing) */
         @media screen {
-            body.bf-large-text #header-title { font-size: 28px !important; }
-            body.bf-large-text #header-note-text { font-size: 19px !important; line-height: 1.72 !important; }
-            body.bf-large-text .briefing-prop-title { font-size: 24px !important; }
-            body.bf-large-text .briefing-spec-val { font-size: 16.5px !important; }
-            body.bf-large-text .briefing-kpi-value { font-size: 22px !important; }
-            body.bf-large-text .briefing-kpi-sub { font-size: 13.5px !important; }
-            body.bf-large-text .briefing-comment-line { font-size: 18.5px !important; line-height: 1.75 !important; }
-            body.bf-large-text .briefing-district-body { font-size: 15.5px !important; line-height: 1.7 !important; }
-            body.bf-large-text #comparison-table td,
-            body.bf-large-text #comparison-table th { font-size: 15.5px !important; }
+            body.bf-large-text #header-note-text { line-height: 1.72 !important; }
+            body.bf-large-text .briefing-comment-line { line-height: 1.75 !important; }
+            body.bf-large-text .briefing-district-body { line-height: 1.68 !important; }
+            body.bf-large-text #comparison-mobile-cards .truncate {
+                white-space: normal !important;
+                overflow: visible !important;
+                text-overflow: clip !important;
+            }
         }
     </style>
 <script src="/ui-scale.js?v=20261208_v2"></script></head>
 <body class="bg-[#f1f5f9] text-slate-900 min-h-screen pb-24 overflow-x-hidden">
 
     <!-- Top Sticky Bar (Bright & High-Visibility, 100% Zero Horizontal Overflow & Zero Overlap on Mobile) -->
-    <header class="bg-white text-slate-900 sticky top-0 z-50 border-b border-slate-200 shadow-xs no-print">
+    <header data-ui-fs-skip class="bg-white text-slate-900 sticky top-0 z-50 border-b border-slate-200 shadow-xs no-print">
         <div class="max-w-6xl mx-auto px-2.5 sm:px-6 py-2 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-2">
             <a href="/" class="flex items-center gap-1.5 sm:gap-2.5 group min-w-0 flex-1 overflow-hidden">
                 <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#0B2545] text-white font-black flex items-center justify-center text-xs sm:text-base shadow-xs shrink-0 brand-only-block">최</div>
@@ -731,7 +734,7 @@
 
             <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button type="button" id="bf-font-toggle-btn" onclick="toggleBriefingFontSize()" class="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0" title="글자 크기를 크게 키워서 편하게 볼 수 있습니다">
-                    <span class="material-symbols-outlined text-[15px] sm:text-[16px]">text_increase</span>
+                    <span id="bf-font-toggle-icon" class="material-symbols-outlined text-[15px] sm:text-[16px]">text_increase</span>
                     <span id="bf-font-toggle-label">크게</span>
                 </button>
                 <button type="button" onclick="copyCurrentBriefingLink()" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0">
@@ -847,7 +850,7 @@
                 <!-- Advisory Contact Bar inside Header (100% Hidden in Internal Report Mode) -->
                 <div class="pt-2.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm text-slate-700 brand-only-block">
                     <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-1">
-                        <span class="font-black text-[#0B2545] whitespace-nowrap">자문 · 중개 : 최가네부동산 공인중개사사무소</span>
+                        <span class="font-black text-[#0B2545] sm:whitespace-nowrap">자문 · 중개 : 최가네부동산 공인중개사사무소</span>
                         <span class="hidden sm:inline text-slate-300">|</span>
                         <span class="text-slate-600 font-medium">대구광역시 수성구 수성동1가 72-3 <span class="whitespace-nowrap">(대구은행역 2번 출구)</span></span>
                         <span class="hidden sm:inline text-slate-300">|</span>
@@ -876,12 +879,12 @@
                     <p class="text-xs sm:text-sm text-slate-500 mt-0.5 no-print">매물명을 클릭하시면 아래 상세 사진 및 <span class="brand-name-text">최가네부동산 </span>브리핑 코멘트로 바로 이동합니다.</p>
                 </div>
                 <div id="vat-toggle-wrapper" class="flex flex-wrap items-center gap-1.5 sm:gap-2 no-print">
-                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap">
-                        <input type="checkbox" id="toggle-vat-calc" class="rounded text-[#003891] focus:ring-[#003891] w-4 h-4" onchange="reRenderComparisonAndCards()" />
+                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-200/70 transition sm:whitespace-nowrap">
+                        <input type="checkbox" id="toggle-vat-calc" class="rounded text-[#003891] focus:ring-[#003891] w-4 h-4 shrink-0" onchange="reRenderComparisonAndCards()" />
                         <span>월세 부가세(10%) 포함 계산</span>
                     </label>
-                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap">
-                        <input type="checkbox" id="toggle-maint-vat-calc" class="rounded text-[#003891] focus:ring-[#003891] w-4 h-4" onchange="onClientMaintVatToggle()" />
+                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-200/70 transition sm:whitespace-nowrap">
+                        <input type="checkbox" id="toggle-maint-vat-calc" class="rounded text-[#003891] focus:ring-[#003891] w-4 h-4 shrink-0" onchange="onClientMaintVatToggle()" />
                         <span>공용관리비 부가세(10%) 포함 계산</span>
                     </label>
                 </div>
@@ -898,16 +901,16 @@
             </div>
 
             <!-- Mobile View Mode Switcher (Visible on Mobile only, hidden in desktop & print) -->
-            <div id="mobile-comparison-toggle-bar" class="flex items-center justify-between gap-2 md:hidden no-print pt-0.5 pb-0.5">
+            <div id="mobile-comparison-toggle-bar" class="flex flex-wrap items-center justify-between gap-2 md:hidden no-print pt-0.5 pb-0.5">
                 <span class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
                     <span class="material-symbols-outlined text-[15px] text-[#003891]">view_agenda</span>
                     <span>스와이프 없이 한눈에 보기</span>
                 </span>
-                <div class="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-extrabold">
-                    <button type="button" id="btn-comp-view-cards" onclick="setComparisonMobileView('cards')" class="px-2.5 py-1 rounded-md bg-[#003891] text-white shadow-xs transition cursor-pointer">
+                <div class="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-extrabold shrink-0">
+                    <button type="button" id="btn-comp-view-cards" onclick="setComparisonMobileView('cards')" class="px-2.5 py-1 rounded-md bg-[#003891] text-white shadow-xs transition cursor-pointer whitespace-nowrap">
                         카드형 (추천)
                     </button>
-                    <button type="button" id="btn-comp-view-table" onclick="setComparisonMobileView('table')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    <button type="button" id="btn-comp-view-table" onclick="setComparisonMobileView('table')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap">
                         표형 (스크롤)
                     </button>
                 </div>
@@ -1009,7 +1012,7 @@
     </table>
 
     <!-- Bottom Sticky Bar for Mobile Customer Action (No Print & Hidden in Internal Report Mode) -->
-    <div id="mobile-bottom-cta" class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 sm:px-4 py-2.5 z-40 no-print brand-only-block shadow-lg">
+    <div id="mobile-bottom-cta" data-ui-fs-skip class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 sm:px-4 py-2.5 z-40 no-print brand-only-block shadow-lg">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
             <div class="hidden sm:block">
                 <div class="text-xs font-extrabold text-slate-900">마음에 드는 매물이 있으신가요?</div>
@@ -1033,7 +1036,7 @@
     </div>
 
     <!-- Photo & Official Document Gallery Lightbox Modal (PC Left/Right Arrows + Zoom + Mobile Touch Swipe) -->
-    <div id="photo-lightbox" class="fixed inset-0 bg-black/95 backdrop-blur-sm z-[9999] hidden flex flex-col justify-between p-2 sm:p-5 no-print select-none" style="background-color: rgba(2, 6, 23, 0.94); backdrop-filter: blur(6px);" onclick="handleLightboxBackdropClick(event)">
+    <div id="photo-lightbox" data-ui-fs-skip class="fixed inset-0 bg-black/95 backdrop-blur-sm z-[9999] hidden flex flex-col justify-between p-2 sm:p-5 no-print select-none" style="background-color: rgba(2, 6, 23, 0.94); backdrop-filter: blur(6px);" onclick="handleLightboxBackdropClick(event)">
         <!-- Top Bar -->
         <div class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-white z-20 px-1" onclick="event.stopPropagation()">
             <div class="flex items-center gap-2 min-w-0">
@@ -1914,6 +1917,7 @@
 
                     const frame = document.createElement('div');
                     frame.className = 'pdf-capture-a4' + (wantInternal ? ' internal-report-mode' : '');
+                    frame.setAttribute('data-ui-fs-skip', '');
                     frame.appendChild(blk.node);
                     stageHost.innerHTML = '';
                     stageHost.appendChild(frame);
@@ -1940,6 +1944,11 @@
                         windowWidth: 1024,
                         logging: false,
                         onclone: (clonedDoc) => {
+                            try {
+                                clonedDoc.documentElement.style.setProperty('--uf', '1');
+                                clonedDoc.documentElement.style.setProperty('--ufloor', '0px');
+                                clonedDoc.body.classList.remove('bf-large-text');
+                            } catch (e) {}
                             const fix = clonedDoc.createElement('style');
                             fix.textContent = 'img { display: inline !important; } .pdf-capture-a4 img { display: block !important; }';
                             clonedDoc.head.appendChild(fix);
@@ -2110,6 +2119,7 @@
         });
 
         async function initCustomerBriefingPage() {
+            applyBriefingFontSizeState(false);
             const params = new URLSearchParams(window.location.search);
             const briefingId = params.get('id') || 'sample_vip_01';
             const isPreview = params.get('preview') === 'admin';
@@ -2342,27 +2352,60 @@
         let _customerNotesMap = {};
         let _cardSimState = {}; // idx -> { rentFreeMonths, contractMonths, ltvPct, ratePct }
 
-        function applyBriefingFontSizeState() {
+        function applyBriefingFontSizeState(fireResize, forcedLarge) {
             let isLarge = false;
-            try { isLarge = localStorage.getItem('choi_bf_large_text_v1') === '1'; } catch (e) {}
+            if (typeof forcedLarge === 'boolean') {
+                isLarge = forcedLarge;
+            } else {
+                try {
+                    const saved = localStorage.getItem('choi_bf_large_text_v1');
+                    if (saved === '1') {
+                        isLarge = true;
+                    } else if (saved === '0') {
+                        isLarge = false;
+                    } else {
+                        const siteLv = localStorage.getItem('choi_ui_font_level_v1');
+                        isLarge = (siteLv === 'lg' || siteLv === 'xl');
+                    }
+                } catch (e) {}
+            }
             document.body.classList.toggle('bf-large-text', isLarge);
+            const rootEl = document.documentElement;
+            if (isLarge) {
+                rootEl.style.setProperty('--uf', '1.22');
+                rootEl.style.setProperty('--ufloor', '13.5px');
+                rootEl.setAttribute('data-ui-fs', 'lg');
+            } else {
+                rootEl.style.setProperty('--uf', '1');
+                rootEl.style.setProperty('--ufloor', '0px');
+                rootEl.setAttribute('data-ui-fs', 'md');
+            }
             const btn = document.getElementById('bf-font-toggle-btn');
+            const icon = document.getElementById('bf-font-toggle-icon');
             const lbl = document.getElementById('bf-font-toggle-label');
             if (btn && lbl) {
+                btn.setAttribute('aria-pressed', isLarge ? 'true' : 'false');
                 if (isLarge) {
                     btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-[#003891] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-[#003891] transition cursor-pointer whitespace-nowrap shrink-0';
+                    btn.title = '보통 글자 크기로 되돌리기';
+                    if (icon) icon.textContent = 'text_decrease';
                     lbl.innerHTML = '<span class="sm:hidden">보통</span><span class="hidden sm:inline">큰글씨 ON</span>';
                 } else {
                     btn.className = 'px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-extrabold flex items-center gap-0.5 sm:gap-1 border border-slate-300 transition cursor-pointer whitespace-nowrap shrink-0';
+                    btn.title = '글자 크기를 크게 키워서 편하게 볼 수 있습니다';
+                    if (icon) icon.textContent = 'text_increase';
                     lbl.textContent = '크게';
                 }
+            }
+            if (fireResize) {
+                try { window.dispatchEvent(new Event('resize')); } catch (e) {}
             }
         }
 
         function toggleBriefingFontSize() {
             const next = !document.body.classList.contains('bf-large-text');
             try { localStorage.setItem('choi_bf_large_text_v1', next ? '1' : '0'); } catch (e) {}
-            applyBriefingFontSizeState();
+            applyBriefingFontSizeState(true, next);
         }
         window.toggleBriefingFontSize = toggleBriefingFontSize;
 
@@ -3140,14 +3183,14 @@
                                 </div>
 
                                 <div class="grid ${showMonthlyCost ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-0.5">
-                                    <div class="bg-[#f0f5ff] border border-blue-200 rounded-lg p-2.5">
-                                        <div class="text-[10px] font-extrabold text-[#003891] mb-0.5 flex items-center justify-between"><span>💰 초기 필요자금</span>${isBestInit ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
+                                    <div class="bg-[#f0f5ff] border border-blue-200 rounded-lg p-2.5 min-w-0">
+                                        <div class="text-[10px] font-extrabold text-[#003891] mb-0.5 flex flex-wrap items-center justify-between gap-x-1"><span>💰 초기 필요자금</span>${isBestInit ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
                                         <div class="font-black text-[#003891] text-sm sm:text-base leading-snug">${initCapitalText}</div>
                                         <div class="text-[10px] text-blue-700/80 font-medium truncate mt-0.5">${initSubText}</div>
                                     </div>
                                     ${showMonthlyCost ? `
-                                    <div class="bg-slate-100 border border-slate-200 rounded-lg p-2.5">
-                                        <div class="text-[10px] font-extrabold text-slate-700 mb-0.5 flex items-center justify-between"><span>📅 월 실제 고정비</span>${isBestMonthly ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
+                                    <div class="bg-slate-100 border border-slate-200 rounded-lg p-2.5 min-w-0">
+                                        <div class="text-[10px] font-extrabold text-slate-700 mb-0.5 flex flex-wrap items-center justify-between gap-x-1"><span>📅 월 실제 고정비</span>${isBestMonthly ? '<span class="text-emerald-700">★최저</span>' : ''}</div>
                                         <div class="font-black text-slate-900 text-sm sm:text-base leading-snug">${monthlyText}</div>
                                         <div class="text-[10px] text-slate-500 font-medium truncate mt-0.5">${monthlySub}</div>
                                     </div>
@@ -3824,7 +3867,7 @@
                             ${photos.length > 0 ? `
                             <div class="space-y-3 pt-1">
                                 <div class="print-subblock-avoid space-y-2.5">
-                                    <div class="briefing-photos-header flex items-center justify-between pb-1.5 border-b border-slate-200">
+                                    <div class="briefing-photos-header flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-200">
                                         <div class="text-sm sm:text-base font-black text-[#0B2545] flex items-center gap-1.5">
                                             <span class="material-symbols-outlined text-[19px] text-[#003891]">photo_library</span>
                                             <span>현장 실물 사진 및 도면 (${photos.length}장)</span>
@@ -3848,12 +3891,12 @@
 
                             <!-- Customer Personal Evaluation & Action Bar (No Print) -->
                             <div class="pt-3 border-t border-slate-200 space-y-2.5 no-print">
-                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                                    <button type="button" id="card-fav-btn-${idx}" onclick="toggleCustomerFavorite(${idx})" class="${isFav ? 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap' : 'px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer whitespace-nowrap'}">
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 min-w-0">
+                                    <button type="button" id="card-fav-btn-${idx}" onclick="toggleCustomerFavorite(${idx})" class="${isFav ? 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold flex items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0' : 'px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300 text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0'}">
                                         <span class="material-symbols-outlined text-[15px]">${isFav ? 'star' : 'star_outline'}</span>
                                         <span>${isFav ? '관심 찜 완료' : '관심 매물 찜'}</span>
                                     </button>
-                                    <input type="text" value="${escHtml(custNote)}" oninput="onCustomerNoteInput(${idx}, this.value)" placeholder="내 검토 메모 남기기 (내 기기에 자동 저장 · 예: 주차가 제일 넓음, 대표님과 상의 예정)" class="flex-1 rounded-lg border-slate-300 bg-white text-xs font-semibold px-3 py-1.5 focus:ring-[#003891] focus:border-[#003891]" />
+                                    <input type="text" value="${escHtml(custNote)}" oninput="onCustomerNoteInput(${idx}, this.value)" placeholder="내 검토 메모 남기기 (내 기기에 자동 저장 · 예: 주차가 제일 넓음, 대표님과 상의 예정)" class="flex-1 min-w-0 w-full rounded-lg border-slate-300 bg-white text-xs font-semibold px-3 py-1.5 focus:ring-[#003891] focus:border-[#003891]" />
                                     ${items.length >= 2 ? `
                                         <button type="button" onclick="openSideBySideCompareModal(${idx}, ${idx === 0 ? 1 : 0})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#003891] border border-blue-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
                                             <span class="material-symbols-outlined text-[14px]">compare_arrows</span>
@@ -3871,8 +3914,8 @@
                                                 <span class="material-symbols-outlined text-[15px]">open_in_new</span> 홈페이지 원문 보기
                                             </a>
                                         ` : ''}
-                                        <button type="button" data-propno="${escHtml(item.propNo || String(num))}" data-title="${escHtml(title)}" onclick="openPickModal(this.dataset.propno, this.dataset.title)" class="w-full sm:w-auto justify-center px-4 py-2.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
-                                            <span class="material-symbols-outlined text-[16px]">favorite</span>
+                                        <button type="button" data-propno="${escHtml(item.propNo || String(num))}" data-title="${escHtml(title)}" onclick="openPickModal(this.dataset.propno, this.dataset.title)" class="w-full sm:w-auto justify-center px-4 py-2.5 rounded-lg bg-[#0B2545] hover:bg-[#003891] text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer sm:whitespace-nowrap text-center">
+                                            <span class="material-symbols-outlined text-[16px] shrink-0">favorite</span>
                                             <span>${isSingleProp ? '이 매물 1순위 찜 / 재방문·협의 요청' : `${num}번 매물 1순위 찜 / 재방문·협의 요청`}</span>
                                         </button>
                                     </div>
