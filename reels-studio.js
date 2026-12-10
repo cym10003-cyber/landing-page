@@ -277,6 +277,31 @@
         return _rsAllPosts;
     }
 
+    function rsToMirrorUrl(url) {
+        const s = String(url || '').trim();
+        if (!s) return '';
+        if (s.includes('cdn.jsdelivr.net/gh/')) {
+            return s.replace(/^https?:\/\/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\//i, 'https://raw.githubusercontent.com/$1/$2/$3/');
+        }
+        if (s.includes('raw.githubusercontent.com/')) {
+            return s.replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\//i, 'https://cdn.jsdelivr.net/gh/$1/$2@$3/');
+        }
+        return '';
+    }
+
+    function rsBuildImageCandidates(url) {
+        const s = String(url || '').trim();
+        if (!s) return [];
+        if (s.startsWith('data:') || s.startsWith('blob:')) return [s];
+        const out = [s];
+        const mirror = rsToMirrorUrl(s);
+        if (mirror && mirror !== s) out.push(mirror);
+        if (/^https?:\/\//i.test(s)) {
+            out.push(`/api/briefing?action=img_proxy&url=${encodeURIComponent(s)}`);
+        }
+        return out;
+    }
+
     function loadSingleCorsImage(targetUrl) {
         return new Promise((resolve) => {
             if (!targetUrl) return resolve(null);
@@ -284,29 +309,33 @@
             if (!targetUrl.startsWith('data:') && !targetUrl.startsWith('blob:')) {
                 img.crossOrigin = 'anonymous';
             }
-            const timer = setTimeout(() => resolve(null), 6000);
-            img.onload = () => { clearTimeout(timer); resolve(img); };
+            const timer = setTimeout(() => resolve(null), 10000);
+            img.onload = () => {
+                clearTimeout(timer);
+                resolve(img.naturalWidth > 0 ? img : null);
+            };
             img.onerror = () => { clearTimeout(timer); resolve(null); };
             img.src = targetUrl;
         });
     }
 
     async function loadCorsImage(url) {
-        const direct = await loadSingleCorsImage(url);
-        if (direct) return direct;
-        if (url && /^https?:\/\//i.test(url)) {
-            return await loadSingleCorsImage(`/api/briefing?action=img_proxy&url=${encodeURIComponent(url)}`);
+        const candidates = rsBuildImageCandidates(url);
+        for (const cand of candidates) {
+            const img = await loadSingleCorsImage(cand);
+            if (img) return img;
         }
         return null;
     }
 
     async function loadPhotosPool(urls) {
-        const cleanUrls = [...new Set((urls || []).filter(Boolean))].slice(0, 8);
+        const cleanUrls = [...new Set((urls || []).filter(Boolean))].slice(0, 14);
         const loaded = await Promise.all(cleanUrls.map(async u => {
             const img = await loadCorsImage(u);
-            return { url: u, img, loaded: Boolean(img) };
+            const workingUrl = (img && (img.currentSrc || img.src)) || u;
+            return { url: u, displayUrl: workingUrl, img, loaded: Boolean(img) };
         }));
-        _rsPhotos = loaded.filter(x => x.loaded);
+        _rsPhotos = loaded.filter(x => x.loaded).slice(0, 8);
         renderRsPhotoStrip();
         await ensurePretendardCanvasFonts();
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
@@ -315,7 +344,10 @@
     function extractPostDetails(meta) {
         const post = meta && meta.post ? meta.post : meta;
         const content = String((post && post.content) || '');
-        const photos = [...content.matchAll(/!\[.*?\]\((https?:\/\/[^\s)]+)\)/g)].map(m => m[1]);
+        const mdPhotos = [...content.matchAll(/!\[.*?\]\((https?:\/\/[^\s)]+)\)/g)].map(m => m[1]);
+        const htmlPhotos = [...content.matchAll(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/gi)].map(m => m[1]);
+        const thumbPhotos = (post && post.thumbnail && /^https?:\/\//i.test(String(post.thumbnail))) ? [String(post.thumbnail)] : [];
+        const photos = [...new Set([...mdPhotos, ...htmlPhotos, ...thumbPhotos])];
         const plain = rsClean(content);
         const lines = plain.split('\n').map(l => l.trim()).filter(Boolean);
         // Only statutory ✅ key : value lines (exclude ✅ brokerage track record lines without colon)
@@ -4314,6 +4346,36 @@
         rsToast(`🖼️ 사진 ${files.length}장이 릴스 슬라이드에 추가되었습니다!`);
     };
 
+    window.rsHandleThumbImgError = function (imgEl, photoIdx) {
+        if (!imgEl) return;
+        const step = Number(imgEl.dataset.fbStep || '0');
+        const p = _rsPhotos && _rsPhotos[photoIdx];
+        const origUrl = (p && p.url) || imgEl.dataset.origUrl || '';
+        const candidates = rsBuildImageCandidates(origUrl).filter(u => u && u !== imgEl.src);
+        if (step < candidates.length) {
+            imgEl.dataset.fbStep = String(step + 1);
+            imgEl.src = candidates[step];
+            return;
+        }
+        // Final 0-network fallback: draw the already-decoded in-memory image onto a crisp thumbnail canvas!
+        if (p && p.img && p.img.naturalWidth > 0 && imgEl.dataset.fbCanvas !== '1') {
+            imgEl.dataset.fbCanvas = '1';
+            try {
+                const cv = document.createElement('canvas');
+                cv.width = 112;
+                cv.height = 160;
+                const ctx = cv.getContext('2d');
+                const iw = p.img.naturalWidth, ih = p.img.naturalHeight;
+                const s = Math.max(cv.width / iw, cv.height / ih);
+                const dw = iw * s, dh = ih * s;
+                ctx.drawImage(p.img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+                imgEl.src = cv.toDataURL('image/jpeg', 0.82);
+                return;
+            } catch (_) {}
+        }
+        imgEl.onerror = null;
+    };
+
     function renderRsPhotoStrip() {
         const cntEl = document.getElementById('rs-photo-count');
         const strip = document.getElementById('rs-photo-strip');
@@ -4323,12 +4385,16 @@
             strip.innerHTML = `<div class="text-xs text-slate-400 py-2">등록된 사진이 없습니다. 상단 [+ 사진 올리기]를 누르거나 사진을 포함한 매물을 선택해 주세요.</div>`;
             return;
         }
-        strip.innerHTML = _rsPhotos.map((p, idx) => `
+        strip.innerHTML = _rsPhotos.map((p, idx) => {
+            const srcUrl = p.displayUrl || (p.img && (p.img.currentSrc || p.img.src)) || p.url || '';
+            const corsAttr = (srcUrl.startsWith('data:') || srcUrl.startsWith('blob:')) ? '' : ' crossorigin="anonymous"';
+            return `
             <button type="button" onclick="window.rsAssignPhotoToActiveScene(${idx})" class="relative w-14 h-20 rounded-lg overflow-hidden border-2 border-slate-300 hover:border-[#003891] shrink-0 cursor-pointer" title="현재 선택된 씬에 이 사진 적용 (${p.img ? p.img.naturalWidth + '×' + p.img.naturalHeight : ''})">
-                <img src="${rsEsc(p.url)}" alt="" class="w-full h-full object-cover" />
+                <img src="${rsEsc(srcUrl)}" data-orig-url="${rsEsc(p.url || '')}"${corsAttr} onerror="window.rsHandleThumbImgError && window.rsHandleThumbImgError(this, ${idx})" alt="" class="w-full h-full object-cover" />
                 <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] font-black px-1 rounded">${idx + 1}</span>
             </button>
-        `).join('');
+        `;
+        }).join('');
     }
 
     window.rsAssignPhotoToActiveScene = function (photoIdx) {

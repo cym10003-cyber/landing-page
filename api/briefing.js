@@ -72,15 +72,21 @@ export default async function handler(req, res) {
       }
     };
     try {
-      let upstream = await fetchImg(target.toString());
-      if (!upstream.ok) {
-        const jsdMatch = target.toString().match(/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)(?:@[^/]+)?\/(.+?)(?:\?.*)?$/);
+      let upstream = null;
+      try {
+        upstream = await fetchImg(target.toString());
+      } catch (_) {
+        upstream = null;
+      }
+      if (!upstream || !upstream.ok) {
+        const jsdMatch = target.toString().match(/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)(?:@([^/]+))?\/(.+?)(?:\?.*)?$/);
         if (jsdMatch) {
-          const fallbackUrl = `https://raw.githubusercontent.com/${jsdMatch[1]}/${jsdMatch[2]}/main/${jsdMatch[3]}`;
+          const branch = jsdMatch[3] || 'main';
+          const fallbackUrl = `https://raw.githubusercontent.com/${jsdMatch[1]}/${jsdMatch[2]}/${branch}/${jsdMatch[4]}`;
           upstream = await fetchImg(fallbackUrl);
         }
       }
-      if (!upstream.ok) return res.status(upstream.status).end();
+      if (!upstream || !upstream.ok) return res.status((upstream && upstream.status) || 502).end();
       const contentType = String(upstream.headers.get('content-type') || '').toLowerCase();
       const hasImgExt = /\.(jpe?g|png|webp|gif|avif)(?:\?.*)?$/i.test(target.pathname);
       if (!contentType.startsWith('image/') && !(contentType.includes('octet-stream') && hasImgExt)) {

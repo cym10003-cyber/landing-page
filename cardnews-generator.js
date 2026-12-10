@@ -1777,13 +1777,43 @@
         return `object-fit:${ps.fit};object-position:${ps.posX}% ${ps.posY}%;${scaleCss}${extraCss}`;
     }
 
+    function cnToMirrorUrl(url) {
+        const s = String(url || '').trim();
+        if (!s) return '';
+        if (s.includes('cdn.jsdelivr.net/gh/')) {
+            return s.replace(/^https?:\/\/(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\//i, 'https://raw.githubusercontent.com/$1/$2/$3/');
+        }
+        if (s.includes('raw.githubusercontent.com/')) {
+            return s.replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\//i, 'https://cdn.jsdelivr.net/gh/$1/$2@$3/');
+        }
+        return '';
+    }
+
+    window.cnHandleImgError = function (imgEl) {
+        if (!imgEl) return;
+        const step = Number(imgEl.dataset.fbStep || '0');
+        const orig = imgEl.dataset.origSrc || imgEl.getAttribute('src') || '';
+        if (!imgEl.dataset.origSrc) imgEl.dataset.origSrc = orig;
+        if (!/^https?:\/\//i.test(orig)) { imgEl.onerror = null; return; }
+        const cands = [];
+        const mir = cnToMirrorUrl(orig);
+        if (mir && mir !== orig) cands.push(mir);
+        cands.push(`/api/briefing?action=img_proxy&url=${encodeURIComponent(orig)}`);
+        if (step < cands.length) {
+            imgEl.dataset.fbStep = String(step + 1);
+            imgEl.src = cands[step];
+            return;
+        }
+        imgEl.onerror = null;
+    };
+
     function buildPhotoFrameHtml(d, slotId, frameClass, altText, extraImgCss = '') {
         const url = getSlotImageUrl(d, slotId);
         const ps = getPhotoTransform(d, slotId);
         const bgCss = slotId === 's6_bg' ? 'background:transparent;' : `background:${esc(ps.bg)};`;
         const showAiBadge = Boolean(ps.aiBadge) && slotId !== 'agent' && slotId !== 's6_bg';
         const aiBadgeHtml = showAiBadge ? `<div class="cn-ai-staging-badge">※ ${esc(ps.aiBadgeText)}</div>` : '';
-        return `<div class="cn-photo-frame ${frameClass}" data-photo-slot="${esc(slotId)}" style="${bgCss}"><img class="cn-photo-img" crossorigin="anonymous" src="${esc(url)}" alt="${esc(altText)}" style="${buildPhotoImgStyle(ps, extraImgCss)}" />${aiBadgeHtml}</div>`;
+        return `<div class="cn-photo-frame ${frameClass}" data-photo-slot="${esc(slotId)}" style="${bgCss}"><img class="cn-photo-img" crossorigin="anonymous" src="${esc(url)}" data-orig-src="${esc(url)}" onerror="window.cnHandleImgError && window.cnHandleImgError(this)" alt="${esc(altText)}" style="${buildPhotoImgStyle(ps, extraImgCss)}" />${aiBadgeHtml}</div>`;
     }
 
     // ================= SLIDE RENDERER (1080x1350 & 1080x1080) =================
@@ -3338,22 +3368,24 @@
                 fr.readAsDataURL(blob);
             });
         };
-        try {
-            const dataUrl = await fetchAsDataUrl(url);
-            state.dataUriCache.set(url, dataUrl);
-            return { dataUrl, inlined: true };
-        } catch (err) {
-            if (/^https?:\/\//i.test(url)) {
-                try {
-                    const proxied = `/api/briefing?action=img_proxy&url=${encodeURIComponent(url)}`;
-                    const dataUrl = await fetchAsDataUrl(proxied);
-                    state.dataUriCache.set(url, dataUrl);
-                    return { dataUrl, inlined: true };
-                } catch (_) {}
-            }
-            console.warn('[cardnews] image dataURI fallback (CORS/network):', url, err);
-            return { dataUrl: url, inlined: false };
+        const candidates = [url];
+        const mirror = cnToMirrorUrl(url);
+        if (mirror && mirror !== url) candidates.push(mirror);
+        if (/^https?:\/\//i.test(url)) {
+            candidates.push(`/api/briefing?action=img_proxy&url=${encodeURIComponent(url)}`);
         }
+        let lastErr = null;
+        for (const cand of candidates) {
+            try {
+                const dataUrl = await fetchAsDataUrl(cand);
+                state.dataUriCache.set(url, dataUrl);
+                return { dataUrl, inlined: true };
+            } catch (err) {
+                lastErr = err;
+            }
+        }
+        console.warn('[cardnews] image dataURI fallback (CORS/network):', url, lastErr);
+        return { dataUrl: url, inlined: false };
     }
 
     async function inlineImagesInNode(rootEl) {
