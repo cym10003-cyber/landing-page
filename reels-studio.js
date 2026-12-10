@@ -3308,8 +3308,9 @@
             }
 
             const combinedStream = new MediaStream(tracks);
-            // High Profile H.264 / VP9 priority for crisp 1080p & 2K text/photo clarity
-            const mimeCandidates = [
+            const hasRecAudio = combinedStream.getAudioTracks().length > 0;
+            // High Profile H.264 / VP9 priority — use video-only codecs when muted so Chrome never throws NotSupportedError
+            const mimeCandidates = hasRecAudio ? [
                 'video/mp4;codecs=avc1.64002A,mp4a.40.2',
                 'video/mp4;codecs=avc1.640028,mp4a.40.2',
                 'video/mp4;codecs=avc1.4D4028,mp4a.40.2',
@@ -3317,12 +3318,30 @@
                 'video/mp4',
                 'video/webm;codecs=vp8,opus',
                 'video/webm'
+            ] : [
+                'video/mp4;codecs=avc1.64002A',
+                'video/mp4;codecs=avc1.640028',
+                'video/mp4;codecs=avc1.4D4028',
+                'video/webm;codecs=vp9',
+                'video/mp4',
+                'video/webm;codecs=vp8',
+                'video/webm'
             ];
             const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
             const recOpts = chosenMime
-                ? { mimeType: chosenMime, videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 }
-                : { videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 };
-            const recorder = new MediaRecorder(combinedStream, recOpts);
+                ? (hasRecAudio
+                    ? { mimeType: chosenMime, videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 }
+                    : { mimeType: chosenMime, videoBitsPerSecond: qCfg.bps })
+                : (hasRecAudio
+                    ? { videoBitsPerSecond: qCfg.bps, audioBitsPerSecond: 192000 }
+                    : { videoBitsPerSecond: qCfg.bps });
+            let recorder;
+            try {
+                recorder = new MediaRecorder(combinedStream, recOpts);
+            } catch (_) {
+                recorder = new MediaRecorder(combinedStream);
+            }
+            const actualMime = recorder.mimeType || chosenMime || 'video/webm';
             const chunks = [];
             recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
 
@@ -3330,6 +3349,8 @@
                 recorder.onstop = () => resolve();
             });
 
+            // Pre-draw Frame 0 before starting recorder so exported video never starts with a stale paused frame
+            renderPreviewFrame(0);
             recorder.start(200);
 
             let tabHiddenWarned = false;
@@ -3366,9 +3387,9 @@
             recorder.stop();
             await donePromise;
 
-            const isMp4 = chosenMime.includes('mp4');
+            const isMp4 = actualMime.includes('mp4');
             const ext = isMp4 ? 'mp4' : 'webm';
-            const blob = new Blob(chunks, { type: chosenMime || 'video/webm' });
+            const blob = new Blob(chunks, { type: actualMime });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             const tag = _rsMode === 'realestate' ? `매물${_rsPropNo || '릴스'}` : '공구릴스';

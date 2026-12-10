@@ -3960,15 +3960,25 @@ async function googleFreeTranslateOne(text, targetTl, sourceTl = 'auto') {
   const clean = String(text || '').trim();
   if (!clean || targetTl === sourceTl) return clean;
   const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceTl)}&tl=${encodeURIComponent(targetTl)}&dt=t&q=${encodeURIComponent(clean.slice(0, 1800))}`;
-  const r = await fetch(u, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-  });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const j = await r.json();
-  if (Array.isArray(j) && Array.isArray(j[0])) {
-    return j[0].map(seg => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('').trim() || clean;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(u, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (Array.isArray(j) && Array.isArray(j[0])) {
+        return j[0].map(seg => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('').trim() || clean;
+      }
+      return clean;
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await new Promise(rs => setTimeout(rs, 300));
+    }
   }
-  return clean;
+  throw lastErr || new Error('translate_failed');
 }
 
 async function handleTranslateDub(req, res, body) {
@@ -4047,16 +4057,20 @@ function splitTtsChunksServer(text, maxLen = 165) {
     if (p.length > maxLen) {
       if (cur) { chunks.push(cur); cur = ''; }
       const words = p.split(' ');
-      if (words.length > 1) {
-        let wbuf = '';
-        for (const w of words) {
-          if (wbuf && (wbuf.length + 1 + w.length) > maxLen) { chunks.push(wbuf); wbuf = w; }
-          else wbuf = (wbuf ? wbuf + ' ' : '') + w;
+      let wbuf = '';
+      for (const w of words) {
+        if (!w) continue;
+        if (w.length > maxLen) {
+          if (wbuf) { chunks.push(wbuf); wbuf = ''; }
+          for (let i = 0; i < w.length; i += maxLen) chunks.push(w.slice(i, i + maxLen));
+        } else if (wbuf && (wbuf.length + 1 + w.length) > maxLen) {
+          chunks.push(wbuf);
+          wbuf = w;
+        } else {
+          wbuf = wbuf ? `${wbuf} ${w}` : w;
         }
-        if (wbuf) chunks.push(wbuf);
-      } else {
-        for (let i = 0; i < p.length; i += maxLen) chunks.push(p.slice(i, i + maxLen));
       }
+      if (wbuf) chunks.push(wbuf);
     } else if (cur && (cur.length + 1 + p.length) > maxLen) {
       chunks.push(cur);
       cur = p;
@@ -4070,15 +4084,25 @@ function splitTtsChunksServer(text, maxLen = 165) {
 
 async function fetchGoogleTtsChunkMp3(chunk, tl) {
   const u = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(chunk)}`;
-  const r = await fetch(u, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      'Referer': 'https://translate.google.com/'
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(u, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Referer': 'https://translate.google.com/'
+        },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined
+      });
+      if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
+      const ab = await r.arrayBuffer();
+      return Buffer.from(ab);
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await new Promise(rs => setTimeout(rs, 350));
     }
-  });
-  if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
-  const ab = await r.arrayBuffer();
-  return Buffer.from(ab);
+  }
+  throw lastErr || new Error('TTS_FAILED');
 }
 
 async function handleTtsAudio(req, res, body) {
@@ -4145,9 +4169,9 @@ async function handleLongformPlan(req, res, body) {
     statsSummary ? `참고 실데이터(최가네부동산): ${statsSummary}` : '',
     '규칙:',
     '- 각 컷의 headline은 22자 이내로 임팩트 있게 작성.',
-    '- layout은 hero_title, stat_kpi, key_points, compare_vs, checklist, quote_story, timeline_step, messenger, cta_outro 중 다양하게 배정(연속 동일 레이아웃 지양).',
+    '- layout은 반드시 다음 8종 중 하나만 사용: title_hero, stat_kpi, key_points, comparison, timeline, quote, messenger, photo_showcase (연속 동일 레이아웃 지양).',
     '- 부동산 관련 주제라면 반드시 전용면적 ㎡ 병기와 개업공인중개사 5요소(최가네부동산공인중개사사무소 · 대표 최이명 · 제27260-2024-00085호 · 대구 수성구 수성동1가 72-3 · 010-3548-4000)를 마지막 컷에 포함.',
-    '- 오직 JSON만 반환: { "title": "...", "chapters": ["1장 제목", ...], "cuts": [{ "chapter_idx": 0, "chapter_title": "...", "layout": "hero_title", "badge": "...", "headline": "...", "subline": "...", "items": ["...", "..."], "narration": "자연스러운 한국어 성우 대사 2~3문장", "duration": 7.5 }] }'
+    '- 오직 JSON만 반환: { "title": "...", "chapters": ["1장 제목", ...], "cuts": [{ "chapter_idx": 0, "chapter_title": "...", "layout": "title_hero", "badge": "...", "headline": "...", "subline": "...", "items": ["...", "..."], "narration": "자연스러운 한국어 성우 대사 2~3문장", "duration": 7.5 }] }'
   ].filter(Boolean).join('\n');
 
   try {

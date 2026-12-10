@@ -733,11 +733,12 @@
 
         // Optional Photo Background/Panel (with subtle Ken Burns zoom during playback!)
         const photoImg = cut.photo_url ? STATE.photoCache[cut.photo_url] : null;
-        if (photoImg && layout === 'photo_showcase') {
+        if (photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0 && layout === 'photo_showcase') {
+            const isVert = H > W;
             const pX = safeX;
             const pY = contentTop + 10 * sc;
-            const pW = safeW * 0.56;
-            const pH = H - contentTop - 110 * sc;
+            const pW = isVert ? safeW : (safeW * 0.56);
+            const pH = isVert ? Math.round(H * 0.35) : (H - contentTop - 110 * sc);
             ctx.save();
             roundRectPath(ctx, pX, pY, pW, pH, 20 * sc);
             ctx.clip();
@@ -752,11 +753,16 @@
             roundRectPath(ctx, pX, pY, pW, pH, 20 * sc);
             ctx.stroke();
 
-            // Right text block
-            const tx = pX + pW + 30 * sc;
-            const tw = safeW - pW - 30 * sc;
-            const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, tx, pY + 12 * sc, tw, sc, 32, false);
-            drawBulletCards(ctx, style, fontFam, cut.items || [], tx, Math.max(pY + 180 * sc, headEndY + 24 * sc), tw, sc, 1);
+            if (isVert) {
+                const ty = pY + pH + 22 * sc;
+                const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, safeX, ty, safeW, sc, 32, false);
+                drawBulletCards(ctx, style, fontFam, cut.items || [], safeX, headEndY + 20 * sc, safeW, sc, 1, H - 112 * sc);
+            } else {
+                const tx = pX + pW + 30 * sc;
+                const tw = safeW - pW - 30 * sc;
+                const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, tx, pY + 12 * sc, tw, sc, 32, false);
+                drawBulletCards(ctx, style, fontFam, cut.items || [], tx, Math.max(pY + 170 * sc, headEndY + 22 * sc), tw, sc, 1, H - 108 * sc);
+            }
         } else if (layout === 'messenger') {
             // Kakao / iMessage authentic chat bubbles!
             const headEndY = drawBadgeAndHeadline(ctx, style, fontFam, cut, safeX, contentTop, safeW, sc, 34, true);
@@ -937,7 +943,7 @@
         return curY;
     }
 
-    function drawBulletCards(ctx, style, fontFam, items, x, y, maxW, sc, cols) {
+    function drawBulletCards(ctx, style, fontFam, items, x, y, maxW, sc, cols, maxBottomY) {
         const list = (items || []).filter(Boolean).slice(0, 4);
         if (!list.length) return;
         const gap = 16 * sc;
@@ -961,23 +967,37 @@
                 ls.forEach((l, li) => ctx.fillText(l, cx + 20 * sc, y + 66 * sc + li * 28 * sc));
             });
         } else {
-            let cy = y;
-            list.forEach((it) => {
-                ctx.font = `700 ${Math.round(19 * sc)}px ${fontFam}`;
+            const bottomLimit = maxBottomY || (ctx.canvas.height - 108 * sc);
+            const rowGap = 10 * sc;
+            const fontPx = Math.round(18.5 * sc);
+            ctx.font = `700 ${fontPx}px ${fontFam}`;
+            const parsed = list.map(it => {
                 const ls = wrapCanvasLines(ctx, String(it), maxW - 44 * sc, 2);
-                const rowH = (ls.length > 1 ? 74 : 56) * sc;
+                return { ls, rowH: (ls.length > 1 ? 68 : 52) * sc };
+            });
+            const needed = parsed.reduce((s, r) => s + r.rowH, 0) + rowGap * Math.max(0, parsed.length - 1);
+            const avail = Math.max(120 * sc, bottomLimit - y);
+            const compress = needed > avail ? Math.max(0.72, avail / needed) : 1.0;
+
+            let cy = y;
+            parsed.forEach(({ ls, rowH }) => {
+                const h = rowH * compress;
+                if (cy + h > bottomLimit + 4) return;
                 ctx.fillStyle = rgba(style.surface, 0.90);
-                roundRectPath(ctx, x, cy, maxW, rowH, 14 * sc);
+                roundRectPath(ctx, x, cy, maxW, h, 14 * sc);
                 ctx.fill();
                 ctx.fillStyle = style.accent;
-                roundRectPath(ctx, x, cy, 8 * sc, rowH, 4 * sc);
+                roundRectPath(ctx, x, cy, 8 * sc, h, 4 * sc);
                 ctx.fill();
                 ctx.fillStyle = style.text;
+                ctx.font = `700 ${Math.round(fontPx * Math.min(1, compress + 0.08))}px ${fontFam}`;
                 ls.forEach((ln, li) => {
-                    const baseLine = ls.length > 1 ? (cy + 30 * sc + li * 26 * sc) : (cy + 35 * sc);
-                    ctx.fillText(ln, x + 24 * sc, baseLine);
+                    const baseLine = ls.length > 1
+                        ? (cy + h * 0.38 + li * (h * 0.36))
+                        : (cy + h * 0.62);
+                    ctx.fillText(ln, x + 24 * sc, baseLine, Math.max(60, maxW - 36 * sc));
                 });
-                cy += rowH + 12 * sc;
+                cy += h + rowGap * compress;
             });
         }
     }
@@ -1098,15 +1118,29 @@
             const j = await r.json().catch(() => ({}));
             if (r.ok && j.ok && j.plan && Array.isArray(j.plan.cuts) && j.plan.cuts.length >= 4) {
                 const photos = selMeta ? extractListingPhotos(selMeta) : [];
+                const validIds = new Set(LF_LAYOUTS.map(x => x.id));
+                const layoutAliases = {
+                    hero_title: 'title_hero', hero: 'title_hero', intro: 'title_hero',
+                    compare_vs: 'comparison', compare: 'comparison', versus: 'comparison',
+                    timeline_step: 'timeline', step: 'timeline', steps: 'timeline',
+                    quote_story: 'quote', cta_outro: 'quote', closing: 'quote', outro: 'quote',
+                    checklist: 'key_points', bullet: 'key_points', bullets: 'key_points',
+                    chat: 'messenger', kakao: 'messenger', photo: 'photo_showcase', image: 'photo_showcase'
+                };
+                const normLayout = (raw) => {
+                    const k = String(raw || '').trim().toLowerCase();
+                    if (validIds.has(k)) return k;
+                    return layoutAliases[k] || 'key_points';
+                };
                 built = {
                     title: j.plan.title || topic,
                     topic,
-                    chapters: j.plan.chapters || ['1장', '2장', '3장', '4장', '5장'],
+                    chapters: Array.isArray(j.plan.chapters) && j.plan.chapters.length ? j.plan.chapters : ['1장', '2장', '3장', '4장', '5장'],
                     cuts: j.plan.cuts.map((c, idx) => ({
                         id: `cut_${idx + 1}`,
-                        chapter_idx: Number(c.chapter_idx) || 0,
+                        chapter_idx: Math.max(0, Number(c.chapter_idx) || 0),
                         chapter_title: c.chapter_title || (j.plan.chapters && j.plan.chapters[c.chapter_idx]) || `${idx + 1}장`,
-                        layout: c.layout || 'key_points',
+                        layout: normLayout(c.layout),
                         badge: c.badge || `POINT ${idx + 1}`,
                         headline: c.headline || '',
                         subline: c.subline || '',
@@ -1334,6 +1368,7 @@
         try {
             const AC = window.AudioContext || window.webkitAudioContext;
             const ctx = new AC();
+            if (ctx.state === 'suspended') await ctx.resume();
             STATE.playAudioCtx = ctx;
             if (STATE.dubAudioBuffer) {
                 const vSrc = ctx.createBufferSource();
@@ -1389,9 +1424,14 @@
         let audioCtx = null;
         try {
             const totalDur = getTotalDuration();
+            // Pre-draw Frame #0 BEFORE recorder starts so the first frame is never black!
+            const firstCut = getCutAtTime(0);
+            drawSlideToCanvas(recCanvas, firstCut.idx, 0, firstCut.text);
+
             const stream = recCanvas.captureStream(30);
             const AC = window.AudioContext || window.webkitAudioContext;
             audioCtx = new AC();
+            if (audioCtx.state === 'suspended') await audioCtx.resume();
             const dest = audioCtx.createMediaStreamDestination();
             let hasAudio = false;
 
@@ -1416,14 +1456,26 @@
                 dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
             }
 
-            const mimeList = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-            const mime = mimeList.find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-            const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-            const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: STATE.quality === 'fhd' ? 10000000 : 6000000 });
+            // Use video-only MIME candidates when no audio track exists (prevents Chrome NotSupportedError!)
+            const mimeList = hasAudio
+                ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+                : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+            const mime = mimeList.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const bps = STATE.quality === 'fhd' ? 10000000 : 6000000;
+            let recorder;
+            try {
+                recorder = mime
+                    ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bps })
+                    : new MediaRecorder(stream, { videoBitsPerSecond: bps });
+            } catch (_) {
+                recorder = new MediaRecorder(stream);
+            }
+            const actualMime = recorder.mimeType || mime || 'video/webm';
+            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
             const chunks = [];
             recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-            const doneP = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); });
+            const doneP = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, { type: actualMime })); });
             recorder.start(250);
 
             const startTs = performance.now();
