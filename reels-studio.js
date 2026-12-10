@@ -23,7 +23,12 @@
     let _rsStatutoryLines = [];
     let _rsPropNo = '';
     let _rsQuality = 'fhd'; // 'fhd' (1080x1920 default) | 'qhd' (1440x2560) | 'hd' (720x1280)
-    let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'wide_pan' (horizontal full-width left<->right panorama scan) | 'cover' (always crop full-bleed)
+    let _rsPhotoFit = 'smart'; // 'smart' (horizontal sharp bokeh frame + vertical full-bleed) | 'wide_pan' (horizontal smooth cinema panorama scan) | 'cover' (always crop full-bleed)
+    let _rsPanSpeed = 0.6; // 0.2~2.0x wide panorama glide speed (0.6x = natural cinema default, 2.0x = full edge-to-edge)
+    try {
+        const savedPs = parseFloat(localStorage.getItem('choi_reels_pan_speed_v1'));
+        if (isFinite(savedPs) && savedPs >= 0.2 && savedPs <= 2.0) _rsPanSpeed = savedPs;
+    } catch (_) {}
     let _rsPhotoOrder = 'original'; // 'original' | 'portrait_first' | 'landscape_first'
     let _rsSafeZone = false; // preview-only 9:16 Reels/Shorts Safe Zone overlay (auto-hidden during recording)
     let _rsTtsVoiceUri = '';
@@ -917,30 +922,60 @@
         ctx.restore();
     }
 
-    function drawWidePanPhoto(ctx, img, boxX, boxY, boxW, boxH, progress, sceneIdx) {
+    function rsCinemaDollyCurve(p) {
+        // C1-continuous cinema slider curve: gentle 14% ramp-in/out + 72% dead-steady constant velocity (no mid-scene whip!)
+        const t = Math.max(0, Math.min(1, Number(p) || 0));
+        const r = 0.14;
+        const denom = 1 - r;
+        if (t < r) return (t * t) / (2 * r * denom);
+        if (t > 1 - r) return 1 - ((1 - t) * (1 - t)) / (2 * r * denom);
+        return (t - r * 0.5) / denom;
+    }
+
+    function rsFormatPanSpeedLabel(speedVal) {
+        const s = Math.max(0.2, Math.min(2.0, Number(speedVal) || 0.6));
+        if (s >= 1.95) return `${s.toFixed(2).replace(/0$/, '')}x · 전체 끝까지`;
+        if (s <= 0.4) return `${s.toFixed(2).replace(/0$/, '')}x · 초저속 감성`;
+        if (s <= 0.75) return `${s.toFixed(2).replace(/0$/, '')}x · 자연 추천`;
+        if (s <= 1.2) return `${s.toFixed(2).replace(/0$/, '')}x · 보통`;
+        return `${s.toFixed(2).replace(/0$/, '')}x · 빠르게`;
+    }
+
+    function drawWidePanPhoto(ctx, img, boxX, boxY, boxW, boxH, progress, sceneIdx, sceneDurSec) {
         if (!img || !img.width || !img.height) return;
+        const speed = Math.max(0.2, Math.min(2.0, Number(_rsPanSpeed) || 0.6));
+        const dur = Math.max(1.2, Number(sceneDurSec) || 3.5);
         const coverScale = Math.max(boxW / img.width, boxH / img.height);
-        const dw = img.width * coverScale;
-        const dh = img.height * coverScale;
-        const overflowX = Math.max(0, dw - boxW);
         const p = Math.max(0, Math.min(1, Number(progress) || 0));
-        const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+        const glide = rsCinemaDollyCurve(p);
+
+        // Ultra-subtle cinema Steadicam breathing zoom (1.00 -> 1.022) so slow glides feel alive, never stiff
+        const breathe = 1.0 + (sceneIdx % 2 === 0 ? glide : (1 - glide)) * Math.min(0.028, 0.018 * Math.sqrt(speed));
+        const dw = img.width * coverScale * breathe;
+        const dh = img.height * coverScale * breathe;
+        const overflowX = Math.max(0, dw - boxW);
 
         ctx.save();
         ctx.beginPath();
         ctx.rect(boxX, boxY, boxW, boxH);
         ctx.clip();
         if (overflowX > 24) {
-            // Smooth full-width left <-> right panorama sweep across 100% of horizontal interior photo (0% bars!)
-            const tPan = (sceneIdx % 2 === 0) ? ease : (1 - ease);
-            const dx = boxX - overflowX * tPan;
+            // Human-eye comfortable glide: 0.18 * boxW/sec at 1.0x (~116px/s at default 0.6x in 1080p)
+            // Centered on the hero middle of the wide photo; >= 1.95x sweeps 100% edge-to-edge
+            const travelX = (speed >= 1.95)
+                ? overflowX
+                : Math.min(overflowX, boxW * 0.18 * dur * speed);
+            const marginX = (overflowX - travelX) * 0.5;
+            const tPan = (sceneIdx % 2 === 0) ? glide : (1 - glide);
+            const dx = boxX - (marginX + travelX * tPan);
             const dy = boxY + (boxH - dh) / 2;
             ctx.drawImage(img, dx, dy, dw, dh);
         } else {
-            // Vertical / square photo: smooth alternating Ken Burns zoom
-            const z = (sceneIdx % 2 === 0) ? (1.02 + ease * 0.08) : (1.10 - ease * 0.07);
-            const zw = dw * z;
-            const zh = dh * z;
+            // Vertical / square photo: calm alternating Ken Burns scaled smoothly to pan speed
+            const amp = Math.min(0.09, Math.max(0.025, 0.055 * speed));
+            const z = (sceneIdx % 2 === 0) ? (1.01 + glide * amp) : (1.01 + amp - glide * amp);
+            const zw = img.width * coverScale * z;
+            const zh = img.height * coverScale * z;
             ctx.drawImage(img, boxX + (boxW - zw) / 2, boxY + (boxH - zh) / 2, zw, zh);
         }
         ctx.restore();
@@ -1602,7 +1637,7 @@
 
     function renderLightFrameTheme(ctx, W, H, scale, opts) {
         const {
-            themeId, scene, idx, localT, progress, easeOut, subEase,
+            themeId, scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
             photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
             badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
         } = opts;
@@ -1763,10 +1798,10 @@
         ctx.clip();
         if (photoObj && photoObj.img) {
             if (_rsPhotoFit === 'wide_pan') {
-                drawWidePanPhoto(ctx, photoObj.img, fX, fY, fW, fH, progress, idx);
+                drawWidePanPhoto(ctx, photoObj.img, fX, fY, fW, fH, progress, idx, dur);
                 if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
                     ctx.globalAlpha = crossAlpha;
-                    drawWidePanPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.0, Math.max(0, idx - 1));
+                    drawWidePanPhoto(ctx, prevPhotoObj.img, fX, fY, fW, fH, 1.0, Math.max(0, idx - 1), prevDur);
                     ctx.globalAlpha = 1;
                 }
             } else {
@@ -2004,6 +2039,7 @@
             ? _rsPhotos[(scene.photoIdx >= 0 ? scene.photoIdx : idx) % _rsPhotos.length]
             : null;
         const prevScene = idx > 0 ? _rsScenes[idx - 1] : null;
+        const prevDur = prevScene ? (Number(prevScene.duration) || 3.5) : dur;
         const prevPhotoObj = (prevScene && prevScene.type !== 'legal' && _rsPhotos.length > 0)
             ? _rsPhotos[(prevScene.photoIdx >= 0 ? prevScene.photoIdx : idx - 1) % _rsPhotos.length]
             : null;
@@ -2028,7 +2064,7 @@
         // =====================================================================
         if (_rsTheme === 'minimal_white' || _rsTheme === 'warm_ivory' || _rsTheme === 'clean_frame' || _rsTheme === 'ali_paper') {
             renderLightFrameTheme(ctx, W, H, scale, {
-                themeId: _rsTheme, scene, idx, localT, progress, easeOut, subEase,
+                themeId: _rsTheme, scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
                 photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
                 badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
             });
@@ -2057,11 +2093,11 @@
 
         if (photoObj && photoObj.img) {
             if (_rsPhotoFit === 'wide_pan') {
-                drawWidePanPhoto(ctx, photoObj.img, 0, 0, W, H, progress, idx);
+                drawWidePanPhoto(ctx, photoObj.img, 0, 0, W, H, progress, idx, dur);
                 if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
                     ctx.save();
                     ctx.globalAlpha = crossAlpha;
-                    drawWidePanPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.0, Math.max(0, idx - 1));
+                    drawWidePanPhoto(ctx, prevPhotoObj.img, 0, 0, W, H, 1.0, Math.max(0, idx - 1), prevDur);
                     ctx.restore();
                 }
             } else if (smartHoriz) {
@@ -3872,6 +3908,7 @@
             if (saved.motionStyle && RS_MOTION_STYLES.some(m => m.id === saved.motionStyle)) _rsMotionStyle = saved.motionStyle;
             if (saved.quality && RS_QUALITIES[saved.quality]) _rsQuality = saved.quality;
             if (saved.photoFit === 'smart' || saved.photoFit === 'wide_pan' || saved.photoFit === 'cover') _rsPhotoFit = saved.photoFit;
+            if (typeof saved.panSpeed === 'number' && isFinite(saved.panSpeed)) _rsPanSpeed = Math.max(0.2, Math.min(2.0, saved.panSpeed));
             if (saved.photoOrder === 'original' || saved.photoOrder === 'portrait_first' || saved.photoOrder === 'landscape_first') _rsPhotoOrder = saved.photoOrder;
             if (saved.bgmPreset && RS_BGM_PRESETS.some(b => b.id === saved.bgmPreset)) _rsBgmPreset = saved.bgmPreset;
             if (typeof saved.voiceVol === 'number' && isFinite(saved.voiceVol)) _rsVoiceVol = Math.max(0, Math.min(1.5, saved.voiceVol));
@@ -3904,6 +3941,7 @@
             motionStyle: _rsMotionStyle,
             quality: _rsQuality,
             photoFit: _rsPhotoFit,
+            panSpeed: _rsPanSpeed,
             photoOrder: _rsPhotoOrder,
             bgmPreset: _rsBgmPreset,
             voiceVol: _rsVoiceVol,
@@ -3928,6 +3966,7 @@
 
     window.rsResetStyleSystem = function () {
         try { localStorage.removeItem(RS_STYLE_STORAGE_KEY); } catch (_) {}
+        try { localStorage.removeItem('choi_reels_pan_speed_v1'); } catch (_) {}
         if (typeof stopBgmAudition === 'function') {
             try { stopBgmAudition(); } catch (_) {}
         }
@@ -3935,6 +3974,7 @@
         _rsMotionStyle = 'editorial_reveal';
         _rsQuality = 'fhd';
         _rsPhotoFit = 'smart';
+        _rsPanSpeed = 0.6;
         _rsPhotoOrder = 'original';
         _rsBgmPreset = 'lofi_lounge';
         _rsVoiceVol = 1.0;
@@ -3944,6 +3984,7 @@
         refreshAutoRsTexts(true);
         const qSel = document.getElementById('rs-quality-select'); if (qSel) qSel.value = _rsQuality;
         const pfSel = document.getElementById('rs-photofit-select'); if (pfSel) pfSel.value = _rsPhotoFit;
+        syncRsPanSpeedUi();
         const poSel = document.getElementById('rs-photo-order-select'); if (poSel) poSel.value = _rsPhotoOrder;
         if (_rsPhotos.length > 0) {
             _rsPhotos = rsSortPhotosByOrder(_rsPhotos, _rsPhotoOrder);
@@ -4356,6 +4397,25 @@
                             <div id="rs-time-label" class="text-xs font-black text-slate-600 text-center">0.0초 / 0.0초 · 1080×1920 FHD · 12Mbps</div>
                             <button type="button" id="rs-safezone-btn" onclick="window.rsToggleSafeZone()" class="px-2 py-0.5 rounded-full border text-[11px] font-extrabold cursor-pointer ${_rsSafeZone ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}" title="인스타 릴스·유튜브 쇼츠 UI 버튼 가림 영역을 미리보기에서 확인합니다 (녹화 시 자동 숨김)">📱 안전영역</button>
                         </div>
+                        <div id="rs-pan-speed-bar" class="w-full max-w-[380px] bg-blue-50/90 border border-blue-200 rounded-xl p-2.5 space-y-2 ${_rsPhotoFit === 'wide_pan' ? '' : 'hidden'}">
+                            <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                                <span class="text-[#0B2545]">🎥 와이드 훑기 속도 (재생 중 실시간 조절)</span>
+                                <span id="rs-pan-speed-val" class="text-[#003891] font-black">${rsEsc(rsFormatPanSpeedLabel(_rsPanSpeed))}</span>
+                            </div>
+                            <input type="range" id="rs-pan-speed-range" min="0.2" max="2.0" step="0.05" value="${_rsPanSpeed}" oninput="window.rsSetPanSpeed(this.value, false)" onchange="window.rsSetPanSpeed(this.value, true)" aria-label="와이드 파노라마 훑기 속도" class="w-full h-1.5 accent-[#003891] cursor-pointer" />
+                            <div class="flex flex-wrap items-center justify-between gap-1">
+                                ${[
+                                    [0.35, '초저속'],
+                                    [0.6, '자연 추천'],
+                                    [1.0, '보통'],
+                                    [1.5, '빠르게'],
+                                    [2.0, '전체 끝까지']
+                                ].map(([v, lbl]) => {
+                                    const isAct = Math.abs(_rsPanSpeed - v) < 0.04;
+                                    return `<button type="button" data-pan-preset="${v}" onclick="window.rsSetPanSpeed(${v}, true)" class="flex-1 min-w-[60px] py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}">${lbl}</button>`;
+                                }).join('')}
+                            </div>
+                        </div>
                         <div class="w-full max-w-[380px] grid grid-cols-2 gap-2">
                             <button type="button" id="rs-play-btn" onclick="window.rsTogglePreviewPlay()" class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm cursor-pointer shadow-xs">▶ 미리보기 재생</button>
                             <button type="button" id="rs-record-btn" onclick="window.rsRecordAndDownloadVideo()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-[#003891] to-[#0B2545] hover:from-[#004dc1] hover:to-[#071933] text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">🔴 고화질 영상 생성</button>
@@ -4500,15 +4560,49 @@
         rsToast(`🎞️ 해상도를 ${RS_QUALITIES[_rsQuality].label}(으)로 변경했습니다.`);
     };
 
+    function syncRsPanSpeedUi() {
+        const bar = document.getElementById('rs-pan-speed-bar');
+        if (bar) bar.classList.toggle('hidden', _rsPhotoFit !== 'wide_pan');
+        const rng = document.getElementById('rs-pan-speed-range');
+        if (rng) rng.value = String(_rsPanSpeed);
+        const valEl = document.getElementById('rs-pan-speed-val');
+        if (valEl) valEl.textContent = rsFormatPanSpeedLabel(_rsPanSpeed);
+        document.querySelectorAll('#rs-pan-speed-bar [data-pan-preset]').forEach(btn => {
+            const pv = parseFloat(btn.getAttribute('data-pan-preset'));
+            const isAct = isFinite(pv) && Math.abs(_rsPanSpeed - pv) < 0.04;
+            btn.className = `flex-1 min-w-[60px] py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}`;
+        });
+    }
+
     window.rsSetPhotoFit = function (fitMode) {
         _rsPhotoFit = (fitMode === 'cover' || fitMode === 'wide_pan') ? fitMode : 'smart';
-        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+        syncRsPanSpeedUi();
+        if (!_rsPlaying) renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.8);
         const msgMap = {
             smart: '✨ 스마트 블러 (가로=초선명 맞춤 · 세로=풀화면)으로 변경했습니다.',
-            wide_pan: '🎥 와이드 파노라마 훑기 (가로=풀화면 좌↔우 전체 스캔 · 여백 0%)으로 변경했습니다.',
+            wide_pan: `🎥 와이드 파노라마 훑기 (${rsFormatPanSpeedLabel(_rsPanSpeed)}) — 아래 슬라이더로 속도를 실시간 조절할 수 있습니다!`,
             cover: '📐 세로 꽉 채우기 (중앙 크롭) 모드로 변경했습니다.'
         };
         rsToast(msgMap[_rsPhotoFit]);
+    };
+
+    window.rsSetPanSpeed = function (val, showToast) {
+        const parsed = parseFloat(val);
+        if (!isFinite(parsed)) return;
+        _rsPanSpeed = Math.round(Math.max(0.2, Math.min(2.0, parsed)) * 100) / 100;
+        try { localStorage.setItem('choi_reels_pan_speed_v1', String(_rsPanSpeed)); } catch (_) {}
+        syncRsPanSpeedUi();
+        if (!_rsPlaying) {
+            const scrub = document.getElementById('rs-scrubber');
+            const totalDur = getTotalDuration();
+            const curT = (scrub && totalDur > 0)
+                ? (Math.max(0, Math.min(1, Number(scrub.value) / 1000)) * totalDur)
+                : (getSceneStartTime(_rsActiveSceneIdx) + 0.8);
+            renderPreviewFrame(curT);
+        }
+        if (showToast) {
+            rsToast(`🎥 와이드 훑기 속도를 [${rsFormatPanSpeedLabel(_rsPanSpeed)}]로 변경했습니다.`);
+        }
     };
 
     window.rsSetPhotoOrder = function (orderMode) {
