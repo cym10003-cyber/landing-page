@@ -3743,18 +3743,40 @@
             const srtStat = document.getElementById('rs-srt-status');
             if (srtStat) srtStat.textContent = `✅ ${meta.flag} ${meta.name} 번역 자막 동기화됨 (${dubbedCues.length}줄 · [📝 .SRT 내보내기] 가능)`;
 
-            // 2) Synthesize real downloadable MP3 voiceover via server /api/config?action=tts-audio
-            const fullScript = _rsScenes.map(s => String(s.script || '').trim()).filter(Boolean).join('. ');
-            const ttsResp = await fetch('/api/config?action=tts-audio', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ text: fullScript, lang: targetLang })
+            // 2) Synthesize real downloadable MP3 voiceover in Vercel-safe <=800-char batches
+            const ttsBatches = [];
+            let curRsBatch = '';
+            _rsScenes.forEach(s => {
+                const seg = String(s.script || '').trim();
+                if (!seg) return;
+                if (curRsBatch && (curRsBatch.length + seg.length + 2) > 800) {
+                    ttsBatches.push(curRsBatch);
+                    curRsBatch = seg;
+                } else {
+                    curRsBatch = curRsBatch ? `${curRsBatch}. ${seg}` : seg;
+                }
             });
-            const ttsJson = await ttsResp.json().catch(() => ({}));
+            if (curRsBatch) ttsBatches.push(curRsBatch);
+
+            const rsByteParts = [];
+            for (const bTxt of ttsBatches) {
+                const ttsResp = await fetch('/api/config?action=tts-audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders },
+                    body: JSON.stringify({ text: bTxt, lang: targetLang })
+                });
+                const ttsJson = await ttsResp.json().catch(() => ({}));
+                if (ttsResp.ok && ttsJson.ok && ttsJson.audioBase64) {
+                    rsByteParts.push(rsBase64ToUint8Array(ttsJson.audioBase64));
+                }
+            }
 
             let audioAttached = false;
-            if (ttsResp.ok && ttsJson.ok && ttsJson.audioBase64) {
-                const mp3Bytes = rsBase64ToUint8Array(ttsJson.audioBase64);
+            if (rsByteParts.length) {
+                const totalMp3Bytes = rsByteParts.reduce((s, a) => s + a.length, 0);
+                const mp3Bytes = new Uint8Array(totalMp3Bytes);
+                let mp3Off = 0;
+                rsByteParts.forEach(a => { mp3Bytes.set(a, mp3Off); mp3Off += a.length; });
                 const mp3Blob = new Blob([mp3Bytes], { type: 'audio/mpeg' });
                 const mp3File = new File([mp3Blob], `dub_${targetLang}_${_rsPropNo || 'reels'}.mp3`, { type: 'audio/mpeg' });
                 _rsDubLastAudioBlob = mp3Blob;
@@ -3852,6 +3874,16 @@
         const st = document.getElementById('rs-dub-status');
         if (st) st.textContent = '🇰🇷 한국어 원본 대본·화면 문구로 복원되었습니다 (다국어 오디오·자막도 안전 해제됨).';
         rsToast('🇰🇷 한국어 원본 릴스 내용으로 완전히 복원했습니다!');
+    };
+
+    window.rsStopAllAudio = function () {
+        try { stopRsPlayback(); } catch (_) {}
+        try { stopBgmAudition(); } catch (_) {}
+        try {
+            const aud = document.getElementById('rs-voice-preview-audio');
+            if (aud) aud.pause();
+        } catch (_) {}
+        try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
     };
 
     window.rsPreviewBrowserTts = function () {

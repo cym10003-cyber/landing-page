@@ -4112,19 +4112,29 @@ async function handleTtsAudio(req, res, body) {
   if (!text) {
     return res.status(400).json({ ok: false, error: '음성으로 변환할 대본이 비어 있습니다.' });
   }
-  const chunks = splitTtsChunksServer(text, 165);
+  // Keep per-request chunk count within Vercel Hobby 10s timeout & 4.5MB JSON response hard limit
+  const chunks = splitTtsChunksServer(text, 165).slice(0, 12);
   if (!chunks.length) {
     return res.status(400).json({ ok: false, error: '유효한 텍스트가 없습니다.' });
   }
   try {
     const buffers = new Array(chunks.length);
-    const concurrency = 5;
+    const concurrency = 6;
     for (let i = 0; i < chunks.length; i += concurrency) {
       const slice = chunks.slice(i, i + concurrency);
       const resBatch = await Promise.all(slice.map(ch => fetchGoogleTtsChunkMp3(ch, meta.tl)));
       resBatch.forEach((b, k) => { buffers[i + k] = b; });
     }
-    const merged = Buffer.concat(buffers.filter(Boolean));
+    const safeParts = [];
+    let totalBytes = 0;
+    const MAX_RAW_BYTES = 3100000; // ~4.13MB base64 JSON — safely under Vercel 4.5MB hard limit
+    for (const b of buffers) {
+      if (!b || !b.length) continue;
+      if (totalBytes + b.length > MAX_RAW_BYTES && safeParts.length > 0) break;
+      safeParts.push(b);
+      totalBytes += b.length;
+    }
+    const merged = Buffer.concat(safeParts);
     if (merged.length < 128) {
       return res.status(502).json({ ok: false, error: '음성 MP3 데이터가 비어 있습니다.' });
     }
@@ -4134,7 +4144,7 @@ async function handleTtsAudio(req, res, body) {
       tl: meta.tl,
       mimeType: 'audio/mpeg',
       bytes: merged.length,
-      chunkCount: chunks.length,
+      chunkCount: safeParts.length,
       audioBase64: merged.toString('base64')
     });
   } catch (err) {

@@ -390,6 +390,9 @@
             window.mountTrendResearchTool('bs-research-mount');
             _bsResearchMounted = true;
         }
+        if (sub !== 'reels' && typeof window.rsStopAllAudio === 'function') {
+            window.rsStopAllAudio();
+        }
         if (sub === 'reels' && !_bsReelsMounted && typeof window.mountReelsStudioTool === 'function') {
             window.mountReelsStudioTool('bs-reels-mount');
             _bsReelsMounted = true;

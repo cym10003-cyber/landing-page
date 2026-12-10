@@ -93,8 +93,8 @@
         [59, '자동화 파이프라인 도식', 'tech', 'timeline_epic', '#0B1120', '#131C33', '#15203B', '#F8FAFC', '#94A3B8', '#10B981', '#38BDF8', 'sans', 'Step 1→2→3→4 자동화 흐름도', false],
         [60, '클라우드 아키텍처 리포트', 'tech', 'bento_modern', '#0B1324', '#162442', '#13203A', '#F1F5F9', '#94A3B8', '#38BDF8', '#818CF8', 'sans', '모던 블루 테크 트렌드 분석', false],
 
-        [61, '기밀 수사 파일 (TOP SECRET)', 'mystery', 'newspaper_file', '#1C1917', '#292524', '#EFE6D5', '#1C1917', '#57534E', '#B91C1C', '#D97706', 'serif', '크래프트 기밀 폴더 + 붉은 도장', false],
-        [62, '탐정 코르크 증거 보드', 'mystery', 'newspaper_file', '#2B2118', '#3D2F22', '#F7F2E7', '#1C1917', '#6B5B4B', '#DC2626', '#EAB308', 'sans', '코르크 보드 핀 고정 사건 추적', false],
+        [61, '기밀 수사 파일 (TOP SECRET)', 'mystery', 'newspaper_file', '#1C1917', '#292524', '#2E2622', '#F5EFE4', '#C7B9A5', '#EF4444', '#F59E0B', 'serif', '크래프트 기밀 폴더 + 붉은 도장', false],
+        [62, '탐정 코르크 증거 보드', 'mystery', 'newspaper_file', '#2B2118', '#3D2F22', '#443526', '#FAF5EB', '#D6C4AE', '#EF4444', '#FACC15', 'sans', '코르크 보드 핀 고정 사건 추적', false],
         [63, '흑백 느와르 사건 추적', 'mystery', 'cinema_docu', '#09090B', '#18181B', '#141418', '#FAFAFA', '#A1A1AA', '#EF4444', '#E4E4E7', 'serif', '고대비 흑백 느와르 + 붉은 단서', false],
         [64, '옛 신문 미제사건 스크랩', 'mystery', 'newspaper_file', '#E8E0CE', '#D8CEB8', '#F2ECDE', '#1C1917', '#57534E', '#7F1D1D', '#374151', 'serif', '빛바랜 신문 절취 사건 연표', false],
         [65, 'VHS 레트로 아카이브', 'mystery', 'cinema_docu', '#0B0C14', '#161829', '#131524', '#E2E8F0', '#94A3B8', '#EC4899', '#22D3EE', 'sans', '90년대 캠코더 REC 레트로 사건', false],
@@ -1262,13 +1262,13 @@
             STATE.plan = basePlan;
             STATE.appliedDubLang = targetLang;
 
-            // Generate real downloadable MP3 voiceover in safe batches (prevents truncation even on 15~20 cut scripts!)
+            // Generate real downloadable MP3 voiceover in Vercel-safe <=800-char batches (~1.3MB / ~1.3s each)
             const narrBatches = [];
             let curBatch = '';
             basePlan.cuts.forEach(c => {
                 const seg = String(c.narration || '').trim();
                 if (!seg) return;
-                if (curBatch && (curBatch.length + seg.length + 2) > 2200) {
+                if (curBatch && (curBatch.length + seg.length + 2) > 800) {
                     narrBatches.push(curBatch);
                     curBatch = seg;
                 } else {
@@ -1338,6 +1338,8 @@
         STATE.playing = false;
         if (STATE.rafId) { cancelAnimationFrame(STATE.rafId); STATE.rafId = null; }
         if (STATE.playAudioCtx) { try { STATE.playAudioCtx.close(); } catch (_) {} STATE.playAudioCtx = null; }
+        const dubAud = document.getElementById('lf-web-dub-audio');
+        if (dubAud) { try { dubAud.pause(); } catch (_) {} }
         const pBtn = document.getElementById('lf-web-play-btn');
         if (pBtn) pBtn.textContent = '▶ 롱폼 미리보기 재생';
     }
