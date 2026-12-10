@@ -4409,10 +4409,10 @@
                                     [0.6, '자연 추천'],
                                     [1.0, '보통'],
                                     [1.5, '빠르게'],
-                                    [2.0, '전체 끝까지']
+                                    [2.0, '끝까지']
                                 ].map(([v, lbl]) => {
                                     const isAct = Math.abs(_rsPanSpeed - v) < 0.04;
-                                    return `<button type="button" data-pan-preset="${v}" onclick="window.rsSetPanSpeed(${v}, true)" class="flex-1 min-w-[60px] py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}">${lbl}</button>`;
+                                    return `<button type="button" data-pan-preset="${v}" onclick="window.rsSetPanSpeed(${v}, true)" class="flex-1 min-w-[56px] whitespace-nowrap py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}">${lbl}</button>`;
                                 }).join('')}
                             </div>
                         </div>
@@ -4570,7 +4570,7 @@
         document.querySelectorAll('#rs-pan-speed-bar [data-pan-preset]').forEach(btn => {
             const pv = parseFloat(btn.getAttribute('data-pan-preset'));
             const isAct = isFinite(pv) && Math.abs(_rsPanSpeed - pv) < 0.04;
-            btn.className = `flex-1 min-w-[60px] py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}`;
+            btn.className = `flex-1 min-w-[56px] whitespace-nowrap py-1 px-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAct ? 'bg-[#003891] text-white border-[#003891]' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-100/60'}`;
         });
     }
 
