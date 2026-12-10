@@ -16,6 +16,14 @@ on:
         options:
           - 'false'
           - 'true'
+      dedup_if_sent:
+        description: '오늘 이미 리포트 발송 완료 시 스킵 (Vercel Cron 자동 호출용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: read
@@ -31,7 +39,7 @@ jobs:
     steps:
       - name: Check if today's scheduled report was already delivered
         id: dedup
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.dedup_if_sent == 'true'
         uses: actions/github-script@v7
         with:
           script: |

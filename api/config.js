@@ -3711,6 +3711,86 @@ ${schemaBlock}`;
   return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: run.reason || 'AI 응답 지연' });
 }
 
+const ALLOWED_CRON_WORKFLOWS = new Set([
+  'daily-content-factory.yml',
+  'daily-briefing-report.yml'
+]);
+
+async function handleCronDispatch(req, res, githubToken, expectedPw) {
+  const cronSecret = String(process.env.CRON_SECRET || '').trim();
+  const authHeader = String((req.headers && req.headers.authorization) || '').trim();
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const adminHeader = String((req.headers && req.headers['x-admin-password']) || '').trim();
+  const ua = String((req.headers && req.headers['user-agent']) || '');
+  const isVercelCron = ua.startsWith('vercel-cron/') && Boolean(req.headers['x-vercel-cron-schedule'] || req.headers['x-vercel-id']);
+
+  const authorized =
+    (expectedPw && adminHeader && safePasswordEquals(adminHeader, expectedPw)) ||
+    (cronSecret ? (bearerToken && safePasswordEquals(bearerToken, cronSecret)) : isVercelCron);
+
+  if (!authorized) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized cron dispatch' });
+  }
+
+  const reqUrl = String(req.url || '');
+  let wf = String((req.query && req.query.wf) || '').trim();
+  if (!wf && reqUrl.includes('wf=')) {
+    try {
+      wf = new URL(reqUrl, 'https://www.choi114.com').searchParams.get('wf') || '';
+    } catch (_) {}
+  }
+  if (!ALLOWED_CRON_WORKFLOWS.has(wf)) {
+    return res.status(400).json({ ok: false, error: 'Invalid workflow target' });
+  }
+  if (!githubToken) {
+    return res.status(503).json({ ok: false, error: 'GITHUB_TOKEN is not configured on Vercel' });
+  }
+
+  try {
+    const ghRes = await fetch(
+      `https://api.github.com/repos/cym10003-cyber/landing-page/actions/workflows/${encodeURIComponent(wf)}/dispatches`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${githubToken}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'choi114-vercel-cron/1.0'
+        },
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: { dedup_if_sent: 'true' }
+        })
+      }
+    );
+    if (ghRes.status === 204 || ghRes.ok) {
+      return res.status(200).json({
+        ok: true,
+        dispatched: true,
+        workflow: wf,
+        githubStatus: ghRes.status,
+        at: new Date().toISOString()
+      });
+    }
+    const errText = (await ghRes.text().catch(() => '')).slice(0, 200);
+    return res.status(502).json({
+      ok: false,
+      dispatched: false,
+      workflow: wf,
+      githubStatus: ghRes.status,
+      error: errText || `GitHub dispatch failed (HTTP ${ghRes.status})`
+    });
+  } catch (err) {
+    return res.status(502).json({
+      ok: false,
+      dispatched: false,
+      workflow: wf,
+      error: String((err && err.message) || 'GitHub dispatch request failed')
+    });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -3725,6 +3805,11 @@ export default async function handler(req, res) {
   const githubToken = (process.env.GITHUB_TOKEN || '').trim();
 
   if (req.method === 'GET') {
+    const reqUrl = String(req.url || '');
+    const getAction = (req.query && req.query.action) || (reqUrl.includes('action=cron-dispatch') ? 'cron-dispatch' : '');
+    if (getAction === 'cron-dispatch') {
+      return await handleCronDispatch(req, res, githubToken, expectedPw);
+    }
     // Never expose github_token or admin_password on unauthenticated GET requests
     return res.status(200).json({
       authRequired: true,

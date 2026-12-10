@@ -125,6 +125,24 @@
     {
       "source": "/api/law-search",
       "destination": "/api/config?action=law-search"
+    },
+    {
+      "source": "/api/cron-content-factory",
+      "destination": "/api/config?action=cron-dispatch&wf=daily-content-factory.yml"
+    },
+    {
+      "source": "/api/cron-briefing-report",
+      "destination": "/api/config?action=cron-dispatch&wf=daily-briefing-report.yml"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron-content-factory",
+      "schedule": "0 21 * * 0-4"
+    },
+    {
+      "path": "/api/cron-briefing-report",
+      "schedule": "0 23 * * *"
     }
   ]
 }

@@ -21,6 +21,14 @@ on:
         options:
           - 'false'
           - 'true'
+      dedup_if_sent:
+        description: '오늘 이미 이메일 발송 완료 시 스킵 (Vercel Cron 자동 호출용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -49,6 +57,7 @@ jobs:
         env:
           REPORT_PATH: /tmp/daily-content-report.md
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          DEDUP_IF_SENT: ${{ inputs.dedup_if_sent || 'false' }}
           CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}

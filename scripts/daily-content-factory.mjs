@@ -26,6 +26,7 @@ const RESEND_API_KEY = (process.env.RESEND_API_KEY || '').trim();
 const ADMIN_NOTIFY_EMAIL = (process.env.ADMIN_NOTIFY_EMAIL || 'cym10003@naver.com').trim();
 const SKIP_EMAIL = String(process.env.SKIP_EMAIL || 'false').toLowerCase() === 'true';
 const GITHUB_EVENT_NAME = (process.env.GITHUB_EVENT_NAME || '').trim();
+const DEDUP_IF_SENT = String(process.env.DEDUP_IF_SENT || 'false').toLowerCase() === 'true';
 
 const ADVERTORIAL_OR_SPAM_RE = /위기브|고향사랑기부|수강생\s*모집|특강\s*모집|세미나\s*모집|무료\s*상담\s*이벤트|할인\s*쿠폰|프로모션|오픈\s*기념|출시\s*기념|선착순\s*모집|브랜드\s*대상|어워즈|국민배우|연예인|아이돌|가수|방송인|인플루언서|프로야구|연예|드라마|예능|부고|인사발령|화보|포토뉴스|MOU\s*체결|장관상\s*수상|표창\s*수상|봉사활동|기부금|나눔\s*행사|^\[(?:패트롤|동정|인사|부고|포토|사진|영상|알림|단신|게시판|모집|AD|광고|PR)\]/i;
 const SPAM_PUBLISHER_RE = /위기브|와디즈|텀블벅|PR뉴스와이어|뉴스와이어|보도자료/i;
@@ -1072,8 +1073,8 @@ async function maybeSendResendEmail(subject, mdBody, htmlBody) {
 async function main() {
   const kst = getKstNow();
 
-  // Same-day deduplication guard for scheduled runs (dual off-peak cron backup + delayed GitHub schedule protection)
-  if (GITHUB_EVENT_NAME === 'schedule' && !CUSTOM_TOPIC && fs.existsSync(DRAFT_JSON_PATH)) {
+  // Same-day deduplication guard for scheduled runs & Vercel Cron dispatches (prevents duplicate emails)
+  if ((GITHUB_EVENT_NAME === 'schedule' || DEDUP_IF_SENT) && !CUSTOM_TOPIC && fs.existsSync(DRAFT_JSON_PATH)) {
     try {
       const prev = JSON.parse(fs.readFileSync(DRAFT_JSON_PATH, 'utf8'));
       const alreadyDelivered = Boolean(
