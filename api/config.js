@@ -3711,6 +3711,211 @@ ${schemaBlock}`;
   return res.status(200).json({ ok: true, mode: 'local-fallback', fallbackReason: run.reason || 'AI 응답 지연' });
 }
 
+async function handleWriterCompose(req, res, body) {
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'local-fallback',
+      fallbackReason: 'GEMINI_API_KEY 미설정 — 0원 로컬 작가·편집장 엔진으로 전환합니다.'
+    });
+  }
+
+  const stage = String((body && body.stage) || 'draft').trim().toLowerCase();
+  const domain = String((body && body.domain) || 'general').trim().toLowerCase(); // 'listing' | 'realestate' | 'general'
+  const generalCategory = String((body && body.generalCategory) || '').trim().slice(0, 60);
+  const framework = String((body && body.framework) || 'essay').trim().toLowerCase(); // 'essay' | 'column' | 'viral' | 'review'
+  const title = String((body && body.title) || '').trim().slice(0, 220);
+  const propNo = String((body && body.propNo) || '').trim().slice(0, 30);
+  const sourceText = String((body && body.sourceText) || '').trim().slice(0, 6500);
+  const fieldMemo = String((body && body.fieldMemo) || '').trim().slice(0, 1200);
+  const honestCon = String((body && body.honestCon) || '').trim().slice(0, 1000);
+  const writingSamples = String((body && body.writingSamples) || '').trim().slice(0, 3200);
+  const knowledgeBlock = String((body && body.knowledgeBlock) || '').trim().slice(0, 2500);
+  const bannedWords = String((body && body.bannedWords) || '').trim().slice(0, 600);
+  const legalFooter = String((body && body.legalFooter) || '').trim().slice(0, 400);
+
+  const isRealEstateDomain = domain === 'listing' || domain === 'realestate';
+
+  const frameworkGuides = {
+    essay: '📖 에세이·스토리 작가형: 현장·경험의 구체적인 한 장면이나 대화로 문을 열고, 내가 직접 보고 느낀 통찰을 2~3줄 짧은 문단 리듬으로 풀어낸 뒤, 솔직한 아쉬운 점/실수 1가지와 현실적 대안을 짚고 여운 남는 문장으로 마무리합니다.',
+    column: '📰 베테랑 전문가 칼럼형: 첫 2줄에서 핵심 결론과 숫자를 먼저 던지고, 왜 그런지 실무 근거와 비교 기준을 조목조목 짚은 뒤, 초보자가 자주 빠지는 함정·아쉬운 점 1가지와 실행 체크리스트 3~4개를 담백하게 정리합니다.',
+    viral: '🔥 3초 훅·오해 깨기 바이럴형: 사람들이 흔히 착각하는 상식을 깨는 강렬한 첫 문장으로 시선을 붙잡고, 독자의 답답한 페인포인트를 정확히 짚은 뒤, 바로 써먹을 핵심 포인트 3가지와 댓글·저장을 부르는 질문으로 끝냅니다.',
+    review: '🛒 솔직 체험·비교 리뷰형: 한 줄 결론부터 말하고, 실제로 확인·사용하며 느낀 구체적인 장점 2~3가지와 "솔직히 이 점은 아쉽습니다" 1가지(보완책 포함)를 가감 없이 적은 뒤, 추천 대상과 비추천 대상을 명확히 가릅니다.'
+  };
+  const fwGuide = frameworkGuides[framework] || frameworkGuides.essay;
+
+  const universalAiBan = [
+    'AI 상투어 절대 금지: "살펴보겠습니다", "알아보겠습니다", "결론적으로", "~하는 것이 중요합니다", "~라고 할 수 있습니다", "다양한", "효과적인", "엄선한", "압도적", "완벽한", "혁신적인", "파괴적인", "최적의", "최적화된", "탁월한", "물론입니다!", "늘 든든한", "놓치지 마세요", "기회를 잡아보세요", "첫 번째 강점은 ~입니다", 과한 느낌표(!!), 문장 끝 말줄임표(…) 남발.',
+    bannedWords ? `추가 금지어: ${bannedWords}` : ''
+  ].filter(Boolean).join('\n');
+
+  const domainRules = isRealEstateDomain
+    ? [
+        '분야: 대구·경산 상업용 부동산 전문 개업공인중개사(최가네부동산공인중개사사무소) 시점의 현장 실무 글.',
+        '공인중개사법 표시·광고 의무 엄수: 원문에 없는 보증금·월세·면적·수익률·주차대수를 절대 지어내지 말고, 면적은 ㎡와 평을 함께 표기하며 "100% 보장", "무조건 대박", "확정 수익" 등 과장 표현을 절대 쓰지 마세요.',
+        legalFooter ? `블로그 본문 맨 마지막에는 반드시 아래 개업공인중개사 표시사항을 빠짐없이 유지하세요:\n${legalFooter}` : ''
+      ].filter(Boolean).join('\n')
+    : [
+        `분야: 비부동산 일반·투잡·정보·에세이 작가 모드${generalCategory ? ` (카테고리: ${generalCategory})` : ''}.`,
+        '절대 금지: 부동산 중개사무소 명칭, 개설등록번호, 대구 매물 홍보 문구 등 부동산 관련 내용을 이 글에 억지로 끼워 넣지 마세요.',
+        '주제 자체에 100% 몰입해 경험 많은 에세이스트·칼럼니스트가 독자와 마주 앉아 이야기하듯 생생하고 진정성 있게 집필하세요.'
+      ].join('\n');
+
+  if (stage === 'edit') {
+    const draftTitle = String((body && body.blogTitle) || title).trim().slice(0, 220);
+    const draftBody = String((body && body.blogBody) || '').trim().slice(0, 8000);
+    const draftThreads = Array.isArray(body && body.threads) ? body.threads.map(t => String(t || '').slice(0, 500)).slice(0, 5) : [];
+    if (!draftBody) {
+      return res.status(400).json({ ok: false, error: '퇴고할 초안 본문이 비어 있습니다.' });
+    }
+
+    const editPrompt = [
+      '당신은 출판사·경제지 출신 20년 차 수석 편집장(김편집장)입니다.',
+      '아래 [작가 초안]을 정밀 퇴고해 "AI가 쓴 티가 0%이고, 필력 좋은 사람이 직접 쓴 글"로 끌어올린 뒤 순수 JSON만 반환하세요(마크다운 코드펜스 금지).',
+      '',
+      '[수석 편집장 퇴고 6대 원칙]',
+      '1. AI 번역체·상투어·추상적 형용사를 한 단어도 남기지 말고 구체적 동사·장면·숫자로 바꾸세요.',
+      '2. 첫 3줄을 더 날카롭고 흥미롭게 다듬어 독자가 스크롤을 멈추게 만드세요.',
+      '3. 문장 길이에 강약 리듬을 주세요. 짧은 단문(15~25자)과 자연스러운 호흡의 문장을 섞고, 한 문단은 모바일에서 읽기 편하게 2~3줄 이내로 나눕니다.',
+      '4. "~합니다. ~합니다. ~합니다."처럼 같은 어미가 3번 연속 나오지 않도록 자연스럽게 변주하세요.',
+      '5. 원문의 실제 사실·숫자·㎡ 표기·대표님 현장 찐메모·솔직한 아쉬운 점·(부동산 글인 경우) 개업공인중개사 표시사항은 절대 삭제하거나 축소하지 마세요. 전체 분량은 초안 이상으로 유지합니다.',
+      domainRules,
+      universalAiBan,
+      '',
+      writingSamples ? `[대표님 실제 베스트 글 샘플 — 이 문장 호흡과 리듬에 맞춰 퇴고]\n${writingSamples}` : '',
+      fieldMemo ? `[반드시 자연스럽게 살아 있어야 할 현장/경험 디테일]\n${fieldMemo}` : '',
+      honestCon ? `[반드시 진솔하게 살아 있어야 할 아쉬운 점/주의점 + 대안]\n${honestCon}` : '',
+      '',
+      `[초안 제목]\n${draftTitle}`,
+      `[초안 본문]\n${draftBody}`,
+      draftThreads.length ? `[초안 스레드]\n${JSON.stringify(draftThreads)}` : '',
+      '',
+      '[출력 JSON 스키마 — 키 이름 정확히 준수]',
+      JSON.stringify({
+        polishedTitle: '더 읽고 싶게 다듬은 최종 제목',
+        polishedBody: '퇴고 완료된 최종 장문 본문 (줄바꿈 유지, 축소 금지)',
+        polishedThreads: ['퇴고된 1번 스레드(420자 이내)', '2번', '3번', '4번'],
+        editorNotes: ['고친 핵심 포인트 1 (구체적으로)', '고친 핵심 포인트 2', '고친 핵심 포인트 3'],
+        readabilityScore: 95,
+        aiToneCount: 0
+      })
+    ].filter(Boolean).join('\n');
+
+    const models = getGeminiModelChain(false, body && body.model).slice(0, 3);
+    const run = await executeGeminiChain({
+      apiKey: geminiKey,
+      candidates: models,
+      deadlineAt: Date.now() + 26000,
+      buildPayload: (cand, useThinking) => {
+        const genCfg = { temperature: 0.45, responseMimeType: 'application/json', maxOutputTokens: 12288 };
+        if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+        return { contents: [{ role: 'user', parts: [{ text: editPrompt }] }], generationConfig: genCfg };
+      },
+      parseResponse: (rawText) => {
+        const parsed = parseJsonSafelyFromGemini(rawText);
+        if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'edit-invalid-json' };
+        if (typeof parsed.polishedBody !== 'string' || parsed.polishedBody.trim().length < 150) {
+          return { ok: false, reason: 'edit-body-too-short' };
+        }
+        return { ok: true, value: parsed };
+      }
+    });
+
+    if (run.ok) {
+      return res.status(200).json({
+        ok: true,
+        mode: 'gemini',
+        stage: 'edit',
+        model: run.modelId,
+        modelLabel: run.modelLabel,
+        data: run.value
+      });
+    }
+    return res.status(200).json({ ok: true, mode: 'local-fallback', stage: 'edit', fallbackReason: run.reason || '편집장 응답 지연' });
+  }
+
+  // STAGE: 'draft' (Master Writer Long-form Compose)
+  if (!title && !sourceText) {
+    return res.status(400).json({ ok: false, error: '글을 작성할 주제 또는 매물 정보가 비어 있습니다.' });
+  }
+
+  const draftPrompt = [
+    isRealEstateDomain
+      ? '당신은 필력이 뛰어나고 현장 경험이 깊은 대한민국 최고 수준의 상업용 부동산 칼럼니스트 겸 에세이스트입니다.'
+      : '당신은 브런치·네이버 프리미엄콘텐츠·베스트셀러 에세이를 집필하는 대한민국 최상위 전업 작가 겸 수석 칼럼니스트입니다.',
+    '독자가 첫 3줄을 읽고 끝까지 스크롤을 내릴 수밖에 없는 "사람 냄새 나는 명문장"을 작성해 순수 JSON만 반환하세요(마크다운 코드펜스 금지).',
+    '',
+    `[선택한 글쓰기 프레임워크]\n${fwGuide}`,
+    `[분야 규칙]\n${domainRules}`,
+    `[금지 표현 규칙]\n${universalAiBan}`,
+    '',
+    '[작가급 필력 5대 원칙]',
+    '1. 뻔한 인사말("안녕하세요 오늘은 ~에 대해 알아보겠습니다") 대신, 현장 장면·날카로운 질문·의외의 숫자 중 하나로 바로 문을 여세요.',
+    '2. 대표님의 [현장 찐메모 / 직접 경험]이 주어지면 단순 나열하지 말고 글의 핵심 서사로 생생하게 펼쳐내세요.',
+    '3. [솔직한 아쉬운 점 / 주의점]이 주어지면 반드시 본문 중간에 "솔직히 이 부분은 아쉽습니다 / 미리 알고 가셔야 합니다"처럼 정직하게 짚고 해결책·대안을 함께 제시하세요.',
+    '4. 형용사를 줄이고 구체적인 숫자·상황·비교·현장 묘사로 설득하세요. 한 문단은 모바일 기준 2~3줄로 시원하게 끊어 읽히게 쓰세요.',
+    '5. 블로그 본문(blogBody)은 1,200~1,900자 분량의 깊이 있는 완성 글로 작성하고, 스레드 4연타는 블로그 요약 복붙이 아니라 스레드 특유의 짧은 호흡(각 350자 내외)으로 재창작하세요.',
+    '',
+    knowledgeBlock ? `[작가·채널 배경 지식]\n${knowledgeBlock}` : '',
+    writingSamples ? `[대표님 베스트 글 샘플 (Few-shot) — 이 문장 리듬·어미·온도를 그대로 닮게 쓰되 내용은 100% 새로 작성]\n${writingSamples}` : '',
+    `[주제 / 제목] ${title || '(제목 없음)'}`,
+    propNo ? `[매물번호] ${propNo}` : '',
+    fieldMemo ? `[대표님 현장 찐메모 / 1차 경험 디테일]\n${fieldMemo}` : '',
+    honestCon ? `[솔직한 아쉬운 점 / 독자가 꼭 알아야 할 함정 1가지]\n${honestCon}` : '',
+    sourceText ? `[참고 원문 / 실데이터]\n${sourceText}` : '',
+    '',
+    '[출력 JSON 스키마 — 키 이름 정확히 준수]',
+    JSON.stringify({
+      blogTitles: ['호기심·공감형 작가 제목 1', '검색 키워드 반영 SEO 제목 2', '숫자·반전형 제목 3'],
+      blogBody: '소제목과 짧은 문단 호흡을 살린 1,200~1,900자 완성형 장문 글 (AI 상투어 0%)',
+      threads: [
+        '1번 글: 3초 안에 멈추는 강력한 도입 훅 (320자 이내)',
+        '2번 글: 구체적인 경험·현장 장면·핵심 숫자 (380자 이내)',
+        '3번 글: 솔직한 아쉬운 점/함정 1가지 + 현실적 해법 (380자 이내)',
+        '4번 글: 여운 있는 한 줄 정리 + 자연스러운 댓글·문의 CTA (300자 이내)'
+      ],
+      instagramCaption: '인스타그램 게시물 본문 캡션 + 자연스러운 해시태그 5~8개',
+      kakaoBrief: '카카오톡 공유용 깔끔하고 정중한 4~6줄 요약',
+      hookQuote: '카드뉴스 표지·릴스 첫 화면용 임팩트 한 줄 문장 (28자 이내)'
+    })
+  ].filter(Boolean).join('\n');
+
+  const models = getGeminiModelChain(false, body && body.model).slice(0, 4);
+  const run = await executeGeminiChain({
+    apiKey: geminiKey,
+    candidates: models,
+    deadlineAt: Date.now() + 34000,
+    buildPayload: (cand, useThinking) => {
+      const genCfg = { temperature: 0.72, responseMimeType: 'application/json', maxOutputTokens: 16384 };
+      if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
+      return { contents: [{ role: 'user', parts: [{ text: draftPrompt }] }], generationConfig: genCfg };
+    },
+    parseResponse: (rawText) => {
+      const parsed = parseJsonSafelyFromGemini(rawText);
+      if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'draft-invalid-json' };
+      if (typeof parsed.blogBody !== 'string' || parsed.blogBody.trim().length < 220) {
+        return { ok: false, reason: 'draft-body-too-short' };
+      }
+      return { ok: true, value: parsed };
+    }
+  });
+
+  if (run.ok) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'gemini',
+      stage: 'draft',
+      model: run.modelId,
+      modelLabel: run.modelLabel,
+      primaryAttempts: run.primaryAttempts,
+      fallbackFrom: run.fallbackFrom,
+      data: run.value
+    });
+  }
+  return res.status(200).json({ ok: true, mode: 'local-fallback', stage: 'draft', fallbackReason: run.reason || 'AI 작가 응답 지연' });
+}
+
 const ALLOWED_CRON_WORKFLOWS = new Set([
   'daily-content-factory.yml',
   'daily-briefing-report.yml'
@@ -4278,7 +4483,8 @@ export default async function handler(req, res) {
         reqUrl.includes('action=roadview') ? 'roadview' :
         reqUrl.includes('action=translate-dub') ? 'translate-dub' :
         reqUrl.includes('action=tts-audio') ? 'tts-audio' :
-        reqUrl.includes('action=longform-plan') ? 'longform-plan' : '');
+        reqUrl.includes('action=longform-plan') ? 'longform-plan' :
+        reqUrl.includes('action=writer-compose') ? 'writer-compose' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -4327,6 +4533,9 @@ export default async function handler(req, res) {
     }
     if (action === 'longform-plan') {
       return await handleLongformPlan(req, res, body);
+    }
+    if (action === 'writer-compose') {
+      return await handleWriterCompose(req, res, body);
     }
 
     const activeChain = getGeminiModelChain(false);

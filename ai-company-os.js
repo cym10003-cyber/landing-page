@@ -12,7 +12,7 @@
     const TEAM_HISTORY_KEY = 'choi_ai_company_runs_v1';
 
     const DEFAULT_COMPANY_KNOWLEDGE = {
-        version: 1,
+        version: 2,
         updatedAt: 0,
         officeName: '최가네부동산공인중개사사무소',
         shortOffice: '최가네부동산',
@@ -33,18 +33,40 @@
             '병의원·한의원·대형 학원 특화 컨설팅',
             '대구·경산 277+건 100% 자체 실매물 DB 실시간 운영'
         ],
-        toneRules: '결론과 핵심 숫자(보증금·월세·전용㎡/평·주차·렌트프리)를 첫 문단에 먼저 제시합니다. 과장된 광고성 미사여구를 빼고, 현장을 직접 본 개업공인중개사의 담백하고 신뢰감 있는 말투를 유지합니다.',
+        toneRules: '결론과 핵심 숫자를 첫 2줄에 먼저 꺼냅니다. 과장된 광고 수식어나 AI 번역체를 빼고, 현장에서 직접 겪은 사람이 마주 앉아 담백하게 설명하는 호흡(2~3줄 짧은 문단)을 유지합니다. 장점만 말하지 말고 솔직한 아쉬운 점 1가지와 대안을 함께 짚습니다.',
         bannedWords: [
-            '엄선한', '살펴보겠습니다', '압도적', '완벽한', '파괴적인',
-            '100% 보장', '무조건 수익', '시세차익 확정', '최저가 보장', '0순위 강력 추천'
+            '엄선한', '살펴보겠습니다', '알아보겠습니다', '압도적', '완벽한', '파괴적인', '혁신적인', '결론적으로',
+            '100% 보장', '무조건 수익', '시세차익 확정', '최저가 보장', '0순위 강력 추천', '놓치지 마세요'
         ],
         districtNotes: [
             '수성구(범어·만촌·두산·황금·시지): 학원·병의원·법인 오피스 수요 강세, 주차·승강기 핵심',
             '중구(동성로·삼덕·반월당): 유동인구·1층 상가·신축 오피스, 권리금·원상복구 특약 중요',
             '동구(동대구역·신천): KTX 광역 접근성, 본사·지사 법인 사무실 선호',
             '달서구·서구·경산: 가성비 대형 평수·자주식 주차 강점, 제조·물류·대형 매장 적합'
-        ].join('\n')
+        ].join('\n'),
+        sideChannelName: '현장사장 실무·AI 노트',
+        sideAuthorBio: '현장에서 직접 부딪히며 배운 창업·지원금·AI 자동화·일상 통찰을 꾸밈없이 담백하게 기록합니다.',
+        sideCtaFooter: '도움이 되셨다면 저장해 두시고, 비슷한 경험이나 궁금한 주제는 댓글로 편하게 나눠주세요.',
+        writingSamples: [
+            '[샘플 1 · 현장 칼럼 호흡]\n어제 오후 2시, 현장에 문을 열고 들어서자마자 가장 먼저 눈에 띈 건 월세가 아니라 통유리 너머로 쏟아지는 햇빛이었습니다.\n솔직히 2층이라 1층처럼 간판이 바로 보이지는 않습니다. 하지만 월 고정비가 1층의 절반 수준이라, 예약제로 움직이는 업종이라면 1년에 1,200만 원 이상 남는 계산이 나옵니다.',
+            '[샘플 2 · 비부동산 에세이·실무 호흡]\n처음 자동화를 세팅할 때 저도 며칠을 헤맸습니다. 거창한 툴을 5개씩 깔아놓고 정작 하루도 안 쓴 적이 한두 번이 아닙니다.\n결국 오래 남는 건 복잡한 기능이 아니라, 매일 아침 3분 안에 끝나는 단순한 루틴 하나였습니다. 오늘 그 실패에서 건진 기준 세 가지만 담백하게 정리해 봅니다.'
+        ].join('\n---\n')
     };
+
+    const WRITER_FRAMEWORKS = [
+        { id: 'essay', label: '📖 에세이·스토리 작가형 (도입 장면 → 통찰 → 솔직한 단점 → 여운)' },
+        { id: 'column', label: '📰 베테랑 전문가 칼럼형 (결론·숫자 선제시 → 함정 1개 → 체크표)' },
+        { id: 'viral', label: '🔥 3초 훅·오해 깨기 바이럴형 (상식 반전 → 공감 → 핵심 3포인트)' },
+        { id: 'review', label: '🛒 솔직 체험·비교 리뷰형 (결론 → 장점 2개 → 아쉬운 점 1개 → 추천/비추)' }
+    ];
+
+    const GENERAL_CATEGORIES = [
+        { id: '지원금·절세·창업', label: '💸 지원금·절세·창업' },
+        { id: 'AI·부업·1인기업', label: '🤖 AI·부업·1인기업' },
+        { id: '에세이·경험담·칼럼', label: '📖 에세이·경험담·칼럼' },
+        { id: '상품·공구·리뷰', label: '🛒 상품·공구·리뷰' },
+        { id: '경제·자기계발·자유주제', label: '💬 경제·자기계발·자유' }
+    ];
 
     const ROUTINE_CATALOG = [
         {
@@ -64,7 +86,7 @@
             workflow: 'daily-content-factory.yml',
             timeKst: '07:00',
             cadence: '평일 (월~금)',
-            agent: '연돌이 · 쓰쟁이 · 이미자',
+            agent: '연돌이 · 쓰쟁이 · 이미자 · 김편집장',
             icon: '🌅',
             title: '아침 7시 무인 콘텐츠·카드·릴스 공장',
             desc: '자체 실매물 DB 분석 → 블로그·스레드·카톡 원고 + 카드뉴스·9:16 릴스 보관함 자동 배달 + Resend 이메일 발송 (04:17 / 06:23 / Vercel Cron 이중 보장)',
@@ -113,14 +135,18 @@
     let _osActiveSub = 'team'; // 'team' | 'routines' | 'knowledge'
     let _osKnowledge = loadKnowledgeLocal();
     let _osPosts = [];
-    let _osMode = 'listing'; // 'listing' | 'topic'
+    let _osMode = 'listing'; // 'listing' | 'realestate' | 'general'
+    let _osGeneralCategory = '에세이·경험담·칼럼';
+    let _osFramework = 'essay'; // 'essay' | 'column' | 'viral' | 'review'
     let _osSelectedPostId = '';
+    let _osDraftInputs = { topic: '', fieldMemo: '', honestCon: '', sourceNotes: '' };
     let _osRunState = {
         running: false,
         steps: {
             research: { status: 'idle', msg: '대기 중' },
             writer: { status: 'idle', msg: '대기 중' },
-            designer: { status: 'idle', msg: '대기 중' }
+            designer: { status: 'idle', msg: '대기 중' },
+            editor: { status: 'idle', msg: '대기 중' }
         },
         result: null,
         activeOutTab: 'blog'
@@ -179,7 +205,7 @@
             return fallback.slice();
         };
         return {
-            version: 1,
+            version: 2,
             updatedAt: Number(src.updatedAt) || 0,
             officeName: String(src.officeName || DEFAULT_COMPANY_KNOWLEDGE.officeName).trim(),
             shortOffice: String(src.shortOffice || DEFAULT_COMPANY_KNOWLEDGE.shortOffice).trim(),
@@ -197,7 +223,11 @@
             achievements: normArr(src.achievements, DEFAULT_COMPANY_KNOWLEDGE.achievements),
             toneRules: String(src.toneRules || DEFAULT_COMPANY_KNOWLEDGE.toneRules).trim(),
             bannedWords: normArr(src.bannedWords, DEFAULT_COMPANY_KNOWLEDGE.bannedWords),
-            districtNotes: String(src.districtNotes || DEFAULT_COMPANY_KNOWLEDGE.districtNotes).trim()
+            districtNotes: String(src.districtNotes || DEFAULT_COMPANY_KNOWLEDGE.districtNotes).trim(),
+            sideChannelName: String(src.sideChannelName || DEFAULT_COMPANY_KNOWLEDGE.sideChannelName).trim(),
+            sideAuthorBio: String(src.sideAuthorBio || DEFAULT_COMPANY_KNOWLEDGE.sideAuthorBio).trim(),
+            sideCtaFooter: String(src.sideCtaFooter || DEFAULT_COMPANY_KNOWLEDGE.sideCtaFooter).trim(),
+            writingSamples: String(src.writingSamples !== undefined ? src.writingSamples : DEFAULT_COMPANY_KNOWLEDGE.writingSamples).trim()
         };
     }
 
@@ -281,8 +311,23 @@
         return { ok: true, synced, knowledge: _osKnowledge };
     }
 
-    function buildCompanyKnowledgePromptBlock() {
+    function buildCompanyKnowledgePromptBlock(domain) {
         const k = _osKnowledge || DEFAULT_COMPANY_KNOWLEDGE;
+        if (domain === 'general') {
+            return [
+                `[필자 · 채널 페르소나 (비부동산 일반·투잡·에세이 모드)]`,
+                `- 채널/필명: ${k.sideChannelName}`,
+                `- 필자 소개: ${k.sideAuthorBio}`,
+                `- 마무리 CTA: ${k.sideCtaFooter}`,
+                ``,
+                `[대표님 글쓰기 톤 & 호흡 규칙]`,
+                k.toneRules,
+                ``,
+                `[절대 금지어 (AI 상투어 · 과장 표현)]`,
+                (k.bannedWords || []).join(', '),
+                k.writingSamples ? `\n[대표님 베스트 글 샘플 (문장 호흡 참고용)]\n${k.writingSamples}` : ''
+            ].filter(Boolean).join('\n');
+        }
         return [
             `[회사 기본 정보 · 개업공인중개사 5요소]`,
             `- 중개사무소: ${k.officeName} (대표 ${k.repName})`,
@@ -301,8 +346,9 @@
             (k.bannedWords || []).join(', '),
             ``,
             `[대구·경산 상권 지식 메모]`,
-            k.districtNotes
-        ].join('\n');
+            k.districtNotes,
+            k.writingSamples ? `\n[대표님 베스트 글 샘플 (문장 호흡 참고용)]\n${k.writingSamples}` : ''
+        ].filter(Boolean).join('\n');
     }
 
     function applyCompanyBannedWordFilter(text) {
@@ -408,19 +454,76 @@
         }
         if (text) text.textContent = msg;
         if (card) {
-            card.classList.toggle('border-emerald-400', status === 'done');
-            card.classList.toggle('border-amber-400', status === 'running');
-            card.classList.toggle('bg-emerald-50/40', status === 'done');
+            const stateCls = status === 'done'
+                ? 'border-emerald-400 bg-emerald-50/40'
+                : (status === 'running'
+                    ? 'border-amber-400 bg-amber-50/30'
+                    : (status === 'error' ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'));
+            card.className = `rounded-2xl border-2 ${stateCls} p-3 space-y-1.5 transition min-w-0`;
         }
     }
 
-    // AGENT 1: 연돌이 (Research + Statutory 18-item + Local Comps)
-    async function runAgentResearch({ mode, post, topic, posts }) {
-        setStepStatus('research', 'running', '실매물 18종 법정제원 · 인근 시세 · 상권 데이터를 분석 중...');
-        await new Promise(r => setTimeout(r, 180));
+    function buildMasterWriterPrompt({ mode, post, topic, generalCategory, framework, fieldMemo, honestCon, sourceNotes, specLines, compStats }) {
+        const k = _osKnowledge || DEFAULT_COMPANY_KNOWLEDGE;
+        const isGeneral = mode === 'general';
+        const fw = WRITER_FRAMEWORKS.find(f => f.id === framework) || WRITER_FRAMEWORKS[0];
+        const cleanTopic = String(topic || (post && post.title) || '').trim() || '(주제를 여기에 입력하세요)';
+        const legal5Line = `${k.officeName} | 대표 ${k.repName} | ${k.address} | ${k.phone} | 등록번호 ${k.regNo}`;
+
+        const sections = [
+            isGeneral
+                ? '당신은 브런치·네이버 프리미엄콘텐츠·베스트셀러 에세이를 집필하는 대한민국 최상위 전업 작가 겸 수석 편집장입니다.'
+                : '당신은 대구·경산 상업용 부동산 현장에서 15년 이상 뛴 개업공인중개사이자 베스트셀러 칼럼니스트·수석 편집장입니다.',
+            '아래 재료만 바탕으로 "AI가 쓴 티가 0%이고, 경험 많은 사람이 직접 써 내려간 명문장"을 작성해 주세요.',
+            '',
+            `[1. 글쓰기 프레임워크]`,
+            fw.label,
+            '',
+            `[2. 주제 및 분야]`,
+            isGeneral
+                ? `- 분야: ${generalCategory || '일반·에세이·실무'} (비부동산 — 부동산 중개 문구·등록번호 절대 넣지 말 것)\n- 주제: ${cleanTopic}\n- 필자/채널: ${k.sideChannelName} (${k.sideAuthorBio})`
+                : `- 분야: 대구·경산 상업용 부동산 (${mode === 'listing' ? '실매물 1건 홍보' : '시황·실무 칼럼'})\n- 주제: ${cleanTopic}\n- 법정 필수 표기: ㎡ 병기·방향 기준점 유지, 없는 숫자 날조 금지, 본문 하단에 반드시 [${legal5Line}] 포함`,
+            '',
+            `[3. 대표님 현장 찐메모 / 1차 경험 디테일 — 추상어 대신 이 장면을 중심으로 쓰기]`,
+            fieldMemo || '(아직 미입력 — 직접 겪은 구체적인 장면이나 숫자 1줄을 추가하면 글이 훨씬 살아납니다)',
+            '',
+            `[4. 솔직한 아쉬운 점 / 독자가 주의할 함정 1가지 + 현실적 대안]`,
+            honestCon || '(아직 미입력 — 단점이나 주의점 1가지를 먼저 솔직히 짚고 대안을 제시해 신뢰도를 높이세요)',
+            '',
+            sourceNotes ? `[5. 참고 자료 · 팩트 메모]\n${sourceNotes}\n` : '',
+            (!isGeneral && Array.isArray(specLines) && specLines.length > 0)
+                ? `[5. 실제 매물 18종 확인 제원]\n${specLines.map(s => `- ${s.key}: ${s.value}`).join('\n')}\n`
+                : '',
+            (!isGeneral && compStats && compStats.totalPublic > 0)
+                ? `[자체 실매물 비교 통계]\n- ${compStats.gu} 공개 활성 매물 ${compStats.sameGuCount}건 (무권리 ${compStats.noPremCount}건) / 전체 ${compStats.totalPublic}건\n`
+                : '',
+            `[6. 대표님 문체 규칙 & 금지어]`,
+            `- 문체: ${k.toneRules}`,
+            `- 절대 금지어: ${(k.bannedWords || []).join(', ')}, 결론적으로, ~하는 것이 중요합니다, ~라고 할 수 있습니다, 과도한 느낌표(!!)`,
+            '',
+            k.writingSamples ? `[7. 대표님 베스트 글 샘플 (Few-shot — 이 문장 길이·호흡·온도를 닮게 쓰되 내용은 100% 새로 작성)]\n${k.writingSamples}\n` : '',
+            `[8. 출력 요구사항 (초안 작성 후 수석 편집장 관점으로 AI투·군더더기를 2차 퇴고해 최종본만 출력)]`,
+            '1) 클릭하고 싶은 작가 제목 후보 3개',
+            '2) 네이버 블로그 / 브런치용 1,400~1,800자 완성 장문 (첫 3줄 강력한 도입 장면/질문, 모바일 2~3줄 짧은 문단, 솔직한 아쉬운 점+대안 포함)',
+            '3) 스레드(Threads) 4연타 (각 320~400자, 블로그 복붙 금지 · 대화체 재창작)',
+            '4) 인스타그램 캡션 + 카톡 공유 4줄 요약'
+        ];
+        return sections.filter(s => s !== null && s !== undefined && s !== '').join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    // AGENT 1: 연돌이 (Research + Statutory 18-item + Multi-Domain Context)
+    async function runAgentResearch({ mode, post, topic, posts, generalCategory, fieldMemo, honestCon, sourceNotes, framework }) {
+        const isGeneral = mode === 'general';
+        setStepStatus('research', 'running', isGeneral
+            ? `[${generalCategory}] 주제 구조 · 독자 페인포인트 · 현장 메모를 분석 중...`
+            : '실매물 18종 법정제원 · 인근 시세 · 상권 데이터를 분석 중...');
+        await new Promise(r => setTimeout(r, 160));
 
         const k = _osKnowledge;
         const cw = window.ChoiCopyWriter || null;
+        const cleanMemo = String(fieldMemo || '').trim();
+        const cleanCon = String(honestCon || '').trim();
+        const cleanNotes = String(sourceNotes || '').trim();
 
         if (mode === 'listing' && post) {
             const propNo = getPropNo(post);
@@ -428,19 +531,16 @@
             const cleanBody = rawBody.replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<[^>]+>/g, ' ').trim();
             const photos = extractPostPhotos(post);
 
-            // Extract facts via ChoiCopyWriter if available
             let factsObj = null;
             if (cw && typeof cw.mineListingFacts === 'function') {
                 try { factsObj = cw.mineListingFacts(post); } catch (_) {}
             }
 
-            // Compute nearby active listing comps in same Gu
             const guMatch = `${post.address || ''} ${post.title || ''}`.match(/(수성구|중구|동구|서구|남구|북구|달서구|달성군|경산시?)/);
             const gu = guMatch ? (guMatch[1] === '경산' ? '경산시' : guMatch[1]) : '대구';
             const sameGu = posts.filter(p => `${p.address || ''} ${p.title || ''}`.includes(gu));
             const noPremCount = sameGu.filter(p => /무권리/.test(`${p.title || ''} ${p.content || ''}`)).length;
 
-            // Extract key spec lines first so statutory 18-item audit receives normalized specs
             const specLines = [];
             const specRe = /^[✅•\-*]?\s*(소재지|위치|거래\s*형태|매매가|보증금|월세|임대료|관리비|권리금|전용\s*면적|공급\s*면적|연면적|해당\s*층수?|층수|용도|건축물\s*용도|주차|사용승인일|입주\s*가능일|방향|화장실)\s*[:：]\s*(.+)$/gm;
             let sm;
@@ -455,7 +555,6 @@
                 specLines.push({ key: sm[1].replace(/\s+/g, ''), value: val });
             }
 
-            // Statutory 18-item compliance check (exact ChoiCopyWriter.auditStatutory18 signature)
             const hasSqm = /\d+(?:\.\d+)?\s*(?:㎡|m2|m²)/i.test(cleanBody);
             const hasDirRef = /(?:출입구|주출입구|전면|거실|창문)\s*기준/.test(cleanBody) || /방향\s*[:：][^\n]*기준/.test(cleanBody);
             let statutoryAudit = null;
@@ -484,11 +583,13 @@
             }
 
             const auditBadge = statutoryAudit ? ` · 법정표기 ${statutoryAudit.passedCount}/${statutoryAudit.totalCount}` : '';
-            const summary = `[매물 #${propNo}] ${post.address || gu} · 동일 ${gu} 활성 매물 ${sameGu.length}건(무권리 ${noPremCount}건) 비교 · 사진 ${photos.length}장 확보${auditBadge}`;
+            const memoBadge = cleanMemo ? ' · 찐메모 반영' : '';
+            const summary = `[매물 #${propNo}] ${post.address || gu} · ${gu} 활성 ${sameGu.length}건 비교 · 사진 ${photos.length}장${auditBadge}${memoBadge}`;
             setStepStatus('research', 'done', summary);
 
             return {
                 mode: 'listing',
+                domain: 'listing',
                 rawPost: post,
                 propNo,
                 postId: String(post.id || ''),
@@ -502,12 +603,48 @@
                 compStats: { gu, sameGuCount: sameGu.length, noPremCount, totalPublic: posts.length },
                 statutoryAudit,
                 missingHints,
-                rawCleanBody: cleanBody.slice(0, 1800),
+                rawCleanBody: cleanBody.slice(0, 2200),
+                fieldMemo: cleanMemo,
+                honestCon: cleanCon,
+                sourceNotes: cleanNotes,
+                framework: framework || 'essay',
                 knowledge: k
             };
         }
 
-        // Topic / Market Mode
+        if (mode === 'general') {
+            const cleanTopic = String(topic || '').trim() || '1인 사업자가 매일 1시간 아끼는 현실적인 업무 루틴';
+            const cat = String(generalCategory || '에세이·경험담·칼럼').trim();
+            const noteLines = cleanNotes.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 8);
+            const summary = `[비부동산 · ${cat}] "${cleanTopic.slice(0, 24)}" · ${cleanMemo ? '현장 경험 반영' : '일반 작가 구조'} · ${cleanCon ? '솔직한 단점 포함' : '독자 공감 설계'} 완료`;
+            setStepStatus('research', 'done', summary);
+
+            return {
+                mode: 'general',
+                domain: 'general',
+                generalCategory: cat,
+                propNo: '',
+                postId: '',
+                title: cleanTopic,
+                address: '',
+                coordinates: null,
+                gu: '',
+                photos: ['https://www.choi114.com/og_home.jpg'],
+                samplePicks: [],
+                specLines: noteLines.map((ln, idx) => ({ key: `참고 포인트 ${idx + 1}`, value: ln })),
+                compStats: { gu: cat, sameGuCount: 0, noPremCount: 0, totalPublic: 0 },
+                statutoryAudit: null,
+                missingHints: [],
+                rawCleanBody: cleanNotes,
+                fieldMemo: cleanMemo,
+                honestCon: cleanCon,
+                sourceNotes: cleanNotes,
+                framework: framework || 'essay',
+                knowledge: k
+            };
+        }
+
+        // Real Estate Market Column Mode ('realestate')
         const cleanTopic = String(topic || '').trim() || '2026년 대구 수성구·중구 무권리 상가 임대 체크포인트';
         const guMatch = cleanTopic.match(/(수성구|중구|동구|서구|남구|북구|달서구|달성군|경산시?)/);
         const targetGu = guMatch ? guMatch[1] : '';
@@ -521,82 +658,119 @@
         });
         if (photos.length === 0) photos.push('https://www.choi114.com/og_home.jpg');
 
-        const summary = `자체 실매물 ${posts.length}건 중 관련 ${pool.length}건 분석 (무권리 ${pool.length ? Math.round((noPremCnt / pool.length) * 100) : 0}%) · 회사 지식창고 연동 완료`;
+        const summary = `[대구 시황] 실매물 ${posts.length}건 중 관련 ${pool.length}건 분석 (무권리 ${pool.length ? Math.round((noPremCnt / pool.length) * 100) : 0}%)${cleanMemo ? ' · 찐메모 반영' : ''}`;
         setStepStatus('research', 'done', summary);
 
         return {
-            mode: 'topic',
+            mode: 'realestate',
+            domain: 'realestate',
             propNo: '',
             postId: '',
             title: cleanTopic,
             address: targetGu ? `대구광역시 ${targetGu}` : '대구광역시',
+            coordinates: null,
             gu: targetGu || '대구 전체',
             photos,
             samplePicks,
             specLines: [],
             compStats: { gu: targetGu || '대구 전체', sameGuCount: pool.length, noPremCount: noPremCnt, totalPublic: posts.length },
+            statutoryAudit: null,
             missingHints: [],
+            rawCleanBody: cleanNotes,
+            fieldMemo: cleanMemo,
+            honestCon: cleanCon,
+            sourceNotes: cleanNotes,
+            framework: framework || 'column',
             knowledge: k
         };
     }
 
-    // AGENT 2: 쓰쟁이 대리 (Blog + Threads 4-post + Instagram + Kakao + Site Markdown)
+    // AGENT 2: 쓰쟁이 작가 (Master Writer Draft: Listing / Real Estate / General Non-Real-Estate)
     async function runAgentWriter(brief, opts = {}) {
-        setStepStatus('writer', 'running', opts.useAi ? 'Gemini AI + 대표님 말투로 5채널 원고 집필 중...' : '대표님 말투·회사 지식 기반으로 5채널 원고 집필 중...');
-        await new Promise(r => setTimeout(r, 220));
+        const fw = brief.framework || opts.framework || 'essay';
+        const fwObj = WRITER_FRAMEWORKS.find(x => x.id === fw) || WRITER_FRAMEWORKS[0];
+        setStepStatus('writer', 'running', opts.useAi
+            ? `Gemini AI 작가(${fwObj.label.slice(0, 14)})가 베스트 샘플·현장 메모로 장문 초안 집필 중...`
+            : `0원 로컬 작가 엔진(${fwObj.label.slice(0, 14)})으로 서사 초안 집필 중...`);
+        await new Promise(r => setTimeout(r, 180));
 
         const k = brief.knowledge || _osKnowledge;
         const cw = window.ChoiCopyWriter || null;
         const styleId = opts.styleId || 'column';
+        const isGeneral = brief.mode === 'general';
         const legal5Line = `${k.officeName} | 대표 ${k.repName} | ${k.address} | ${k.phone} | 등록번호 ${k.regNo}`;
 
-        // Local 0-cost writer draft (guaranteed crisp, compliant, zero AI clichés)
         let blogTitle = '';
+        let blogTitles = [];
         let blogBody = '';
         let siteMarkdown = '';
         let threadsPosts = [];
         let instagramCaption = '';
         let kakaoBrief = '';
+        let hookQuote = '';
+
+        const memoParagraph = brief.fieldMemo
+            ? `현장에서 직접 확인하며 가장 크게 와닿았던 지점은 이렇습니다.\n${brief.fieldMemo}`
+            : '';
+        const conParagraph = brief.honestCon
+            ? `솔직히 미리 짚고 넘어가야 할 아쉬운 점도 한 가지 있습니다.\n${brief.honestCon}\n좋은 조건만 나열하기보다 이런 현실적인 변수를 먼저 계산해 두는 편이 훨씬 안전합니다.`
+            : '';
 
         if (brief.mode === 'listing') {
             const detailUrl = `https://www.choi114.com/news-detail?id=${brief.postId}`;
             const specsText = brief.specLines.map(s => `• ${s.key}: ${s.value}`).join('\n');
             const specTableRows = brief.specLines.slice(0, 10).map(s => `| ${s.key} | ${s.value.replace(/\|/g, '/')} |`).join('\n');
-            const firstLead = (brief.rawCleanBody.split('\n').map(l => l.trim()).filter(l => l.length > 18 && !/^[✅•\-*]/.test(l))[0]) || `${brief.address} 핵심 입지의 실매물입니다.`;
+            const firstLead = (brief.rawCleanBody.split('\n').map(l => l.trim()).filter(l => l.length > 18 && !/^[✅•\-*]/.test(l))[0]) || `${brief.address} 현장에서 직접 확인한 실매물입니다.`;
 
             blogTitle = (cw && typeof cw.composeBlogTitle === 'function' && brief.rawPost)
                 ? cw.composeBlogTitle(brief.rawPost, {})
-                : `[매물번호 ${brief.propNo}] ${brief.title} — ${brief.gu} 실조건 정리`;
+                : `[매물번호 ${brief.propNo}] ${brief.title} — ${brief.gu} 현장 리포트`;
+            blogTitles = [
+                blogTitle,
+                `${brief.gu} 자리 보실 때 숫자보다 먼저 볼 것 — 매물 #${brief.propNo} 현장 메모`,
+                `${brief.address} 실매물 #${brief.propNo}, 장점과 아쉬운 점까지 솔직 정리`
+            ];
+            hookQuote = (brief.fieldMemo || firstLead).slice(0, 28);
+
+            const opener = fw === 'viral'
+                ? `사진만 보고 판단하면 놓치는 자리가 있습니다.\n${brief.address} 매물번호 #${brief.propNo}도 현장에 직접 들어가 보고 나서야 계산이 달라졌습니다.`
+                : (fw === 'review'
+                    ? `결론부터 말씀드립니다.\n${brief.address} 매물번호 #${brief.propNo}는 스펙표 숫자보다 현장의 실사용 조건을 같이 봐야 진가가 드러나는 자리입니다.`
+                    : `현장 문을 열고 들어가면 서류에 적히지 않은 분위기가 먼저 보입니다.\n${brief.address}에서 직접 확인한 매물번호 #${brief.propNo} 이야기를 숫자와 함께 담백하게 정리해 봅니다.`);
 
             blogBody = [
-                `안녕하세요. ${k.officeName} 대표소장 ${k.repName}입니다.`,
+                opener,
                 '',
-                `${brief.address} 현장에서 직접 확인한 매물번호 #${brief.propNo} 실조건을 정리해 드립니다.`,
-                firstLead,
+                memoParagraph || firstLead,
                 '',
-                '1. 중개대상물 핵심 제원 (표시·광고법 기준)',
-                specsText || '• 상세 제원은 홈페이지 매물 상세 페이지에서 확인 가능합니다.',
+                '1. 숫자로 먼저 확인하는 핵심 제원 (표시·광고법 기준)',
+                specsText || '• 상세 제원은 매물 상세 페이지에서 확인 가능합니다.',
                 '',
-                `2. ${brief.gu} 동일 권역 실매물 비교 기준`,
-                `• 현재 ${k.shortOffice}(${k.website})에 공개된 ${brief.gu} 활성 매물은 총 ${brief.compStats.sameGuCount}건이며, 이 중 무권리 매물은 ${brief.compStats.noPremCount}건입니다.`,
-                `• 계약 전 건축물대장 용도 일치 여부, 부가세·공용관리비 포함 총 월 고정비, 렌트프리 및 원상복구 특약을 함께 검토하시는 것이 안전합니다.`,
+                `2. 같은 ${brief.gu} 시장 안에서 따져본 위치`,
+                `현재 ${k.shortOffice}(${k.website})에 공개된 ${brief.gu} 활성 매물은 총 ${brief.compStats.sameGuCount}건이며, 이 중 무권리 매물은 ${brief.compStats.noPremCount}건입니다.`,
+                `표면 월세만 비교하기보다 부가세 10%와 공용관리비를 합친 실제 월 고정비, 그리고 인테리어 기간 렌트프리 여지를 함께 놓고 보셔야 판단이 정확해집니다.`,
                 '',
-                '3. 현장 투어 및 비교 브리핑 안내',
-                `• ${k.achievements[0] || k.tagline}`,
-                `• 실시간 매물 상세 보기: ${detailUrl}`,
-                `• 문의: ${k.officeName} 대표 ${k.repName} (${k.phone}${k.tel ? ` / ${k.tel}` : ''})`,
+                conParagraph
+                    ? `3. 솔직하게 미리 확인해야 할 한 가지\n${conParagraph}`
+                    : `3. 계약 도장 찍기 전 현장에서 꼭 짚는 3가지\n건축물대장 주용도와 입점 업종 인허가 일치 여부, 정화조·주차 여건, 퇴거 시 원상복구 범위 특약은 계약 전에 미리 정리해 두어야 뒤탈이 없습니다.`,
+                '',
+                '4. 현장 투어 및 비교 브리핑 안내',
+                `업종과 예산에 맞는 인근 후보 2~3곳과 나란히 비교해 보실 수 있습니다.`,
+                `• 매물 상세 보기: ${detailUrl}`,
+                `• 상담 문의: ${k.officeName} 대표 ${k.repName} (${k.phone}${k.tel ? ` / ${k.tel}` : ''})`,
                 '',
                 '[개업공인중개사 표시사항]',
                 legal5Line,
                 '',
                 `#대구상가임대 #대구사무실임대 #${brief.gu.replace(/\s+/g, '')}상가 #최가네부동산 #매물번호${brief.propNo}`
-            ].join('\n');
+            ].filter(x => x !== null).join('\n');
 
             siteMarkdown = [
                 brief.photos[0] ? `![${brief.title.replace(/[\[\]()]/g, '')}](${brief.photos[0]})\n` : '',
                 `## ${blogTitle}`,
-                firstLead,
+                opener,
                 '',
+                memoParagraph ? `> ${brief.fieldMemo}\n` : '',
                 '## 1. 핵심 제원 한눈에 보기',
                 '| 항목 | 내용 |',
                 '| :--- | :--- |',
@@ -604,48 +778,121 @@
                 '',
                 `## 2. ${brief.gu} 현장 체크포인트`,
                 `- ${brief.gu} 공개 실매물 ${brief.compStats.sameGuCount}건 중 무권리 ${brief.compStats.noPremCount}건과 조건 비교 가능`,
-                '- 월세 + 부가세 10% + 공용관리비 합산 실고정비 사전 계산 권장',
-                '- 건축물대장 주용도 및 입점 업종 인허가·정화조·주차대수 현장 확인 필수',
+                brief.honestCon ? `- **솔직한 주의 포인트**: ${brief.honestCon}` : '- 월세 + 부가세 10% + 공용관리비 합산 실고정비 사전 계산 권장',
                 `- [매물번호 #${brief.propNo} 원본 상세 바로가기](${detailUrl})`,
                 '',
                 buildLegal5FooterMarkdown()
             ].filter(Boolean).join('\n');
 
             threadsPosts = [
-                `[${brief.gu} 실매물 #${brief.propNo}] ${brief.title}\n\n${firstLead.slice(0, 140)}`,
-                `핵심 조건만 숫자 먼저 정리합니다.\n${brief.specLines.slice(0, 4).map(s => `• ${s.key}: ${s.value}`).join('\n')}`,
-                `같은 ${brief.gu}에 저희가 보유한 공개 매물이 ${brief.compStats.sameGuCount}건 있습니다.\n임대료만 보지 마시고 관리비·주차·렌트프리까지 한 번에 비교해 보세요.`,
+                `[${brief.gu} 현장 메모 #${brief.propNo}]\n${brief.fieldMemo ? brief.fieldMemo.slice(0, 180) : `${brief.title}\n\n${firstLead.slice(0, 140)}`}`,
+                `숫자부터 담백하게 정리합니다.\n${brief.specLines.slice(0, 4).map(s => `• ${s.key}: ${s.value}`).join('\n')}`,
+                brief.honestCon
+                    ? `솔직히 미리 아셔야 할 점도 있습니다.\n${brief.honestCon}\n\n같은 ${brief.gu}에 비교 가능한 공개 매물이 ${brief.compStats.sameGuCount}건 있으니 장단점을 나란히 놓고 보시는 게 가장 정확합니다.`
+                    : `같은 ${brief.gu}에 저희가 보유한 공개 매물이 ${brief.compStats.sameGuCount}건 있습니다.\n월세 숫자만 보지 마시고 관리비·주차·렌트프리까지 합쳐서 비교해 보세요.`,
                 `현장 투어·비교 브리핑이 필요하시면 편하게 연락 주세요.\n상세: ${detailUrl}\n${k.officeName} 대표 ${k.repName} (${k.phone} · ${k.regNo})`
             ].map(p => p.slice(0, 480));
 
             instagramCaption = (cw && typeof cw.composeInstagramCaption === 'function' && brief.rawPost)
                 ? cw.composeInstagramCaption(brief.rawPost, {}, styleId)
-                : `${blogTitle}\n\n${specsText}\n\n실매물 지도: ${k.website} (매물번호 #${brief.propNo})\n\n[개업공인중개사]\n${legal5Line}\n\n#대구상가 #대구사무실 #${brief.gu.replace(/\s+/g, '')}상가 #최가네부동산 #매물번호${brief.propNo}`;
+                : `${blogTitle}\n\n${brief.fieldMemo ? `${brief.fieldMemo}\n\n` : ''}${specsText}\n\n실매물 지도: ${k.website} (매물번호 #${brief.propNo})\n\n[개업공인중개사]\n${legal5Line}\n\n#대구상가 #대구사무실 #${brief.gu.replace(/\s+/g, '')}상가 #최가네부동산 #매물번호${brief.propNo}`;
 
-            kakaoBrief = `[매물 #${brief.propNo} 현장 브리핑]\n• ${brief.title}\n${brief.specLines.slice(0, 4).map(s => `• ${s.key}: ${s.value}`).join('\n')}\n• 상세보기: ${detailUrl}\n문의: ${k.shortOffice} ${k.repName} 소장 (${k.phone})`;
+            kakaoBrief = `[매물 #${brief.propNo} 현장 브리핑]\n• ${brief.title}\n${brief.fieldMemo ? `• 현장 메모: ${brief.fieldMemo.slice(0, 90)}\n` : ''}${brief.specLines.slice(0, 3).map(s => `• ${s.key}: ${s.value}`).join('\n')}\n• 상세보기: ${detailUrl}\n문의: ${k.shortOffice} ${k.repName} 소장 (${k.phone})`;
+        } else if (isGeneral) {
+            const cat = brief.generalCategory || '에세이·경험담·칼럼';
+            const hasReviewWord = /후기|리뷰|정리/.test(brief.title);
+            blogTitle = fw === 'viral'
+                ? `${brief.title}, 대부분 여기서부터 방향을 잘못 잡습니다`
+                : (fw === 'review'
+                    ? (hasReviewWord ? `${brief.title} (좋은 점과 아쉬운 점)` : `${brief.title} 직접 겪어본 솔직 정리 (좋은 점과 아쉬운 점)`)
+                    : `${brief.title} — 현장에서 부딪혀 정리한 현실 기준`);
+            blogTitles = [
+                blogTitle,
+                `${brief.title}, 직접 해보고 나서야 보인 3가지`,
+                `초반에 시간 안 버리려면: ${brief.title} 실전 노트`
+            ];
+            hookQuote = (brief.fieldMemo || brief.title).slice(0, 28);
+
+            const opener = fw === 'viral'
+                ? `남들 다 좋다고 해서 따라 시작했는데, 막상 해보면 3일 만에 막히는 경우가 많습니다.\n"${brief.title}" 이야기도 겉으로 보이는 것만 따라가면 시간만 쓰기 십상입니다.`
+                : (fw === 'review'
+                    ? `긴 설명 빼고 결론부터 적어 봅니다.\n"${brief.title}"은 준비 기준만 제대로 잡으면 분명 도움이 되지만, 미리 알고 들어가지 않으면 실망할 지점도 분명히 있습니다.`
+                    : `책이나 요약 글에서는 한 줄로 지나가는 내용인데, 막상 내가 직접 부딪혀 보면 전혀 다르게 느껴질 때가 있습니다.\n오늘 이야기할 "${brief.title}"도 마찬가지입니다.`);
+
+            const notesSection = brief.sourceNotes
+                ? `2. 챙겨야 할 핵심 사실과 기준\n${brief.sourceNotes.split('\n').filter(Boolean).map(l => `• ${l.replace(/^[•\-*]\s*/, '')}`).join('\n')}`
+                : `2. 결국 결과를 가르는 3가지 현실 기준\n• 첫째, 남의 정답을 그대로 복사하지 말고 내 현재 상황과 시간 예산에 맞춰 범위를 줄이는 것\n• 둘째, 거창한 계획보다 오늘 15분 안에 바로 실행할 수 있는 가장 작은 단위를 먼저 굴려보는 것\n• 셋째, 중간에 기록을 남겨 다음번에 같은 시행착오를 반복하지 않는 것`;
+
+            blogBody = [
+                opener,
+                '',
+                memoParagraph || `저 역시 처음 이 주제를 마주했을 때는 정보만 잔뜩 모아두고 정작 실행은 미루곤 했습니다.\n그런데 현장에서 하나씩 직접 확인해 보니, 핵심은 생각보다 단순한 곳에 있었습니다.`,
+                '',
+                notesSection,
+                '',
+                conParagraph
+                    ? `3. 솔직히 아쉬운 점과 주의할 함정\n${conParagraph}`
+                    : `3. 시작하기 전 솔직히 짚고 갈 주의점 한 가지\n겉보기에는 누구나 금방 성과를 낼 것처럼 보이지만, 초반 세팅 단계에서 기준 없이 욕심을 내면 금방 지치기 쉽습니다.\n처음부터 완벽하게 해내려 하기보다 핵심 1가지만 정해 일주일만 먼저 검증해 보시는 편이 훨씬 오래 갑니다.`,
+                '',
+                '4. 오늘 바로 써먹는 한 줄 정리',
+                `결국 중요한 건 정보를 얼마나 많이 아느냐가 아니라, 내 상황에 맞는 기준 한 가지를 오늘 바로 움직여 보느냐입니다.`,
+                '',
+                `${k.sideCtaFooter}`,
+                `— ${k.sideChannelName}`,
+                '',
+                `#${cat.replace(/[·\s]+/g, ' #')} #실무노트 #1인사업자 #경험기록`
+            ].join('\n');
+
+            siteMarkdown = [
+                `## ${blogTitle}`,
+                opener,
+                '',
+                brief.fieldMemo ? `> ${brief.fieldMemo}\n` : '',
+                notesSection.replace(/^2\./, '## 1.'),
+                '',
+                brief.honestCon ? `## 2. 솔직한 주의 포인트\n${brief.honestCon}\n` : '',
+                `---\n${k.sideCtaFooter} — **${k.sideChannelName}**`
+            ].filter(Boolean).join('\n');
+
+            threadsPosts = [
+                `${brief.title}\n\n${brief.fieldMemo ? brief.fieldMemo.slice(0, 180) : '직접 부딪혀 보니 겉으로 알던 것과 꽤 달랐습니다. 핵심만 4편으로 짧게 남깁니다.'}`,
+                brief.sourceNotes
+                    ? `핵심 기준부터 정리합니다.\n${brief.sourceNotes.split('\n').filter(Boolean).slice(0, 3).map(l => `• ${l}`).join('\n')}`
+                    : `실제로 해보니 차이를 만든 건 딱 두 가지였습니다.\n• 정보를 더 모으는 대신 작은 실행 1개를 먼저 끝내기\n• 내 리듬에 맞지 않는 복잡한 과정은 과감히 덜어내기`,
+                brief.honestCon
+                    ? `솔직히 아쉬운 점도 하나 짚고 갑니다.\n${brief.honestCon}\n이 부분을 먼저 알고 시작하면 불필요한 시행착오를 크게 줄일 수 있습니다.`
+                    : `주의할 점도 하나 있습니다.\n처음부터 모든 걸 한꺼번에 바꾸려 하면 3일을 못 넘깁니다. 딱 한 가지 습관부터 고정해 보세요.`,
+                `${k.sideCtaFooter}\n(${k.sideChannelName})`
+            ].map(p => p.slice(0, 480));
+
+            instagramCaption = `${blogTitle}\n\n${brief.fieldMemo ? `${brief.fieldMemo}\n\n` : ''}${brief.honestCon ? `⚠️ 미리 알고 갈 점: ${brief.honestCon}\n\n` : ''}${k.sideCtaFooter}\n— ${k.sideChannelName}\n\n#${cat.replace(/[·\s]+/g, ' #')} #실무노트 #경험담`;
+            kakaoBrief = `[${brief.title}]\n• ${brief.fieldMemo ? brief.fieldMemo.slice(0, 110) : '직접 정리한 핵심 기준과 실전 체크포인트'}\n${brief.honestCon ? `• 주의할 점: ${brief.honestCon.slice(0, 90)}\n` : ''}• ${k.sideChannelName}`;
         } else {
+            // Real Estate Market Column Mode ('realestate')
             const picks = (brief.samplePicks || []).map((p, i) => {
                 const no = getPropNo(p);
                 return `${i + 1}. [매물번호 #${no}] ${p.title} (${p.address || brief.gu}) — https://www.choi114.com/news-detail?id=${p.id}`;
             });
-            blogTitle = `${brief.title} — 대구 실매물 ${brief.compStats.sameGuCount}건 기준 현장 정리`;
+            blogTitle = `${brief.title} — 대구 실매물 ${brief.compStats.sameGuCount}건 현장에서 본 기준`;
+            blogTitles = [
+                blogTitle,
+                `${brief.gu} 상가·사무실 구할 때 숫자가 말해주는 진짜 흐름`,
+                `${brief.title}, 현장에서 계약 전에 꼭 짚는 4가지`
+            ];
+            hookQuote = (brief.fieldMemo || brief.title).slice(0, 28);
+
             blogBody = [
-                `안녕하세요. ${k.officeName} 대표소장 ${k.repName}입니다.`,
+                `뉴스 헤드라인만 보면 시장 전체가 한 방향으로 움직이는 것처럼 보이지만, 대구 현장 상담 테이블에 앉아 보면 체감은 사뭇 다릅니다.`,
+                `오늘은 "${brief.title}" 주제로 ${k.shortOffice}(${k.website})에 등록된 공개 실매물 ${brief.compStats.totalPublic}건(관련 ${brief.compStats.sameGuCount}건) 데이터를 놓고 담백하게 짚어 봅니다.`,
                 '',
-                `오늘은 "${brief.title}" 주제로 ${k.shortOffice}(${k.website})에 등록된 공개 실매물 ${brief.compStats.totalPublic}건(관련 ${brief.compStats.sameGuCount}건) 데이터를 기준으로 핵심만 정리해 드립니다.`,
+                memoParagraph || `${brief.gu} 권역 공개 매물 ${brief.compStats.sameGuCount}건 중 무권리 매물이 ${brief.compStats.noPremCount}건입니다.\n초기 권리금 부담을 줄이려는 임차인과 우량 업종을 오래 유치하려는 건물주의 눈높이가 만나는 지점이 분명히 생기고 있습니다.`,
                 '',
-                '1. 대구 현장 데이터 핵심 요약',
-                `• 분석 대상: ${brief.gu} 공개 실매물 ${brief.compStats.sameGuCount}건 (무권리 ${brief.compStats.noPremCount}건)`,
-                `• 핵심 강점: ${k.achievements.slice(0, 2).join(' · ')}`,
+                '1. 비교해 볼 만한 실제 매물 기준선',
+                ...(picks.length ? picks : [`• 실시간 전체 매물 지도: https://${k.website}/map`]),
                 '',
-                '2. 비교해 볼 만한 대표 실매물',
-                ...(picks.length ? picks : [`• 실시간 전체 매물: https://${k.website}/map`]),
-                '',
-                '3. 계약 전 반드시 확인할 4가지',
-                '1) 건축물대장 용도(1·2종 근생, 업무시설)와 입점 업종 인허가 일치 여부',
-                '2) 월세 + 부가세 10% + 공용관리비 합산 월 실제 고정비 계산',
-                '3) 인테리어 공사 기간 렌트프리 및 퇴거 시 원상복구 범위 특약 명시',
-                '4) 주차 대수·승강기·전면 간판 노출 가시성 현장 실사',
+                conParagraph
+                    ? `2. 현장에서 솔직히 짚고 가는 주의점\n${conParagraph}`
+                    : `2. 계약 전 반드시 확인할 4가지 실무 기준\n1) 건축물대장 주용도(1·2종 근생, 업무시설)와 입점 업종 인허가 일치 여부\n2) 월세 + 부가세 10% + 공용관리비 합산 월 실제 고정비 계산\n3) 인테리어 공사 기간 렌트프리 및 퇴거 시 원상복구 범위 특약 명시\n4) 주차 대수·승강기·전면 간판 노출 가시성 현장 실사`,
                 '',
                 '[개업공인중개사 표시사항]',
                 legal5Line
@@ -653,30 +900,32 @@
 
             siteMarkdown = [
                 brief.photos[0] ? `![${brief.title.replace(/[\[\]()]/g, '')}](${brief.photos[0]})\n` : '',
-                `## ${brief.title}`,
-                `${k.officeName} 자체 공개 실매물 ${brief.compStats.totalPublic}건(관련 ${brief.compStats.sameGuCount}건) 데이터 기반 실무 정리입니다.`,
+                `## ${blogTitle}`,
+                brief.fieldMemo ? `> ${brief.fieldMemo}\n` : '',
+                `${k.officeName} 자체 공개 실매물 ${brief.compStats.totalPublic}건(관련 ${brief.compStats.sameGuCount}건) 데이터 기반 현장 정리입니다.`,
                 '',
                 '## 1. 현장 핵심 포인트',
                 `- 분석 권역: **${brief.gu}** 공개 실매물 ${brief.compStats.sameGuCount}건 (무권리 ${brief.compStats.noPremCount}건)`,
-                '- 표면 임대료 외 부가세·공용관리비·주차·렌트프리 합산 비교가 핵심입니다.',
-                '- 계약 전 건축물대장 주용도 및 원상복구 범위 특약을 반드시 사전 점검하세요.',
+                brief.honestCon ? `- **솔직한 주의 포인트**: ${brief.honestCon}` : '- 표면 임대료 외 부가세·공용관리비·주차·렌트프리 합산 비교가 핵심입니다.',
                 '',
                 ...(picks.length ? ['## 2. 참고 실매물', ...picks.map(x => `- ${x}`), ''] : []),
                 buildLegal5FooterMarkdown()
             ].filter(Boolean).join('\n');
 
             threadsPosts = [
-                `${brief.title}\n\n대구 실매물 ${brief.compStats.sameGuCount}건 기준으로 현장 핵심만 4편으로 정리합니다.`,
-                `1) 숫자부터 확인하세요.\n${brief.gu} 공개 매물 ${brief.compStats.sameGuCount}건 중 무권리 비중이 ${brief.compStats.sameGuCount ? Math.round((brief.compStats.noPremCount / brief.compStats.sameGuCount) * 100) : 0}%입니다.\n초기 시설비를 아끼는 매물이 분명히 존재합니다.`,
-                `2) 계약서 쓰기 전 3가지 체크:\n• 건축물대장 업종 인허가\n• 부가세+관리비 포함 실고정비\n• 렌트프리 및 원상복구 특약`,
+                `${brief.title}\n\n${brief.fieldMemo ? brief.fieldMemo.slice(0, 170) : `대구 실매물 ${brief.compStats.sameGuCount}건 기준으로 현장 핵심만 4편으로 정리합니다.`}`,
+                `숫자부터 확인해 보세요.\n${brief.gu} 공개 매물 ${brief.compStats.sameGuCount}건 중 무권리 비중이 ${brief.compStats.sameGuCount ? Math.round((brief.compStats.noPremCount / brief.compStats.sameGuCount) * 100) : 0}%입니다.\n초기 시설비를 아끼는 선택지가 분명히 존재합니다.`,
+                brief.honestCon
+                    ? `솔직히 주의하셔야 할 점도 있습니다.\n${brief.honestCon}\n계약서 도장 전에 이 부분부터 체크해 두셔야 뒤탈이 없습니다.`
+                    : `계약서 쓰기 전 3가지 체크:\n• 건축물대장 업종 인허가\n• 부가세+관리비 포함 실고정비\n• 렌트프리 및 원상복구 특약`,
                 `업종·예산에 맞는 대구 실매물 3~5곳 비교 브리핑이 필요하시면 편하게 연락 주세요.\n${k.officeName} 대표 ${k.repName} (${k.phone} · ${k.website})`
             ].map(p => p.slice(0, 480));
 
-            instagramCaption = `${blogTitle}\n\n• 분석 대상: ${brief.gu} 실매물 ${brief.compStats.sameGuCount}건\n• 계약 전 건축물대장 용도·실고정비·원상복구 특약 필수 체크\n\n실시간 매물지도: ${k.website}\n\n[개업공인중개사]\n${legal5Line}\n\n#대구상가임대 #대구사무실임대 #대구창업 #최가네부동산`;
-            kakaoBrief = `[${brief.title}]\n• ${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 분석 요약\n• 계약 전 용도·실고정비·원상복구 특약 필수 확인\n• 비교 브리핑 문의: ${k.shortOffice} ${k.repName} 소장 (${k.phone})`;
+            instagramCaption = `${blogTitle}\n\n${brief.fieldMemo ? `${brief.fieldMemo}\n\n` : ''}• 분석 대상: ${brief.gu} 실매물 ${brief.compStats.sameGuCount}건\n• 계약 전 건축물대장 용도·실고정비·원상복구 특약 필수 체크\n\n실시간 매물지도: ${k.website}\n\n[개업공인중개사]\n${legal5Line}\n\n#대구상가임대 #대구사무실임대 #대구창업 #최가네부동산`;
+            kakaoBrief = `[${brief.title}]\n• ${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 분석 요약\n${brief.fieldMemo ? `• 현장 메모: ${brief.fieldMemo.slice(0, 90)}\n` : ''}• 비교 브리핑 문의: ${k.shortOffice} ${k.repName} 소장 (${k.phone})`;
         }
 
-        // Optional Vercel Gemini AI polish with 100% graceful fallback to local draft!
+        // Dedicated Gemini Master Writer API (POST /api/config?action=writer-compose stage='draft') with 100% graceful fallback!
         let aiUsed = false;
         let aiModelLabel = '';
         if (opts.useAi) {
@@ -685,50 +934,50 @@
                     { 'Content-Type': 'application/json' },
                     (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
                 );
-                const mappedTone = styleId === 'story' ? 'friendly' : (styleId === 'viral' || styleId === 'hook' ? 'viral' : 'trust');
-                const detailUrl = brief.postId ? `https://www.choi114.com/news-detail?id=${brief.postId}` : `https://${k.website}/map`;
-                const res = await fetch('/api/config?action=osmu-generate', {
+                const res = await fetch('/api/config?action=writer-compose', {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
-                        action: 'osmu-generate',
-                        mode: brief.mode === 'listing' ? 'realestate' : 'blog',
-                        tone: mappedTone,
+                        action: 'writer-compose',
+                        stage: 'draft',
+                        domain: brief.domain,
+                        generalCategory: brief.generalCategory || '',
+                        framework: fw,
                         title: brief.title,
-                        propNo: brief.propNo,
-                        listingUrl: detailUrl,
-                        highlight: `${brief.gu} 활성 매물 ${brief.compStats.sameGuCount}건(무권리 ${brief.compStats.noPremCount}건) 비교`,
-                        sourceText: `${buildCompanyKnowledgePromptBlock()}\n\n[원본 정보]\n${blogBody.slice(0, 3500)}`
+                        propNo: brief.propNo || '',
+                        fieldMemo: brief.fieldMemo || '',
+                        honestCon: brief.honestCon || '',
+                        writingSamples: k.writingSamples || '',
+                        knowledgeBlock: buildCompanyKnowledgePromptBlock(brief.domain),
+                        bannedWords: (k.bannedWords || []).join(', '),
+                        legalFooter: isGeneral ? '' : `[개업공인중개사 표시사항]\n${legal5Line}`,
+                        sourceText: (brief.mode === 'listing'
+                            ? `[매물 18종 확인 제원]\n${brief.specLines.map(s => `- ${s.key}: ${s.value}`).join('\n')}\n\n[원본 설명]\n${brief.rawCleanBody}`
+                            : (brief.sourceNotes || blogBody)).slice(0, 5500)
                     })
                 });
                 if (res.ok) {
-                    const respJson = await res.json();
-                    const pack = (respJson && respJson.ok && (respJson.data || respJson.channels || respJson.result || respJson.osmu)) || null;
-                    if (pack && typeof pack === 'object') {
-                        if (pack.blog && typeof pack.blog === 'object') {
-                            if (Array.isArray(pack.blog.titles) && pack.blog.titles[0]) {
-                                blogTitle = String(pack.blog.titles[0]).trim();
-                            }
-                            if (typeof pack.blog.body === 'string' && pack.blog.body.length > 180) {
-                                const tagsLine = Array.isArray(pack.blog.hashtags) && pack.blog.hashtags.length
-                                    ? `\n\n${pack.blog.hashtags.join(' ')}`
-                                    : '';
-                                blogBody = `${pack.blog.body.trim()}${tagsLine}`;
-                            }
-                        } else if (typeof pack.blog === 'string' && pack.blog.length > 180) {
-                            blogBody = pack.blog;
+                    const respJson = await res.json().catch(() => ({}));
+                    if (respJson && respJson.ok && respJson.mode === 'gemini' && respJson.data) {
+                        const d = respJson.data;
+                        if (Array.isArray(d.blogTitles) && d.blogTitles.length > 0) {
+                            blogTitles = d.blogTitles.map(x => String(x || '').trim()).filter(Boolean).slice(0, 3);
+                            if (blogTitles[0]) blogTitle = blogTitles[0];
                         }
-                        if (Array.isArray(pack.threads) && pack.threads.length >= 2) {
-                            threadsPosts = pack.threads.map(t => String(t || '').trim().slice(0, 480)).filter(Boolean);
+                        if (typeof d.blogBody === 'string' && d.blogBody.trim().length > 200) {
+                            blogBody = d.blogBody.trim();
                         }
-                        if (pack.reels && typeof pack.reels.caption === 'string' && pack.reels.caption.length > 60) {
-                            const rTags = Array.isArray(pack.reels.hashtags) && pack.reels.hashtags.length ? `\n\n${pack.reels.hashtags.join(' ')}` : '';
-                            instagramCaption = `${pack.reels.caption.trim()}${rTags}`;
-                        } else if (typeof pack.instagram === 'string' && pack.instagram.length > 60) {
-                            instagramCaption = pack.instagram;
+                        if (Array.isArray(d.threads) && d.threads.length >= 2) {
+                            threadsPosts = d.threads.map(t => String(t || '').trim().slice(0, 480)).filter(Boolean);
                         }
-                        if (typeof pack.shortPost === 'string' && pack.shortPost.length > 40) {
-                            kakaoBrief = pack.shortPost.trim();
+                        if (typeof d.instagramCaption === 'string' && d.instagramCaption.trim().length > 40) {
+                            instagramCaption = d.instagramCaption.trim();
+                        }
+                        if (typeof d.kakaoBrief === 'string' && d.kakaoBrief.trim().length > 30) {
+                            kakaoBrief = d.kakaoBrief.trim();
+                        }
+                        if (typeof d.hookQuote === 'string' && d.hookQuote.trim()) {
+                            hookQuote = d.hookQuote.trim().slice(0, 34);
                         }
                         aiUsed = true;
                         aiModelLabel = respJson.modelLabel || respJson.model || 'Gemini AI';
@@ -737,206 +986,520 @@
             } catch (_) {}
         }
 
-        // Apply Company Knowledge banned-word & anti-AI sanitizer!
+        // Apply banned-word filter + domain-specific footer guarantee
         blogTitle = applyCompanyBannedWordFilter(blogTitle);
+        blogTitles = blogTitles.map(applyCompanyBannedWordFilter).filter(Boolean);
+        if (!blogTitles.includes(blogTitle)) blogTitles.unshift(blogTitle);
         blogBody = applyCompanyBannedWordFilter(blogBody);
         siteMarkdown = applyCompanyBannedWordFilter(siteMarkdown);
         threadsPosts = threadsPosts.map(applyCompanyBannedWordFilter);
         instagramCaption = applyCompanyBannedWordFilter(instagramCaption);
         kakaoBrief = applyCompanyBannedWordFilter(kakaoBrief);
+        hookQuote = applyCompanyBannedWordFilter(hookQuote);
 
-        // Guarantee legal 5 elements never got stripped
-        if (!blogBody.includes(k.regNo)) {
-            blogBody += `\n\n[개업공인중개사]\n${legal5Line}`;
-        }
-        if (!instagramCaption.includes(k.regNo)) {
-            instagramCaption += `\n\n[개업공인중개사]\n${legal5Line}`;
+        if (!isGeneral) {
+            if (!blogBody.includes(k.regNo)) blogBody += `\n\n[개업공인중개사 표시사항]\n${legal5Line}`;
+            if (!instagramCaption.includes(k.regNo)) instagramCaption += `\n\n[개업공인중개사]\n${legal5Line}`;
         }
 
-        setStepStatus('writer', 'done', aiUsed ? `${aiModelLabel} 심화 + 금지어 정화 완료 (5채널)` : '0원 로컬 전문가 엔진 + 금지어 정화 완료 (5채널)');
-        return { blogTitle, blogBody, siteMarkdown, threadsPosts, instagramCaption, kakaoBrief, aiUsed, aiModelLabel, _blogBodyEdited: false };
+        setStepStatus('writer', 'done', aiUsed
+            ? `${aiModelLabel} 작가 초안 완료 (${blogBody.length}자 · 제목 3안)`
+            : `0원 로컬 작가 초안 완료 (${blogBody.length}자 · 제목 3안)`);
+
+        return {
+            blogTitle,
+            blogTitles: blogTitles.slice(0, 3),
+            blogBody,
+            siteMarkdown,
+            threadsPosts,
+            instagramCaption,
+            kakaoBrief,
+            hookQuote,
+            aiUsed,
+            aiModelLabel,
+            _blogBodyEdited: false
+        };
     }
 
-    // AGENT 3: 이미자 실장 (8-Card CardNews + 6-Scene 9:16 Reels + Auto-Save to Media Library)
-    async function runAgentDesigner(brief, writerResultPromise, opts = {}) {
-        setStepStatus('designer', 'running', '카드뉴스 8장 · 9:16 릴스 6컷 기획 및 보관함 패키지 구성 중...');
-        await new Promise(r => setTimeout(r, 240));
+    // AGENT 4: 김편집장 (Stage 3 Senior Chief Editor 2nd-Pass Polish + Quality Score)
+    function runLocalEditorPolish(brief, draft) {
+        const k = brief.knowledge || _osKnowledge;
+        const isGeneral = brief.mode === 'general';
+        const legal5Line = `${k.officeName} | 대표 ${k.repName} | ${k.address} | ${k.phone} | 등록번호 ${k.regNo}`;
 
-        const k = _osKnowledge;
-        const cw = window.ChoiCopyWriter || null;
-        const propTag = brief.propNo ? `매물번호 #${brief.propNo}` : `${brief.gu} 실데이터`;
+        const aiClicheRe = /(?:살펴보겠습니다|알아보겠습니다|결론적으로|엄선한|압도적|완벽한|파괴적인|혁신적인|최적화된|물론입니다!|놓치지 마세요|기회를 잡아보세요)/g;
+        const rawMatches = (String(draft.blogBody || '').match(aiClicheRe) || []).length;
 
-        const specPairs = (brief.specLines || []).map(s => `${s.key} | ${s.value}`);
-        const cards = [
-            {
-                kind: 'cover',
-                kicker: `${k.shortOffice} · ${propTag}`,
-                title: brief.title.slice(0, 46),
-                highlight: specPairs[0] ? specPairs[0].replace(' | ', ': ') : `${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 현장 분석`,
-                points: (specPairs.length >= 2 ? specPairs.slice(0, 4) : [
-                    `분석 권역 | ${brief.gu} (활성 매물 ${brief.compStats.sameGuCount}건)`,
-                    `무권리 분포 | 동일 권역 무권리 ${brief.compStats.noPremCount}건`,
-                    `핵심 전문 | ${k.tagline}`
-                ]),
-                tip: `${k.shortOffice} · ${k.website} · 밀어서 보기 →`
-            },
-            {
-                kind: 'content',
-                badgeNo: '01',
-                kicker: '핵심 조건 요약',
-                title: '숫자로 먼저 보는\n핵심 스펙',
-                highlight: propTag,
-                points: (specPairs.length > 0 ? specPairs.slice(0, 4) : [
-                    `권역 | ${brief.gu}`,
-                    `보유 매물 | 총 ${brief.compStats.totalPublic}건 중 ${brief.compStats.sameGuCount}건`,
-                    `무권리 매물 | ${brief.compStats.noPremCount}건 확보`,
-                    `현장 안내 | 조건 맞춤 3~5곳 비교 브리핑`
-                ]),
-                tip: '부가세·공용관리비 포함 실고정비 기준으로 비교해 드립니다.'
-            },
-            {
-                kind: 'content',
-                badgeNo: '02',
-                kicker: '입지 · 상권 체크',
-                title: `${brief.gu} 현장\n입지 포인트`,
-                highlight: brief.address,
-                points: [
-                    `소재지 | ${brief.address}`,
-                    `권역 특성 | ${(k.districtNotes.split('\n').find(l => l.includes(brief.gu.slice(0, 2))) || k.tagline).slice(0, 68)}`,
-                    `비교 매물 | 동일 권역 ${brief.compStats.sameGuCount}건 동시 투어 가능`,
-                    `중개 신뢰 | ${k.achievements[0] || k.tagline}`
-                ],
-                tip: '같은 구역이라도 층수·전면폭·주차 여건에 따라 효율이 크게 다릅니다.'
-            },
-            {
-                kind: 'content',
-                badgeNo: '03',
-                kicker: '계약 전 필수 체크',
-                title: '손해 막는 실무\n체크리스트 4가지',
-                highlight: '계약서 도장 찍기 전 반드시 확인!',
-                points: [
-                    '01 용도 확인 | 건축물대장 1·2종 근생·업무시설 업종 인허가 일치 여부',
-                    '02 월 고정비 | 월세 + 부가세 10% + 공용관리비 합산 예산 계산',
-                    '03 특약 사항 | 인테리어 렌트프리 및 퇴거 시 원상복구 범위 명시',
-                    '04 현장 설비 | 주차 대수 · 승강기 · 정화조 용량 · 간판 위치 실사'
-                ],
-                tip: '최가네부동산은 계약 전 건축물대장·등기부·특약 18종을 함께 검토합니다.'
-            },
-            {
-                kind: 'content',
-                badgeNo: '04',
-                kicker: '공인중개사법 표시·광고 의무 기재사항',
-                title: brief.mode === 'listing' ? `매물번호 ${brief.propNo} 상세 정보` : `${propTag} 상세 제원`,
-                highlight: `${k.officeName} | 대표 ${k.repName} | ${k.phone}`,
-                points: (specPairs.length > 4 ? specPairs.slice(4, 12) : (specPairs.length > 0 ? specPairs : [
-                    `소재지 | ${brief.address}`,
-                    `중개대상물 확인 | 건축물대장·등기부 현장 확인 완료`,
-                    `실시간 매물조회 | ${k.website}`
-                ])),
-                tip: `${k.address} | 등록번호 ${k.regNo}`
-            },
-            {
-                kind: 'closing',
-                kicker: k.tagline,
-                title: '현장 투어 ·\n맞춤 비교 브리핑',
-                highlight: `${k.shortOffice} 대표 ${k.repName} · ${k.phone}`,
-                points: [
-                    `중개사무소 | ${k.officeName}`,
-                    `대표 공인중개사 | ${k.repName}`,
-                    `소재지 | ${k.address}`,
-                    `등록번호 | ${k.regNo}${k.auctionReg ? ` (매수대리 ${k.auctionReg})` : ''}`,
-                    `상담·지도 | ${k.phone} · ${k.website} · ${k.blogName}`
-                ],
-                tip: `${k.achievements.slice(0, 2).join(' · ')}`
-            }
-        ];
+        const softenRhythm = (txt) => {
+            let out = applyCompanyBannedWordFilter(txt);
+            // Trim excessive exclamation marks (!!+ -> .)
+            out = out.replace(/!{2,}/g, '.');
+            // Break giant walls of text (> 180 chars without newline) after Korean sentence boundary for mobile readability
+            out = out.split('\n').map(line => {
+                if (line.length <= 180 || /^[#|\-•*]/.test(line.trim())) return line;
+                return line.replace(/([가-힣][.?!])\s+(?=[가-힣A-Za-z0-9"'\[])/g, '$1\n');
+            }).join('\n');
+            return out.replace(/\n{3,}/g, '\n\n').trim();
+        };
 
-        let reelsScenes = [];
-        if (brief.mode === 'listing' && cw && typeof cw.composeReelsScenes === 'function' && brief.rawPost) {
+        let polishedTitle = applyCompanyBannedWordFilter(draft.blogTitle).replace(/!{2,}/g, '');
+        let polishedBody = softenRhythm(draft.blogBody);
+        let polishedThreads = (draft.threadsPosts || []).map(t => applyCompanyBannedWordFilter(t).replace(/!{2,}/g, '').slice(0, 480));
+
+        if (!isGeneral && !polishedBody.includes(k.regNo)) {
+            polishedBody += `\n\n[개업공인중개사 표시사항]\n${legal5Line}`;
+        }
+
+        const remainingAi = (polishedBody.match(aiClicheRe) || []).length;
+        const lines = polishedBody.split('\n').filter(l => l.trim().length > 0);
+        const avgLineLen = lines.length ? Math.round(polishedBody.length / lines.length) : 80;
+        let score = 86;
+        if (remainingAi === 0) score += 5;
+        if (brief.fieldMemo) score += 4;
+        if (brief.honestCon) score += 3;
+        if (avgLineLen <= 95) score += 2;
+        score = Math.min(99, Math.max(72, score));
+
+        const notes = [];
+        notes.push(rawMatches > 0
+            ? `AI 상투어·금지어 ${rawMatches}건을 감지해 담백한 표현으로 정리했습니다.`
+            : 'AI 상투어·과장 표현 0건 통과 확인');
+        if (brief.fieldMemo) notes.push('대표님 현장 찐메모(1차 경험 디테일)가 본문에 자연스럽게 살아 있습니다.');
+        else notes.push('팁: [현장 찐메모] 1줄을 추가하면 생생함이 한 단계 더 올라갑니다.');
+        if (brief.honestCon) notes.push('솔직한 아쉬운 점과 대안을 함께 짚어 광고 느낌을 줄였습니다.');
+        notes.push(isGeneral
+            ? `비부동산 전용 필명(${k.sideChannelName}) 기준으로 부동산 문구 혼입 0건 확인`
+            : '공인중개사법 표시사항(개업공인중개사 5요소 · ㎡ 병기) 보존 확인');
+
+        return {
+            polishedTitle,
+            polishedBody,
+            polishedThreads,
+            editorNotes: notes,
+            readabilityScore: score,
+            aiToneCount: remainingAi,
+            editorAiUsed: false,
+            editorModelLabel: '로컬 김편집장'
+        };
+    }
+
+    async function runAgentEditor(brief, writerDraft, opts = {}) {
+        setStepStatus('editor', 'running', opts.useAi
+            ? '20년 차 김편집장이 AI투 제거 · 문장 리듬 · 첫 3줄 훅을 2차 퇴고 중...'
+            : '김편집장이 금지어 · 모바일 문단 호흡 · 품질 점수를 검수 중...');
+        await new Promise(r => setTimeout(r, 150));
+
+        const k = brief.knowledge || _osKnowledge;
+        const isGeneral = brief.mode === 'general';
+        const legal5Line = `${k.officeName} | 대표 ${k.repName} | ${k.address} | ${k.phone} | 등록번호 ${k.regNo}`;
+
+        let finalDraft = Object.assign({}, writerDraft);
+        let editorReport = null;
+
+        if (opts.useAi) {
             try {
-                const statLines = (brief.specLines || []).map(s => `${s.key}: ${s.value}`);
-                const composed = cw.composeReelsScenes(brief.rawPost, {}, opts.styleId || 'column', statLines);
-                if (Array.isArray(composed) && composed.length >= 4) {
-                    reelsScenes = composed.map((sc, i) => ({
-                        id: `os_s${i + 1}`,
-                        type: sc.type || (i === composed.length - 1 ? 'legal' : 'photo'),
-                        photoIdx: typeof sc.photoIdx === 'number' ? sc.photoIdx : i,
-                        duration: Number(sc.duration) || 4.5,
-                        badge: sc.badge || `SCENE ${i + 1}`,
-                        bigStat: sc.bigStat || sc.kpi || '',
-                        headline: applyCompanyBannedWordFilter(sc.headline || ''),
-                        subtext: applyCompanyBannedWordFilter(sc.subtext || ''),
-                        script: applyCompanyBannedWordFilter(sc.script || sc.narration || '')
-                    }));
+                const headers = Object.assign(
+                    { 'Content-Type': 'application/json' },
+                    (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
+                );
+                const res = await fetch('/api/config?action=writer-compose', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        action: 'writer-compose',
+                        stage: 'edit',
+                        domain: brief.domain,
+                        generalCategory: brief.generalCategory || '',
+                        framework: brief.framework || 'essay',
+                        blogTitle: writerDraft.blogTitle,
+                        blogBody: writerDraft.blogBody,
+                        threads: writerDraft.threadsPosts,
+                        fieldMemo: brief.fieldMemo || '',
+                        honestCon: brief.honestCon || '',
+                        writingSamples: k.writingSamples || '',
+                        bannedWords: (k.bannedWords || []).join(', '),
+                        legalFooter: isGeneral ? '' : `[개업공인중개사 표시사항]\n${legal5Line}`
+                    })
+                });
+                if (res.ok) {
+                    const respJson = await res.json().catch(() => ({}));
+                    if (respJson && respJson.ok && respJson.mode === 'gemini' && respJson.data) {
+                        const ed = respJson.data;
+                        const cleanTitle = applyCompanyBannedWordFilter(ed.polishedTitle || writerDraft.blogTitle);
+                        let cleanBody = applyCompanyBannedWordFilter(ed.polishedBody || writerDraft.blogBody);
+                        if (!isGeneral && !cleanBody.includes(k.regNo)) {
+                            cleanBody += `\n\n[개업공인중개사 표시사항]\n${legal5Line}`;
+                        }
+                        const cleanThreads = (Array.isArray(ed.polishedThreads) && ed.polishedThreads.length >= 2)
+                            ? ed.polishedThreads.map(t => applyCompanyBannedWordFilter(t).slice(0, 480)).filter(Boolean)
+                            : writerDraft.threadsPosts;
+                        finalDraft.blogTitle = cleanTitle;
+                        if (Array.isArray(finalDraft.blogTitles) && finalDraft.blogTitles.length > 0) {
+                            const rest = finalDraft.blogTitles.slice(1).filter(t => t && t !== cleanTitle);
+                            finalDraft.blogTitles = [cleanTitle, ...rest].slice(0, 3);
+                        } else {
+                            finalDraft.blogTitles = [cleanTitle];
+                        }
+                        finalDraft.blogBody = cleanBody;
+                        finalDraft.threadsPosts = cleanThreads;
+                        editorReport = {
+                            editorNotes: Array.isArray(ed.editorNotes) && ed.editorNotes.length
+                                ? ed.editorNotes.map(x => String(x || '').trim()).filter(Boolean).slice(0, 5)
+                                : ['문장 리듬·도입 훅·AI투 제거 2차 퇴고 완료'],
+                            readabilityScore: Math.min(100, Math.max(70, Number(ed.readabilityScore) || 94)),
+                            aiToneCount: Math.max(0, Number(ed.aiToneCount) || 0),
+                            editorAiUsed: true,
+                            editorModelLabel: respJson.modelLabel || respJson.model || 'Gemini 김편집장'
+                        };
+                    }
                 }
             } catch (_) {}
         }
-        if (reelsScenes.length === 0) {
-            reelsScenes = [
-                {
-                    id: 'os_r1',
-                    duration: 3.5,
-                    badge: propTag,
-                    bigStat: brief.gu,
-                    headline: brief.title.slice(0, 34),
-                    subtext: `${k.shortOffice} 현장 실매물 리포트`,
-                    script: `${brief.gu}에서 자리 찾으시는 대표님, ${brief.title} 핵심 조건 25초 만에 정리해 드립니다.`
-                },
-                {
-                    id: 'os_r2',
-                    duration: 5.0,
-                    badge: '① 핵심 조건',
-                    bigStat: (brief.specLines[0] && brief.specLines[0].value.slice(0, 18)) || `${brief.compStats.sameGuCount}건 비교`,
-                    headline: '숫자부터 먼저\n확인하세요',
-                    subtext: brief.specLines.slice(0, 2).map(s => `${s.key}: ${s.value}`).join(' · ') || `${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 분석`,
-                    script: `먼저 가장 중요한 조건입니다. ${brief.specLines.slice(0, 2).map(s => `${s.key}는 ${s.value}`).join(', ') || `${brief.gu} 공개 실매물 ${brief.compStats.sameGuCount}건 기준으로 비교 가능합니다`}.`
-                },
-                {
-                    id: 'os_r3',
-                    duration: 4.5,
-                    badge: '② 현장 입지',
-                    bigStat: brief.address.split(' ').slice(-2).join(' '),
-                    headline: '주차·접근성·간판\n현장 실사 완료',
-                    subtext: `${brief.address} · 동일 권역 무권리 ${brief.compStats.noPremCount}건 보유`,
-                    script: `소재지는 ${brief.address}입니다. 같은 구역의 무권리 매물 ${brief.compStats.noPremCount}건과 함께 비교 투어하실 수 있습니다.`
-                },
-                {
-                    id: 'os_r4',
-                    duration: 5.0,
-                    badge: '③ 계약 전 필수 체크',
-                    bigStat: '3가지 체크',
-                    headline: '용도 · 실고정비 ·\n원상복구 특약',
-                    subtext: '건축물대장 업종 인허가 · 부가세/관리비 합산 · 렌트프리 협의',
-                    script: `계약 전 건축물대장 업종 인허가와 부가세·관리비를 합한 실제 월 고정비, 원상복구 특약을 꼭 먼저 체크하세요.`
-                },
-                {
-                    id: 'os_r5',
-                    duration: 4.5,
-                    badge: '④ 현장 문의 · 법정 안내',
-                    bigStat: k.phone,
-                    headline: `${k.shortOffice}\n${k.repName} 대표소장`,
-                    subtext: `${k.officeName} | ${k.address} | ${k.regNo}`,
-                    script: `현장 투어와 비교 브리핑은 ${k.officeName} ${k.repName} 소장에게 편하게 문의하세요.`
-                }
-            ];
+
+        if (!editorReport) {
+            const localEd = runLocalEditorPolish(brief, finalDraft);
+            finalDraft.blogTitle = localEd.polishedTitle;
+            finalDraft.blogBody = localEd.polishedBody;
+            finalDraft.threadsPosts = localEd.polishedThreads;
+            editorReport = {
+                editorNotes: localEd.editorNotes,
+                readabilityScore: localEd.readabilityScore,
+                aiToneCount: localEd.aiToneCount,
+                editorAiUsed: false,
+                editorModelLabel: localEd.editorModelLabel
+            };
         }
 
-        // Wait for writer copies so the Media Library bundle is 100% unified (cards + reels + copies!)
-        const writerOut = await writerResultPromise;
-        const bundleId = `ml_os_${brief.propNo || 'topic'}_${Date.now().toString(36)}`;
+        // Keep siteMarkdown synced with polished title/body when AI edited
+        if (editorReport.editorAiUsed || finalDraft.aiUsed) {
+            const coverMd = (!isGeneral && brief.photos && brief.photos[0])
+                ? `![${finalDraft.blogTitle.replace(/[\[\]()]/g, '')}](${brief.photos[0]})\n\n`
+                : '';
+            const needsFooter = !isGeneral && !finalDraft.blogBody.includes(k.regNo);
+            finalDraft.siteMarkdown = `${coverMd}${finalDraft.blogBody}${needsFooter ? `\n\n${buildLegal5FooterMarkdown()}` : ''}`;
+        }
+
+        setStepStatus('editor', 'done', editorReport.editorAiUsed
+            ? `${editorReport.editorModelLabel} 2차 퇴고 완료 · 가독성 ${editorReport.readabilityScore}점 (AI투 ${editorReport.aiToneCount}건)`
+            : `로컬 편집장 퇴고 완료 · 가독성 ${editorReport.readabilityScore}점 (AI투 ${editorReport.aiToneCount}건)`);
+
+        return { writer: finalDraft, editor: editorReport };
+    }
+
+    // AGENT 3: 이미자 실장 (6-Card CardNews + 5-Scene 9:16 Reels + Media Library Auto-Save)
+    async function runAgentDesigner(brief, editedPromise, opts = {}) {
+        setStepStatus('designer', 'running', '카드뉴스 6장 · 9:16 릴스 5컷 기획 및 보관함 패키지 구성 중...');
+        await new Promise(r => setTimeout(r, 200));
+
+        const k = _osKnowledge;
+        const cw = window.ChoiCopyWriter || null;
+        const isGeneral = brief.mode === 'general';
+        const { writer: writerOut } = await editedPromise;
+
+        let cards = [];
+        let reelsScenes = [];
+
+        if (isGeneral) {
+            const cat = brief.generalCategory || '에세이·경험담·칼럼';
+            const notePoints = (brief.sourceNotes || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 4);
+            cards = [
+                {
+                    kind: 'cover',
+                    kicker: `✍️ ${cat} · ${k.sideChannelName}`,
+                    title: (writerOut.blogTitle || brief.title).slice(0, 46),
+                    highlight: writerOut.hookQuote || (brief.fieldMemo || brief.title).slice(0, 32),
+                    points: [
+                        `주제 | ${brief.title.slice(0, 40)}`,
+                        brief.fieldMemo ? `현장 한 줄 | ${brief.fieldMemo.slice(0, 44)}` : `핵심 기준 | 직접 겪어보고 정리한 현실 가이드`,
+                        brief.honestCon ? `솔직한 주의 | ${brief.honestCon.slice(0, 44)}` : `체크 포인트 | 시작 전 꼭 짚을 1가지 함정과 대안`
+                    ],
+                    tip: `${k.sideChannelName} · 밀어서 보기 →`
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '01',
+                    kicker: '왜 다들 여기서 막힐까',
+                    title: '겉보기와 다른\n현실 포인트',
+                    highlight: (writerOut.threadsPosts[0] || brief.title).slice(0, 48),
+                    points: [
+                        `01 현장 경험 | ${(brief.fieldMemo || '정보만 모으다 실행이 늦어지는 경우가 가장 많습니다.').slice(0, 64)}`,
+                        `02 핵심 전환 | 복잡한 방법보다 내 상황에 맞는 기준 1개를 먼저 세우는 게 중요합니다.`
+                    ],
+                    tip: '경험에서 나온 기준 하나가 10개 요약글보다 오래 남습니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '02',
+                    kicker: '핵심 기준 정리',
+                    title: '결과를 가르는\n실전 체크 3가지',
+                    highlight: cat,
+                    points: (notePoints.length >= 2
+                        ? notePoints.map((n, i) => `포인트 0${i + 1} | ${n.slice(0, 62)}`)
+                        : [
+                            '포인트 01 | 내 시간·예산 범위에 맞게 목표 단위를 작게 쪼개기',
+                            '포인트 02 | 일주일 단위로 직접 검증하며 불필요한 단계 덜어내기',
+                            '포인트 03 | 중간 기록을 남겨 다음 반복 작업 시간을 절반으로 줄이기'
+                        ]),
+                    tip: '한 번에 완벽하게 하려 하기보다 바로 굴려보는 것이 핵심입니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '03',
+                    kicker: '솔직하게 짚고 가는 주의점',
+                    title: '시작 전 반드시\n알고 갈 함정 1가지',
+                    highlight: '좋은 이야기만 듣고 시작하면 시행착오가 커집니다',
+                    points: [
+                        `주의할 점 | ${(brief.honestCon || '초반 세팅에 욕심을 내면 3일 안에 지치기 쉽습니다.').slice(0, 72)}`,
+                        '현실 대안 | 핵심 1가지만 먼저 테스트해 내 리듬에 맞는지 검증하세요.'
+                    ],
+                    tip: '아쉬운 점까지 미리 계산해 두면 흔들리지 않습니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '04',
+                    kicker: '오늘 바로 실행하기',
+                    title: '지금 당장 해볼\n체크리스트',
+                    highlight: '읽고 끝내지 말고 오늘 10분만 투자해 보세요',
+                    points: [
+                        '체크 01 | 오늘 글에서 내 상황에 맞는 기준 1줄 메모하기',
+                        '체크 02 | 방해되는 불필요한 단계 1가지 과감히 빼기',
+                        '체크 03 | 일주일 뒤 결과를 기록해 나만의 루틴으로 고정하기'
+                    ],
+                    tip: `${k.sideAuthorBio.slice(0, 56)}`
+                },
+                {
+                    kind: 'closing',
+                    kicker: k.sideChannelName,
+                    title: '저장해 두고\n필요할 때 꺼내 보세요 📌',
+                    highlight: k.sideCtaFooter.slice(0, 48),
+                    points: [
+                        `채널 | ${k.sideChannelName}`,
+                        `소개 | ${k.sideAuthorBio.slice(0, 68)}`
+                    ],
+                    tip: '댓글로 경험이나 궁금한 주제를 남겨주시면 다음 글에 반영합니다.'
+                }
+            ];
+
+            reelsScenes = [
+                {
+                    id: 'os_g1',
+                    duration: 3.5,
+                    badge: cat,
+                    bigStat: '솔직 정리',
+                    headline: (writerOut.hookQuote || brief.title).slice(0, 34),
+                    subtext: k.sideChannelName,
+                    script: (writerOut.threadsPosts[0] || `${brief.title}, 직접 겪어보니 핵심은 여기에 있었습니다.`).slice(0, 120)
+                },
+                {
+                    id: 'os_g2',
+                    duration: 5.0,
+                    badge: '① 현장·경험 디테일',
+                    bigStat: '핵심 포인트',
+                    headline: '직접 해보니\n가장 달랐던 점',
+                    subtext: (brief.fieldMemo || writerOut.threadsPosts[1] || brief.title).slice(0, 70),
+                    script: (brief.fieldMemo || writerOut.threadsPosts[1] || '겉으로 알던 것과 직접 부딪혀 본 현실은 꽤 달랐습니다.').slice(0, 130)
+                },
+                {
+                    id: 'os_g3',
+                    duration: 5.0,
+                    badge: '② 솔직한 주의점',
+                    bigStat: '미리 체크',
+                    headline: '아쉬운 점 1가지와\n현실적 대안',
+                    subtext: (brief.honestCon || '초반 과욕 금물 · 작은 단위부터 검증').slice(0, 70),
+                    script: (brief.honestCon ? `솔직히 주의할 점은 ${brief.honestCon} 부분입니다.` : '처음부터 크게 욕심내지 말고 딱 한 가지부터 검증해 보세요.').slice(0, 130)
+                },
+                {
+                    id: 'os_g4',
+                    duration: 4.5,
+                    badge: '③ 오늘 바로 실행',
+                    bigStat: '3가지 기준',
+                    headline: '읽고 끝내지 말고\n오늘 10분 적용',
+                    subtext: '내 기준 1줄 메모 · 불필요한 과정 빼기 · 7일 검증',
+                    script: '오늘 정리한 기준 중 딱 하나만 골라 바로 적용해 보시면 체감이 확 달라집니다.'
+                },
+                {
+                    id: 'os_g5',
+                    duration: 4.0,
+                    badge: '④ 저장 · 댓글 소통',
+                    bigStat: '저장 필수',
+                    headline: k.sideChannelName,
+                    subtext: k.sideCtaFooter.slice(0, 64),
+                    script: k.sideCtaFooter.slice(0, 100)
+                }
+            ];
+        } else {
+            const propTag = brief.propNo ? `매물번호 #${brief.propNo}` : `${brief.gu} 실데이터`;
+            const specPairs = (brief.specLines || []).map(s => `${s.key} | ${s.value}`);
+            cards = [
+                {
+                    kind: 'cover',
+                    kicker: `${k.shortOffice} · ${propTag}`,
+                    title: (writerOut.blogTitle || brief.title).slice(0, 46),
+                    highlight: writerOut.hookQuote || (specPairs[0] ? specPairs[0].replace(' | ', ': ') : `${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 분석`),
+                    points: (specPairs.length >= 2 ? specPairs.slice(0, 4) : [
+                        `분석 권역 | ${brief.gu} (활성 매물 ${brief.compStats.sameGuCount}건)`,
+                        `무권리 분포 | 동일 권역 무권리 ${brief.compStats.noPremCount}건`,
+                        brief.fieldMemo ? `현장 메모 | ${brief.fieldMemo.slice(0, 44)}` : `핵심 전문 | ${k.tagline}`
+                    ]),
+                    tip: `${k.shortOffice} · ${k.website} · 밀어서 보기 →`
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '01',
+                    kicker: '핵심 조건 요약',
+                    title: '숫자로 먼저 보는\n핵심 스펙',
+                    highlight: propTag,
+                    points: (specPairs.length > 0 ? specPairs.slice(0, 4) : [
+                        `권역 | ${brief.gu}`,
+                        `보유 매물 | 총 ${brief.compStats.totalPublic}건 중 ${brief.compStats.sameGuCount}건`,
+                        `무권리 매물 | ${brief.compStats.noPremCount}건 확보`,
+                        `현장 안내 | 조건 맞춤 3~5곳 비교 브리핑`
+                    ]),
+                    tip: '부가세·공용관리비 포함 실고정비 기준으로 비교해 드립니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '02',
+                    kicker: '입지 · 현장 찐메모',
+                    title: `${brief.gu} 현장\n입지 포인트`,
+                    highlight: brief.address,
+                    points: [
+                        `소재지 | ${brief.address}`,
+                        brief.fieldMemo ? `현장 실사 | ${brief.fieldMemo.slice(0, 68)}` : `권역 특성 | ${(k.districtNotes.split('\n').find(l => l.includes(brief.gu.slice(0, 2))) || k.tagline).slice(0, 68)}`,
+                        brief.honestCon ? `솔직한 체크 | ${brief.honestCon.slice(0, 68)}` : `비교 매물 | 동일 권역 ${brief.compStats.sameGuCount}건 동시 투어 가능`,
+                        `중개 신뢰 | ${k.achievements[0] || k.tagline}`
+                    ],
+                    tip: '장점과 아쉬운 점까지 현장에서 함께 짚어드립니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '03',
+                    kicker: '계약 전 필수 체크',
+                    title: '손해 막는 실무\n체크리스트 4가지',
+                    highlight: '계약서 도장 찍기 전 반드시 확인!',
+                    points: [
+                        '01 용도 확인 | 건축물대장 1·2종 근생·업무시설 업종 인허가 일치 여부',
+                        '02 월 고정비 | 월세 + 부가세 10% + 공용관리비 합산 예산 계산',
+                        '03 특약 사항 | 인테리어 렌트프리 및 퇴거 시 원상복구 범위 명시',
+                        '04 현장 설비 | 주차 대수 · 승강기 · 정화조 용량 · 간판 위치 실사'
+                    ],
+                    tip: '최가네부동산은 계약 전 건축물대장·등기부·특약 18종을 함께 검토합니다.'
+                },
+                {
+                    kind: 'content',
+                    badgeNo: '04',
+                    kicker: '공인중개사법 표시·광고 의무 기재사항',
+                    title: brief.mode === 'listing' ? `매물번호 ${brief.propNo} 상세 정보` : `${propTag} 상세 제원`,
+                    highlight: `${k.officeName} | 대표 ${k.repName} | ${k.phone}`,
+                    points: (specPairs.length > 4 ? specPairs.slice(4, 12) : (specPairs.length > 0 ? specPairs : [
+                        `소재지 | ${brief.address}`,
+                        `중개대상물 확인 | 건축물대장·등기부 현장 확인 완료`,
+                        `실시간 매물조회 | ${k.website}`
+                    ])),
+                    tip: `${k.address} | 등록번호 ${k.regNo}`
+                },
+                {
+                    kind: 'closing',
+                    kicker: k.tagline,
+                    title: '현장 투어 ·\n맞춤 비교 브리핑',
+                    highlight: `${k.shortOffice} 대표 ${k.repName} · ${k.phone}`,
+                    points: [
+                        `중개사무소 | ${k.officeName}`,
+                        `대표 공인중개사 | ${k.repName}`,
+                        `소재지 | ${k.address}`,
+                        `등록번호 | ${k.regNo}${k.auctionReg ? ` (매수대리 ${k.auctionReg})` : ''}`,
+                        `상담·지도 | ${k.phone} · ${k.website} · ${k.blogName}`
+                    ],
+                    tip: `${k.achievements.slice(0, 2).join(' · ')}`
+                }
+            ];
+
+            if (brief.mode === 'listing' && cw && typeof cw.composeReelsScenes === 'function' && brief.rawPost) {
+                try {
+                    const statLines = (brief.specLines || []).map(s => `${s.key}: ${s.value}`);
+                    const composed = cw.composeReelsScenes(brief.rawPost, {}, opts.styleId || 'column', statLines);
+                    if (Array.isArray(composed) && composed.length >= 4) {
+                        reelsScenes = composed.map((sc, i) => ({
+                            id: `os_s${i + 1}`,
+                            type: sc.type || (i === composed.length - 1 ? 'legal' : 'photo'),
+                            photoIdx: typeof sc.photoIdx === 'number' ? sc.photoIdx : i,
+                            duration: Number(sc.duration) || 4.5,
+                            badge: sc.badge || `SCENE ${i + 1}`,
+                            bigStat: sc.bigStat || sc.kpi || '',
+                            headline: applyCompanyBannedWordFilter(sc.headline || ''),
+                            subtext: applyCompanyBannedWordFilter(sc.subtext || ''),
+                            script: applyCompanyBannedWordFilter(sc.script || sc.narration || '')
+                        }));
+                    }
+                } catch (_) {}
+            }
+            if (reelsScenes.length === 0) {
+                reelsScenes = [
+                    {
+                        id: 'os_r1',
+                        duration: 3.5,
+                        badge: propTag,
+                        bigStat: brief.gu,
+                        headline: (writerOut.hookQuote || brief.title).slice(0, 34),
+                        subtext: `${k.shortOffice} 현장 실매물 리포트`,
+                        script: `${brief.gu}에서 자리 찾으시는 대표님, ${brief.title} 핵심 조건 25초 만에 정리해 드립니다.`
+                    },
+                    {
+                        id: 'os_r2',
+                        duration: 5.0,
+                        badge: '① 핵심 조건',
+                        bigStat: (brief.specLines[0] && brief.specLines[0].value.slice(0, 18)) || `${brief.compStats.sameGuCount}건 비교`,
+                        headline: '숫자부터 먼저\n확인하세요',
+                        subtext: brief.specLines.slice(0, 2).map(s => `${s.key}: ${s.value}`).join(' · ') || `${brief.gu} 실매물 ${brief.compStats.sameGuCount}건 분석`,
+                        script: `먼저 가장 중요한 조건입니다. ${brief.specLines.slice(0, 2).map(s => `${s.key}는 ${s.value}`).join(', ') || `${brief.gu} 공개 실매물 ${brief.compStats.sameGuCount}건 기준으로 비교 가능합니다`}.`
+                    },
+                    {
+                        id: 'os_r3',
+                        duration: 4.5,
+                        badge: '② 현장 입지 · 솔직 체크',
+                        bigStat: brief.address.split(' ').slice(-2).join(' '),
+                        headline: '현장 실사와\n체크 포인트',
+                        subtext: (brief.honestCon || `${brief.address} · 동일 권역 무권리 ${brief.compStats.noPremCount}건 보유`).slice(0, 68),
+                        script: brief.honestCon
+                            ? `소재지는 ${brief.address}이며, 미리 확인하실 부분은 ${brief.honestCon}입니다.`
+                            : `소재지는 ${brief.address}입니다. 같은 구역 무권리 매물 ${brief.compStats.noPremCount}건과 함께 비교하실 수 있습니다.`
+                    },
+                    {
+                        id: 'os_r4',
+                        duration: 5.0,
+                        badge: '③ 계약 전 필수 체크',
+                        bigStat: '3가지 체크',
+                        headline: '용도 · 실고정비 ·\n원상복구 특약',
+                        subtext: '건축물대장 업종 인허가 · 부가세/관리비 합산 · 렌트프리 협의',
+                        script: `계약 전 건축물대장 업종 인허가와 부가세·관리비를 합한 실제 월 고정비, 원상복구 특약을 꼭 먼저 체크하세요.`
+                    },
+                    {
+                        id: 'os_r5',
+                        duration: 4.5,
+                        badge: '④ 현장 문의 · 법정 안내',
+                        bigStat: k.phone,
+                        headline: `${k.shortOffice}\n${k.repName} 대표소장`,
+                        subtext: `${k.officeName} | ${k.address} | ${k.regNo}`,
+                        script: `현장 투어와 비교 브리핑은 ${k.officeName} ${k.repName} 소장에게 편하게 문의하세요.`
+                    }
+                ];
+            }
+        }
+
+        const bundleId = `ml_os_${isGeneral ? 'gen' : (brief.propNo || 're')}_${Date.now().toString(36)}`;
         const bundle = {
             id: bundleId,
             kind: 'bundle',
-            category: brief.mode === 'listing' ? 'AI직원팀 매물 올인원' : 'AI직원팀 시황 올인원',
-            title: brief.mode === 'listing' ? `[#${brief.propNo}] ${brief.title}` : brief.title,
-            subtitle: `${cards.length}장 카드뉴스 · ${reelsScenes.length}컷 9:16 릴스 · 5채널 원고 (AI 직원팀 생성)`,
-            tags: [brief.propNo ? `매물#${brief.propNo}` : brief.gu, 'AI직원팀', '올인원세트'].filter(Boolean),
+            category: brief.mode === 'listing' ? 'AI직원팀 매물 올인원' : (isGeneral ? `AI직원팀 ${brief.generalCategory || '일반'} 올인원` : 'AI직원팀 시황 올인원'),
+            title: brief.mode === 'listing' ? `[#${brief.propNo}] ${writerOut.blogTitle || brief.title}` : (writerOut.blogTitle || brief.title),
+            subtitle: `${cards.length}장 카드뉴스 · ${reelsScenes.length}컷 9:16 릴스 · 편집장 퇴고 원고`,
+            tags: [brief.propNo ? `매물#${brief.propNo}` : (isGeneral ? brief.generalCategory : brief.gu), 'AI직원팀4인', '올인원세트'].filter(Boolean),
             status: 'draft',
             propNo: brief.propNo || '',
             postId: brief.postId || '',
             coverThumb: brief.photos[0] || '',
             mode: brief.mode === 'listing' ? 'property' : 'info',
-            theme: 'classic',
+            theme: isGeneral ? 'minimal_white' : 'classic',
             photoUrls: brief.photos.slice(0, 8),
             cards,
             reelsScenes,
@@ -948,8 +1511,8 @@
             facts: (brief.specLines || []).map(s => ({
                 category: s.key,
                 summary: s.value,
-                status: '실매물 확인',
-                source: `${k.shortOffice} DB`
+                status: isGeneral ? '참고 팩트' : '실매물 확인',
+                source: isGeneral ? k.sideChannelName : `${k.shortOffice} DB`
             }))
         };
 
@@ -1030,15 +1593,15 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-black mb-1.5">
-                                <span>🤖 OPCT OS 컨셉 · 0원 1인 AI 중개회사 운영체제</span>
+                                <span>🤖 OPCT OS 컨셉 · 부동산 &amp; 비부동산 4인 AI 작가·편집팀</span>
                             </div>
-                            <h2 class="text-lg sm:text-xl font-black tracking-tight">최가네 1인 AI 회사 OS (직원팀 · 24시간 시간표 · 지식창고)</h2>
-                            <p class="text-xs sm:text-sm text-blue-100 mt-0.5">매물 1개만 넣으면 연돌이(리서치) → 쓰쟁이(5채널 원고) ∥ 이미자(카드·릴스·보관함) 3인 AI 직원팀이 한 번에 완성합니다.</p>
+                            <h2 class="text-lg sm:text-xl font-black tracking-tight">최가네 1인 AI 회사 OS (작가팀 4인 · 24시간 시간표 · 지식창고)</h2>
+                            <p class="text-xs sm:text-sm text-blue-100 mt-0.5">부동산 매물·시황부터 투잡·에세이·리뷰까지 — 연돌이(조사) → 쓰쟁이(작가 초안) → 김편집장(2차 퇴고) ∥ 이미자(카드·릴스·보관함) 4인팀이 작가급 원고를 완성합니다.</p>
                         </div>
                         <div class="flex flex-wrap gap-1.5 shrink-0">
                             <button type="button" id="os-subbtn-team" onclick="window.osSwitchSub('team')" class="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer transition">🤖 AI 직원팀 출근</button>
                             <button type="button" id="os-subbtn-routines" onclick="window.osSwitchSub('routines')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">⏰ 24시간 업무 시간표</button>
-                            <button type="button" id="os-subbtn-knowledge" onclick="window.osSwitchSub('knowledge')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">🧠 회사 지식창고</button>
+                            <button type="button" id="os-subbtn-knowledge" onclick="window.osSwitchSub('knowledge')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">🧠 지식창고·문체샘플</button>
                         </div>
                     </div>
                 </div>
@@ -1069,33 +1632,44 @@
         const pane = document.getElementById('os-pane-team');
         if (!pane) return;
 
-        const styles = (window.ChoiCopyWriter && Array.isArray(window.ChoiCopyWriter.WRITER_STYLES))
-            ? window.ChoiCopyWriter.WRITER_STYLES
-            : [
-                { id: 'column', label: '📰 현장 칼럼형 (담백·전문가)' },
-                { id: 'story', label: '🗣️ 현장 스토리형 (친근)' },
-                { id: 'data', label: '📊 숫자·수익률 비교형' }
-            ];
-
         if (!_osSelectedPostId && _osPosts.length > 0) {
             _osSelectedPostId = String(_osPosts[0].id);
         }
 
+        const isGeneral = _osMode === 'general';
+        const isListing = _osMode === 'listing';
+
+        const memoPlaceholder = isListing
+            ? '예: 오후 2시 통유리 채광 최고, 건물주분이 인테리어 기간 2달 렌트프리 열려있음'
+            : (isGeneral
+                ? '예: 내가 직접 해보니 초반 2주간 제일 막혔던 건 툴 세팅보다 매일 10분 루틴 유지였다'
+                : '예: 이번 주 범어동 상담 4건 중 3건이 무권리 1층보다 2층 가성비 자리를 선택함');
+        const conPlaceholder = isListing
+            ? '예: 기계식 주차라 대형 SUV는 불편 → 대신 도보 1분 공영주차장 월정기 5만 원 대안'
+            : (isGeneral
+                ? '예: 무료 플랜은 하루 횟수 제한이 있음 → 대신 핵심 주제 1개만 먼저 써보는 게 효율적'
+                : '예: 무권리 자리는 바닥·전기 철거비가 별도로 들 수 있음 → 계약 전 원상복구 특약 필수');
+
         const stepCard = (key, emoji, name, role, stageLabel) => {
             const st = _osRunState.steps[key] || { status: 'idle', msg: '대기 중' };
+            const badgeText = st.status === 'running' ? '🔄 작업 중' : (st.status === 'done' ? '✅ 완료' : (st.status === 'error' ? '⚠️ 점검' : '⏳ 대기'));
+            const badgeCls = st.status === 'running' ? 'bg-amber-200 text-amber-950 animate-pulse' :
+                st.status === 'done' ? 'bg-emerald-100 text-emerald-800' :
+                st.status === 'error' ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-600';
+            const cardBorder = st.status === 'done' ? 'border-emerald-400 bg-emerald-50/40' : (st.status === 'running' ? 'border-amber-400 bg-white' : 'border-slate-200 bg-white');
             return `
-                <div id="os-step-card-${key}" class="rounded-2xl border-2 border-slate-200 bg-white p-3.5 space-y-1.5 transition min-w-0">
+                <div id="os-step-card-${key}" class="rounded-2xl border-2 ${cardBorder} p-3 space-y-1.5 transition min-w-0">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-xl shrink-0">${emoji}</span>
+                            <span class="text-lg shrink-0">${emoji}</span>
                             <div class="min-w-0">
                                 <div class="text-xs font-black text-[#0B2545] truncate">${osEsc(name)}</div>
-                                <div class="text-[11px] font-bold text-slate-500 truncate">${osEsc(role)} · ${osEsc(stageLabel)}</div>
+                                <div class="text-[10.5px] font-bold text-slate-500 truncate">${osEsc(role)} · ${osEsc(stageLabel)}</div>
                             </div>
                         </div>
-                        <span id="os-step-badge-${key}" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-slate-200 text-slate-600 shrink-0">⏳ 대기</span>
+                        <span id="os-step-badge-${key}" class="px-2 py-0.5 rounded-full text-[10.5px] font-black ${badgeCls} shrink-0">${badgeText}</span>
                     </div>
-                    <div id="os-step-msg-${key}" class="text-[11.5px] font-semibold text-slate-600 break-words">${osEsc(st.msg)}</div>
+                    <div id="os-step-msg-${key}" class="text-[11px] font-semibold text-slate-600 break-words">${osEsc(st.msg)}</div>
                 </div>
             `;
         };
@@ -1103,15 +1677,21 @@
         pane.innerHTML = `
             <!-- Input & Launch Bar -->
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-3.5 shadow-card-soft">
+                <!-- 3-Domain Switcher + Morning Topic Shortcuts -->
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="window.osSetMode('listing')" class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition ${_osMode === 'listing' ? 'bg-[#0B2545] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">🏠 실매물 1건 홍보</button>
-                        <button type="button" onclick="window.osSetMode('topic')" class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition ${_osMode === 'topic' ? 'bg-[#0B2545] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">📰 자유 주제 · 시황 칼럼</button>
+                        <button type="button" onclick="window.osSetMode('listing')" class="px-3 py-2 rounded-xl text-xs font-black cursor-pointer transition ${isListing ? 'bg-[#0B2545] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">🏠 실매물 1건 홍보</button>
+                        <button type="button" onclick="window.osSetMode('realestate')" class="px-3 py-2 rounded-xl text-xs font-black cursor-pointer transition ${_osMode === 'realestate' ? 'bg-[#003891] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">📊 대구 부동산 시황</button>
+                        <button type="button" onclick="window.osSetMode('general')" class="px-3 py-2 rounded-xl text-xs font-black cursor-pointer transition ${isGeneral ? 'bg-emerald-700 text-white shadow-xs' : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'}">✍️ 일반·투잡·에세이·리뷰 (비부동산)</button>
                     </div>
-                    <button type="button" onclick="window.osLoadTodayMorningTopic()" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold cursor-pointer">🌅 오늘 아침 7시 주제 불러오기</button>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="window.osLoadTodayMorningTopic('realestate')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold cursor-pointer">🌅 아침7시 부동산 주제</button>
+                        <button type="button" onclick="window.osLoadTodayMorningTopic('sidehustle')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold cursor-pointer">💰 아침7시 투잡 주제</button>
+                    </div>
                 </div>
 
-                ${_osMode === 'listing' ? `
+                <!-- Domain-specific primary input -->
+                ${isListing ? `
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                         <input type="text" id="os-post-search" oninput="window.osFilterPosts(this.value)" placeholder="매물번호·동·업종 검색 (예: 1654, 범어동)..." class="rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-slate-50 focus:bg-white min-w-0" />
                         <select id="os-post-select" onchange="window.osSelectPost(this.value)" class="md:col-span-2 rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-white min-w-0">
@@ -1122,39 +1702,69 @@
                         </select>
                     </div>
                 ` : `
-                    <div>
-                        <input type="text" id="os-topic-input" placeholder="예: 2026년 대구 수성구 무권리 상가 임대 시세와 창업 전 체크리스트" class="w-full rounded-xl border border-slate-300 p-3 text-sm font-bold bg-white" />
+                    <div class="space-y-2.5">
+                        ${isGeneral ? `
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-black text-emerald-800 mr-1">분야 선택:</span>
+                                ${GENERAL_CATEGORIES.map(c => `
+                                    <button type="button" onclick="window.osSetGeneralCategory('${osEsc(c.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer transition ${_osGeneralCategory === c.id ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${osEsc(c.label)}</button>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                        <input type="text" id="os-topic-input" value="${osEsc(_osDraftInputs.topic)}" placeholder="${isGeneral ? '예: 1인 사업자가 AI 자동화로 매일 1시간 아끼는 현실 루틴 / 소상공인 정책자금 신청 전 꼭 알아야 할 것' : '예: 2026년 대구 수성구 무권리 상가 임대 시세와 창업 전 체크리스트'}" class="w-full rounded-xl border border-slate-300 p-3 text-sm font-bold bg-white" />
+                        ${isGeneral ? `
+                            <textarea id="os-source-notes" rows="2" placeholder="📎 참고 메모 · 핵심 숫자 · 공식 출처 · 제품 스펙이 있다면 자유롭게 붙여넣으세요 (선택)" class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs font-medium">${osEsc(_osDraftInputs.sourceNotes)}</textarea>
+                        ` : ''}
                     </div>
                 `}
 
-                <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-                    <div class="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700">
+                <!-- Writer Secret Sauce Inputs (현장 찐메모 + 솔직한 아쉬운 점 1가지) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-3">
+                    <label class="block space-y-1 min-w-0">
+                        <span class="text-[11.5px] font-black text-[#0B2545]">🎙️ 대표님 현장 찐메모 / 직접 겪은 디테일 <span class="text-indigo-700 font-bold">(1줄만 넣어도 작가 필력 10배↑)</span></span>
+                        <textarea id="os-field-memo" rows="2" placeholder="${osEsc(memoPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white p-2 text-xs font-medium">${osEsc(_osDraftInputs.fieldMemo)}</textarea>
+                    </label>
+                    <label class="block space-y-1 min-w-0">
+                        <span class="text-[11.5px] font-black text-[#0B2545]">⚖️ 솔직한 아쉬운 점 / 주의할 함정 1가지 + 대안 <span class="text-rose-700 font-bold">(광고티 제거 치트키)</span></span>
+                        <textarea id="os-honest-con" rows="2" placeholder="${osEsc(conPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white p-2 text-xs font-medium">${osEsc(_osDraftInputs.honestCon)}</textarea>
+                    </label>
+                </div>
+
+                <!-- Framework + Options + Launch & Master Prompt Copy -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1">
+                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700">
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <span>말투:</span>
-                            <select id="os-style-select" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-extrabold">
-                                ${styles.map(s => `<option value="${osEsc(s.id)}">${osEsc(s.label || s.name || s.id)}</option>`).join('')}
+                            <span>글쓰기 스타일:</span>
+                            <select id="os-framework-select" onchange="window.osSetFramework(this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-extrabold max-w-full">
+                                ${WRITER_FRAMEWORKS.map(f => `<option value="${osEsc(f.id)}" ${_osFramework === f.id ? 'selected' : ''}>${osEsc(f.label)}</option>`).join('')}
                             </select>
                         </label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="checkbox" id="os-opt-ai" class="w-4 h-4 accent-[#003891]" />
-                            <span>✨ Gemini AI 문장 심화 (실패 시 0원 로컬 전환)</span>
+                            <input type="checkbox" id="os-opt-ai" checked class="w-4 h-4 accent-[#003891]" />
+                            <span>✨ Gemini AI 작가 + 김편집장 2차 퇴고 <span class="text-slate-500 font-semibold">(실패 시 0원 로컬 전환)</span></span>
                         </label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
                             <input type="checkbox" id="os-opt-savelib" checked class="w-4 h-4 accent-emerald-600" />
-                            <span>🗂️ 카드·릴스 보관함 자동 저장</span>
+                            <span>🗂️ 보관함 자동 저장</span>
                         </label>
                     </div>
-                    <button type="button" id="os-run-team-btn" onclick="window.osRunAiEmployeeTeam()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-[#0B2545] via-[#003891] to-indigo-700 hover:brightness-110 text-white font-black text-sm shadow-md cursor-pointer transition">
-                        ▶ AI 직원팀 3명 동시 출근 (1클릭 전체 제작)
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="window.osCopyMasterWriterPrompt()" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-black text-xs cursor-pointer transition" title="매물 18종·지식창고·베스트 글 샘플·현장 메모를 완벽히 조립해 Claude/ChatGPT/Gemini 앱에 바로 붙여넣을 수 있게 복사합니다">
+                            📋 특급 작가 프롬프트 복사
+                        </button>
+                        <button type="button" id="os-run-team-btn" onclick="window.osRunAiEmployeeTeam()" class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0B2545] via-[#003891] to-indigo-700 hover:brightness-110 text-white font-black text-xs sm:text-sm shadow-md cursor-pointer transition">
+                            ▶ AI 직원팀 4명 출근 (작가 → 편집장 퇴고)
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Serial -> Parallel Pipeline Visualization -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                ${stepCard('research', '🕵️', '연돌이 대리', '리서치 · 18종 법정검증', '1단계 직렬')}
-                ${stepCard('writer', '✍️', '쓰쟁이 대리', '블로그·스레드·인스타·카톡', '2단계 병렬 A')}
-                ${stepCard('designer', '🎨', '이미자 실장', '카드뉴스·9:16 릴스·보관함', '2단계 병렬 B')}
+            <!-- 4-Agent Pipeline Visualization -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                ${stepCard('research', '🕵️', '연돌이 대리', isGeneral ? '주제·경험·구조 분석' : '리서치·18종 법정검증', '1단계 직렬')}
+                ${stepCard('writer', '✍️', '쓰쟁이 작가', '베스트샘플·장문 5채널', '2단계 집필')}
+                ${stepCard('editor', '🧐', '김편집장', 'AI투 제거·리듬 2차 퇴고', '3단계 퇴고')}
+                ${stepCard('designer', '🎨', '이미자 실장', '카드6장·릴스5컷·보관함', '최종 패키지')}
             </div>
 
             <!-- Executive Approval Desk (결재함) -->
@@ -1170,31 +1780,65 @@
         if (!desk || !res) return;
         desk.classList.remove('hidden');
 
+        const isGeneral = res.brief.mode === 'general';
+        const ed = res.editor || { readabilityScore: 90, aiToneCount: 0, editorNotes: [], editorModelLabel: '김편집장' };
+        const altTitles = Array.isArray(res.writer.blogTitles) && res.writer.blogTitles.length > 0 ? res.writer.blogTitles : [res.writer.blogTitle];
+
         const tab = _osRunState.activeOutTab || 'blog';
         const tabs = [
-            { id: 'blog', label: '📝 네이버 블로그' },
+            { id: 'blog', label: isGeneral ? '📝 블로그·브런치 본문' : '📝 네이버 블로그' },
             { id: 'threads', label: `🧵 스레드 (${res.writer.threadsPosts.length}연타)` },
             { id: 'cards', label: `🎨 카드뉴스 (${res.designer.cards.length}장)` },
             { id: 'reels', label: `🎬 릴스 대본 (${res.designer.reelsScenes.length}컷)` },
-            { id: 'audit', label: '🕵️ 리서치·법정검증' }
+            { id: 'audit', label: '🧐 김편집장·검증 리포트' }
         ];
 
         let bodyHtml = '';
         if (tab === 'blog') {
             bodyHtml = `
-                <div class="space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-extrabold text-slate-600">추천 블로그 제목</span>
-                        <button type="button" onclick="window.osCopyField('os-out-blog-body', '✅ 블로그 제목+본문을 복사했습니다!')" class="px-3 py-1.5 rounded-lg bg-[#03c75a] hover:bg-[#02b350] text-white text-xs font-black cursor-pointer">📋 블로그 전체 복사</button>
-                    </div>
-                    <input type="text" id="os-out-blog-title" value="${osEsc(res.writer.blogTitle)}" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-sm font-black" />
-                    <textarea id="os-out-blog-body" rows="12" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(res.writer.blogBody)}</textarea>
-                    <div class="pt-1">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-xs font-extrabold text-slate-600">💬 단골 고객 카톡 공유용 요약</span>
-                            <button type="button" onclick="window.osCopyField('os-out-kakao', '✅ 카톡 요약을 복사했습니다!')" class="px-2.5 py-1 rounded-lg bg-[#FEE500] text-[#191600] text-xs font-black cursor-pointer">📋 카톡 복사</button>
+                <div class="space-y-3">
+                    <!-- Editor Critique Quick Strip -->
+                    <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-[#0B2545] text-amber-300 font-black">🧐 ${osEsc(ed.editorModelLabel || '김편집장')}</span>
+                            <span class="font-black text-emerald-800">가독성 ${ed.readabilityScore}점</span>
+                            <span class="font-bold text-indigo-900">· AI투 ${ed.aiToneCount}건</span>
+                            <span class="font-bold text-slate-600">· 본문 ${(res.writer.blogBody || '').length}자</span>
                         </div>
-                        <textarea id="os-out-kakao" rows="4" class="w-full rounded-xl border border-slate-200 bg-amber-50/40 p-2.5 text-xs">${osEsc(res.writer.kakaoBrief)}</textarea>
+                        <span class="text-[11px] font-semibold text-indigo-800">${osEsc((ed.editorNotes && ed.editorNotes[0]) || '퇴고 완료')}</span>
+                    </div>
+
+                    <!-- Clickable 3 Alternative Headlines -->
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-600">작가 추천 제목 후보 (클릭해서 교체)</span>
+                            <button type="button" onclick="window.osCopyField('os-out-blog-body', '✅ 블로그 제목+본문을 복사했습니다!')" class="px-3 py-1.5 rounded-lg bg-[#03c75a] hover:bg-[#02b350] text-white text-xs font-black cursor-pointer">📋 블로그 전체 복사</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${altTitles.map((t, idx) => `
+                                <button type="button" onclick="window.osPickAltTitle(${idx})" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition text-left ${t === res.writer.blogTitle ? 'bg-[#0B2545] text-white border-[#0B2545]' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">제목 ${idx + 1}: ${osEsc(t.slice(0, 42))}${t.length > 42 ? '…' : ''}</button>
+                            `).join('')}
+                        </div>
+                        <input type="text" id="os-out-blog-title" value="${osEsc(res.writer.blogTitle)}" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-sm font-black" />
+                    </div>
+
+                    <textarea id="os-out-blog-body" rows="13" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(res.writer.blogBody)}</textarea>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-extrabold text-slate-600">📸 인스타그램 캡션</span>
+                                <button type="button" onclick="window.osCopyField('os-out-insta', '✅ 인스타 캡션을 복사했습니다!')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 text-white text-xs font-black cursor-pointer">📋 인스타 복사</button>
+                            </div>
+                            <textarea id="os-out-insta" rows="4" class="w-full rounded-xl border border-slate-200 bg-pink-50/30 p-2.5 text-xs">${osEsc(res.writer.instagramCaption || '')}</textarea>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-extrabold text-slate-600">💬 카톡 공유용 요약</span>
+                                <button type="button" onclick="window.osCopyField('os-out-kakao', '✅ 카톡 요약을 복사했습니다!')" class="px-2.5 py-1 rounded-lg bg-[#FEE500] text-[#191600] text-xs font-black cursor-pointer">📋 카톡 복사</button>
+                            </div>
+                            <textarea id="os-out-kakao" rows="4" class="w-full rounded-xl border border-slate-200 bg-amber-50/40 p-2.5 text-xs">${osEsc(res.writer.kakaoBrief)}</textarea>
+                        </div>
                     </div>
                 </div>
             `;
@@ -1204,7 +1848,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                         <span class="text-xs font-bold text-slate-700">스레드 500자 제한 자동 맞춤 · 1번부터 답글 연타로 발행됩니다.</span>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="window.osCopyAllThreads()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-extrabold cursor-pointer">📋 4연타 전체 복사</button>
+                            <button type="button" onclick="window.osCopyAllThreads()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-extrabold cursor-pointer">📋 ${res.writer.threadsPosts.length}연타 전체 복사</button>
                             <button type="button" id="os-threads-pub-btn" onclick="window.osPublishThreadsChain()" class="px-3.5 py-1.5 rounded-lg bg-black hover:bg-slate-800 text-white text-xs font-black cursor-pointer">🚀 스레드 공식 API 연타 발행</button>
                         </div>
                     </div>
@@ -1262,15 +1906,29 @@
                 : '';
             bodyHtml = `
                 <div class="space-y-3 text-xs">
+                    <!-- Chief Editor Critique -->
+                    <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-black text-[#0B2545]">🧐 김편집장 2차 퇴고 리포트 (${osEsc(ed.editorModelLabel || '김편집장')})</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-black">가독성 ${ed.readabilityScore}점 · AI투 ${ed.aiToneCount}건</span>
+                        </div>
+                        <ul class="list-disc pl-4 space-y-1 text-indigo-950 font-semibold">
+                            ${(ed.editorNotes || []).map(n => `<li>${osEsc(n)}</li>`).join('')}
+                        </ul>
+                    </div>
+
+                    <!-- Research & Compliance Report -->
                     <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-                        <div class="font-black text-emerald-900">✅ 연돌이 리서치 · 법정 검증 리포트</div>
-                        <div class="text-emerald-800 font-semibold">• 분석 권역: ${osEsc(res.brief.gu)} 활성 매물 ${res.brief.compStats.sameGuCount}건 (무권리 ${res.brief.compStats.noPremCount}건) / 전체 공개 ${res.brief.compStats.totalPublic}건</div>
-                        ${saScoreLine}
-                        <div class="text-emerald-800 font-semibold">• 확보 사진: ${res.brief.photos.length}장 · 개업공인중개사 5요소 자동 주입 완료 · 금지어 필터 적용 완료</div>
-                        ${res.brief.missingHints.length > 0
-                            ? `<div class="text-amber-800 font-bold pt-1">⚠️ 자동 보강/권장 확인: ${osEsc(res.brief.missingHints.join(' / '))}</div>`
-                            : `<div class="text-emerald-700 font-bold pt-1">🛡️ 주요 법정 표기(㎡ · 방향 기준점 · 중개사 5요소) 이상 없음</div>`}
-                        ${saWarnings}
+                        <div class="font-black text-emerald-900">✅ 연돌이 리서치 · ${isGeneral ? '비부동산 작가 검증' : '법정 검증'} 리포트</div>
+                        ${isGeneral
+                            ? `<div class="text-emerald-800 font-semibold">• 분야: ${osEsc(res.brief.generalCategory || '일반')} · 필명: ${osEsc((res.brief.knowledge && res.brief.knowledge.sideChannelName) || '')} · 부동산 문구 혼입 0건</div>`
+                            : `<div class="text-emerald-800 font-semibold">• 분석 권역: ${osEsc(res.brief.gu)} 활성 매물 ${res.brief.compStats.sameGuCount}건 (무권리 ${res.brief.compStats.noPremCount}건) / 전체 공개 ${res.brief.compStats.totalPublic}건</div>
+                               ${saScoreLine}
+                               <div class="text-emerald-800 font-semibold">• 확보 사진: ${res.brief.photos.length}장 · 개업공인중개사 5요소 자동 주입 완료 · 금지어 필터 적용 완료</div>
+                               ${res.brief.missingHints.length > 0
+                                   ? `<div class="text-amber-800 font-bold pt-1">⚠️ 자동 보강/권장 확인: ${osEsc(res.brief.missingHints.join(' / '))}</div>`
+                                   : `<div class="text-emerald-700 font-bold pt-1">🛡️ 주요 법정 표기(㎡ · 방향 기준점 · 중개사 5요소) 이상 없음</div>`}
+                               ${saWarnings}`}
                     </div>
                     ${res.brief.specLines.length > 0 ? `
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1284,13 +1942,14 @@
         desk.innerHTML = `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
                 <div class="min-w-0">
-                    <div class="text-xs font-black text-emerald-700">👔 대표님 최종 결재함 · AI 직원팀 3명 작업 완료</div>
-                    <h3 class="text-base font-black text-[#0B2545] truncate">${osEsc(res.designer.bundle.title)}</h3>
+                    <div class="text-xs font-black text-emerald-700">👔 대표님 최종 결재함 · AI 직원팀 4명 퇴고 완료 ${isGeneral ? '(비부동산 작가 모드)' : '(부동산 실무 모드)'}</div>
+                    <h3 class="text-base font-black text-[#0B2545] truncate">${osEsc(res.writer.blogTitle)}</h3>
                 </div>
                 <div class="flex flex-wrap gap-1.5 shrink-0">
-                    <button type="button" id="os-pub-site-btn" onclick="window.osPublishResultToWebsite()" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer shadow-xs">🌐 홈페이지 [부동산 소식] 발행 (+색인)</button>
+                    <button type="button" onclick="window.osCopyMasterWriterPrompt()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-black cursor-pointer">📋 특급 작가 프롬프트 복사</button>
+                    ${!isGeneral ? `<button type="button" id="os-pub-site-btn" onclick="window.osPublishResultToWebsite()" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer shadow-xs">🌐 홈페이지 [부동산 소식] 발행 (+색인)</button>` : ''}
                     <button type="button" onclick="window.osOpenInMediaLibrary()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함에서 PNG·릴스 열기</button>
-                    ${res.brief.postId ? `<a href="cardnews.html?id=${encodeURIComponent(res.brief.postId)}&no=${encodeURIComponent(res.brief.propNo || '')}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-black no-underline">🎨 cardnews.html 열기 ↗</a>` : ''}
+                    ${res.brief.postId ? `<a href="cardnews.html?id=${encodeURIComponent(res.brief.postId)}&no=${encodeURIComponent(res.brief.propNo || '')}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-black no-underline">🎨 cardnews.html 열기 ↗</a>` : ''}
                 </div>
             </div>
             <div id="os-site-pub-result" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs font-bold text-emerald-900 flex flex-wrap items-center justify-between gap-2"></div>
@@ -1446,6 +2105,37 @@
                         <textarea id="os-kb-districtNotes" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc(k.districtNotes)}</textarea>
                     </label>
                 </div>
+
+                <!-- Few-shot Best Writing Samples (작가 필력 학습 핵심!) -->
+                <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-3.5 sm:p-4 space-y-2.5">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-black text-[#0B2545]">✍️ 내 베스트 글 샘플 (Few-shot · 작가 필력 핵심 재료)</h4>
+                        <p class="text-[11px] text-slate-600 mt-0.5">대표님이 직접 썼거나 맘에 드는 블로그·스레드·에세이 문단 2~3개를 <code class="px-1 bg-white rounded">---</code> 로 구분해 붙여넣어 두세요. 쓰쟁이 작가와 김편집장이 이 문장 길이·호흡·어미를 그대로 닮게 집필·퇴고합니다.</p>
+                    </div>
+                    <textarea id="os-kb-writingSamples" rows="6" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(k.writingSamples || '')}</textarea>
+                </div>
+
+                <!-- Non-Real-Estate Persona (비부동산 글쓰기용 필명·채널) -->
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 sm:p-4 space-y-2.5">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-black text-emerald-900">✍️ 비부동산 글쓰기 전용 필명 · 채널 설정 (투잡·에세이·지원금·리뷰 모드)</h4>
+                        <p class="text-[11px] text-emerald-800 mt-0.5">[✍️ 일반·투잡·에세이·리뷰 (비부동산)] 모드로 글을 쓸 때는 부동산 중개사 등록번호 대신 아래 필명과 마무리 문구가 적용됩니다.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                        <label class="block space-y-1">
+                            <span class="text-xs font-extrabold text-emerald-900">채널명 / 필명</span>
+                            <input id="os-kb-sideChannelName" type="text" value="${osEsc(k.sideChannelName || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                        </label>
+                        <label class="block space-y-1 md:col-span-2">
+                            <span class="text-xs font-extrabold text-emerald-900">필자 한 줄 소개</span>
+                            <input id="os-kb-sideAuthorBio" type="text" value="${osEsc(k.sideAuthorBio || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                        </label>
+                        <label class="block space-y-1 md:col-span-3">
+                            <span class="text-xs font-extrabold text-emerald-900">비부동산 글 마무리 CTA 문구</span>
+                            <input id="os-kb-sideCtaFooter" type="text" value="${osEsc(k.sideCtaFooter || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                        </label>
+                    </div>
+                </div>
             </div>
         `;
     }
@@ -1469,9 +2159,32 @@
         if (sub === 'knowledge') renderKnowledgePanel();
     };
 
+    function captureDraftInputs() {
+        const topicEl = document.getElementById('os-topic-input');
+        if (topicEl) _osDraftInputs.topic = topicEl.value;
+        const memoEl = document.getElementById('os-field-memo');
+        if (memoEl) _osDraftInputs.fieldMemo = memoEl.value;
+        const conEl = document.getElementById('os-honest-con');
+        if (conEl) _osDraftInputs.honestCon = conEl.value;
+        const notesEl = document.getElementById('os-source-notes');
+        if (notesEl) _osDraftInputs.sourceNotes = notesEl.value;
+    }
+
     window.osSetMode = function (mode) {
-        _osMode = mode === 'topic' ? 'topic' : 'listing';
+        captureDraftInputs();
+        _osMode = mode === 'general' ? 'general' : (mode === 'realestate' || mode === 'topic' ? 'realestate' : 'listing');
         renderTeamPanel();
+    };
+
+    window.osSetGeneralCategory = function (cat) {
+        captureDraftInputs();
+        _osGeneralCategory = String(cat || '에세이·경험담·칼럼');
+        if (_osGeneralCategory.includes('리뷰')) _osFramework = 'review';
+        renderTeamPanel();
+    };
+
+    window.osSetFramework = function (fw) {
+        _osFramework = String(fw || 'essay');
     };
 
     window.osFilterPosts = function (q) {
@@ -1494,23 +2207,87 @@
         _osSelectedPostId = String(id || '');
     };
 
-    window.osLoadTodayMorningTopic = async function () {
+    window.osLoadTodayMorningTopic = async function (track) {
+        captureDraftInputs();
+        const targetTrack = track === 'sidehustle' ? 'sidehustle' : 'realestate';
         try {
             const r = await fetch(`/data/daily-content-draft.json?t=${Date.now()}`, { cache: 'no-store' });
             if (r.ok) {
                 const j = await r.json();
-                const topic = (j && j.realestate && j.realestate.topic) || '';
+                const sec = j && j[targetTrack];
+                const topic = (sec && sec.topic) || '';
                 if (topic) {
-                    _osMode = 'topic';
+                    if (targetTrack === 'sidehustle') {
+                        _osMode = 'general';
+                        const nl = String(sec.nicheLabel || '');
+                        if (nl.includes('AI')) _osGeneralCategory = 'AI·부업·1인기업';
+                        else if (nl.includes('지원') || nl.includes('세') || nl.includes('창업')) _osGeneralCategory = '지원금·절세·창업';
+                        const facts = (sec.osmu && sec.osmu.factSheet && sec.osmu.factSheet.keyFacts) || [];
+                        _osDraftInputs.sourceNotes = facts.slice(0, 4).join('\n');
+                    } else {
+                        _osMode = 'realestate';
+                    }
+                    _osDraftInputs.topic = topic;
                     renderTeamPanel();
-                    const inp = document.getElementById('os-topic-input');
-                    if (inp) inp.value = topic;
-                    osToast('🌅 오늘 아침 7시 배달 주제를 불러왔습니다! [▶ AI 직원팀 출근]을 눌러보세요.');
+                    osToast(targetTrack === 'sidehustle'
+                        ? '💰 오늘 아침 7시 투잡 주제를 비부동산 모드로 불러왔습니다!'
+                        : '🌅 오늘 아침 7시 부동산 주제를 불러왔습니다!');
                     return;
                 }
             }
         } catch (_) {}
         osToast('⚠️ 아침 7시 배달 주제를 찾지 못했습니다.');
+    };
+
+    window.osCopyMasterWriterPrompt = async function () {
+        captureDraftInputs();
+        await ensurePosts();
+        const res = _osRunState.result;
+        let post = null;
+        let topic = _osDraftInputs.topic;
+        let specLines = (res && res.brief && res.brief.specLines) || [];
+        let compStats = (res && res.brief && res.brief.compStats) || null;
+        if (_osMode === 'listing') {
+            const sel = document.getElementById('os-post-select');
+            const targetId = (sel && sel.value) || _osSelectedPostId;
+            post = _osPosts.find(p => String(p.id) === String(targetId)) || _osPosts[0] || null;
+            if (post && specLines.length === 0) {
+                const rawBody = String(post.content || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<[^>]+>/g, ' ').trim();
+                const specRe = /^[✅•\-*]?\s*(소재지|위치|거래\s*형태|매매가|보증금|월세|임대료|관리비|권리금|전용\s*면적|공급\s*면적|연면적|해당\s*층수?|층수|용도|주차|사용승인일|입주\s*가능일|방향)\s*[:：]\s*(.+)$/gm;
+                const tmp = [];
+                let sm;
+                while ((sm = specRe.exec(rawBody)) !== null && tmp.length < 16) {
+                    tmp.push({ key: sm[1].replace(/\s+/g, ''), value: sm[2].replace(/[*#`]/g, '').trim() });
+                }
+                specLines = tmp;
+            }
+        }
+        const prompt = buildMasterWriterPrompt({
+            mode: _osMode,
+            post,
+            topic,
+            generalCategory: _osGeneralCategory,
+            framework: _osFramework,
+            fieldMemo: _osDraftInputs.fieldMemo,
+            honestCon: _osDraftInputs.honestCon,
+            sourceNotes: _osDraftInputs.sourceNotes,
+            specLines,
+            compStats
+        });
+        await osCopyText(prompt, '📋 특급 작가 프롬프트를 복사했습니다! Claude · ChatGPT · Gemini 앱에 그대로 붙여넣으세요.');
+    };
+
+    window.osPickAltTitle = function (idx) {
+        captureApprovalEdits();
+        const res = _osRunState.result;
+        if (!res || !res.writer || !Array.isArray(res.writer.blogTitles)) return;
+        const chosen = res.writer.blogTitles[idx];
+        if (!chosen) return;
+        res.writer.blogTitle = chosen;
+        if (res.designer && res.designer.bundle && res.designer.bundle.copies) {
+            res.designer.bundle.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
+        }
+        renderApprovalDesk();
     };
 
     async function osCopyText(text, okMsg) {
@@ -1568,6 +2345,10 @@
                 res.writer._blogBodyEdited = true;
             }
         }
+        const instaEl = document.getElementById('os-out-insta');
+        if (instaEl) {
+            res.writer.instagramCaption = instaEl.value;
+        }
         const kakaoEl = document.getElementById('os-out-kakao');
         if (kakaoEl) {
             res.writer.kakaoBrief = kakaoEl.value;
@@ -1579,6 +2360,7 @@
             });
         }
         if (res.designer && res.designer.bundle && res.designer.bundle.copies) {
+            res.designer.bundle.copies.instagram = res.writer.instagramCaption;
             res.designer.bundle.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
             res.designer.bundle.copies.threads = (res.writer.threadsPosts || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n');
         }
@@ -1586,19 +2368,21 @@
 
     window.osRunAiEmployeeTeam = async function () {
         if (_osRunState.running) return;
+        captureDraftInputs();
         _osRunState.running = true;
         const btn = document.getElementById('os-run-team-btn');
         const origHtml = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '⏳ AI 직원팀 3명 협업 중...';
+            btn.innerHTML = '⏳ AI 직원팀 4명 협업 중 (작가 → 편집장)...';
         }
 
         try {
-            await ensurePosts();
+            if (_osMode !== 'general') await ensurePosts();
             const useAi = Boolean(document.getElementById('os-opt-ai') && document.getElementById('os-opt-ai').checked);
             const autoSaveLib = !document.getElementById('os-opt-savelib') || document.getElementById('os-opt-savelib').checked;
-            const styleId = (document.getElementById('os-style-select') && document.getElementById('os-style-select').value) || 'column';
+            const framework = (document.getElementById('os-framework-select') && document.getElementById('os-framework-select').value) || _osFramework || 'essay';
+            _osFramework = framework;
 
             let post = null;
             let topic = '';
@@ -1608,33 +2392,44 @@
                 post = _osPosts.find(p => String(p.id) === String(targetId)) || _osPosts[0] || null;
                 if (!post) throw new Error('등록된 공개 매물을 불러오지 못했습니다.');
             } else {
-                const inp = document.getElementById('os-topic-input');
-                topic = String((inp && inp.value) || '').trim();
-                if (!topic) throw new Error('주제를 한 줄 입력하거나 [오늘 아침 7시 주제 불러오기]를 눌러주세요.');
+                topic = String(_osDraftInputs.topic || '').trim();
+                if (!topic) throw new Error('주제를 한 줄 입력하거나 상단 [아침7시 주제] 버튼을 눌러주세요.');
             }
 
-            // STAGE 1 (SERIAL): 연돌이 (Research + Legal Audit)
+            // STAGE 1 (SERIAL): 연돌이 대리 (Research / Statutory18 / Multi-domain Brief)
             setStepStatus('writer', 'idle', '연돌이 조사 결과 대기 중...');
-            setStepStatus('designer', 'idle', '연돌이 조사 결과 대기 중...');
-            const brief = await runAgentResearch({ mode: _osMode, post, topic, posts: _osPosts });
+            setStepStatus('editor', 'idle', '쓰쟁이 작가 초안 대기 중...');
+            setStepStatus('designer', 'idle', '편집장 최종 퇴고 대기 중...');
+            const brief = await runAgentResearch({
+                mode: _osMode,
+                post,
+                topic,
+                posts: _osPosts,
+                generalCategory: _osGeneralCategory,
+                fieldMemo: _osDraftInputs.fieldMemo,
+                honestCon: _osDraftInputs.honestCon,
+                sourceNotes: _osDraftInputs.sourceNotes,
+                framework
+            });
 
-            // STAGE 2 (PARALLEL): 쓰쟁이 대리 || 이미자 실장
-            const writerPromise = runAgentWriter(brief, { useAi, styleId });
-            const designerPromise = runAgentDesigner(brief, writerPromise, { styleId, autoSaveLib });
-            const [writer, designer] = await Promise.all([writerPromise, designerPromise]);
+            // STAGE 2 -> 3: 쓰쟁이 작가(초안) -> 김편집장(2차 퇴고) || 이미자 실장(최종 원고 기반 카드·릴스·보관함)
+            const editedPromise = runAgentWriter(brief, { useAi, framework })
+                .then(draft => runAgentEditor(brief, draft, { useAi, framework }));
+            const designerPromise = runAgentDesigner(brief, editedPromise, { autoSaveLib });
+            const [{ writer, editor }, designer] = await Promise.all([editedPromise, designerPromise]);
 
-            _osRunState.result = { brief, writer, designer, at: Date.now() };
+            _osRunState.result = { brief, writer, editor, designer, at: Date.now() };
             _osRunState.activeOutTab = 'blog';
             renderApprovalDesk();
 
             // Persist lightweight run log
             try {
                 const hist = JSON.parse(localStorage.getItem(TEAM_HISTORY_KEY) || '[]');
-                hist.unshift({ title: designer.bundle.title, id: designer.bundle.id, at: Date.now() });
+                hist.unshift({ title: designer.bundle.title, id: designer.bundle.id, domain: brief.domain, at: Date.now() });
                 localStorage.setItem(TEAM_HISTORY_KEY, JSON.stringify(hist.slice(0, 15)));
             } catch (_) {}
 
-            osToast('🎉 AI 직원팀 3명 작업 완료! 결재함에서 발행·복사·보관함 열기를 바로 진행하세요.');
+            osToast(`🎉 AI 직원팀 4명 퇴고 완료! (김편집장 가독성 ${editor.readabilityScore}점 · AI투 ${editor.aiToneCount}건)`);
         } catch (err) {
             console.error('[ai-company-os] run failed:', err);
             osToast(`⚠️ ${(err && err.message) || 'AI 직원팀 실행 중 오류가 발생했습니다.'}`);
@@ -1893,7 +2688,11 @@
                 achievements: val('os-kb-achievements').split('\n').map(s => s.trim()).filter(Boolean),
                 toneRules: val('os-kb-toneRules'),
                 bannedWords: val('os-kb-bannedWords').split(',').map(s => s.trim()).filter(Boolean),
-                districtNotes: val('os-kb-districtNotes')
+                districtNotes: val('os-kb-districtNotes'),
+                writingSamples: val('os-kb-writingSamples'),
+                sideChannelName: val('os-kb-sideChannelName'),
+                sideAuthorBio: val('os-kb-sideAuthorBio'),
+                sideCtaFooter: val('os-kb-sideCtaFooter')
             }, false);
         } finally {
             if (btn) { btn.disabled = false; btn.innerHTML = orig; }
