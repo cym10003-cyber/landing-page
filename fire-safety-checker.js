@@ -2083,13 +2083,17 @@
     }
 
     function openFireSafetyWithItem(item, parsedLedger) {
+        if (typeof window.openPermitCheckerWithItem === 'function') {
+            window.openPermitCheckerWithItem(item, parsedLedger);
+            return;
+        }
         const inferred = inferFireInputsFromItem(item);
         const ledger = parsedLedger ||
             (item && item.itemId && window._briefingLedgerCache && typeof window._briefingLedgerCache.get === 'function'
                 ? window._briefingLedgerCache.get(item.itemId)
                 : null);
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
-        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('permit');
         const validLedger = ledger && ledger.ok && !ledger.isLandUsePlan && !ledger.isLandLedger ? ledger : null;
         if (document.getElementById('fs-biz-select')) {
             if (validLedger) {
@@ -2111,8 +2115,16 @@
             return;
         }
         const sec = secondaryLedger && secondaryLedger.ok && !secondaryLedger.isLandUsePlan && !secondaryLedger.isLandLedger ? secondaryLedger : null;
+        if (typeof window.openPermitCheckerWithDocs === 'function') {
+            window.openPermitCheckerWithDocs({
+                buildingLedger: parsedLedger.isJeonyu ? sec : parsedLedger,
+                jeonyuLedger: parsedLedger.isJeonyu ? parsedLedger : sec,
+                fileNames: fileName ? [fileName] : []
+            });
+            return;
+        }
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
-        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('permit');
         if (document.getElementById('fs-biz-select')) {
             applyParsedLedgerToFireTool(parsedLedger, fileName || '', false);
             if (sec) applyParsedLedgerToFireTool(sec, '', true);

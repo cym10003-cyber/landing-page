@@ -1449,10 +1449,7 @@
                     <button type="button" id="bs-subtab-btn-checklist" onclick="switchBrokerSuiteSubTab('checklist')" class="px-3 py-3 rounded-xl bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>✅ AI 답 확인표</span>
                     </button>
-                    <button type="button" id="bs-subtab-btn-firesafety" onclick="switchBrokerSuiteSubTab('firesafety')" class="px-3 py-3 rounded-xl bg-rose-50/80 text-rose-800 border border-rose-200 hover:bg-rose-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
-                        <span>🔥 소방·완비증명</span>
-                    </button>
-                    <button type="button" id="bs-subtab-btn-permit" onclick="switchBrokerSuiteSubTab('permit')" class="px-3 py-3 rounded-xl bg-emerald-50/80 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" id="bs-subtab-btn-permit" onclick="switchBrokerSuiteSubTab('permit')" class="px-3 py-3 rounded-xl bg-emerald-50/80 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap" title="업종별 개설·등록·인허가·대구 조례·담배소매인·소방 완비증명 통합 팩트체커">
                         <span>🏛️ 업종 개설·인허가</span>
                     </button>
                 </div>
@@ -1772,12 +1769,7 @@
                 <div id="bs-companyos-mount"></div>
             </div>
 
-            <!-- NEW FIRE SAFETY: 🔥 소방 · 다중이용업 완비증명 판정 & 브리핑 연동 -->
-            <div id="bs-subview-firesafety" class="hidden overflow-x-hidden">
-                <div id="bs-firesafety-mount"></div>
-            </div>
-
-            <!-- NEW PERMIT CHECKER: 🏛️ 업종별 개설 · 등록 · 인허가 팩트체커 -->
+            <!-- UNIFIED PERMIT + FIRE SAFETY CHECKER: 🏛️ 업종 개설 · 인허가 · 소방 완비증명 통합 팩트체커 -->
             <div id="bs-subview-permit" class="hidden overflow-x-hidden">
                 <div id="bs-permit-mount"></div>
             </div>
@@ -2071,7 +2063,7 @@
 <script src="db.js?v=20261211_v290"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
-<script src="broker-suite.js?v=20261211_v22"></script>
+<script src="broker-suite.js?v=20261211_v23"></script>
 <script src="broker-automation.js?v=20261208_v7"></script>
 <script src="ai-pro-suite.js?v=20261210_v10"></script>
 <script src="content-studio.js?v=20261210_v3"></script>
@@ -2083,8 +2075,8 @@
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 <script src="media-library.js?v=20261210_v4"></script>
 <script src="ai-company-os.js?v=20261210_v5"></script>
-<script src="fire-safety-checker.js?v=20261211_v7"></script>
-<script src="permit-checker.js?v=20261211_v4"></script>
+<script src="fire-safety-checker.js?v=20261211_v8"></script>
+<script src="permit-checker.js?v=20261211_v5"></script>
 <script src="briefing-pptx.js?v=20261211_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -5466,11 +5458,13 @@ window.bulkToggleBriefingFireSafety = bulkToggleBriefingFireSafety;
 function openFireSafetyFromBriefingItem(idx) {
     if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
     const item = _editingBriefingItems[idx];
-    if (item && typeof window.openFireSafetyWithItem === 'function') {
+    if (item && typeof window.openPermitCheckerWithItem === 'function') {
+        window.openPermitCheckerWithItem(item);
+    } else if (item && typeof window.openFireSafetyWithItem === 'function') {
         window.openFireSafetyWithItem(item);
     } else {
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
-        if (typeof switchBrokerSuiteSubTab === 'function') switchBrokerSuiteSubTab('firesafety');
+        if (typeof switchBrokerSuiteSubTab === 'function') switchBrokerSuiteSubTab('permit');
     }
 }
 window.openFireSafetyFromBriefingItem = openFireSafetyFromBriefingItem;
@@ -7360,8 +7354,8 @@ function renderBriefingEditorItems() {
                             <span>📄 건축물대장 PDF 자동입력</span>
                             <input type="file" accept=".pdf,application/pdf" id="bf-item-${idx}-ledger-autofill-input" class="hidden" onchange="handleBuildingLedgerAutoFillUpload(${idx}, this)" />
                         </label>
-                        <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer transition shadow-xs" title="이 매물(및 업로드한 건축물대장) 정보로 소방·완비증명·위반건축물·소방안전관리 등급을 즉시 진단합니다">
-                            <span>🔥 소방·대장 진단</span>
+                        <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer transition shadow-xs" title="이 매물(및 업로드한 건축물대장) 정보로 업종 개설·인허가·대구 조례·담배소매인·소방 완비증명을 통합 진단합니다">
+                            <span>🏛️ 인허가·소방 진단</span>
                         </button>
                     </div>
                     <div class="flex items-center gap-1">
@@ -7593,7 +7587,7 @@ function renderBriefingEditorItems() {
                                 </select>
                                 <button type="button" onclick="autoGenerateBriefingFireSafety(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">⚡ 1클릭 자동 생성</button>
                                 <button type="button" onclick="copyBriefingFireSafetyConfirmSheet(${idx})" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">📋 확인·설명서 복사</button>
-                                <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-extrabold cursor-pointer">정밀 판정기 →</button>
+                                <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-extrabold cursor-pointer">통합 인허가·소방 판정기 →</button>
                                 <button type="button" onclick="clearBriefingProBlock(${idx}, 'fs')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 text-xs font-bold cursor-pointer">빼기</button>
                             </div>
                         </div>

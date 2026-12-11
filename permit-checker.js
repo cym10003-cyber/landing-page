@@ -849,6 +849,156 @@
                 '지식산업센터 입주 시 「산업집적법」상 입주가능 업종(제조·지식산업·정보통신 등) 해당 여부 관리공단 사전 확인 필수',
                 '칸막이·회의실 구획 공사 시 기존 천장 감지기·스프링클러 헤드 가림 여부 및 냉난방기 실외기·전기 용량 확인'
             ]
+        },
+
+        // 7. 특수 다중이용업 · 위생 · 문화 · 산업 (기존 소방·완비증명 업종 100% 통합!)
+        {
+            id: 'escape_room',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '방탈출카페',
+            keywords: ['방탈출', '방탈출카페', '이스케이프'],
+            fireBizId: 'escape_room',
+            authority: '관할 소방서(완비증명) · 관할 세무서(사업자등록) · 위생과(음료 겸업 시)',
+            permitType: '자유업 + 다중이용업 안전시설등 완비증명 필수 (「다중이용업소법 시행규칙」 제2조 4호)',
+            useRule: { kind: 'fixed', req: { code: 'geun2', label: '제2종 근린생활시설(놀이형·일반 근생)', group: 7, clause: '건축법 시행령 별표 1 제4호' } },
+            needsLedgerEntryChangeInGeun: false,
+            ledgerEntryChangeReason: '제1·2종 근생 상호 변경 범위이나, 다중이용업 완비증명 시 관할 소방서·구청에 밀폐 구획실·비상개폐장치 사전 도면 협의 필수',
+            adaRule: { threshold: null, applicable: false, label: '별표 1 일반 의무시설 아님 (단, 휴게음식점 50㎡↑ 겸업 시 신축·용도변경 적용)', law: '장애인등편의법 시행령 별표 1' },
+            schoolZoneRule: 'none',
+            sewageRisk: 'low',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 「다중이용업소법 시행규칙」 제2조 제4호: 방탈출카페는 층수·면적과 무관하게 다중이용업소 해당 → 영업 전 소방 안전시설등 완비증명서 필수!',
+                '구획된 밀폐 룸(테마방)마다 화재감지기·비상벨·유도등·피난안내도 및 정전 시 자동 잠금해제 장치 설치 여부 필수 확인',
+                '지하층 입점 시 간이스프링클러설비(캐비닛형 포함) 의무, 방염성능검사·화재배상책임보험·소방안전교육 완료 필수'
+            ]
+        },
+        {
+            id: 'comic_cafe',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '만화카페 (50㎡ 이상 다중이용업)',
+            keywords: ['만화카페', '만화방', '코믹카페', '북카페'],
+            fireBizId: 'comic_cafe',
+            authority: '구청 위생과(휴게음식점 겸업 시) + 관할 소방서(50㎡↑ 완비증명)',
+            permitType: '휴게음식점 영업신고 / 도서대여업 + 50㎡↑ 다중이용업 완비증명 (시행규칙 제2조 6호)',
+            useRule: { kind: 'threshold', threshold: 300, under: { code: 'geun1', label: '제1종 근린생활시설(휴게음식점·소매점)', group: 7, clause: '건축법 시행령 별표 1 제3호 가·나목' }, over: { code: 'geun2', label: '제2종 근린생활시설(휴게음식점)', group: 7, clause: '건축법 시행령 별표 1 제4호 아목' }, ledgerRegex: /휴[게계]음식점|만화/ },
+            needsLedgerEntryChangeInGeun: false,
+            ledgerEntryChangeReason: '근생 내 변경 범위이나, 다수의 구획실·벌집형 입체 구조물 설치 및 휴게음식점 겸업 시 소방·정화조 사전 확인 필수',
+            adaRule: { threshold: 50, legacyThreshold: 300, is2022Expanded50: true, label: '휴게음식점 겸업 50㎡↑ (2022.5.1↑ 신축·용도변경 적용 / 기존 근생 단순 입점 50~299㎡ 비소급)', law: '장애인등편의법 시행령 별표 1 · 부칙 제32607호' },
+            schoolZoneRule: 'none',
+            sewageRisk: 'medium',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 「다중이용업소법 시행규칙」 제2조 제6호: 구획실·입체 구조물(벌집방 등) 또는 휴게음식점을 갖춘 만화카페는 바닥면적 합계 [50㎡ 이상]이면 층수 무관 다중이용업소(완비증명·방염·화재배상책임보험 필수)!',
+                '입체 구조물(2층 다락형 벌집방) 설치 시 내부 감지기·스프링클러 살수장애 해소 및 건축법상 불법 복층(위반건축물) 해당 여부 사전 확인 필수',
+                '「담배사업법 시행규칙」 제7조의3상 만화방은 청소년 주로 이용 장소로 담배소매인 지정 불가(인접 점포도 독립 구획 확인)'
+            ]
+        },
+        {
+            id: 'bathhouse',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '목욕장 · 찜질방 · 사우나',
+            keywords: ['목욕탕', '목욕장', '찜질방', '사우나', '스파', '발한실'],
+            fireBizId: 'bathhouse',
+            authority: '관할 구청 위생과(공중위생팀) + 관할 소방서(찜질·발한 설비 시)',
+            permitType: '공중위생영업(목욕장업) 신고 (「공중위생관리법」 제3조)',
+            useRule: { kind: 'fixed', req: { code: 'geun1', label: '제1종 근린생활시설(목욕장)', group: 7, clause: '건축법 시행령 별표 1 제3호 다목 (면적 무관)' } },
+            needsLedgerEntryChangeInGeun: true,
+            ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [목욕장(제3호 다목)]은 건축물대장 기재내용 변경 신청 필수!',
+            adaRule: { threshold: 500, label: '목욕장 바닥면적 합계 500㎡ 이상 시 장애인 편의시설 의무 (별표 1 제1종근생 4)', law: '장애인등편의법 시행령 별표 1 제1종근생 (4)' },
+            schoolZoneRule: 'none',
+            sewageRisk: 'high',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 「건축법 시행령」 제14조 제4항 단서: 근생 상호 변경 예외에서 [목욕장]은 제외 → 반드시 건축물대장 기재내용 변경 신청 필수!',
+                '★ 「다중이용업소법 시행령」 제2조 제4호: 전용 찜질방(발한 설비)은 규모 무관 다중이용업소, 물 목욕탕+발한실 겸업은 발한 부분 수용인원 100명↑ 시 완비증명 필수',
+                '대용량 급배수·보일러·방수·정화조 용량 및 하수도 원인자부담금(대구시 하수도 조례 제17조 — 초고위험) 사전 산정 필수'
+            ]
+        },
+        {
+            id: 'massage',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '안마시술소 · 안마원',
+            keywords: ['안마시술소', '안마원', '안마', '시각장애인안마'],
+            fireBizId: 'massage',
+            authority: '관할 시·군·구청 (보건소 의약과) + 관할 소방서(완비증명)',
+            permitType: '안마시술소/안마원 개설신고 (「의료법」 제82조 · 시행규칙)',
+            useRule: { kind: 'fixed', req: { code: 'geun2', label: '제2종 근린생활시설(안마시술소)', group: 7, clause: '건축법 시행령 별표 1 제4호 너목' } },
+            needsLedgerEntryChangeInGeun: true,
+            ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [안마시술소(제4호 너목)]는 건축물대장 기재내용 변경 신청 필수!',
+            adaRule: { threshold: null, applicable: false, label: '별표 1 일반 의무시설 아님 (단, 안마시술소 시설·출입 기준 확인)', law: '장애인등편의법 시행령 별표 1' },
+            schoolZoneRule: 'none',
+            sewageRisk: 'medium',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 대구시 도시계획 조례 제33~35조·제49조: 제1·2·3종 일반주거지역·전용주거·보전녹지·계획관리지역에서는 [안마시술소] 입지 불가! (상업·준주거·일반/준공업·자연녹지 등 확인)',
+                '「의료법」 제82조: 시각장애인 안마사 자격인정 보유자만 개설 가능 (무자격 마사지·타이마사지 업소는 불법 개설 주의)',
+                '「다중이용업소법 시행령」 제2조 제6호: 안마시술소는 층·면적 무관 다중이용업소(완비증명·방염·화재배상책임보험 필수 · 단, 의료법상 소규모 안마원 여부 소방서 확인)'
+            ]
+        },
+        {
+            id: 'cinema',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '영화상영관 · 비디오물감상실 · 소극장',
+            keywords: ['영화관', '영화상영관', '비디오물감상실', 'DVD방', '멀티방', '소극장', '공연장'],
+            fireBizId: 'cinema',
+            authority: '관할 구청 문화체육과 + 관할 소방서(완비증명)',
+            permitType: '영화상영관·비디오물감상실업 등록 (「영화비디오법」 제36·58조)',
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'culture_use', label: '문화 및 집회시설 (4군 · 공연장 500㎡↓ 2종근생 예외)', group: 4, clause: '건축법 시행령 별표 1 제5호 가목 (공연장 500㎡↓ 제4호 라목)' }, over: { code: 'culture_use', label: '문화 및 집회시설 (문화집회시설군 4호)', group: 4, clause: '건축법 시행령 별표 1 제5호 가목' }, ledgerRegex: /문화|집회|공연장|영화|비디오/ },
+            needsLedgerEntryChangeInGeun: true,
+            ledgerEntryChangeReason: '근생(7군)·업무(8군) → 문화 및 집회시설(4군)은 [상위 시설군 용도변경 허가] 필수 (공연장 500㎡ 미만은 제2종근생 기재내용 변경 확인)',
+            adaRule: { threshold: 300, label: '공연장·관람장·전시장(300㎡ 또는 500㎡ 기준) 장애인 편의시설 의무 (별표 1 라목)', law: '장애인등편의법 시행령 별표 1 라목' },
+            schoolZoneRule: 'strict_all',
+            sewageRisk: 'medium',
+            twoStairRule: '3f_200',
+            keyChecklist: [
+                '★ 「교육환경 보호에 관한 법률」 제9조: 비디오물감상실·복합영상물제공업(멀티방)은 학교 절대(50m)·상대(200m) 보호구역 제한 적용!',
+                '★ 「다중이용업소법 시행령」 제2조 제2호: 영화상영관·비디오물감상실·소극장은 층·면적 무관 다중이용업소 → 완비증명·방염·비상구·피난안내영상물 필수',
+                '「건축법 시행령」 제34조 제2항 제1호: 문화 및 집회시설(공연장·집회장·관람장) 바닥면적 합계 200㎡↑(피난층 외) 시 직통계단 2개소 필수'
+            ]
+        },
+        {
+            id: 'sleep_colatec',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '수면방 · 콜라텍 · 전화방 · 화상대화방',
+            keywords: ['수면방', '콜라텍', '전화방', '화상대화방', '성인콜라텍', '무도장'],
+            fireBizId: 'sleep_colatec',
+            authority: '관할 구청(업종별 담당과) + 관할 소방서(완비증명)',
+            permitType: '다중이용업 안전시설등 완비증명 필수 (「다중이용업소법 시행령」 제2조)',
+            useRule: { kind: 'fixed', req: { code: 'amuse_use', label: '위락시설 (또는 제2종 근생 · 업종별 대장 용도 확인)', group: 4, clause: '건축법 시행령 별표 1 제16호 / 제4호' } },
+            needsLedgerEntryChangeInGeun: true,
+            ledgerEntryChangeReason: '무도장·콜라텍 등 위락시설(4군) 용도 필요 시 근생(7군)·업무(8군)에서 [상위 시설군 용도변경 허가] 필수',
+            adaRule: { threshold: null, applicable: false, label: '별표 1 의무시설 아님 (단, 위락·다중이용업 피난·출입 기준 준수)', law: '장애인등편의법 시행령 별표 1' },
+            schoolZoneRule: 'strict_all',
+            sewageRisk: 'medium',
+            twoStairRule: 'any_200',
+            keyChecklist: [
+                '★ 「교육환경 보호에 관한 법률」 제9조: 전화방·화상대화방·무도장 등은 학교 절대(50m)·상대(200m) 보호구역 금지·심의 대상!',
+                '★ 「다중이용업소법 시행령」 제2조: 층·면적 무관 다중이용업소 → 완비증명·간이스프링클러(수면방·전화방 등 별표 1의2)·방염·화재배상책임보험 필수',
+                '위락시설(무도장 등) 해당 시 대구시 도시계획 조례 제37~40조상 상업지역에서도 주거지역과 50m 이상 이격 필수'
+            ]
+        },
+        {
+            id: 'factory_warehouse',
+            group: '특수 다중이용 · 문화 · 산업',
+            label: '공장 · 창고 · 작업장 · 제조업소',
+            keywords: ['공장', '창고', '물류창고', '작업장', '제조업소', '제조업', '공방', '식품제조', '물류'],
+            fireBizId: 'factory_warehouse',
+            authority: '관할 구·군청 경제과/건축과 (공장등록 · 식품제조업 시 위생과)',
+            permitType: '공장등록(건축면적 500㎡↑ 의무 · 「산업집적법」 제16조) / 제조업소 건축용도 확인',
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(제조업소 · 배출시설 기준 충족 시)', group: 7, clause: '건축법 시행령 별표 1 제4호 너목 (500㎡ 미만)' }, over: { code: 'factory_use', label: '공장 · 창고시설 (산업 등 시설군 2호)', group: 2, clause: '건축법 시행령 별표 1 제17·18호' }, ledgerRegex: /공장|창고|제조업소|운수/ },
+            needsLedgerEntryChangeInGeun: true,
+            ledgerEntryChangeReason: '★ 500㎡ 미만 제조업소는 제2종근생(배출시설 설치허가 대상 제외)이나 [기재내용 변경] 확인, 500㎡↑ 공장·창고는 [산업등시설군 2호] 상위군 용도변경 허가 필수!',
+            adaRule: { threshold: 500, label: '공장(물품 제조·가공·수리 500㎡ 이상) 장애인 편의시설 기준 확인 (별표 1 파목)', law: '장애인등편의법 시행령 별표 1 파목' },
+            schoolZoneRule: 'none',
+            sewageRisk: 'medium',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 「건축법 시행령」 별표 1 제4호 너목: 500㎡ 미만 소규모 제조업소(공방·식품제조 등)는 대기/수질/소음·진동 배출시설 허가·신고 대상에 해당하지 않아야 제2종근생 입점 가능!',
+                '★ 「대구광역시 건축 조례」 제36조·별표 3: 500㎡↑ 공장·창고(전용·일반공업·산단 제외)는 준공업 건축선 1.5m·인접대지 1m / 기타지역 건축선 3m·인접대지 1.5m 이격 기준 확인',
+                '산업단지(성서·서대구·달성·국가산단 등) 내 입주 시 관리공단 [입주계약] 및 업종코드(한국표준산업분류) 적합 여부 사전 조회 필수',
+                '전기 수전용량(삼상 동력), 층고·지게차/화물차 진입 도로폭, 폐수·소음·악취 민원 및 「소방시설법」 특정소방대상물·위험물 저장 여부 확인 필수'
+            ]
         }
     ];
 
@@ -1004,13 +1154,13 @@
         if (zoningId === 'gen_res1') {
             const over4F = groundFloors > 4;
             const floorNote = over4F ? ` (⚠️ 현재 건물 지상 ${groundFloors}층 — 1종일반주거 4층 이하 원칙 확인 필수!)` : ' (4층 이하 건축물 기준)';
-            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung') {
+            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || requiredUseCode === 'factory_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung' || biz.id === 'massage') {
                 return {
                     level: 'danger',
                     badge: '법령·대구조례 불가',
                     title: `${zLabel} — [${biz.label}] 입지 불가 (영 별표 4 · 대구 조례 제33조)`,
-                    detail: '제1종일반주거지역에서는 단란주점·안마시술소·위락시설·숙박시설의 건축 및 용도변경이 허용되지 않습니다.',
-                    daeguClause: '대구광역시 도시계획 조례 제33조 (1종일반주거 · 4층↓): 단란주점·안마·위락·숙박·업무시설(500㎡↑) 불가'
+                    detail: '제1종일반주거지역에서는 단란주점·안마시술소·위락시설·숙박시설·공장의 건축 및 용도변경이 허용되지 않습니다.',
+                    daeguClause: '대구광역시 도시계획 조례 제33조 (1종일반주거 · 4층↓): 단란주점·안마·위락·숙박·공장·업무시설(500㎡↑) 불가'
                 };
             }
             if (requiredUseCode === 'office_use') {
@@ -1032,6 +1182,15 @@
                     daeguClause: '대구광역시 도시계획 조례 제33조 제4호 (1종일반주거): 판매시설 2,000㎡↓ & 너비 15m↑ 도로 접합 대지 한정'
                 };
             }
+            if (biz.id === 'factory_warehouse') {
+                return {
+                    level: 'warn',
+                    badge: '500㎡↓ 제조업소 한정 (창고 불가)',
+                    title: `${zLabel} — 500㎡ 미만 무공해 [제조업소(제2종근생)]만 조건부 가능 · 일반 공장/창고 불가 (영 별표 4 · 대구 조례 제33조)`,
+                    detail: `「대구광역시 도시계획 조례」 제33조: 제1종일반주거지역에서 일반 공장·창고시설은 불가합니다. 바닥면적 500㎡ 미만 소규모 제조업소(공방 등)만 대기·수질·소음·진동 배출시설 허가·신고 대상에 해당하지 않을 때 제2종근생으로 예외 허용되므로 계약 전 관할 구청 건축과·환경과 확인 필수!${floorNote}`,
+                    daeguClause: '대구광역시 도시계획 조례 제33조 (1종일반주거): 공장·창고 불가 / 500㎡↓ 무배출 제2종근생 제조업소만 예외 확인'
+                };
+            }
             return {
                 level: over4F ? 'warn' : 'ok',
                 badge: over4F ? '4층 초과 확인 · 대구조례 허용' : '대구조례 제33조 허용',
@@ -1046,13 +1205,22 @@
             const is2 = zoningId === 'gen_res2';
             const ordArt = is2 ? '제34조' : '제35조';
             const tbl = is2 ? '별표 5' : '별표 6';
-            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung') {
+            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || requiredUseCode === 'factory_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung' || biz.id === 'massage') {
                 return {
                     level: 'danger',
                     badge: '법령·대구조례 불가',
                     title: `${zLabel} — [${biz.label}] 입지 불가 (영 ${tbl} · 대구 조례 ${ordArt})`,
-                    detail: `${zLabel}에서는 단란주점·안마시술소·위락시설·숙박시설의 건축 및 용도변경이 허용되지 않습니다.`,
-                    daeguClause: `대구광역시 도시계획 조례 ${ordArt} (${zLabel}): 단란주점·안마·위락·숙박 불가`
+                    detail: `${zLabel}에서는 단란주점·안마시술소·위락시설·숙박시설·공장의 건축 및 용도변경이 허용되지 않습니다.`,
+                    daeguClause: `대구광역시 도시계획 조례 ${ordArt} (${zLabel}): 단란주점·안마·위락·숙박·공장 불가`
+                };
+            }
+            if (biz.id === 'factory_warehouse') {
+                return {
+                    level: 'warn',
+                    badge: '500㎡↓ 제조업소 한정 (창고 불가)',
+                    title: `${zLabel} — 500㎡ 미만 무공해 [제조업소(제2종근생)]만 조건부 가능 · 일반 공장/창고 불가 (영 ${tbl} · 대구 조례 ${ordArt})`,
+                    detail: `「대구광역시 도시계획 조례」 ${ordArt}: ${zLabel}에서 일반 공장·창고시설은 불가합니다. 바닥면적 500㎡ 미만 소규모 제조업소(공방 등)만 대기·수질·소음·진동 배출시설 허가·신고 대상에 해당하지 않을 때 제2종근생으로 예외 허용되므로 계약 전 관할 구청 건축과·환경과 확인 필수!`,
+                    daeguClause: `대구광역시 도시계획 조례 ${ordArt} (${zLabel}): 공장·창고 불가 / 500㎡↓ 무배출 제2종근생 제조업소만 예외 확인`
                 };
             }
             if (requiredUseCode === 'sales_use') {
@@ -1087,7 +1255,7 @@
 
         // 2-3) 구 대장 '일반주거지역' (1·2·3종 구분 누락)
         if (zoningId === 'gen_res_any') {
-            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung') {
+            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'lodging_use' || requiredUseCode === 'factory_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung' || biz.id === 'massage') {
                 return {
                     level: 'danger',
                     badge: '법령·대구조례 불가',
@@ -1394,7 +1562,7 @@
 
         // 7) 계획관리지역 (영 별표 20 + 대구 조례 제49조, 4층 이하)
         if (zoningId === 'plan_mgmt') {
-            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'office_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung') {
+            if (requiredUseCode === 'amuse_use' || requiredUseCode === 'office_use' || biz.id === 'bar_danran' || biz.id === 'bar_yuheung' || biz.id === 'massage') {
                 return {
                     level: 'danger',
                     badge: '법령·대구조례 불가',
@@ -2051,29 +2219,33 @@
         });
 
         // ---------------------------------------------------------------------
-        // 축 7: 소방 · 다중이용업 완비증명 실시간 연동 (fire-safety-checker.js 재사용!)
+        // 축 7: 소방 · 다중이용업 완비증명 실시간 통합 (fire-safety-checker.js 엔진 재사용!)
         // ---------------------------------------------------------------------
         let fireEval = null;
         let fireLedgerDiag = null;
         if (typeof window.analyzeBuildingLedgerFireSafety === 'function' && (bldgLedger || jeonyuLedger)) {
             fireLedgerDiag = window.analyzeBuildingLedgerFireSafety(bldgLedger, jeonyuLedger);
         }
+        const includeFireInOutputs = p.includeFireInOutputs !== false;
+        const excludeIdxForFire = (selectedChoice && selectedChoice.source === 'floor_row') ? selectedChoice.rawEntryIdx : -999;
+        const autoOtherMulti = Boolean(fireLedgerDiag && (
+            fireLedgerDiag.hasDormitory ||
+            (fireLedgerDiag.detectedMultiUses || []).some(d => (d.kind === 'multi' || d.kind === 'dormitory') && d.idx !== excludeIdxForFire)
+        ));
+        const hasOtherMultiInBuilding = Boolean(p.hasOtherMultiInBuilding) || autoOtherMulti;
+        const hasInteriorRemodel = p.hasInteriorRemodel !== false;
+
         if (typeof window.evaluateFireSafetyCompliance === 'function') {
-            const excludeIdx = (selectedChoice && selectedChoice.source === 'floor_row') ? selectedChoice.rawEntryIdx : -999;
-            const hasOtherMulti = Boolean(fireLedgerDiag && (
-                fireLedgerDiag.hasDormitory ||
-                (fireLedgerDiag.detectedMultiUses || []).some(d => (d.kind === 'multi' || d.kind === 'dormitory') && d.idx !== excludeIdx)
-            ));
             fireEval = window.evaluateFireSafetyCompliance({
                 bizType: biz.fireBizId || 'office',
                 floorType: floor.id,
                 areaSqm,
                 address,
                 title,
-                hasOtherMultiInBuilding: hasOtherMulti,
-                hasInteriorRemodel: true,
+                hasOtherMultiInBuilding,
+                hasInteriorRemodel,
                 ledgerDiagnosis: fireLedgerDiag,
-                includeLedgerInOutputs: Boolean(fireLedgerDiag),
+                includeLedgerInOutputs: Boolean(fireLedgerDiag) && includeFireInOutputs,
                 selectedLedgerChoice: selectedChoice
             });
             const fireLevel = fireEval.status === 'required' ? 'danger' : ((fireEval.status === 'conditional' || fireEval.status === 'special') ? 'warn' : 'ok');
@@ -2110,13 +2282,16 @@
                 ? `⚠️ 개설·등록 전 필수 확인·절차 ${warnCount}건 (관청 사전조회 후 계약 권장)`
                 : '✅ 대장·법령 기본 요건 적합 구간 (현장 실사·관청 최종 확인 후 진행)');
 
-        // 중개사고 예방 맞춤 특약 문구 자동 생성
+        // 중개사고 예방 맞춤 특약 문구 자동 생성 (인허가 + 담배소매인 + 하수도 + 소방완비증명 통합)
         const clauseBits = [];
-        clauseBits.push(`제○조(업종 개설·인허가 및 용도변경 특약) 본 임대차 목적물에 임차인의 예정 업종(${customBizInput ? `${customBizInput} / ` : ''}${biz.label}) 개설·등록·영업신고(${biz.authority})에 필요한 건축물 용도적합성, 위반건축물 해소, 소방 안전시설등 완비증명서 등 인허가 요건 충족을 계약의 전제로 한다.`);
+        clauseBits.push(`제○조(업종 개설·인허가·소방 및 용도변경 특약) 본 임대차 목적물에 임차인의 예정 업종(${customBizInput ? `${customBizInput} / ` : ''}${biz.label}) 개설·등록·영업신고(${biz.authority})에 필요한 건축물 용도적합성, 위반건축물 해소, 소방 안전시설등 완비증명서 등 인허가 요건 충족을 계약의 전제로 한다.`);
         if (biz.tobaccoCheck === 'primary') {
             const dName = tobaccoMeta && tobaccoMeta.district ? `대구광역시 ${tobaccoMeta.district}` : '관할 구·군청';
             const dM = (tobaccoMeta && tobaccoMeta.rule && tobaccoMeta.rule.distanceMeters) || 50;
             clauseBits.push(`특히 본 계약은 「담배사업법」 및 ${dName} 담배소매인 지정기준 규칙(일반소매인 이격거리 ${dM}m 이상 등)에 따른 임차인의 [담배소매인 지정] 취득을 핵심 전제로 하며, 기존 소매인 이격거리 미달·건물 위반사항 등 임차인의 귀책 없는 사유로 담배소매인 지정이 불가(반려)한 경우 본 계약은 해지하고 임대인은 수령한 계약금 전액을 지체 없이 반환한다.`);
+        }
+        if (includeFireInOutputs && fireEval && ['required', 'conditional', 'special'].includes(fireEval.status)) {
+            clauseBits.push(`「다중이용업소법」·「소방시설법」상 안전시설등 완비증명서·방염·스프링클러 등 법정 소방시설 설치 및 기존 소방설비 정상 작동(자체점검 지적사항 해소 포함) 여부를 계약·착공 전 관할 소방서에서 확인하며, 건물 구조·기존 설비 미비 등 임차인 귀책 없는 사유로 완비증명·설비 설치가 불가한 경우 본 계약은 해제하고 계약금 전액을 반환한다.`);
         }
         if (biz.sewageRisk === 'high') {
             clauseBits.push('본 업종 입점·용도변경으로 인해 발생하는 정화조 용량 증설 및 「하수도법」·「대구광역시 하수도 사용 조례」상 하수도 원인자부담금은 사전 합의된 당사자(원칙적 부과대상: 건축물 소유자)가 부담하기로 하며, 부과 금액·시공 불가로 영업신고가 불가한 경우 본 계약은 해지하고 임대인은 계약금 전액을 반환한다.');
@@ -2126,7 +2301,7 @@
 
         // 카톡·문자 사전안내 요약
         const kakaoSummary = [
-            `[최가네부동산 업종 개설·인허가 사전 팩트체크]`,
+            `[최가네부동산 업종 개설·인허가·소방 사전 팩트체크]`,
             address || title ? `📍 대상: ${[address, title].filter(Boolean).join(' · ')}` : '',
             `🏷️ 검토 업종: ${customBizInput ? `${customBizInput} (${biz.label})` : biz.label} | ${floor.label} | ${pcNum(areaSqm, 1)}㎡(약 ${pcNum(areaPyeong, 1)}평)`,
             `🏛️ 인허가 관청: ${biz.authority} (${biz.permitType})`,
@@ -2134,7 +2309,7 @@
             '',
             ...checks.map(c => `• [${c.axis}] ${c.badge} — ${c.title}`),
             '',
-            `※ 본 자료는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·구·군 조례/규칙 기준 중개 사전 검토용이며, 최종 개설·등록·인허가 가능 여부는 계약·착공 전 관할 구청·교육청·보건소·소방서 최종 확인이 필요합니다.`,
+            `※ 본 자료는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·구·군 조례/규칙 기준 중개 사전 검토용이며, 최종 개설·등록·인허가·완비증명 가능 여부는 계약·착공 전 관할 구청·교육청·보건소·소방서 최종 확인이 필요합니다.`,
             `최가네부동산공인중개사사무소 (대표 최이명 | 010-3548-4000)`
         ].filter(Boolean).join('\n');
 
@@ -2173,17 +2348,22 @@
             },
             fireEval,
             fireLedgerDiag,
+            includeFireInOutputs,
+            hasOtherMultiInBuilding,
+            autoOtherMulti,
+            hasInteriorRemodel,
             specialClause,
             kakaoSummary
         };
     }
 
     // =========================================================================
-    // UI 마운트 (admin.html -> AI 중개 실무 -> 🏛️ 업종 개설·인허가 서브탭)
+    // UI 마운트 (admin.html -> AI 중개 실무 -> 🏛️ 업종 개설·인허가 통합 서브탭)
     // =========================================================================
     let _pcPostsCache = [];
     let _pcLastResult = null;
     let _pcLastInput = null;
+    let _pcPendingPrefill = null;
     let _pcDocsState = {
         buildingLedger: null,
         jeonyuLedger: null,
@@ -2484,6 +2664,95 @@
         }).join('');
 
         const daeguNotes = Array.isArray(res.daeguOrdinanceNotes) ? res.daeguOrdinanceNotes : [];
+        const fe = res.fireEval || null;
+        const flDiag = res.fireLedgerDiag || null;
+        const firePanelHtml = fe ? (() => {
+            const feTone = fe.status === 'required'
+                ? { wrap: 'border-rose-300 bg-rose-50/40', badge: 'bg-rose-600 text-white' }
+                : ((fe.status === 'conditional' || fe.status === 'special')
+                    ? { wrap: 'border-amber-300 bg-amber-50/40', badge: 'bg-amber-600 text-white' }
+                    : { wrap: 'border-emerald-200 bg-emerald-50/40', badge: 'bg-emerald-700 text-white' });
+            const preDocs = Array.isArray(fe.preOpenDocs) ? fe.preOpenDocs : [];
+            const dls = Array.isArray(fe.deadlines) ? fe.deadlines : [];
+            const diagLines = (flDiag && Array.isArray(flDiag.summaryLines)) ? flDiag.summaryLines : [];
+            return `
+                <div class="rounded-2xl border-2 ${feTone.wrap} p-4 space-y-3 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <h5 class="font-black text-sm sm:text-base text-[#0B2545]">🔥 소방 · 다중이용업 완비증명 정밀 진단 (통합)</h5>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${feTone.badge}">${pcEsc(fe.badgeText)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="window.pcAttachToBriefing()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer transition">📌 브리핑 보드에 넣기</button>
+                            <button type="button" onclick="window.pcCopyConfirmSheet()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-extrabold cursor-pointer transition">📋 확인·설명서[Ⅱ] 복사</button>
+                        </div>
+                    </div>
+
+                    <div class="text-xs sm:text-sm font-black text-slate-900 leading-snug break-words">${pcEsc(fe.headline)}</div>
+                    ${Array.isArray(fe.reasonLines) && fe.reasonLines.length > 0 ? `
+                        <ul class="space-y-1 text-xs text-slate-700 leading-relaxed list-disc pl-5">
+                            ${fe.reasonLines.map(line => `<li class="break-words">${pcEsc(line)}</li>`).join('')}
+                            ${(Array.isArray(fe.floorNotes) ? fe.floorNotes : []).map(n => `<li class="break-words font-bold text-rose-800">${pcEsc(n)}</li>`).join('')}
+                        </ul>
+                    ` : ''}
+
+                    ${diagLines.length > 0 ? `
+                        <div class="rounded-xl bg-white border border-rose-200/80 p-3 space-y-1 min-w-0">
+                            <div class="text-xs font-black text-rose-900">🏢 업로드된 건축물대장 건물 전체 소방 진단</div>
+                            <ul class="space-y-1 text-xs text-slate-800 leading-relaxed list-disc pl-5">
+                                ${diagLines.map(line => `<li class="break-words">${pcEsc(line)}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        ${preDocs.length > 0 ? `
+                            <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2 min-w-0">
+                                <div class="text-xs font-black text-[#0B2545]">📑 영업 개시 전 필수 소방 서류 · 설비 (${preDocs.length}건)</div>
+                                <div class="space-y-2">
+                                    ${preDocs.map(d => `
+                                        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-0.5">
+                                            <div class="flex flex-wrap items-center justify-between gap-1">
+                                                <span class="text-xs font-black text-slate-900 break-words">${pcEsc(d.name)}</span>
+                                                <span class="text-[10px] font-extrabold text-[#003891] bg-blue-50 px-1.5 py-0.5 rounded shrink-0">${pcEsc(d.when)}</span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-600 leading-relaxed break-words">${pcEsc(d.detail)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${dls.length > 0 ? `
+                            <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2 min-w-0">
+                                <div class="text-xs font-black text-[#0B2545]">🗓️ 법정 소방 점검 · 보고 · 게시 기한 (${dls.length}건)</div>
+                                <div class="space-y-2">
+                                    ${dls.map(d => `
+                                        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-0.5">
+                                            <div class="flex flex-wrap items-center justify-between gap-1">
+                                                <span class="text-xs font-black text-slate-900 break-words">${pcEsc(d.title)}</span>
+                                                <span class="text-[10px] font-extrabold text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded shrink-0">${pcEsc(d.cycle)}</span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-600 leading-relaxed break-words">${pcEsc(d.desc)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    ${fe.confirmSheetText ? `
+                        <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-1.5 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-[#0B2545]">📝 중개대상물 확인·설명서[Ⅱ] 소방 칸 기재 문구</span>
+                                <button type="button" onclick="window.pcCopyConfirmSheet()" class="px-2.5 py-1 rounded-lg bg-[#0B2545] hover:bg-slate-800 text-white text-[11px] font-extrabold cursor-pointer">📋 복사</button>
+                            </div>
+                            <pre class="text-[11px] leading-relaxed text-slate-800 bg-slate-50 border border-slate-200 rounded-lg p-2.5 whitespace-pre-wrap font-sans overflow-x-auto">${pcEsc(fe.confirmSheetText)}</pre>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        })() : '';
 
         out.innerHTML = `
             <div class="space-y-4">
@@ -2496,7 +2765,7 @@
                         </span>
                     </div>
                     <h4 class="text-base sm:text-lg font-black ${bannerTone.title} leading-snug">
-                        ${res.customBizInput ? `[${pcEsc(res.customBizInput)}] → ` : ''}${pcEsc(res.biz.label)} 개설·등록 팩트체크
+                        ${res.customBizInput ? `[${pcEsc(res.customBizInput)}] → ` : ''}${pcEsc(res.biz.label)} 개설·인허가·소방 통합 팩트체크
                     </h4>
                     <div class="flex flex-wrap gap-2 text-xs font-bold text-slate-700">
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">절차: ${pcEsc(res.biz.permitType)}</span>
@@ -2507,19 +2776,22 @@
                     </div>
                 </div>
 
-                <!-- 원클릭 실무 액션 바 -->
+                <!-- 원클릭 실무 액션 바 (인허가 · 소방 · 브리핑 · 계약서 통합) -->
                 <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-900 text-white">
                     <button type="button" onclick="window.pcApplyClauseToContract()" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm cursor-pointer transition">
-                        ✍️ 인허가 보호 특약 계약서에 넣기
+                        ✍️ 인허가·소방 특약 계약서에 넣기
+                    </button>
+                    <button type="button" onclick="window.pcAttachToBriefing()" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer transition">
+                        📌 브리핑 보드에 넣기
+                    </button>
+                    <button type="button" onclick="window.pcCopyConfirmSheet()" class="px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
+                        📋 확인·설명서[Ⅱ] 소방 칸 복사
                     </button>
                     <button type="button" onclick="window.pcCopyKakao()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
-                        💬 카톡·문자 손님 사전안내 복사
+                        💬 카톡·문자 사전안내 복사
                     </button>
                     <button type="button" onclick="window.pcPrintReport()" class="px-3.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
-                        🖨️ 고객 전달용 A4 인허가 검토서 인쇄
-                    </button>
-                    <button type="button" onclick="window.pcOpenFireDetail()" class="px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
-                        🔥 소방·완비증명 상세 보기
+                        🖨️ A4 통합 인허가·소방 검토서 인쇄
                     </button>
                 </div>
 
@@ -2527,6 +2799,9 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     ${checkCardsHtml}
                 </div>
+
+                <!-- 🔥 소방 · 다중이용업 완비증명 정밀 진단 섹션 (통합 내장) -->
+                ${firePanelHtml}
 
                 <!-- 대구광역시 · 대구광역시교육청 · 9개 구·군 핵심 자치법규 요약 -->
                 ${daeguNotes.length > 0 ? `
@@ -2560,7 +2835,7 @@
                         </div>
                         <pre class="text-xs leading-relaxed text-slate-800 bg-white border border-blue-200/80 rounded-xl p-3 whitespace-pre-wrap font-sans overflow-x-auto">${pcEsc(res.specialClause)}</pre>
                         <p class="text-[11px] text-slate-600 leading-relaxed">
-                            ※ 본 화면은 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·9개 구·군 자치법규(건축·도시계획·학원·하수도·주차장·담배소매인) 원문 기반 사전 검토 팩트체커입니다. 지구단위계획·건물 관리규약·현장 구조에 따라 최종 허가 여부가 달라질 수 있으므로 계약·착공 전 반드시 관할 관청에서 최종 확인하시기 바랍니다.
+                            ※ 본 화면은 국가법령정보센터 현행 법령(건축·국토계획·장애인편의·소방·다중이용업·담배사업법) 및 대구광역시·대구교육청·9개 구·군 자치법규 원문 기반 사전 검토 팩트체커입니다. 계약·착공 전 반드시 관할 구청·교육청·보건소·소방서에서 최종 확인하시기 바랍니다.
                         </p>
                     </div>
                 </div>
@@ -2577,6 +2852,9 @@
         const zoningId = (document.getElementById('pc-zoning-select') || {}).value || '';
         const address = ((document.getElementById('pc-addr-input') || {}).value || '').trim();
         const title = ((document.getElementById('pc-title-input') || {}).value || '').trim();
+        const hasOtherMultiInBuilding = Boolean((document.getElementById('pc-chk-other-multi') || {}).checked);
+        const hasInteriorRemodel = document.getElementById('pc-chk-remodel') ? Boolean(document.getElementById('pc-chk-remodel').checked) : true;
+        const includeFireInOutputs = document.getElementById('pc-chk-include-fire') ? Boolean(document.getElementById('pc-chk-include-fire').checked) : true;
 
         if (areaSqm <= 0) {
             pcToast('⚠️ 영업장 면적(㎡ 또는 평)을 입력해 주세요.');
@@ -2591,6 +2869,9 @@
             zoningId,
             address,
             title,
+            hasOtherMultiInBuilding,
+            hasInteriorRemodel,
+            includeFireInOutputs,
             approvalDate: (!_pcDocsState.buildingLedger && !_pcDocsState.jeonyuLedger) ? (_pcDocsState.postApprovalDate || '') : '',
             buildingLedger: _pcDocsState.buildingLedger,
             jeonyuLedger: _pcDocsState.jeonyuLedger,
@@ -2625,6 +2906,44 @@
         if (cur) sel.value = cur;
     }
 
+    function applyPrefillItemToPermitForm(item, parsedLedger) {
+        if (parsedLedger && parsedLedger.ok) {
+            if (parsedLedger.isLandUsePlan) _pcDocsState.landUsePlan = parsedLedger;
+            else if (parsedLedger.isLandLedger) _pcDocsState.landLedger = parsedLedger;
+            else if (parsedLedger.isJeonyu) _pcDocsState.jeonyuLedger = parsedLedger;
+            else _pcDocsState.buildingLedger = parsedLedger;
+            rebuildDocFloorChoices();
+        }
+        if (item && typeof window.inferFireInputsFromItem === 'function') {
+            const inf = window.inferFireInputsFromItem(item);
+            const floorEl = document.getElementById('pc-floor-select');
+            const sqmEl = document.getElementById('pc-area-sqm');
+            const pyEl = document.getElementById('pc-area-py');
+            const addrEl = document.getElementById('pc-addr-input');
+            const titleEl = document.getElementById('pc-title-input');
+            const curUseEl = document.getElementById('pc-curuse-select');
+            const zoningEl = document.getElementById('pc-zoning-select');
+            const bizEl = document.getElementById('pc-biz-select');
+
+            if (floorEl && inf.floorType) floorEl.value = inf.floorType;
+            if (sqmEl && inf.areaSqm > 0) sqmEl.value = String(Math.round(inf.areaSqm * 10) / 10);
+            if (pyEl && inf.areaSqm > 0) pyEl.value = String(Math.round((inf.areaSqm / PY_TO_SQM) * 100) / 100);
+            if (addrEl && inf.address) addrEl.value = inf.address;
+            if (titleEl && inf.title) titleEl.value = inf.title;
+            const pu = parseCurrentUseCodeFromText(inf.usageRaw || '');
+            if (curUseEl && pu.code) curUseEl.value = pu.code;
+            const postZoning = (item.buildingSpec && item.buildingSpec.zoning) || (parsedLedger && parsedLedger.buildingSpec && parsedLedger.buildingSpec.zoning) || '';
+            if (zoningEl && postZoning) zoningEl.value = parseZoningIdFromText(postZoning) || '';
+            const contentAppMatch = String(item.content || '').match(/사용승인일?\s*[:：]?\s*([0-9.\-년월일\s]{4,18})/);
+            _pcDocsState.postApprovalDate = String((item.buildingSpec && item.buildingSpec.approvalDate) || (contentAppMatch && contentAppMatch[1]) || '').trim();
+            const matchedBiz = PERMIT_BIZ_CATALOG.find(b => b.id === inf.bizType)
+                || PERMIT_BIZ_CATALOG.find(b => b.fireBizId === inf.bizType);
+            if (bizEl && matchedBiz) bizEl.value = matchedBiz.id;
+        }
+        renderUploadedDocsBanner();
+        runPermitCheckEvaluation();
+    }
+
     function mountBusinessPermitCheckerTool(mountId) {
         const container = document.getElementById(mountId || 'bs-permit-mount');
         if (!container) return;
@@ -2635,16 +2954,16 @@
                     <div class="space-y-1 min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black">
-                                <span>🏛️ 국가법령 · 대구 조례 · 9개 구·군 담배규칙 원문 기반 · 0원 팩트체커</span>
+                                <span>🏛️ 업종 개설 · 인허가 · 소방 완비증명 올인원 팩트체커 (0원)</span>
                             </span>
-                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">건축·도시계획·학원·하수도·주차장 조례 · 9개 구·군 담배소매인 · 장애인편의 · 소방법 통합</span>
+                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">건축·도시계획·학원·하수도·주차장 조례 · 9개 구·군 담배소매인 · 장애인편의 · 소방/다중이용업 통합</span>
                         </div>
                         <h3 class="text-lg sm:text-xl font-black text-[#0B2545] dark:text-white">
-                            업종별 개설 · 등록 · 인허가 사전 팩트체커 (중개사고 예방)
+                            업종 개설 · 인허가 통합 팩트체커 (소방 완비증명 · 대구 조례 · 담배소매인 포함)
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                             입점 예정 <b>업종(선택 또는 직접 입력)</b>과 <b>면적</b>을 넣고 <b>건축물대장 · 토지이용계획확인원 · 토지대장 PDF</b>를 올리면,
-                            <b>용도적합성·용도변경·대구 건축/도시계획/학원/하수도 조례·9개 구·군 담배소매인 거리·장애인편의(2022.5.1 비소급)·소방완비증명</b>까지 100% 팩트 기반으로 즉시 교차 검증합니다.
+                            <b>용도적합성·용도변경·대구 건축/도시계획/학원/하수도 조례·9개 구·군 담배소매인·장애인편의(2022.5.1 비소급)·소방 완비증명·브리핑/계약서 특약</b>까지 한 화면에서 즉시 교차 검증합니다.
                         </p>
                     </div>
                 </div>
@@ -2654,7 +2973,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span id="pc-law-sync-badge" class="px-2.5 py-0.5 rounded-full bg-[#0B2545] text-white text-[11px] font-black">🔄 자동동기화 · 28종 감시 중</span>
-                            <span class="text-[11px] font-bold text-slate-700">국가법령 14 · 대구 조례 5 · 9개 구·군 담배규칙 9 (매주 월·목 07:47 자동감시 · 개정 시 자동 반영)</span>
+                            <span class="text-[11px] font-bold text-slate-700">국가법령 14(소방 5 포함) · 대구 조례 5 · 9개 구·군 담배규칙 9 (매주 월·목 07:47 자동감시·자동반영)</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                             <button type="button" id="pc-law-check-btn" onclick="window.pcCheckLatestLawsNow()" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-100 border border-blue-300 text-[#003891] text-[11px] font-black cursor-pointer transition">
@@ -2692,7 +3011,7 @@
                                 <span class="text-xs sm:text-sm font-black text-[#0B2545]">🏢 건축물대장 올리기</span>
                                 <span id="pc-slot-bldg-badge" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black shrink-0">PDF 선택</span>
                             </div>
-                            <span class="text-[11px] text-slate-600 leading-snug">일반·표제부·전유부 (복수 선택 가능 · 용도·면적·허가/승인일·위반여부)</span>
+                            <span class="text-[11px] text-slate-600 leading-snug">일반·표제부·전유부 (용도·면적·허가/승인일·위반·소방등급 자동 추출)</span>
                             <input type="file" id="pc-docs-bldg-input" accept=".pdf,application/pdf" multiple class="hidden" onchange="window.pcHandleDocFiles(this.files); this.value='';" />
                         </label>
 
@@ -2742,12 +3061,12 @@
                     <div class="space-y-1 min-w-0 sm:col-span-2">
                         <label for="pc-biz-search" class="block text-xs font-black text-slate-700 dark:text-slate-200">1. 입점 예정 업종 직접 입력 (자동 매칭)</label>
                         <div class="flex items-center gap-2">
-                            <input type="text" id="pc-biz-search" oninput="window.pcOnBizSearchInput(this.value)" placeholder="예: 편의점, 담배소매인, 피아노학원, 치과, 약국, 미용실, 헬스장, 카페, 고시원, 부동산..." class="w-full min-w-0 rounded-xl border-emerald-300 bg-emerald-50/30 focus:bg-white text-sm font-bold px-3 py-2.5 text-slate-900" />
+                            <input type="text" id="pc-biz-search" oninput="window.pcOnBizSearchInput(this.value)" placeholder="예: 편의점, 담배소매인, 피아노학원, 치과, 약국, 미용실, 헬스장, 방탈출, 만화카페, 찜질방..." class="w-full min-w-0 rounded-xl border-emerald-300 bg-emerald-50/30 focus:bg-white text-sm font-bold px-3 py-2.5 text-slate-900" />
                         </div>
                         <div id="pc-biz-match-hint" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hidden"></div>
                     </div>
                     <div class="space-y-1 min-w-0 sm:col-span-2">
-                        <label for="pc-biz-select" class="block text-xs font-black text-slate-700 dark:text-slate-200">또는 27개 법정 업종에서 직접 선택</label>
+                        <label for="pc-biz-select" class="block text-xs font-black text-slate-700 dark:text-slate-200">또는 34개 법정 업종에서 직접 선택</label>
                         <select id="pc-biz-select" onchange="window.runPermitCheckEvaluation()" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold px-3 py-2.5 text-slate-900">
                             ${buildBizSelectHtml('academy')}
                         </select>
@@ -2791,9 +3110,24 @@
                     <input type="text" id="pc-title-input" onchange="window.runPermitCheckEvaluation()" placeholder="건물명 · 호실 (선택)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
                 </div>
 
-                <div class="flex justify-end">
-                    <button type="button" onclick="window.runPermitCheckEvaluation()" class="px-5 py-2.5 rounded-xl bg-[#0B2545] hover:bg-slate-800 text-white font-black text-sm cursor-pointer shadow-xs">
-                        🏛️ 업종 개설 · 인허가 팩트체크 실행
+                <!-- 소방·브리핑 연동 세부 옵션 토글 -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-bold text-slate-700">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="pc-chk-other-multi" onchange="window.runPermitCheckEvaluation()" class="w-4 h-4 rounded text-rose-600" />
+                            <span>건물 내 타 다중이용업소·기숙사 공존 (학원 100~299명 복합건물)</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="pc-chk-remodel" checked onchange="window.runPermitCheckEvaluation()" class="w-4 h-4 rounded text-[#003891]" />
+                            <span>내부 인테리어·칸막이·방염 공사 예정</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="pc-chk-include-fire" checked onchange="window.runPermitCheckEvaluation()" class="w-4 h-4 rounded text-emerald-700" />
+                            <span>특약·브리핑·A4에 소방·완비증명 상세 포함</span>
+                        </label>
+                    </div>
+                    <button type="button" onclick="window.runPermitCheckEvaluation()" class="px-5 py-2.5 rounded-xl bg-[#0B2545] hover:bg-slate-800 text-white font-black text-sm cursor-pointer shadow-xs shrink-0">
+                        🏛️ 업종 개설 · 인허가 · 소방 통합 판정
                     </button>
                 </div>
 
@@ -2805,7 +3139,11 @@
         updateLawSyncBadgeUi();
         loadPermitLawRulesJson();
         loadPostsForPermitChecker();
-        if (_pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger || _pcDocsState.landUsePlan || _pcDocsState.landLedger) {
+        if (_pcPendingPrefill) {
+            const pend = _pcPendingPrefill;
+            _pcPendingPrefill = null;
+            applyPrefillItemToPermitForm(pend.item, pend.parsedLedger);
+        } else if (_pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger || _pcDocsState.landUsePlan || _pcDocsState.landLedger) {
             applyChoiceToPermitForm(_pcDocsState.selectedChoiceId);
         } else {
             renderUploadedDocsBanner();
@@ -2836,7 +3174,7 @@
         } else if (hint) {
             hint.classList.remove('hidden');
             hint.className = 'text-[11px] font-bold text-amber-700';
-            hint.textContent = `ℹ️ '${q}'에 정확히 일치하는 단축 키워드가 없습니다. 우측 27개 법정 업종에서 가장 유사한 업종을 선택해 주세요.`;
+            hint.textContent = `ℹ️ '${q}'에 정확히 일치하는 단축 키워드가 없습니다. 우측 34개 법정 업종에서 가장 유사한 업종을 선택해 주세요.`;
         }
         runPermitCheckEvaluation();
     };
@@ -3012,21 +3350,38 @@
         pcCopyText(_pcLastResult.kakaoSummary, '카카오톡·문자 업종 개설·인허가 사전안내');
     };
 
-    window.pcOpenFireDetail = function () {
+    window.pcCopyConfirmSheet = function () {
+        if (!runPermitCheckEvaluation() || !_pcLastResult) return;
+        const txt = (_pcLastResult.fireEval && _pcLastResult.fireEval.confirmSheetText) || _pcLastResult.specialClause;
+        pcCopyText(txt, '중개대상물 확인·설명서[Ⅱ] 소방 칸 기재 문구');
+    };
+
+    window.pcAttachToBriefing = function () {
         if (!runPermitCheckEvaluation() || !_pcLastResult) return;
         const r = _pcLastResult;
-        if ((_pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger) && typeof window.openFireSafetyWithLedger === 'function') {
-            const primary = _pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger;
-            const secondary = _pcDocsState.buildingLedger ? _pcDocsState.jeonyuLedger : null;
-            window.openFireSafetyWithLedger(primary, '', secondary);
-        } else if (typeof window.openFireSafetyWithItem === 'function') {
-            window.openFireSafetyWithItem({
-                address: r.address,
-                title: r.title,
-                currentFloor: r.floor.label,
-                area: `${r.areaSqm}㎡`,
-                buildingUse: r.biz.label
+        const fe = r.fireEval;
+        if (!fe) {
+            pcCopyText(r.kakaoSummary, '업종 개설·인허가·소방 요약');
+            return;
+        }
+        if (typeof window.choiAttachFireSafetyToBriefing === 'function') {
+            window.choiAttachFireSafetyToBriefing({
+                bizType: fe.biz ? fe.biz.id : r.biz.fireBizId,
+                floorType: r.floor.id,
+                floorLabel: r.floor.label,
+                areaSqm: r.areaSqm,
+                areaPyeong: r.areaPyeong,
+                address: r.address || '',
+                itemTitle: r.title || '',
+                status: fe.status,
+                badge: fe.badgeText,
+                title: fe.briefingTitle,
+                body: fe.briefingBody,
+                specialClause: r.specialClause,
+                confirmSheetText: fe.confirmSheetText
             });
+        } else {
+            pcCopyText(fe.briefingBody || r.kakaoSummary, '브리핑용 소방·인허가 확인서 내용');
         }
     };
 
@@ -3056,7 +3411,7 @@
             btn.disabled = true;
             btn.textContent = '⏳ 실시간 대조 중...';
         }
-        box.innerHTML = '<div class="p-2.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-slate-600">⚖️ 국가법령정보센터(law.go.kr)에서 핵심 법령 · 대구 건축/도시계획/학원 조례 · 구·군 담배소매인 규칙을 실시간 조회하고 있습니다...</div>';
+        box.innerHTML = '<div class="p-2.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-slate-600">⚖️ 국가법령정보센터(law.go.kr)에서 핵심 법령(소방·건축·국토·담배) · 대구 조례 · 구·군 담배소매인 규칙을 실시간 조회하고 있습니다...</div>';
 
         const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
         const r = getLiveRules();
@@ -3066,6 +3421,8 @@
         const seoguTob = getLiveTobaccoRule('서구', r);
 
         const targets = [
+            { kind: 'law', label: '다중이용업소법 시행령', key: 'multi_use_decree', lawName: '다중이용업소의 안전관리에 관한 특별법 시행령', base: (r.nationalLaws || []).find(x => x.key === 'multi_use_decree') },
+            { kind: 'law', label: '소방시설법 시행규칙', key: 'fire_facility_rule', lawName: '소방시설 설치 및 관리에 관한 법률 시행규칙', base: (r.nationalLaws || []).find(x => x.key === 'fire_facility_rule') },
             { kind: 'law', label: '건축법 시행령', key: 'building_decree', lawName: '건축법 시행령', base: (r.nationalLaws || []).find(x => x.key === 'building_decree') },
             { kind: 'law', label: '국토계획법 시행령', key: 'land_plan_decree', lawName: '국토의 계획 및 이용에 관한 법률 시행령', base: (r.nationalLaws || []).find(x => x.key === 'land_plan_decree') },
             { kind: 'law', label: '담배사업법 시행규칙', key: 'tobacco_rule', lawName: '담배사업법 시행규칙', base: (r.nationalLaws || []).find(x => x.key === 'tobacco_rule') },
@@ -3132,7 +3489,7 @@
             ? `🚨 ${changedCnt}건의 법령·조례·담배규칙 개정이 감지되었습니다! 우측 [🔄 전체 28종 자동업데이트 실행] 버튼을 눌러 즉시 반영하세요.`
             : (okCnt === 0
                 ? 'ℹ️ 실시간 법령 서버 응답이 지연되었습니다 (내장 28종 기준선으로 정상 판정 가능)'
-                : `✅ 국가법령정보센터 실시간 대조 완료 — 핵심 법령·대구 조례·담배소매인 규칙 모두 최신 기준과 일치합니다!`);
+                : `✅ 국가법령정보센터 실시간 대조 완료 — 소방·건축·국토 법령·대구 조례·담배규칙 모두 최신 기준과 일치합니다!`);
 
         box.innerHTML = `
             <div class="rounded-xl border ${boxTone} p-3 space-y-2 text-xs">
@@ -3203,6 +3560,7 @@
     window.pcPrintReport = function () {
         if (!runPermitCheckEvaluation() || !_pcLastResult) return;
         const r = _pcLastResult;
+        const fe = r.includeFireInOutputs ? r.fireEval : null;
         const today = new Date().toISOString().slice(0, 10);
         const w = window.open('', '_blank', 'width=860,height=980');
         if (!w) {
@@ -3210,7 +3568,21 @@
             return;
         }
         const statusColor = r.overallLevel === 'danger' ? '#dc2626' : (r.overallLevel === 'warn' ? '#d97706' : '#047857');
-        const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>업종 개설·인허가 사전 팩트체크 보고서 - 최가네부동산</title>
+        const firePrintSection = fe ? `
+  <h2>3. 소방 · 다중이용업 완비증명 정밀 확인 (${pcEsc(fe.badgeText)})</h2>
+  ${r.fireLedgerDiag && Array.isArray(r.fireLedgerDiag.summaryLines) && r.fireLedgerDiag.summaryLines.length > 0 ? `<div class="box" style="margin-bottom:8px;">${pcEsc(r.fireLedgerDiag.summaryLines.join('\n'))}</div>` : ''}
+  ${Array.isArray(fe.preOpenDocs) && fe.preOpenDocs.length > 0 ? `<table>
+    <thead><tr><th>영업 전 필수 소방 서류·설비</th><th style="width:22%;">이행 시기</th><th>법정 확인 내용</th></tr></thead>
+    <tbody>${fe.preOpenDocs.map(d => `<tr><th>${pcEsc(d.name)}</th><td>${pcEsc(d.when)}</td><td>${pcEsc(d.detail)}</td></tr>`).join('')}</tbody>
+  </table>` : ''}
+  ${Array.isArray(fe.deadlines) && fe.deadlines.length > 0 ? `<table>
+    <thead><tr><th>법정 기한 · 주기</th><th style="width:26%;">의무 항목</th><th>세부 기준</th></tr></thead>
+    <tbody>${fe.deadlines.map(d => `<tr><th>${pcEsc(d.cycle)}</th><td>${pcEsc(d.title)}</td><td>${pcEsc(d.desc)}</td></tr>`).join('')}</tbody>
+  </table>` : ''}
+  ${fe.confirmSheetText ? `<div class="box" style="margin-bottom:8px;">${pcEsc(fe.confirmSheetText)}</div>` : ''}
+` : '';
+        const nextIdx = fe ? 4 : 3;
+        const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>업종 개설·인허가·소방 통합 팩트체크 보고서 - 최가네부동산</title>
 <style>
   @page { size: A4; margin: 13mm; }
   body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; color: #0f172a; margin: 0; padding: 18px; line-height: 1.5; font-size: 12px; }
@@ -3240,7 +3612,7 @@
   </div>
   <div class="head">
     <div>
-      <div class="brand">업종 개설 · 등록 · 인허가 사전 팩트체크 보고서</div>
+      <div class="brand">업종 개설 · 인허가 · 소방 통합 사전 팩트체크 보고서</div>
       <div class="sub">최가네부동산공인중개사사무소 | 상가 · 사무실 · 병의원 · 학원 · 사옥 전문</div>
     </div>
     <div class="date">작성일: ${pcEsc(today)}<br/>choi114.com</div>
@@ -3253,7 +3625,7 @@
       층수: ${pcEsc(r.floor.label)} | 면적: ${pcEsc(pcNum(r.areaSqm, 1))}㎡(약 ${pcEsc(pcNum(r.areaPyeong, 1))}평)${r.bldgDateLabel ? ` | ${pcEsc(r.bldgDateLabel)}` : ''} | 관할: ${pcEsc(r.biz.authority)}
     </div>
   </div>
-  <h2>1. 법정 개설 · 인허가 교차 검증 결과</h2>
+  <h2>1. 법정 개설 · 인허가 · 소방 교차 검증 결과</h2>
   <table>
     <thead><tr><th>검증 항목</th><th style="width:18%;">판정</th><th>법정 검토 내용</th></tr></thead>
     <tbody>
@@ -3262,17 +3634,33 @@
   </table>
   ${Array.isArray(r.daeguOrdinanceNotes) && r.daeguOrdinanceNotes.length > 0 ? `<h2>2. 대구광역시 · 대구교육청 · 구·군 적용 조례·규칙 핵심 기준</h2>
   <ul>${r.daeguOrdinanceNotes.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>` : ''}
-  <h2>3. 업종별 개설 · 등록 필수 확인 체크리스트</h2>
+  ${firePrintSection}
+  <h2>${nextIdx}. 업종별 개설 · 등록 필수 확인 체크리스트</h2>
   <ul>${r.biz.keyChecklist.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>
-  <h2>4. 중개사고 예방 맞춤 계약 특약 문구</h2>
+  <h2>${nextIdx + 1}. 중개사고 예방 맞춤 계약 특약 문구</h2>
   <div class="box">${pcEsc(r.specialClause)}</div>
   <div class="foot">
-    <b>※ 유의사항:</b> 본 보고서는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·9개 구·군 자치법규(건축·도시계획·학원·하수도·주차장·담배소매인) 원문 기반 중개 사전 검토 자료이며, 지구단위계획·건물 관리규약·현장 구조에 따라 결과가 달라질 수 있으므로 최종 인허가 가능 여부는 반드시 계약·착공 전 관할 관청(구청·교육청·보건소·소방서)에서 최종 확인하시기 바랍니다.<br/>
+    <b>※ 유의사항:</b> 본 보고서는 국가법령정보센터 현행 법령(건축·국토계획·장애인편의·소방·다중이용업·담배사업법) 및 대구광역시·대구교육청·9개 구·군 자치법규 원문 기반 중개 사전 검토 자료이며, 지구단위계획·건물 관리규약·현장 구조에 따라 결과가 달라질 수 있으므로 최종 인허가·완비증명 가능 여부는 반드시 계약·착공 전 관할 관청(구청·교육청·보건소·소방서)에서 최종 확인하시기 바랍니다.<br/>
     <b>최가네부동산공인중개사사무소</b> | 대표 최이명 | 등록번호 제27260-2024-00085호 (매수신청대리인 12-25-21) | 대구광역시 수성구 수성동1가 72-3번지 | 010-3548-4000 / 053-746-7114
   </div>
 </body></html>`;
         w.document.open(); w.document.write(html); w.document.close();
     };
+
+    function openPermitCheckerWithItem(item, parsedLedger) {
+        const cachedLedger = parsedLedger ||
+            (item && item.itemId && window._briefingLedgerCache && typeof window._briefingLedgerCache.get === 'function'
+                ? window._briefingLedgerCache.get(item.itemId)
+                : null);
+        _pcPendingPrefill = { item: item || null, parsedLedger: cachedLedger || null };
+        if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('permit');
+        if (document.getElementById('pc-biz-select') && _pcPendingPrefill) {
+            const pend = _pcPendingPrefill;
+            _pcPendingPrefill = null;
+            applyPrefillItemToPermitForm(pend.item, pend.parsedLedger);
+        }
+    }
 
     function openPermitCheckerWithDocs(docs) {
         if (docs && typeof docs === 'object') {
@@ -3299,5 +3687,6 @@
     window.evaluateBusinessPermitCompliance = evaluateBusinessPermitCompliance;
     window.mountBusinessPermitCheckerTool = mountBusinessPermitCheckerTool;
     window.runPermitCheckEvaluation = runPermitCheckEvaluation;
+    window.openPermitCheckerWithItem = openPermitCheckerWithItem;
     window.openPermitCheckerWithDocs = openPermitCheckerWithDocs;
 })();
