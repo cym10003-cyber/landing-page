@@ -3382,7 +3382,35 @@
         if (cur) sel.value = cur;
     }
 
+    function parcelAddrKey(a) {
+        const s = String(a || '').replace(/\s+/g, '');
+        const m = s.match(/([가-힣]+(?:동\d+가|동|읍|면|리)산?\d+(?:-\d+)?)/);
+        return m ? m[1] : s.slice(0, 20);
+    }
+
+    function resetStaleDocsIfDifferentAddress(newAddr) {
+        const existingRef = _pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger || _pcDocsState.landUsePlan || _pcDocsState.landLedger;
+        if (!existingRef) return false;
+        const oldKey = parcelAddrKey(existingRef.address || existingRef.roadAddress);
+        const newKey = parcelAddrKey(newAddr);
+        if (oldKey && (!newKey || newKey !== oldKey)) {
+            _pcDocsState.buildingLedger = null;
+            _pcDocsState.jeonyuLedger = null;
+            _pcDocsState.landUsePlan = null;
+            _pcDocsState.landLedger = null;
+            _pcDocsState.fileNames = [];
+            _pcDocsState.floorChoices = [];
+            _pcDocsState.selectedChoiceId = '';
+            const statusEl = document.getElementById('pc-docs-upload-status');
+            if (statusEl) { statusEl.textContent = ''; statusEl.classList.add('hidden'); }
+            return true;
+        }
+        return false;
+    }
+
     function applyPrefillItemToPermitForm(item, parsedLedger) {
+        const itemAddr = (item && item.address) || (parsedLedger && (parsedLedger.address || parsedLedger.roadAddress)) || '';
+        resetStaleDocsIfDifferentAddress(itemAddr);
         if (parsedLedger && parsedLedger.ok) {
             if (parsedLedger.isLandUsePlan) _pcDocsState.landUsePlan = parsedLedger;
             else if (parsedLedger.isLandLedger) _pcDocsState.landLedger = parsedLedger;
@@ -3400,21 +3428,30 @@
             const curUseEl = document.getElementById('pc-curuse-select');
             const zoningEl = document.getElementById('pc-zoning-select');
             const bizEl = document.getElementById('pc-biz-select');
+            const bizSearchEl = document.getElementById('pc-biz-search');
+            const bizHintEl = document.getElementById('pc-biz-match-hint');
+            const noInputEl = document.getElementById('pc-post-no-input');
 
             if (floorEl && inf.floorType) floorEl.value = inf.floorType;
             if (sqmEl && inf.areaSqm > 0) sqmEl.value = String(Math.round(inf.areaSqm * 10) / 10);
             if (pyEl && inf.areaSqm > 0) pyEl.value = String(Math.round((inf.areaSqm / PY_TO_SQM) * 100) / 100);
-            if (addrEl && inf.address) addrEl.value = inf.address;
-            if (titleEl && inf.title) titleEl.value = inf.title;
+            if (addrEl) addrEl.value = inf.address || '';
+            if (titleEl) titleEl.value = inf.title || '';
             const pu = parseCurrentUseCodeFromText(inf.usageRaw || '');
-            if (curUseEl && pu.code) curUseEl.value = pu.code;
+            if (curUseEl) curUseEl.value = pu.code || '';
             const postZoning = (item.buildingSpec && item.buildingSpec.zoning) || (parsedLedger && parsedLedger.buildingSpec && parsedLedger.buildingSpec.zoning) || '';
-            if (zoningEl && postZoning) zoningEl.value = parseZoningIdFromText(postZoning) || '';
+            if (zoningEl && !_pcDocsState.landUsePlan) {
+                zoningEl.value = postZoning ? (parseZoningIdFromText(postZoning) || '') : '';
+            }
             const contentAppMatch = String(item.content || '').match(/사용승인일?\s*[:：]?\s*([0-9.\-년월일\s]{4,18})/);
             _pcDocsState.postApprovalDate = String((item.buildingSpec && item.buildingSpec.approvalDate) || (contentAppMatch && contentAppMatch[1]) || '').trim();
             const matchedBiz = PERMIT_BIZ_CATALOG.find(b => b.id === inf.bizType)
                 || PERMIT_BIZ_CATALOG.find(b => b.fireBizId === inf.bizType);
             if (bizEl && matchedBiz) bizEl.value = matchedBiz.id;
+            if (bizSearchEl) bizSearchEl.value = '';
+            if (bizHintEl) { bizHintEl.textContent = ''; bizHintEl.classList.add('hidden'); }
+            const listingNo = extractPostListingNo(item);
+            if (noInputEl && listingNo) noInputEl.value = listingNo;
         }
         renderUploadedDocsBanner();
         runPermitCheckEvaluation();
@@ -3693,12 +3730,6 @@
             statusEl.textContent = `⏳ 공적장부 PDF ${files.length}건을 브라우저 내부에서 분석하고 있습니다...`;
         }
 
-        const addrKey = (a) => {
-            const s = String(a || '').replace(/\s+/g, '');
-            const m = s.match(/([가-힣]+(?:동\d*가|동|읍|면|리)\d+(?:-\d+)?)/);
-            return m ? m[1] : s.slice(0, 20);
-        };
-
         let okCnt = 0;
         const errs = [];
         for (const file of files) {
@@ -3708,10 +3739,10 @@
                     errs.push(`${file.name}: ${(parsed && parsed.error) || '분석 실패'}`);
                     continue;
                 }
-                const newKey = addrKey(parsed.address || parsed.roadAddress);
+                const newKey = parcelAddrKey(parsed.address || parsed.roadAddress);
                 // 기존 장부들과 완전히 다른 필지(주소)라면 이전 장부들을 자동 초기화해 혼선 방지
                 const existingRef = _pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger || _pcDocsState.landUsePlan || _pcDocsState.landLedger;
-                const oldKey = existingRef ? addrKey(existingRef.address || existingRef.roadAddress) : '';
+                const oldKey = existingRef ? parcelAddrKey(existingRef.address || existingRef.roadAddress) : '';
                 if (newKey && oldKey && newKey !== oldKey) {
                     _pcDocsState.buildingLedger = null;
                     _pcDocsState.jeonyuLedger = null;
@@ -3780,19 +3811,18 @@
         const noInputEl = document.getElementById('pc-post-no-input');
         const noHintEl = document.getElementById('pc-post-no-hint');
         if (noInputEl && listingNo) noInputEl.value = listingNo;
-        if (noHintEl) {
-            noHintEl.classList.remove('hidden');
-            noHintEl.className = 'text-[11px] font-bold text-emerald-700 break-words';
-            noHintEl.textContent = `✅ ${listingNo ? `[#${listingNo}] ` : ''}${String(post.title || post.address || '매물').slice(0, 65)} 정보를 반영했습니다.`;
-        }
         if (typeof window.inferFireInputsFromItem === 'function') {
             const inf = window.inferFireInputsFromItem(post);
+            const clearedStaleDocs = resetStaleDocsIfDifferentAddress(inf.address || post.address || '');
+            if (clearedStaleDocs) renderUploadedDocsBanner();
             const floorEl = document.getElementById('pc-floor-select');
             const sqmEl = document.getElementById('pc-area-sqm');
             const pyEl = document.getElementById('pc-area-py');
             const addrEl = document.getElementById('pc-addr-input');
             const titleEl = document.getElementById('pc-title-input');
             const curUseEl = document.getElementById('pc-curuse-select');
+            const bizSearchEl = document.getElementById('pc-biz-search');
+            const bizHintEl = document.getElementById('pc-biz-match-hint');
             if (floorEl && inf.floorType) floorEl.value = inf.floorType;
             if (sqmEl && inf.areaSqm > 0) sqmEl.value = String(Math.round(inf.areaSqm * 10) / 10);
             if (pyEl && inf.areaSqm > 0) pyEl.value = String(Math.round((inf.areaSqm / PY_TO_SQM) * 100) / 100);
@@ -3811,6 +3841,13 @@
                 || PERMIT_BIZ_CATALOG.find(b => b.fireBizId === inf.bizType);
             const bizEl = document.getElementById('pc-biz-select');
             if (bizEl && matchedBiz) bizEl.value = matchedBiz.id;
+            if (bizSearchEl) bizSearchEl.value = '';
+            if (bizHintEl) { bizHintEl.textContent = ''; bizHintEl.classList.add('hidden'); }
+            if (noHintEl) {
+                noHintEl.classList.remove('hidden');
+                noHintEl.className = 'text-[11px] font-bold text-emerald-700 break-words';
+                noHintEl.textContent = `✅ ${listingNo ? `[#${listingNo}] ` : ''}${String(post.title || post.address || '매물').slice(0, 65)} 정보를 반영했습니다.${clearedStaleDocs ? ' (다른 주소의 이전 공적장부는 자동 초기화됨)' : ''}`;
+            }
             runPermitCheckEvaluation();
             pcToast(`📂 ${listingNo ? `매물번호 ${listingNo}번` : '선택한 매물'} 정보를 불러와 개설·인허가 팩트체크를 실행했습니다.`);
         }
