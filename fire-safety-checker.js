@@ -1,15 +1,24 @@
 // =========================================================================
 // 🔥 최가네부동산 소방 · 다중이용업 판정 & 중개대상물 확인·설명서 · 브리핑 연동 엔진
 //    100% 클라이언트 0원 즉시 작동 (API 키·외부 과금 없음)
-//    근거 법령 (현행 기준):
-//      - 「다중이용업소의 안전관리에 관한 특별법」 시행령 제2조 · 시행규칙 제2조 · 제9조의3 · 제14조
-//      - 「소방시설 설치 및 관리에 관한 법률」 및 시행규칙 제23조·제25조 (2025.12.1 개정 반영)
+//    근거 법령 (국가법령정보센터 2026.12.11 실시간 검증 기준):
+//      - 「다중이용업소의 안전관리에 관한 특별법」 (시행 2024.01.04) · 시행령/시행규칙 (시행 2026.07.01)
+//      - 「소방시설 설치 및 관리에 관한 법률」 시행령 (시행 2026.10.02) · 시행규칙 (시행 2026.12.04 / 2027.03.05 제23조 시행예정 반영)
 //      - 「공인중개사법 시행규칙」 별지 제20호의2서식 중개대상물 확인·설명서[Ⅱ] (비주거용)
 // =========================================================================
 (function () {
     'use strict';
 
     const PY_TO_SQM = 3.305785;
+
+    // 국가법령정보센터(law.go.kr) 5대 핵심 소방 법령 기준선 (data/fire-law-snapshot.json과 동기화)
+    const FIRE_LAW_BASELINE = [
+        { key: 'multi_use_act', lawName: '다중이용업소의 안전관리에 관한 특별법', effectiveDate: '20240104', promulgationNo: '19157', mst: '247231', upcoming: [] },
+        { key: 'multi_use_decree', lawName: '다중이용업소의 안전관리에 관한 특별법 시행령', effectiveDate: '20260701', promulgationNo: '36432', mst: '287233', upcoming: [] },
+        { key: 'multi_use_rule', lawName: '다중이용업소의 안전관리에 관한 특별법 시행규칙', effectiveDate: '20260701', promulgationNo: '00628', mst: '287773', upcoming: [] },
+        { key: 'fire_facility_decree', lawName: '소방시설 설치 및 관리에 관한 법률 시행령', effectiveDate: '20261002', promulgationNo: '36728', mst: '290451', upcoming: [{ effectiveDate: '20270101', promulgationNo: '35151', brokerImpact: false, note: '제41조 시험과목 면제 삭제(중개 실무 변동 없음)' }] },
+        { key: 'fire_facility_rule', lawName: '소방시설 설치 및 관리에 관한 법률 시행규칙', effectiveDate: '20261204', promulgationNo: '00656', mst: '292557', upcoming: [{ effectiveDate: '20270305', promulgationNo: '00656', brokerImpact: true, note: '제23조 제2항 제3호 신설: 자체점검 결과보고 시 자체점검 계약서 첨부 의무' }] }
+    ];
 
     function fsEsc(str) {
         return String(str == null ? '' : str)
@@ -25,6 +34,12 @@
         if (!n) return '0';
         const f = Math.pow(10, dec);
         return (Math.round(n * f) / f).toLocaleString('ko-KR', { maximumFractionDigits: dec });
+    }
+
+    function fsFmtYmd(raw) {
+        const s = String(raw || '').replace(/[^0-9]/g, '');
+        if (s.length === 8) return `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}`;
+        return String(raw || '-');
     }
 
     // 24개 실무 업종 정의 (다중이용업소법 시행령 제2조 · 시행규칙 제2조 + 일반 상업·의료·교육 업종)
@@ -134,16 +149,17 @@
         }
         if (!sqm) sqm = 165; // 기본 50평
 
-        // 2) 층수 판별
+        // 2) 층수 판별 (floorRaw 우선, 비어있거나 미매칭 시 title 보조 탐색)
         let floorType = '4_10f';
-        if (/통건물|통임대|전\s*층|단독\s*건물/.test(`${floorRaw} ${title}`)) {
+        const floorAndTitle = `${floorRaw} ${title}`;
+        if (/통건물|통임대|전\s*층|단독\s*건물/.test(floorAndTitle)) {
             floorType = 'whole';
-        } else if (/복층|1\s*[~～-]\s*2\s*층|1\s*[~～-]\s*3\s*층/.test(`${floorRaw} ${title}`)) {
+        } else if (/복층|(?:지상\s*)?1\s*층?\s*[~～-]\s*(?:지상\s*)?[23]\s*층/.test(floorAndTitle)) {
             floorType = 'duplex';
-        } else if (/(?:지하|B)\s*\d+/i.test(floorRaw) && !/지상/.test(floorRaw)) {
+        } else if ((/(?:지하|B)\s*\d+/i.test(floorRaw) && !/지상/.test(floorRaw)) || (!floorRaw && /(?:지하|B)\s*\d+\s*층?/i.test(title) && !/지상/.test(title))) {
             floorType = 'basement';
         } else {
-            const mF = floorRaw.match(/(?:지상\s*)?(\d+)\s*층/);
+            const mF = floorRaw.match(/(?:지상\s*)?(\d+)\s*층/) || (!floorRaw ? title.match(/(?:지상\s*)?(\d+)\s*층/) : null);
             if (mF) {
                 const n = parseInt(mF[1], 10);
                 if (n === 1) floorType = '1f_direct';
@@ -380,6 +396,9 @@
         if (isDuplex) {
             floorNotes.push('복층(내부계단): 상·하층 바닥면적을 합산하여 다중이용업·소방시설 기준을 판정하며 1층 제외 특례가 적용되지 않습니다.');
         }
+        if (floor.id === 'whole') {
+            floorNotes.push('단독·통건물 전체: 연면적 및 옥내소화전·스프링클러·자동화재탐지설비 설치 여부에 따라 특급·1·2·3급 소방안전관리자 선임 및 연 1~2회 건물 자체점검 의무가 부여되므로 건축물대장과 기존 소방점검표를 꼭 확인하세요.');
+        }
         if (hasInteriorRemodel) {
             floorNotes.push('인테리어·칸막이 공사 시: 천장까지 막는 실(룸) 구획마다 감지기·스프링클러 헤드 증설 및 피난구유도등 시인성 확보 필요.');
         }
@@ -414,6 +433,13 @@
                     detail: `${biz.label}은(는) 간이스프링클러 설비 미설치 시 완비증명서 발급이 불가합니다.`
                 });
             }
+            if (biz.rule === 'food') {
+                preOpenDocs.push({
+                    name: 'K급(주방용) 소화기 의무 비치',
+                    when: '영업 개시 전 주방 1개 이상 비치',
+                    detail: '음식점·카페·제과점 주방은 「소화기구 및 자동소화장치의 화재안전성능기준」에 따라 식용유 화재 대응 K급 소화기 1개 이상(25㎡ 이상은 추가) 의무 비치 대상입니다.'
+                });
+            }
         } else if (status === 'special') {
             preOpenDocs.push({
                 name: '스프링클러(또는 간이스프링클러) · 자동화재속보설비 설치 확인',
@@ -429,8 +455,15 @@
             preOpenDocs.push({
                 name: '소화기 비치 및 기존 소방설비(감지기·스프링클러·비상벨) 정상 작동 확인',
                 when: '인테리어 완료 및 입주 전',
-                detail: '각 구획실별 분말소화기(음식점 주방은 K급 소화기 추가) 비치 및 인테리어 후 감지기·스프링클러 헤드 가림 여부 점검.'
+                detail: '각 구획실별 분말소화기 비치 및 인테리어 후 감지기·스프링클러 헤드 가림 여부 점검.'
             });
+            if (biz.rule === 'food') {
+                preOpenDocs.push({
+                    name: 'K급(주방용) 소화기 의무 비치 (1층 비대상 음식점 포함)',
+                    when: '영업 개시 전 주방 1개 이상 비치',
+                    detail: '지상 1층 다중이용업 예외 매장이라도 음식점·카페·제과점 주방에는 식용유 화재 대응 K급 소화기 비치가 법적 의무입니다.'
+                });
+            }
             if (isHighRise || isBasement) {
                 preOpenDocs.push({
                     name: '방염대상물품 확인 (11층 이상 / 지하층)',
@@ -455,7 +488,7 @@
             deadlines.push({ cycle: '2년마다 1회', title: '다중이용업소 소방안전 보수교육', desc: '신규·직전 보수교육일 속하는 달의 말일부터 2년 이내 이수 (미이수 시 과태료)' });
         }
         deadlines.push({ cycle: '신축·증축 60일 이내', title: '특정소방대상물 최초점검 (건물 관리주체)', desc: '사용승인일(건축물 사용 가능일)부터 60일 이내 최초점검 실시 (소방시설법 시행규칙 별표 3)' });
-        deadlines.push({ cycle: '점검 종료 후 15일 이내', title: '건물 소방 자체점검(작동·종합) 결과 소방서 제출', desc: '초일·토요일·공휴일 불산입 15일 이내 제출, 점검표 2년간 보관 (소방시설법 시행규칙 제23조)' });
+        deadlines.push({ cycle: '점검 종료 후 15일 이내', title: '건물 소방 자체점검(작동·종합) 결과 소방서 제출', desc: '초일·토요일·공휴일 불산입 15일 이내 제출, 점검표 2년간 보관 (시행규칙 제23조 · ★2027.03.05 시행예정 개정으로 결과보고 시 자체점검 계약서 첨부 의무 신설)' });
         deadlines.push({ cycle: '보고 후 10일 이내 → 상시 게시', title: '자체점검기록표 출입구 게시 (2025.12.1 개정)', desc: '보고일부터 10일 이내 출입자가 잘 보이는 곳에 다음 점검기록표 게시 전까지 상시 게시 (시행규칙 제25조)' });
 
         // 4. 중개대상물 확인·설명서[Ⅱ] (비주거용) 소방 칸 기재 문구 + 임대차 특약 문구
@@ -467,6 +500,10 @@
                     ? `입원실 보유 의료기관은 「소방시설법」상 간이스프링클러·자동화재속보설비·방염 기준이 필수이므로 계약 전 건물 소방설비 수용 여부 관할 소방서 확인 필요 안내함.`
                     : `입점 예정 업종(${biz.label}, ${floor.label}, 약 ${fsNum(areaSqm, 1)}㎡)은 다중이용업소 비대상 구간이나, 인테리어 구획 변경 시 감지기·스프링클러·소화기·방염 기준 확인 필요 안내함.`));
 
+        const specialClause = (status === 'required' || status === 'conditional' || status === 'special')
+            ? `제○조(소방·인허가 특약) 본 임대차 목적물에 임차인의 예정 업종(${biz.label}) 개설을 위한 소방 안전시설등 완비증명서(또는 간이스프링클러 등 필수 소방설비) 보완·설치 비용은 사전 협의된 범위로 하며, 건물 자체의 구조적 결함·위반건축물 등 임대인 귀책사유로 인허가 또는 완비증명 발급이 불가한 경우 본 계약은 무효로 하고 임대인은 수령한 계약금 전액을 임차인에게 반환한다.`
+            : `제○조(소방설비 원상·보완 특약) 임차인이 인테리어 및 칸막이 구획 변경으로 인하여 감지기·스프링클러 헤드·유도등 등 소방설비를 이설·증설하는 경우 관계 법령에 적합하게 임차인 부담으로 시공하며, 건물 공용부 소방설비 자체의 하자는 임대인이 보수한다.`;
+
         const confirmSheetText = [
             '[중개대상물 확인·설명서Ⅱ (비주거용) — ⑩ 내·외부 시설물의 상태 > 소방 칸 기재 예시]',
             '• 소화전 : [✓] 있음 (위치: 해당 층 공용 복도 / 계단실 앞 — 현장 실사 후 체크)',
@@ -474,9 +511,7 @@
             `• 추가 확인사항(비고) : 건물 내 소화기·자동화재탐지설비(감지기)·피난구유도등${isHighRise ? '·스프링클러' : ''} 설치 현황을 현장 확인하였으며, ${multiConfirmPhrase}`,
             '',
             '[임대차 계약서 추천 특약 문구]',
-            (status === 'required' || status === 'conditional' || status === 'special')
-                ? `제○조(소방·인허가 특약) 본 임대차 목적물에 임차인의 예정 업종(${biz.label}) 개설을 위한 소방 안전시설등 완비증명서(또는 간이스프링클러 등 필수 소방설비) 보완·설치 비용은 사전 협의된 범위로 하며, 건물 자체의 구조적 결함·위반건축물 등 임대인 귀책사유로 인허가 또는 완비증명 발급이 불가한 경우 본 계약은 무효로 하고 임대인은 수령한 계약금 전액을 임차인에게 반환한다.`
-                : `제○조(소방설비 원상·보완 특약) 임차인이 인테리어 및 칸막이 구획 변경으로 인하여 감지기·스프링클러 헤드·유도등 등 소방설비를 이설·증설하는 경우 관계 법령에 적합하게 임차인 부담으로 시공하며, 건물 공용부 소방설비 자체의 하자는 임대인이 보수한다.`
+            specialClause
         ].join('\n');
 
         // 5. 고객 브리핑 리포트(briefing.html / PPTX) 부착용 깔끔한 요약 텍스트
@@ -495,7 +530,7 @@
             ...deadlines.map(d => `• [${d.cycle}] ${d.title} : ${d.desc}`),
             '',
             '※ 본 확인서는 「다중이용업소법」·「소방시설법」 기준 중개 사전 검토용 참고자료이며, 실제 완비증명·설비 설치 의무는 계약·시공 전 관할 소방서(대구소방안전본부 등) 최종 확인이 필요합니다.'
-        ].filter(l => l !== null && l !== undefined && !(l === '' && false));
+        ].filter(l => l !== null && l !== undefined);
 
         // 연속 빈 줄 정리
         const briefingBody = briefingLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -528,6 +563,7 @@
             floorNotes,
             preOpenDocs,
             deadlines,
+            specialClause,
             confirmSheetText,
             briefingTitle,
             briefingBody,
@@ -558,6 +594,7 @@
             badge: res.badgeText,
             title: res.briefingTitle,
             body: res.briefingBody,
+            specialClause: res.specialClause,
             confirmSheetText: res.confirmSheetText,
             updatedAt: new Date().toISOString().slice(0, 10)
         };
@@ -704,6 +741,9 @@
                     <button type="button" onclick="window.fsAttachCurrentToBriefing()" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer transition">
                         📑 고객 브리핑에 바로 붙이기
                     </button>
+                    <button type="button" onclick="window.fsApplyClauseToContract()" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
+                        ✍️ 계약서·특약에 넣기
+                    </button>
                     <button type="button" onclick="window.fsCopyConfirmSheet()" class="px-3.5 py-2 rounded-lg bg-[#003891] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">
                         📝 확인·설명서 소방 칸 복사
                     </button>
@@ -736,9 +776,9 @@
                     </div>
 
                     <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
-                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                             <h5 class="font-black text-sm sm:text-base text-[#0B2545]">🗓️ 점검 · 보고 · 게시 법정 기한</h5>
-                            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">2025.12 개정 반영</span>
+                            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">2026.12 현행 · 2027.03 개정예고 반영</span>
                         </div>
                         <div class="space-y-2">
                             ${res.deadlines.map(d => `
@@ -758,7 +798,10 @@
                 <div class="bg-blue-50/60 rounded-2xl border border-blue-200 p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h5 class="font-black text-sm sm:text-base text-[#0B2545]">📝 중개대상물 확인·설명서[Ⅱ] (비주거용) 소방 칸 & 특약 문구</h5>
-                        <button type="button" onclick="window.fsCopyConfirmSheet()" class="px-3 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">📋 문구 복사</button>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="window.fsApplyClauseToContract()" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">✍️ 계약서 특약에 넣기</button>
+                            <button type="button" onclick="window.fsCopyConfirmSheet()" class="px-3 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">📋 문구 복사</button>
+                        </div>
                     </div>
                     <pre class="text-xs sm:text-[13px] leading-relaxed text-slate-800 bg-white border border-blue-200/80 rounded-xl p-3 whitespace-pre-wrap font-sans overflow-x-auto">${fsEsc(res.confirmSheetText)}</pre>
                 </div>
@@ -783,11 +826,12 @@
 
         if (areaSqm <= 0) {
             fsToast('⚠️ 영업장 바닥면적(㎡ 또는 평)을 입력해 주세요.');
-            return;
+            return false;
         }
         const input = { bizType, floorType, areaSqm, address, title, hasOtherMultiInBuilding, hasInteriorRemodel };
         const res = evaluateFireSafetyCompliance(input);
         renderFireSafetyResult(res, input);
+        return true;
     }
 
     function applyPrefillToDom(data) {
@@ -816,18 +860,24 @@
         container.innerHTML = `
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-card-soft p-4 sm:p-6 space-y-5 overflow-x-hidden">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-700">
-                    <div class="space-y-1 min-w-0">
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-black">
-                            <span>🔥 2026 최신 소방법 · 다중이용업소법 즉시 판정 (0원 자체 내장)</span>
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-black">
+                                <span>🔥 2026.12 최신 소방법 · 다중이용업소법 즉시 판정 (0원 자체 내장)</span>
+                            </span>
+                            <button type="button" id="fs-law-check-btn" onclick="window.fsCheckLatestFireLaws()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#0B2545] hover:text-[#003891] border border-slate-300 text-xs font-extrabold cursor-pointer transition">
+                                <span>⚖️ 최신 법령 개정일 실시간 확인</span>
+                            </button>
                         </div>
                         <h3 class="text-lg sm:text-xl font-black text-[#0B2545] dark:text-white">
                             소방 · 다중이용업 완비증명 판정기 &amp; 브리핑 한 장 추가
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                            임차 예정 업종 · 층수 · 바닥면적(㎡/평)만 넣으면 <b>다중이용업 해당 여부, 영업 전 필수 서류, 중개대상물 확인·설명서 소방 칸 문구, 법정 점검·게시 기한</b>을 즉시 산출해 고객 브리핑 리포트와 PPTX에 1클릭으로 붙일 수 있습니다.
+                            임차 예정 업종 · 층수 · 바닥면적(㎡/평)만 넣으면 <b>다중이용업 해당 여부, 영업 전 필수 서류, 중개대상물 확인·설명서 소방 칸 문구, 법정 점검·게시 기한</b>을 즉시 산출해 고객 브리핑·PPTX·계약서 특약에 1클릭으로 넣고 뺄 수 있습니다.
                         </p>
                     </div>
                 </div>
+                <div id="fs-law-status-box" class="hidden"></div>
 
                 <!-- 등록 매물 1클릭 불러오기 -->
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center min-w-0">
@@ -870,8 +920,8 @@
 
                 <!-- 선택 정보 & 세부 조건 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input type="text" id="fs-addr-input" placeholder="매물 소재지 (선택 · 예: 대구 수성구 만촌동 1036-2)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
-                    <input type="text" id="fs-title-input" placeholder="건물명 · 호실 (선택 · 예: 수성엠비션타워 9층)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
+                    <input type="text" id="fs-addr-input" onchange="window.runFireSafetyEvaluation()" placeholder="매물 소재지 (선택 · 예: 대구 수성구 만촌동 1036-2)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
+                    <input type="text" id="fs-title-input" onchange="window.runFireSafetyEvaluation()" placeholder="건물명 · 호실 (선택 · 예: 수성엠비션타워 9층)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -920,14 +970,18 @@
         const sqmEl = document.getElementById('fs-area-sqm');
         const pyEl = document.getElementById('fs-area-py');
         if (!sqmEl || !pyEl) return;
+        let validVal = 0;
         if (source === 'sqm') {
-            const v = parseFloat(sqmEl.value) || 0;
-            pyEl.value = v > 0 ? String(Math.round((v / PY_TO_SQM) * 100) / 100) : '';
+            validVal = parseFloat(sqmEl.value) || 0;
+            pyEl.value = validVal > 0 ? String(Math.round((validVal / PY_TO_SQM) * 100) / 100) : '';
         } else {
-            const v = parseFloat(pyEl.value) || 0;
-            sqmEl.value = v > 0 ? String(Math.round((v * PY_TO_SQM) * 10) / 10) : '';
+            validVal = parseFloat(pyEl.value) || 0;
+            sqmEl.value = validVal > 0 ? String(Math.round((validVal * PY_TO_SQM) * 10) / 10) : '';
         }
-        runFireSafetyEvaluation();
+        // 입력 도중 지웠을 때는 토스트를 띄우지 않고 숫자 입력을 조용히 대기
+        if (validVal > 0) {
+            runFireSafetyEvaluation();
+        }
     };
 
     window.fsRefreshPostList = loadPostsForFireSafety;
@@ -942,27 +996,48 @@
     };
 
     window.fsCopyConfirmSheet = function () {
-        if (!_fsLastResult) runFireSafetyEvaluation();
-        if (_fsLastResult) fsCopyText(_fsLastResult.confirmSheetText, '중개대상물 확인·설명서 소방 칸 및 특약 문구');
+        if (!runFireSafetyEvaluation() || !_fsLastResult) return;
+        fsCopyText(_fsLastResult.confirmSheetText, '중개대상물 확인·설명서 소방 칸 및 특약 문구');
     };
 
     window.fsCopyKakao = function () {
-        if (!_fsLastResult) runFireSafetyEvaluation();
-        if (_fsLastResult) fsCopyText(_fsLastResult.kakaoSummary, '카카오톡·문자 소방 확인 요약');
+        if (!runFireSafetyEvaluation() || !_fsLastResult) return;
+        fsCopyText(_fsLastResult.kakaoSummary, '카카오톡·문자 소방 확인 요약');
+    };
+
+    window.fsApplyClauseToContract = function () {
+        if (!runFireSafetyEvaluation() || !_fsLastResult) return;
+        const inp = _fsLastInput || {};
+        if (typeof window.choiApplyFireSafetyClauseToContract === 'function') {
+            window.choiApplyFireSafetyClauseToContract(_fsLastResult.specialClause, {
+                address: inp.address || '',
+                title: inp.title || '',
+                floorLabel: _fsLastResult.floor.label,
+                areaSqm: _fsLastResult.areaSqm,
+                areaPyeong: _fsLastResult.areaPyeong
+            });
+        } else {
+            fsCopyText(_fsLastResult.specialClause, '임대차 계약서 소방 특약 문구');
+        }
     };
 
     window.fsAttachCurrentToBriefing = function () {
-        if (!_fsLastResult) runFireSafetyEvaluation();
-        if (!_fsLastResult) return;
+        if (!runFireSafetyEvaluation() || !_fsLastResult) return;
+        const inp = _fsLastInput || {};
         if (typeof window.choiAttachFireSafetyToBriefing === 'function') {
             window.choiAttachFireSafetyToBriefing({
                 bizType: _fsLastResult.biz.id,
                 floorType: _fsLastResult.floor.id,
+                floorLabel: _fsLastResult.floor.label,
                 areaSqm: _fsLastResult.areaSqm,
+                areaPyeong: _fsLastResult.areaPyeong,
+                address: inp.address || '',
+                itemTitle: inp.title || '',
                 status: _fsLastResult.status,
                 badge: _fsLastResult.badgeText,
                 title: _fsLastResult.briefingTitle,
                 body: _fsLastResult.briefingBody,
+                specialClause: _fsLastResult.specialClause,
                 confirmSheetText: _fsLastResult.confirmSheetText
             });
         } else {
@@ -970,9 +1045,111 @@
         }
     };
 
+    window.fsCheckLatestFireLaws = async function () {
+        const box = document.getElementById('fs-law-status-box');
+        const btn = document.getElementById('fs-law-check-btn');
+        if (!box) return;
+        box.classList.remove('hidden');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳ 국가법령정보센터 조회 중...</span>';
+        }
+        box.innerHTML = '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600">⚖️ 국가법령정보센터(law.go.kr)에서 5대 핵심 소방·다중이용업 법령의 최신 시행일·개정예정을 대조하고 있습니다...</div>';
+
+        const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
+        const checks = [];
+        let failCount = 0;
+
+        for (const base of FIRE_LAW_BASELINE) {
+            try {
+                const res = await fetch('/api/config?action=law-search', {
+                    method: 'POST',
+                    headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
+                    body: JSON.stringify({
+                        action: 'law-search',
+                        tool: 'get_law_info',
+                        args: { law_name: base.lawName }
+                    }),
+                    cache: 'no-store'
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok || !payload.ok || !payload.data) {
+                    throw new Error(payload.error || `HTTP ${res.status}`);
+                }
+                const d = payload.data;
+                const cur = d['현행_시행본'] || d['현행'] || {};
+                const liveEff = String(cur['시행일자'] || d['시행일자'] || '').replace(/[^0-9]/g, '');
+                const liveProm = String(cur['공포번호'] || d['공포번호'] || '').trim();
+                const liveMst = String(cur.mst || d.mst || '').trim();
+                const liveUp = Array.isArray(d['시행예정']) ? d['시행예정'] : [];
+                const baseUpKeys = new Set((base.upcoming || []).map(u => `${u.effectiveDate}|${u.promulgationNo}`));
+                const newUp = liveUp.filter(u => {
+                    const eff = String(u['시행일자'] || '').replace(/[^0-9]/g, '');
+                    const pno = String(u['공포번호'] || '').trim();
+                    return eff && !baseUpKeys.has(`${eff}|${pno}`);
+                });
+                const changed = Boolean(
+                    (liveEff && liveEff !== base.effectiveDate) ||
+                    (liveProm && liveProm !== base.promulgationNo) ||
+                    (liveMst && liveMst !== base.mst) ||
+                    newUp.length > 0
+                );
+                checks.push({ base, ok: true, liveEff, liveProm, liveUp, newUp, changed });
+            } catch (err) {
+                failCount++;
+                checks.push({ base, ok: false, error: err.message || '조회 오류', changed: false });
+            }
+        }
+
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<span>⚖️ 최신 법령 개정일 실시간 확인</span>';
+        }
+
+        const changedCount = checks.filter(c => c.changed).length;
+        const okCount = checks.filter(c => c.ok).length;
+        const wrapCls = changedCount > 0
+            ? 'bg-amber-50 border-amber-300'
+            : (okCount === 0 ? 'bg-slate-50 border-slate-300' : 'bg-emerald-50 border-emerald-200');
+        const headTxt = changedCount > 0
+            ? `🚨 ${changedCount}개 소방 법령에 신규 개정/시행예정이 감지되었습니다! (기준 업데이트 권장)`
+            : (okCount === 0
+                ? 'ℹ️ 실시간 법령 서버 응답을 불러오지 못했습니다 (내장 2026.12.11 기준선으로 정상 판정 가능)'
+                : `✅ 국가법령정보센터 5대 소방 법령 모두 현행 기준선(2026.12.11)과 일치합니다!${failCount > 0 ? ` (${failCount}건 일시 지연)` : ''}`);
+
+        box.innerHTML = `
+            <div class="rounded-xl border ${wrapCls} p-3.5 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-black text-slate-900">${fsEsc(headTxt)}</span>
+                    <button type="button" onclick="document.getElementById('fs-law-status-box').classList.add('hidden')" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">닫기 ✕</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    ${checks.map(c => {
+                        const stBadge = !c.ok
+                            ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">지연</span>`
+                            : (c.changed
+                                ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-black">변동감지</span>`
+                                : `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">최신일치</span>`);
+                        const detail = !c.ok
+                            ? `내장 기준 ${fsFmtYmd(c.base.effectiveDate)} (제${c.base.promulgationNo}호)`
+                            : `시행 ${fsFmtYmd(c.liveEff)} (제${c.liveProm}호)${c.liveUp.length ? ` · 예정 ${c.liveUp.map(u => fsFmtYmd(u['시행일자'])).join(', ')}` : ''}`;
+                        return `
+                            <div class="flex flex-wrap items-center justify-between gap-1 bg-white/90 rounded-lg border border-slate-200 px-2.5 py-1.5">
+                                <span class="font-extrabold text-slate-800 truncate">${fsEsc(c.base.lawName)}</span>
+                                <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 shrink-0">${fsEsc(detail)} ${stBadge}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="text-[11px] text-slate-600 leading-relaxed">
+                    🗓️ <b>자동 감시 작동 중:</b> 매주 월요일 07:47(KST) GitHub 자동 감시봇이 5대 소방 법령 개정 여부를 자동 대조해 변경 시 이메일·GitHub 이슈로 즉시 알려드립니다. (★ 2027.03.05 시행예정: 소방시설법 시행규칙 제23조 자체점검 계약서 첨부 의무 추적 중)
+                </div>
+            </div>
+        `;
+    };
+
     window.fsPrintReport = function () {
-        if (!_fsLastResult) runFireSafetyEvaluation();
-        if (!_fsLastResult) return;
+        if (!runFireSafetyEvaluation() || !_fsLastResult) return;
         const r = _fsLastResult;
         const inp = _fsLastInput || {};
         const today = new Date().toISOString().slice(0, 10);
@@ -1054,6 +1231,7 @@
     };
 
     // 전역 API 노출
+    window.FIRE_LAW_BASELINE = FIRE_LAW_BASELINE;
     window.FIRE_BIZ_CATALOG = FIRE_BIZ_CATALOG;
     window.FIRE_FLOOR_OPTIONS = FLOOR_OPTIONS;
     window.inferFireInputsFromItem = inferFireInputsFromItem;

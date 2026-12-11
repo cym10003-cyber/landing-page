@@ -1,0 +1,108 @@
+name: Weekly Korean Fire Law Amendment Watch (Mon 07:47 KST)
+
+on:
+  schedule:
+    # 매주 일요일 22:47 UTC = 한국시간(KST) 매주 월요일 오전 07:47
+    - cron: '47 22 * * 0'
+  workflow_dispatch:
+    inputs:
+      force_notify:
+        description: '변동이 없어도 확인 리포트 이슈·이메일 강제 발행'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      skip_email:
+        description: '이메일 발송 건너뛰기 (테스트용)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fire-law-watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check live law.go.kr statutes against fire-law-snapshot.json
+        id: watch
+        env:
+          REPORT_PATH: /tmp/fire-law-watch.md
+          FORCE_NOTIFY: ${{ inputs.force_notify || 'false' }}
+          SKIP_EMAIL: ${{ inputs.skip_email || 'false' }}
+          ADMIN_NOTIFY_EMAIL: ${{ secrets.ADMIN_NOTIFY_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: node scripts/fire-law-watch.mjs
+
+      - name: Create GitHub Issue on amendment, imminent enforcement, or manual force
+        if: steps.watch.outputs.should_notify == 'true'
+        uses: actions/github-script@v7
+        env:
+          ISSUE_TITLE: ${{ steps.watch.outputs.title }}
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = '/tmp/fire-law-watch.md';
+            const body = fs.existsSync(reportPath)
+              ? fs.readFileSync(reportPath, 'utf8')
+              : '⚠️ 소방 법령 감시 리포트 파일 생성에 실패했습니다.';
+            const title = process.env.ISSUE_TITLE || '[최가네 소방법령 감시] 실행 결과';
+            const { owner, repo } = context.repo;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'fire-law-watch',
+                color: 'DC2626',
+                description: '소방·다중이용업 5대 핵심 법령 개정 및 시행예정 자동 감시 알림'
+              });
+            } catch (_) {}
+
+            const created = await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['fire-law-watch']
+            });
+            core.info(`Created fire-law-watch issue #${created.data.number}: ${created.data.html_url}`);
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'fire-law-watch',
+              per_page: 20
+            });
+            for (const iss of openIssues.data) {
+              if (iss.number === created.data.number) continue;
+              if (!iss.title.startsWith('[최가네 소방법령')) continue;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: iss.number,
+                body: `최신 소방 법령 감시 리포트(#${created.data.number})가 발행되어 이전 알림을 자동 정리합니다.`
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: iss.number,
+                state: 'closed'
+              });
+            }

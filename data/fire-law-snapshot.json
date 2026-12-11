@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "baselineCheckedAt": "2026-12-11",
+  "source": "https://www.law.go.kr/lawmcp",
+  "targetModule": "fire-safety-checker.js",
+  "laws": [
+    {
+      "key": "multi_use_act",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법",
+      "lawId": "010235",
+      "effectiveDate": "20240104",
+      "promulgationDate": "20230103",
+      "promulgationNo": "19157",
+      "mst": "247231",
+      "upcoming": [],
+      "watchScope": "다중이용업 정의·완비증명서·화재배상책임보험·안전교육·과태료"
+    },
+    {
+      "key": "multi_use_decree",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법 시행령",
+      "lawId": "010409",
+      "effectiveDate": "20260701",
+      "promulgationDate": "20260623",
+      "promulgationNo": "36432",
+      "mst": "287233",
+      "upcoming": [],
+      "watchScope": "제2조 다중이용업 업종·층수·면적·수용인원 기준(음식점 66/100㎡, 학원 300/100명 등)"
+    },
+    {
+      "key": "multi_use_rule",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법 시행규칙",
+      "lawId": "010407",
+      "effectiveDate": "20260701",
+      "promulgationDate": "20260701",
+      "promulgationNo": "00628",
+      "mst": "287773",
+      "upcoming": [],
+      "watchScope": "제2조 신종 다중이용업(만화카페 50㎡·키즈카페·방탈출)·정기점검·완비증명 절차"
+    },
+    {
+      "key": "fire_facility_decree",
+      "lawName": "소방시설 설치 및 관리에 관한 법률 시행령",
+      "lawId": "009694",
+      "effectiveDate": "20261002",
+      "promulgationDate": "20260929",
+      "promulgationNo": "36728",
+      "mst": "290451",
+      "upcoming": [
+        {
+          "effectiveDate": "20270101",
+          "promulgationNo": "35151",
+          "mst": "267669",
+          "brokerImpact": false,
+          "note": "제41조 시험과목 면제 삭제 (중개 실무 기준 변동 없음)"
+        }
+      ],
+      "watchScope": "특정소방대상물 소방시설·스프링클러·방염대상물품·의료기관 입원실 설비 의무"
+    },
+    {
+      "key": "fire_facility_rule",
+      "lawName": "소방시설 설치 및 관리에 관한 법률 시행규칙",
+      "lawId": "009730",
+      "effectiveDate": "20261204",
+      "promulgationDate": "20261204",
+      "promulgationNo": "00656",
+      "mst": "292557",
+      "upcoming": [
+        {
+          "effectiveDate": "20270305",
+          "promulgationNo": "00656",
+          "mst": "292557",
+          "brokerImpact": true,
+          "note": "제23조 제2항 제3호 신설: 자체점검 종료 15일 이내 결과보고서 제출 시 자체점검 계약서(종합·작동점검 및 소방안전관리 대행 금액 구분) 첨부 의무"
+        }
+      ],
+      "watchScope": "제23조 자체점검 결과 15일 이내 보고·제25조 점검기록표 10일 이내 상시 게시·별표3 최초점검 60일"
+    }
+  ]
+}

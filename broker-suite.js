@@ -1415,6 +1415,7 @@
         { id: 'st_mortgage', group: 'both', defaultOn: true, label: '권리변동 금지 (추가 근저당·압류 금지)', text: '임대인(매도인)은 계약 체결일 이후 잔금 지급 및 임차인 대항력 취득(또는 소유권이전등기) 완료 시까지 본 목적물에 추가 근저당권·압류·가압류 등 일체의 권리변동을 일으키지 않기로 한다.' },
         { id: 'st_no_prem', group: 'rent', defaultOn: false, label: '무권리 조건 & 권리금 회수기회 보호', text: '본 계약은 권리금(시설비)이 없는 무권리 조건이며, 향후 임대차 종료 시 「상가건물 임대차보호법」에 따른 임차인의 권리금 회수기회를 보장한다.' },
         { id: 'st_clinic', group: 'clinic', defaultOn: false, label: '병의원 개설신고·전기증설·급배수 협조', text: '임대인은 임차인의 의료기관 개설신고, 전기 용량 증설, 급배수·냉난방 배관 및 의료용 설비 시공에 필요한 임대인 동의서 등 제반 서류에 적극 협조한다.' },
+        { id: 'st_fire_safety', group: 'rent', defaultOn: false, label: '🔥 소방·다중이용업 완비증명 및 인테리어 소방설비 특약', text: '임차인의 예정 업종 개설을 위한 소방 안전시설등 완비증명서 및 인테리어 구획 변경에 따른 소방설비(감지기·스프링클러·유도등) 이설·보완 비용은 사전 협의 범위로 하며, 건물 자체의 구조적 결함·위반건축물 등 임대인 귀책사유로 완비증명 또는 인허가가 불가한 경우 본 계약은 무효로 하고 임대인은 수령한 계약금 전액을 임차인에게 반환한다.' },
         { id: 'st_early_exit', group: 'rent', defaultOn: false, label: '중도해지 통보 및 신규 임차인 주선', text: '임차인이 계약기간 중 부득이하게 중도해지를 원할 경우 최소 3개월 전 서면 통보하며, 기존 조건 이상의 신규 임차인을 주선하고 중개보수를 부담하기로 한다.' },
         { id: 'st_sale_lease', group: 'sale', defaultOn: false, label: '[매매] 기존 임대차 보증금 승계 정산', text: '매수인은 잔금일 현재 본 목적물에 존속하는 기존 임차인의 임대차 보증금 및 임대차계약을 그대로 승계하며, 승계 보증금은 매매 잔금에서 공제 정산한다.' },
         { id: 'st_sale_vat', group: 'sale', defaultOn: false, label: '[매매] 포괄양수도 계약 및 건물분 부가세', text: '본 매매계약은 「부가가치세법」상 사업의 포괄양수도 방식으로 진행하며(또는 건물분 부가가치세 별도 정산), 잔금 전 세무사 확인을 거쳐 세금계산서 및 양수도 계약서를 별도 작성한다.' }
@@ -1443,6 +1444,35 @@
         rebuildContractPreview();
     }
     window.toggleContractTerm = toggleContractTerm;
+
+    function choiApplyFireSafetyClauseToContract(clauseText, meta) {
+        const cleanClause = String(clauseText || '').trim().replace(/^제[○0-9]+조\([^)]+\)\s*/, '');
+        const termObj = CONTRACT_SPECIAL_TERMS.find(t => t.id === 'st_fire_safety');
+        if (termObj && cleanClause) {
+            termObj.text = cleanClause;
+        }
+        _bsSelectedTermIds.add('st_fire_safety');
+        if (typeof switchBrokerSuiteSubTab === 'function') {
+            switchBrokerSuiteSubTab('contract');
+        }
+        const m = meta || {};
+        const fillIfEmpty = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && !String(el.value || '').trim() && val) el.value = val;
+        };
+        if (m.address) fillIfEmpty('bs-ct-address', m.address);
+        if (m.floorLabel) fillIfEmpty('bs-ct-floor', m.floorLabel);
+        if (m.areaSqm > 0) {
+            const py = m.areaPyeong || Math.round((m.areaSqm / 3.305785) * 100) / 100;
+            fillIfEmpty('bs-ct-area', `약 ${py}평 (${m.areaSqm}㎡)`);
+        }
+        renderContractSpecialTermCheckboxes();
+        rebuildContractPreview();
+        const prevEl = document.getElementById('bs-contract-preview');
+        if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bsToast('📝 소방 특약을 계약서 초안에 넣었습니다! 체크박스로 언제든 빼거나 수정할 수 있습니다.');
+    }
+    window.choiApplyFireSafetyClauseToContract = choiApplyFireSafetyClauseToContract;
 
     function applyContractTermPreset(presetKey) {
         _bsSelectedTermIds.clear();

@@ -316,12 +316,17 @@
                     ? `방 ${statMap['방수'] || '해당사항없음'} / 욕실 ${statMap['욕실수'] || '확인'}`
                     : '방 해당사항없음 / 화장실 확인';
 
-                const hasExtraSlide =
-                    (Array.isArray(item.floorRows) && item.floorRows.length > 0) ||
-                    (briefingObj.showRealTradeBrief !== false && item.realTradeBrief && item.realTradeBrief.enabled && item.realTradeBrief.body) ||
-                    (briefingObj.showCommercialBrief !== false && item.commercialBrief && item.commercialBrief.enabled && item.commercialBrief.body) ||
-                    (briefingObj.showFireSafetyBrief !== false && item.fireSafetyBrief && item.fireSafetyBrief.enabled && item.fireSafetyBrief.body) ||
-                    (briefingObj.showDistrictReport !== false && item.districtReport && item.districtReport.enabled && (item.districtReport.axis1 || item.districtReport.zone));
+                const hasFloorRows = Array.isArray(item.floorRows) && item.floorRows.length > 0;
+                const activeBlockCount =
+                    ((briefingObj.showRealTradeBrief !== false && item.realTradeBrief && item.realTradeBrief.enabled && item.realTradeBrief.body) ? 1 : 0) +
+                    ((briefingObj.showCommercialBrief !== false && item.commercialBrief && item.commercialBrief.enabled && item.commercialBrief.body) ? 1 : 0) +
+                    ((briefingObj.showFireSafetyBrief !== false && item.fireSafetyBrief && item.fireSafetyBrief.enabled && item.fireSafetyBrief.body) ? 1 : 0) +
+                    ((briefingObj.showDistrictReport !== false && item.districtReport && item.districtReport.enabled && (item.districtReport.axis1 || item.districtReport.zone)) ? 1 : 0);
+                // 1~2 blocks share 1 slide (with optional floor table); 3~4 blocks cleanly spill onto a 2nd slide (2 per slide, zero drops!)
+                const extraSlideCount = (hasFloorRows || activeBlockCount > 0)
+                    ? Math.max(1, Math.ceil(activeBlockCount / 2))
+                    : 0;
+                const hasExtraSlide = extraSlideCount > 0;
 
                 return {
                     idx,
@@ -342,13 +347,14 @@
                     elevRaw,
                     moveInRaw,
                     roomsBathRaw,
-                    hasExtraSlide
+                    hasExtraSlide,
+                    extraSlideCount
                 };
             }));
 
             // Estimate total pages cleanly
             const compPages = Math.max(1, Math.ceil(enrichedItems.length / 6));
-            const detailPages = enrichedItems.reduce((sum, e) => sum + 1 + (e.hasExtraSlide ? 1 : 0), 0);
+            const detailPages = enrichedItems.reduce((sum, e) => sum + 1 + e.extraSlideCount, 0);
             const memoPages = memos.length > 0 ? 1 : 0;
             const totalPages = 1 + compPages + detailPages + memoPages + 1;
             let pageCursor = 1;
@@ -572,14 +578,36 @@
                     rowH: 0.46
                 });
 
-                // Optional Extra Analysis Slide (실거래가 / 상권 분석 / 층별 임대현황)
+                // Optional Extra Analysis Slide(s) (실거래가 / 상권 분석 / 소방 확인서 / 4축 입지 / 층별 임대현황)
                 if (e.hasExtraSlide) {
+                    const renderBlockRow = (slideObj, rowBlocks, startY) => {
+                        if (!rowBlocks || !rowBlocks.length) return;
+                        const availH = Math.max(1.8, 6.95 - startY);
+                        const cols = rowBlocks.length;
+                        const gap = 0.24;
+                        const colW = (12.33 - gap * (cols - 1)) / cols;
+                        const maxTitleChars = cols === 1 ? 72 : 48;
+                        const maxBodyChars = cols === 1 ? 1150 : 660;
+                        rowBlocks.forEach((blk, bi) => {
+                            const bx = 0.5 + bi * (colW + gap);
+                            slideObj.addShape('roundRect', { x: bx, y: startY, w: colW, h: availH, fill: { color: COLORS.surface }, line: { color: COLORS.border, pt: 0.75 } });
+                            slideObj.addText(blk.title.slice(0, maxTitleChars), {
+                                x: bx + 0.16, y: startY + 0.14, w: colW - 0.32, h: 0.34,
+                                fontFace: FONT_FACE, fontSize: 11.5, bold: true, color: COLORS.primary
+                            });
+                            slideObj.addText(blk.body.slice(0, maxBodyChars), {
+                                x: bx + 0.16, y: startY + 0.52, w: colW - 0.32, h: availH - 0.66,
+                                fontFace: FONT_FACE, fontSize: 9.5, color: COLORS.ink, valign: 'top'
+                            });
+                        });
+                    };
+
                     pageCursor++;
                     const sExt = pptx.addSlide();
                     sExt.background = { color: COLORS.white };
                     addSlideChrome(
                         sExt,
-                        `후보 ${e.idx + 1}. [#${e.item.propNo || '-'}] 심층 분석 (실거래 · 상권 · 층별 현황)`,
+                        `후보 ${e.idx + 1}. [#${e.item.propNo || '-'}] 심층 분석 (실거래 · 상권 · 소방 · 층별 현황)`,
                         '데이터 분석',
                         pageCursor, totalPages, isInternal
                     );
@@ -632,24 +660,20 @@
                         blocks.push({ title: '📍 입지 · 상권 핵심 브리핑', body: drTxt });
                     }
 
-                    const availH = Math.max(1.8, 6.95 - cursorY);
                     if (blocks.length > 0) {
-                        const shown = blocks.slice(0, 3);
-                        const cols = shown.length;
-                        const gap = 0.22;
-                        const colW = (12.33 - gap * (cols - 1)) / cols;
-                        shown.forEach((blk, bi) => {
-                            const bx = 0.5 + bi * (colW + gap);
-                            sExt.addShape('roundRect', { x: bx, y: cursorY, w: colW, h: availH, fill: { color: COLORS.surface }, line: { color: COLORS.border, pt: 0.75 } });
-                            sExt.addText(blk.title.slice(0, cols === 3 ? 34 : 48), {
-                                x: bx + 0.16, y: cursorY + 0.14, w: colW - 0.32, h: 0.34,
-                                fontFace: FONT_FACE, fontSize: cols === 3 ? 10.5 : 11.5, bold: true, color: COLORS.primary
-                            });
-                            sExt.addText(blk.body.slice(0, cols === 3 ? 460 : 620), {
-                                x: bx + 0.16, y: cursorY + 0.52, w: colW - 0.32, h: availH - 0.66,
-                                fontFace: FONT_FACE, fontSize: cols === 3 ? 8.8 : 9.5, color: COLORS.ink, valign: 'top'
-                            });
-                        });
+                        renderBlockRow(sExt, blocks.slice(0, 2), cursorY);
+                        for (let offset = 2; offset < blocks.length; offset += 2) {
+                            pageCursor++;
+                            const sCont = pptx.addSlide();
+                            sCont.background = { color: COLORS.white };
+                            addSlideChrome(
+                                sCont,
+                                `후보 ${e.idx + 1}. [#${e.item.propNo || '-'}] 심층 분석 계속 (소방 · 입지 브리핑)`,
+                                '데이터 분석 (계속)',
+                                pageCursor, totalPages, isInternal
+                            );
+                            renderBlockRow(sCont, blocks.slice(offset, offset + 2), 1.0);
+                        }
                     }
                 }
             }

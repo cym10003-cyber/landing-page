@@ -929,13 +929,19 @@
                                 </div>
                             </label>
 
-                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50/70 dark:bg-slate-900 border border-rose-200 dark:border-rose-800 cursor-pointer hover:border-rose-600 transition">
-                                <input type="checkbox" id="bf-show-firesafety" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-rose-700" />
-                                <div class="text-xs sm:text-sm">
-                                    <div class="font-extrabold text-rose-900 dark:text-rose-300">🔥 소방·다중이용업 확인서 표시 (넣기/빼기)</div>
-                                    <div class="text-xs text-slate-600 dark:text-slate-400">체크 해제 시 손님 화면·PPTX에서 소방 확인서 전체 숨김 (매물별 1클릭 자동생성·ON/OFF)</div>
+                            <div class="flex flex-col gap-2 p-3 rounded-xl bg-rose-50/70 dark:bg-slate-900 border border-rose-200 dark:border-rose-800 hover:border-rose-600 transition">
+                                <label class="flex items-start gap-2.5 cursor-pointer">
+                                    <input type="checkbox" id="bf-show-firesafety" checked onchange="onBriefingOptionToggle()" class="mt-0.5 w-4 h-4 rounded text-rose-700" />
+                                    <div class="text-xs sm:text-sm">
+                                        <div class="font-extrabold text-rose-900 dark:text-rose-300">🔥 소방·다중이용업 확인서 표시 (넣기/빼기)</div>
+                                        <div class="text-xs text-slate-600 dark:text-slate-400">체크 해제 시 손님 화면·PPTX에서 소방 확인서 전체 숨김 (매물별 ON/OFF 가능)</div>
+                                    </div>
+                                </label>
+                                <div class="flex flex-wrap items-center gap-1.5 pl-6">
+                                    <button type="button" onclick="bulkToggleBriefingFireSafety(true)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer">⚡ 전체 매물 일괄 넣기</button>
+                                    <button type="button" onclick="bulkToggleBriefingFireSafety(false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">➖ 전체 빼기</button>
                                 </div>
-                            </label>
+                            </div>
                         </div>
 
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
@@ -2057,7 +2063,7 @@
 <script src="db.js?v=20261211_v288"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
-<script src="broker-suite.js?v=20261211_v19"></script>
+<script src="broker-suite.js?v=20261211_v20"></script>
 <script src="broker-automation.js?v=20261208_v7"></script>
 <script src="ai-pro-suite.js?v=20261210_v10"></script>
 <script src="content-studio.js?v=20261210_v3"></script>
@@ -2069,8 +2075,8 @@
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 <script src="media-library.js?v=20261210_v4"></script>
 <script src="ai-company-os.js?v=20261210_v5"></script>
-<script src="fire-safety-checker.js?v=20261211_v1"></script>
-<script src="briefing-pptx.js?v=20261211_v4"></script>
+<script src="fire-safety-checker.js?v=20261211_v2"></script>
+<script src="briefing-pptx.js?v=20261211_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (hasVerifiedAdminSession()) {
@@ -5276,16 +5282,37 @@ async function choiAttachCommercialToBriefing(payload) {
 window.choiAttachCommercialToBriefing = choiAttachCommercialToBriefing;
 
 async function choiAttachFireSafetyToBriefing(payload) {
+    const wasEmpty = !Array.isArray(_editingBriefingItems) || _editingBriefingItems.length === 0;
     const idx = pickTargetBriefingItemIdx('소방 · 다중이용업 사전 확인서 넣기');
     if (idx < 0) return;
     const item = _editingBriefingItems[idx];
+    const p = payload || {};
+    if (wasEmpty) {
+        if (p.itemTitle) item.title = String(p.itemTitle).trim();
+        if (p.address) {
+            item.address = String(p.address).trim();
+            item._addressDirty = true;
+        }
+        if (p.floorLabel) {
+            item.currentFloor = String(p.floorLabel).trim();
+            item.floor = String(p.floorLabel).trim();
+        }
+        if (Number(p.areaSqm) > 0) {
+            const py = p.areaPyeong || Math.round((Number(p.areaSqm) / 3.305785) * 100) / 100;
+            item.area = `약 ${py}평 (${p.areaSqm}㎡)`;
+        }
+    }
     item.fireSafetyBrief = {
         enabled: true,
-        bizType: String((payload && payload.bizType) || '').trim(),
-        status: String((payload && payload.status) || '').trim(),
-        badge: String((payload && payload.badge) || '소방 · 다중이용업 참고').trim(),
-        title: String((payload && payload.title) || '소방 · 다중이용업 사전 확인서').trim(),
-        body: String((payload && payload.body) || '').trim(),
+        bizType: String(p.bizType || '').trim(),
+        floorType: String(p.floorType || '').trim(),
+        areaSqm: Number(p.areaSqm) || 0,
+        status: String(p.status || '').trim(),
+        badge: String(p.badge || '소방 · 다중이용업 참고').trim(),
+        title: String(p.title || '소방 · 다중이용업 사전 확인서').trim(),
+        body: String(p.body || '').trim(),
+        specialClause: String(p.specialClause || '').trim(),
+        confirmSheetText: String(p.confirmSheetText || '').trim(),
         updatedAt: new Date().toISOString().slice(0, 10)
     };
     const gCk = document.getElementById('bf-show-firesafety');
@@ -5303,7 +5330,14 @@ async function choiAttachFireSafetyToBriefing(payload) {
 }
 window.choiAttachFireSafetyToBriefing = choiAttachFireSafetyToBriefing;
 
-function autoGenerateBriefingFireSafety(idx) {
+function triggerSilentBriefingSaveIfExisting() {
+    const idEl = document.getElementById('bf-id');
+    if (idEl && String(idEl.value || '').trim() && typeof saveCurrentBriefing === 'function') {
+        saveCurrentBriefing(false, true).catch(() => {});
+    }
+}
+
+function autoGenerateBriefingFireSafety(idx, silentToast) {
     if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
     const item = _editingBriefingItems[idx];
     if (!item) return;
@@ -5318,11 +5352,98 @@ function autoGenerateBriefingFireSafety(idx) {
     const gCk = document.getElementById('bf-show-firesafety');
     if (gCk) gCk.checked = true;
     if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
-    if (typeof showToast === 'function') {
+    triggerSilentBriefingSaveIfExisting();
+    if (!silentToast && typeof showToast === 'function') {
         showToast(`🔥 ${idx + 1}번 매물 소방·다중이용업 확인서를 자동 생성했습니다! (${payload.badge})`);
     }
 }
 window.autoGenerateBriefingFireSafety = autoGenerateBriefingFireSafety;
+
+function onBriefingFireSafetyBizChange(idx) {
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    const sel = document.getElementById(`bf-item-${idx}-fs-biz`);
+    const ck = document.getElementById(`bf-item-${idx}-fs-enabled`);
+    // 업종을 명시적으로 선택하거나 이미 활성화된 상태라면 즉시 최신 업종 기준으로 재생성
+    if ((sel && sel.value) || (ck && ck.checked)) {
+        autoGenerateBriefingFireSafety(idx);
+    }
+}
+window.onBriefingFireSafetyBizChange = onBriefingFireSafetyBizChange;
+
+function copyBriefingFireSafetyConfirmSheet(idx) {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    const item = _editingBriefingItems[idx];
+    if (!item) return;
+    let txt = item.fireSafetyBrief && item.fireSafetyBrief.confirmSheetText ? String(item.fireSafetyBrief.confirmSheetText).trim() : '';
+    if (!txt && typeof window.buildFireSafetyBriefingPayload === 'function') {
+        const sel = document.getElementById(`bf-item-${idx}-fs-biz`);
+        const bizOverride = (sel && sel.value) ? sel.value : (item.fireSafetyBrief && item.fireSafetyBrief.bizType ? item.fireSafetyBrief.bizType : '');
+        const p = window.buildFireSafetyBriefingPayload(item, bizOverride);
+        txt = p.confirmSheetText || '';
+    }
+    if (!txt) return;
+    const done = () => {
+        if (typeof showToast === 'function') showToast(`📋 ${idx + 1}번 매물의 중개대상물 확인·설명서 소방 칸 & 특약 문구를 복사했습니다.`);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = txt;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            ta.remove();
+            done();
+        });
+    } else {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        done();
+    }
+}
+window.copyBriefingFireSafetyConfirmSheet = copyBriefingFireSafetyConfirmSheet;
+
+async function bulkToggleBriefingFireSafety(enableAll) {
+    if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
+    if (!Array.isArray(_editingBriefingItems) || _editingBriefingItems.length === 0) {
+        if (typeof showToast === 'function') showToast('⚠️ 먼저 2단계에서 브리핑할 매물을 1건 이상 담아주세요.');
+        return;
+    }
+    if (enableAll && typeof window.buildFireSafetyBriefingPayload !== 'function') {
+        if (typeof showToast === 'function') showToast('⚠️ 소방 판정 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+        return;
+    }
+    const gCk = document.getElementById('bf-show-firesafety');
+    if (gCk) gCk.checked = Boolean(enableAll);
+
+    _editingBriefingItems.forEach((item) => {
+        if (enableAll) {
+            const existing = item.fireSafetyBrief && typeof item.fireSafetyBrief === 'object' ? item.fireSafetyBrief : null;
+            if (existing && String(existing.body || '').trim()) {
+                existing.enabled = true;
+            } else {
+                const bizOverride = existing && existing.bizType ? existing.bizType : '';
+                item.fireSafetyBrief = window.buildFireSafetyBriefingPayload(item, bizOverride);
+            }
+        } else if (item.fireSafetyBrief && typeof item.fireSafetyBrief === 'object') {
+            item.fireSafetyBrief.enabled = false;
+        }
+    });
+
+    if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    triggerSilentBriefingSaveIfExisting();
+    if (typeof showToast === 'function') {
+        showToast(enableAll
+            ? `🔥 전체 매물 ${_editingBriefingItems.length}건에 소방·다중이용업 사전 확인서를 일괄 넣었습니다!`
+            : `➖ 전체 매물 ${_editingBriefingItems.length}건에서 소방·다중이용업 확인서를 뺐습니다.`);
+    }
+}
+window.bulkToggleBriefingFireSafety = bulkToggleBriefingFireSafety;
 
 function openFireSafetyFromBriefingItem(idx) {
     if (typeof syncEditorInputsToMemory === 'function') syncEditorInputsToMemory();
@@ -5345,8 +5466,21 @@ function toggleBriefingProBlock(idx, kind) {
     const ck = document.getElementById(`bf-item-${idx}-${kind}-enabled`);
     const wrap = document.getElementById(`bf-item-${idx}-${kind}-fields`);
     if (!item[prop] || typeof item[prop] !== 'object') item[prop] = { enabled: false, title: '', body: '' };
-    item[prop].enabled = ck ? Boolean(ck.checked) : !item[prop].enabled;
+    const nextOn = ck ? Boolean(ck.checked) : !item[prop].enabled;
+
+    // 소방 확인서 체크 ON 시 본문이 비어 있으면 즉시 1클릭 자동 생성!
+    if (kind === 'fs' && nextOn && !String(item[prop].body || '').trim() && typeof window.buildFireSafetyBriefingPayload === 'function') {
+        autoGenerateBriefingFireSafety(idx);
+        return;
+    }
+
+    item[prop].enabled = nextOn;
+    if (kind === 'fs' && nextOn) {
+        const gCk = document.getElementById('bf-show-firesafety');
+        if (gCk) gCk.checked = true;
+    }
     if (wrap) wrap.style.opacity = item[prop].enabled ? '1' : '0.42';
+    triggerSilentBriefingSaveIfExisting();
     if (typeof showToast === 'function') {
         showToast(item[prop].enabled
             ? `✅ ${idx + 1}번 매물 브리핑에 [${label}] 섹션을 포함합니다.`
@@ -5363,8 +5497,9 @@ function clearBriefingProBlock(idx, kind) {
     const label = kind === 'rt' ? '실거래가' : (kind === 'cm' ? '상권·공백업종' : '소방·다중이용업 확인서');
     item[prop] = { enabled: false, title: '', body: '' };
     if (typeof renderBriefingEditorItems === 'function') renderBriefingEditorItems();
+    triggerSilentBriefingSaveIfExisting();
     if (typeof showToast === 'function') {
-        showToast(`🗑️ ${idx + 1}번 매물에서 [${label}] 내용을 비웠습니다.`);
+        showToast(`🗑️ ${idx + 1}번 매물에서 [${label}] 내용을 비우고 뺐습니다.`);
     }
 }
 window.clearBriefingProBlock = clearBriefingProBlock;
@@ -5907,11 +6042,15 @@ function syncEditorInputsToMemory() {
             const prevFs = (item.fireSafetyBrief && typeof item.fireSafetyBrief === 'object') ? item.fireSafetyBrief : {};
             item.fireSafetyBrief = {
                 enabled: fsEnabledEl ? Boolean(fsEnabledEl.checked) : Boolean(prevFs.enabled),
-                bizType: (fsBizEl && fsBizEl.value) ? fsBizEl.value : (prevFs.bizType || ''),
+                bizType: fsBizEl ? fsBizEl.value : (prevFs.bizType || ''),
+                floorType: prevFs.floorType || '',
+                areaSqm: Number(prevFs.areaSqm) || 0,
                 status: prevFs.status || '',
                 badge: prevFs.badge || '소방 · 다중이용업 참고',
                 title: fsTitle !== null ? fsTitle.trim() : (prevFs.title || ''),
                 body: fsBody !== null ? fsBody.trim() : (prevFs.body || ''),
+                specialClause: prevFs.specialClause || '',
+                confirmSheetText: prevFs.confirmSheetText || '',
                 updatedAt: prevFs.updatedAt || ''
             };
         }
@@ -7421,11 +7560,12 @@ function renderBriefingEditorItems() {
                                 <span class="text-sm font-black text-[#0B2545]">🔥 소방 · 다중이용업 사전 확인서 포함 (넣기/빼기)</span>
                             </label>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <select id="bf-item-${idx}-fs-biz" class="rounded-lg border-rose-200 bg-white text-xs font-bold px-2 py-1 text-slate-800 max-w-[180px]">
+                                <select id="bf-item-${idx}-fs-biz" onchange="onBriefingFireSafetyBizChange(${idx})" class="rounded-lg border-rose-200 bg-white text-xs font-bold px-2 py-1 text-slate-800 max-w-[180px]">
                                     <option value="">업종 자동 추정</option>
                                     ${(window.FIRE_BIZ_CATALOG || []).map(b => `<option value="${escAdminHtml(b.id)}" ${(item.fireSafetyBrief && item.fireSafetyBrief.bizType === b.id) ? 'selected' : ''}>${escAdminHtml(b.label)}</option>`).join('')}
                                 </select>
                                 <button type="button" onclick="autoGenerateBriefingFireSafety(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">⚡ 1클릭 자동 생성</button>
+                                <button type="button" onclick="copyBriefingFireSafetyConfirmSheet(${idx})" class="px-2.5 py-1 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">📋 확인·설명서 복사</button>
                                 <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-extrabold cursor-pointer">정밀 판정기 →</button>
                                 <button type="button" onclick="clearBriefingProBlock(${idx}, 'fs')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 text-xs font-bold cursor-pointer">빼기</button>
                             </div>
