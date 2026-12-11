@@ -3351,6 +3351,16 @@
         return true;
     }
 
+    function extractPostListingNo(post) {
+        if (!post || typeof post !== 'object') return '';
+        const direct = String(post.propertyNumber || post.itemNo || post.listingNo || '').replace(/[^0-9]/g, '');
+        if (direct) return direct;
+        const mTitle = String(post.title || '').match(/(?:매물번호|매물\s*No\.?|#)\s*[:：]?\s*(\d{2,6})/i);
+        if (mTitle) return mTitle[1];
+        const mContent = String(post.content || '').match(/(?:매물번호|매물\s*No\.?)\s*[:：]?\s*(\d{2,6})/i);
+        return mContent ? mContent[1] : '';
+    }
+
     async function loadPostsForPermitChecker() {
         try {
             if (typeof window.getPosts === 'function') {
@@ -3365,7 +3375,7 @@
         const cur = sel.value;
         sel.innerHTML = `<option value="">-- 등록 매물 DB에서 주소·층수·면적 불러오기 (${_pcPostsCache.length}건 · 선택) --</option>` +
             _pcPostsCache.map((p, idx) => {
-                const no = (String(p.title || '').match(/매물번호\s*[:：]?\s*(\d+)/) || String(p.content || '').match(/매물번호\s*[:：]?\s*(\d+)/) || [])[1] || '';
+                const no = extractPostListingNo(p);
                 const label = `${no ? `[#${no}] ` : ''}${String(p.title || p.address || '매물').slice(0, 52)}`;
                 return `<option value="${idx}">${pcEsc(label)}</option>`;
             }).join('');
@@ -3514,12 +3524,19 @@
                 <!-- 업로드된 공적장부 통합 요약 -->
                 <div id="pc-docs-summary-box" class="hidden"></div>
 
-                <!-- 등록 매물 DB 불러오기 -->
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center min-w-0">
-                    <span class="text-xs font-black text-[#0B2545] shrink-0">📂 매물 DB 불러오기</span>
-                    <select id="pc-post-select" onchange="window.pcLoadSelectedPost(this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-xs sm:text-sm font-bold px-3 py-2 text-slate-900">
-                        <option value="">-- 등록 매물 DB에서 주소·층수·면적 불러오기 (선택) --</option>
-                    </select>
+                <!-- 등록 매물 DB 불러오기 (매물번호 직접 입력 + 드롭다운 선택) -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 min-w-0">
+                    <div class="flex flex-col lg:flex-row gap-2 items-stretch lg:items-center min-w-0">
+                        <span class="text-xs font-black text-[#0B2545] shrink-0">📂 매물 DB 불러오기</span>
+                        <div class="flex items-center gap-1.5 w-full lg:w-auto shrink-0 min-w-0">
+                            <input type="text" id="pc-post-no-input" inputmode="numeric" placeholder="매물번호 입력 (예: 1859)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.pcLoadPostByNumber();}" class="flex-1 lg:w-44 min-w-0 rounded-lg border-blue-300 bg-white text-xs sm:text-sm font-black px-3 py-2 text-slate-900 placeholder:font-semibold placeholder:text-slate-400" />
+                            <button type="button" onclick="window.pcLoadPostByNumber()" class="px-3 py-2 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer transition shrink-0 whitespace-nowrap">🔍 불러오기</button>
+                        </div>
+                        <select id="pc-post-select" onchange="window.pcLoadSelectedPost(this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-xs sm:text-sm font-bold px-3 py-2 text-slate-900">
+                            <option value="">-- 등록 매물 DB에서 주소·층수·면적 불러오기 (선택) --</option>
+                        </select>
+                    </div>
+                    <div id="pc-post-no-hint" class="hidden text-[11px] font-bold"></div>
                 </div>
 
                 <!-- 2. 업종 직접 입력 + 선택 & 면적/층수 입력 -->
@@ -3759,6 +3776,15 @@
         if (idxStr === '' || idxStr == null) return;
         const post = _pcPostsCache[Number(idxStr)];
         if (!post) return;
+        const listingNo = extractPostListingNo(post);
+        const noInputEl = document.getElementById('pc-post-no-input');
+        const noHintEl = document.getElementById('pc-post-no-hint');
+        if (noInputEl && listingNo) noInputEl.value = listingNo;
+        if (noHintEl) {
+            noHintEl.classList.remove('hidden');
+            noHintEl.className = 'text-[11px] font-bold text-emerald-700 break-words';
+            noHintEl.textContent = `✅ ${listingNo ? `[#${listingNo}] ` : ''}${String(post.title || post.address || '매물').slice(0, 65)} 정보를 반영했습니다.`;
+        }
         if (typeof window.inferFireInputsFromItem === 'function') {
             const inf = window.inferFireInputsFromItem(post);
             const floorEl = document.getElementById('pc-floor-select');
@@ -3776,7 +3802,9 @@
             if (curUseEl) curUseEl.value = pu.code || '';
             const zoningEl = document.getElementById('pc-zoning-select');
             const postZoning = (post.buildingSpec && post.buildingSpec.zoning) || '';
-            if (zoningEl && postZoning) zoningEl.value = parseZoningIdFromText(postZoning) || '';
+            if (zoningEl && !_pcDocsState.landUsePlan) {
+                zoningEl.value = postZoning ? (parseZoningIdFromText(postZoning) || '') : '';
+            }
             const contentAppMatch = String(post.content || '').match(/사용승인일?\s*[:：]?\s*([0-9.\-년월일\s]{4,18})/);
             _pcDocsState.postApprovalDate = String((post.buildingSpec && post.buildingSpec.approvalDate) || (contentAppMatch && contentAppMatch[1]) || '').trim();
             const matchedBiz = PERMIT_BIZ_CATALOG.find(b => b.id === inf.bizType)
@@ -3784,8 +3812,56 @@
             const bizEl = document.getElementById('pc-biz-select');
             if (bizEl && matchedBiz) bizEl.value = matchedBiz.id;
             runPermitCheckEvaluation();
-            pcToast(`📂 매물 정보를 불러와 개설·인허가 팩트체크를 실행했습니다.`);
+            pcToast(`📂 ${listingNo ? `매물번호 ${listingNo}번` : '선택한 매물'} 정보를 불러와 개설·인허가 팩트체크를 실행했습니다.`);
         }
+    };
+
+    window.pcLoadPostByNumber = async function (rawVal) {
+        const inputEl = document.getElementById('pc-post-no-input');
+        const hintEl = document.getElementById('pc-post-no-hint');
+        const selEl = document.getElementById('pc-post-select');
+        const q = String(rawVal !== undefined ? rawVal : (inputEl ? inputEl.value : '')).trim();
+        if (!q) {
+            if (hintEl) {
+                hintEl.classList.remove('hidden');
+                hintEl.className = 'text-[11px] font-bold text-amber-700';
+                hintEl.textContent = '⚠️ 매물번호를 입력해 주세요. (예: 1859)';
+            }
+            pcToast('⚠️ 불러올 매물번호를 입력해 주세요. (예: 1859)');
+            if (inputEl && typeof inputEl.focus === 'function') inputEl.focus();
+            return false;
+        }
+        if (_pcPostsCache.length === 0) {
+            await loadPostsForPermitChecker();
+        }
+        const digits = q.replace(/[^0-9]/g, '');
+        const isNumericQuery = Boolean(digits) && /^(?:#|매물번호|매물|no\.?)?\s*[:：]?\s*\d+\s*번?$/i.test(q);
+        let foundIdx = -1;
+        if (digits) {
+            foundIdx = _pcPostsCache.findIndex(p => extractPostListingNo(p) === digits);
+            if (foundIdx < 0) {
+                foundIdx = _pcPostsCache.findIndex(p => String(p.id || '') === digits);
+            }
+        }
+        if (foundIdx < 0 && !isNumericQuery) {
+            const low = q.toLowerCase();
+            foundIdx = _pcPostsCache.findIndex(p =>
+                String(p.title || '').toLowerCase().includes(low) ||
+                String(p.address || '').toLowerCase().includes(low)
+            );
+        }
+        if (foundIdx >= 0) {
+            if (selEl) selEl.value = String(foundIdx);
+            window.pcLoadSelectedPost(String(foundIdx));
+            return true;
+        }
+        if (hintEl) {
+            hintEl.classList.remove('hidden');
+            hintEl.className = 'text-[11px] font-bold text-rose-700 break-words';
+            hintEl.textContent = `⚠️ ${isNumericQuery ? `매물번호 ${digits}번` : `'${q}'`} 매물을 찾지 못했습니다. (현재 등록 매물 ${_pcPostsCache.length}건 중 미존재)`;
+        }
+        pcToast(`⚠️ ${isNumericQuery ? `매물번호 ${digits}번` : `'${q}'`} 매물을 DB에서 찾지 못했습니다.`);
+        return false;
     };
 
     window.pcCopyClause = function () {
