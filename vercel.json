@@ -1,5 +1,5 @@
 {
-  "ignoreCommand": "if git log -1 --pretty=%B | grep -qE '\\[skip ci\\]|\\[skip vercel\\]'; then exit 0; fi; BASE=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; if git diff --quiet \"$BASE\" HEAD -- . ':(exclude)data' 2>/dev/null; then exit 0; fi; exit 1",
+  "ignoreCommand": "if git log -1 --pretty=%B | grep -qE '\\[skip ci\\]|\\[skip vercel\\]'; then exit 0; fi; BASE=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; if ! git diff --quiet \"$BASE\" HEAD -- data/permit-law-rules.json 2>/dev/null; then exit 1; fi; if git diff --quiet \"$BASE\" HEAD -- . ':(exclude)data' 2>/dev/null; then exit 0; fi; exit 1",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
@@ -35,6 +35,19 @@
         {
           "key": "Cache-Control",
           "value": "no-store, no-cache, must-revalidate, max-age=0"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/data/permit-law-rules.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, must-revalidate"
         },
         {
           "key": "X-Robots-Tag",
