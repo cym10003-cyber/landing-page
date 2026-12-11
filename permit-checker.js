@@ -1,13 +1,15 @@
 // =========================================================================
 // 🏛️ 최가네부동산 업종별 개설 · 등록 · 인허가 팩트체커 (중개사고 예방 엔진)
-//    100% 클라이언트 0원 즉시 작동 (API 키·외부 과금 없음)
-//    근거 법령 · 대구광역시 조례 (국가법령정보센터 2026.12.11 원문 대조 완료):
+//    100% 클라이언트 0원 즉시 작동 (API 키·외부 과금 없음 + data/permit-law-rules.json 자동 동기화)
+//    근거 법령 · 대구광역시/교육청 조례 · 대구 9개 구·군 담배소매인 규칙 (총 28종 자동감시):
 //      - 「건축법」 제19조·제79조 / 「건축법 시행령」 제14조·제34조·별표 1
 //      - 「국토의 계획 및 이용에 관한 법률 시행령」 별표 2~20
+//      - 「대구광역시 건축 조례」 제30·32·36·37·38·40·42·43조·별표 3 (2026.11.12 시행)
 //      - 「대구광역시 도시계획 조례」 제31조~제49조 (2026.05.11 시행)
 //      - 「대구광역시 학원의 설립·운영 및 과외교습에 관한 조례」 제2·4·5·8조·별표 1 (2024.10.30 시행)
 //      - 「대구광역시 하수도 사용 조례」 제17조 (2026.06.25 시행)
 //      - 「대구광역시 주차장 설치 및 관리 조례」 제15·16조 (2025.12.10 시행)
+//      - 「담배사업법」 제16조 · 시행규칙 제7조의3 (2026.04.01 시행) · 대구 9개 구·군 담배소매인 지정기준 규칙
 //      - 「학원의 설립·운영 및 과외교습에 관한 법률」 제5조(2023.4.18 개정)·제6조·제14조
 //      - 「교육환경 보호에 관한 법률」 제8조·제9조 (절대 50m / 상대 200m)
 //      - 「장애인등편의법」 제9조·시행령 제5조 ③ 단서·별표 1 비고·부칙 제32607호(2022.5.1 시행)
@@ -37,6 +39,12 @@
         return (Math.round(n * f) / f).toLocaleString('ko-KR', { maximumFractionDigits: dec });
     }
 
+    function pcFmtYmd(raw) {
+        const s = String(raw || '').replace(/[^0-9]/g, '');
+        if (s.length === 8) return `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}`;
+        return String(raw || '-');
+    }
+
     function parseYmdInt(raw) {
         const s = String(raw || '').trim();
         if (!s) return 0;
@@ -52,6 +60,115 @@
         if (d.length === 6) return parseInt(d + '01', 10) || 0;
         if (d.length === 4) return parseInt(d + '0101', 10) || 0;
         return 0;
+    }
+
+    // =========================================================================
+    // 0원 내장 기준선 + data/permit-law-rules.json 실시간 자동업데이트 동기화 레이어
+    // =========================================================================
+    const DAEGU_DISTRICTS_ORDER = ['중구', '동구', '서구', '남구', '북구', '수성구', '달서구', '달성군', '군위군'];
+
+    const DEFAULT_LIVE_RULES = {
+        schemaVersion: 2,
+        source: 'https://www.law.go.kr/lawmcp',
+        schedule: '매주 월·목 07:47 KST 자동감시 · 개정 시 자동 반영',
+        totalMonitored: 28,
+        lastVerifiedAt: '2026-12-12 06:57 KST',
+        lastUpdatedYmd: '2026-12-12',
+        nationalLaws: [
+            { key: 'building_act', category: 'permit', lawName: '건축법', effectiveDate: '20261112', promulgationNo: '21880', mst: '288701' },
+            { key: 'building_decree', category: 'permit', lawName: '건축법 시행령', effectiveDate: '20261112', promulgationNo: '36817', mst: '291715' },
+            { key: 'land_plan_decree', category: 'permit', lawName: '국토의 계획 및 이용에 관한 법률 시행령', effectiveDate: '20261203', promulgationNo: '36878', mst: '292103' },
+            { key: 'ada_decree', category: 'permit', lawName: '장애인·노인·임산부 등의 편의증진 보장에 관한 법률 시행령', effectiveDate: '20261110', promulgationNo: '36810', mst: '291667' },
+            { key: 'academy_act', category: 'permit', lawName: '학원의 설립·운영 및 과외교습에 관한 법률', effectiveDate: '20261001', promulgationNo: '21501', mst: '285147' },
+            { key: 'tobacco_rule', category: 'tobacco', lawName: '담배사업법 시행규칙', effectiveDate: '20260401', promulgationNo: '00027', mst: '285315' }
+        ],
+        daeguOrdinances: [
+            {
+                key: 'daegu_building',
+                name: '대구광역시 건축 조례',
+                region: '대구광역시',
+                mst: '2181437',
+                effectiveDate: '20261112',
+                promulgationNo: '6551',
+                metrics: {
+                    splitMinSqm: { res: 90, com: 150, ind: 200, green: 200, other: 90 },
+                    daylight: { lowHeightM: 10, lowSetbackM: 1.5, midHeightM: 17, midSetbackM: 5 },
+                    fineAnnualCount: 2,
+                    landscapingExemptComSqm: 500,
+                    openSpaceMinSqm: 5000
+                }
+            },
+            { key: 'daegu_urban_plan', name: '대구광역시 도시계획 조례', region: '대구광역시', mst: '2128915', effectiveDate: '20260511', promulgationNo: '6487' },
+            { key: 'daegu_academy', name: '대구광역시 학원의 설립ㆍ운영 및 과외교습에 관한 조례', region: '대구광역시교육청', mst: '1979325', effectiveDate: '20241030', promulgationNo: '06222' },
+            { key: 'daegu_sewage', name: '대구광역시 하수도 사용 조례', region: '대구광역시', mst: '2133963', effectiveDate: '20260625', promulgationNo: '6490' },
+            { key: 'daegu_parking', name: '대구광역시 주차장 설치 및 관리 조례', region: '대구광역시', mst: '2091151', effectiveDate: '20251210', promulgationNo: '6420' }
+        ],
+        tobaccoRules: {
+            '중구': { district: '중구', name: '대구광역시 중구 담배소매인 지정기준에 관한 규칙', region: '대구광역시 중구', mst: '1852401', effectiveDate: '20230920', promulgationNo: '923', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '경제과', phone: '053-661-2642', specialNote: '구내소매인: 6층↑·연면적 2,000㎡↑(내부출입구) / 내벽 기준 실매장 100㎡↑(제4조). 약국·병의원·청소년 이용장소 부적당(제5조).' },
+            '동구': { district: '동구', name: '대구광역시 동구 담배소매인 지정기준에 관한 규칙', region: '대구광역시 동구', mst: '1499975', effectiveDate: '20200601', promulgationNo: '850', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '민생경제과', phone: '053-662-4711', specialNote: '이격거리·측정방법은 규칙 [별표] 규정: 50m 이상, 구내 6층↑·연면적 2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑.' },
+            '서구': { district: '서구', name: '대구광역시 서구 담배소매인 지정기준에 관한 규칙', region: '대구광역시 서구', mst: '1411213', effectiveDate: '20190930', promulgationNo: '859', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '경제과', phone: '053-663-2641', specialNote: '현행 50m 이상 · 구내 6층↑·2,000㎡↑ / 실매장 100㎡↑. ※ 2026.10.07 전부개정규칙안 입법예고 진행 중(공포 즉시 자동업데이트 예정 — 계약 전 서구청 경제과 확인 필수).' },
+            '남구': { district: '남구', name: '대구광역시 남구 담배소매인 지정기준에 관한 규칙', region: '대구광역시 남구', mst: '1414138', effectiveDate: '20191021', promulgationNo: '843', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '경제일자리과 에너지관리팀', phone: '053-664-2652', specialNote: '외벽~외벽 보행자 최단거리 50m 이상 · 왕복 2차선 이하 도로는 50m 이내 횡단보도 경유 / 50m 밖은 최단거리 측정(제6조). 구내 6층↑·2,000㎡↑ / 내벽 실매장 100㎡↑.' },
+            '북구': { district: '북구', name: '대구광역시 북구 담배소매인 지정기준에 관한 규칙', region: '대구광역시 북구', mst: '1692845', effectiveDate: '20220330', promulgationNo: '944', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '경제정책과', phone: '053-665-2081', specialNote: '50m 이상 · 주유소·LPG충전소·축산물판매업 등 부적당 장소와 독립 구획(외벽·출입문 분리) 명시(제3조). 구내 6층↑·2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑.' },
+            '수성구': { district: '수성구', name: '대구광역시 수성구 담배소매인 지정 기준에 관한 규칙', region: '대구광역시 수성구', mst: '1852459', effectiveDate: '20230920', promulgationNo: '965', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '일자리청년과', phone: '053-666-4313', specialNote: '이격거리·측정방법은 규칙 [별표 1] 규정: 50m 이상, 구내 6층↑·2,000㎡↑ / 내벽 실매장 100㎡↑. 주유소·충전소 내 별도 점포는 근린생활시설 용도변경 필수(제4조 4호).' },
+            '달서구': { district: '달서구', name: '대구광역시달서구 담배소매인의 지정기준에 관한 규칙', region: '대구광역시 달서구', mst: '1358519', effectiveDate: '20180921', promulgationNo: '901', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '경제지원과', phone: '053-667-2682', specialNote: '50m 이상 · 신축상가는 보존등기·사용승인 후 60일 경과 또는 점포 1/3 이상 입점·영업 개시 시 지정공고(제2조). 구내 6층↑·2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑.' },
+            '달성군': { district: '달성군', name: '대구광역시 달성군 담배소매인 지정기준에 관한 규칙', region: '대구광역시 달성군', mst: '1332633', effectiveDate: '20180101', promulgationNo: '1421', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 100, dept: '민생경제과', phone: '053-668-2653', specialNote: '외벽~외벽 보행자 통행로 최단거리 50m 이상(2층↑·지하는 1층 출입구 중앙 기준). 구내 6층↑·2,000㎡↑ / 실매장 100㎡↑.' },
+            '군위군': { district: '군위군', name: '대구광역시 군위군 담배소매인 지정기준에 관한 규칙', region: '대구광역시 군위군', mst: '2162845', effectiveDate: '20260818', promulgationNo: '1301', distanceMeters: 50, indoorMinFloors: 6, indoorMinGrossSqm: 2000, indoorMinStoreSqm: 165, dept: '지역활력과', phone: '054-380-6231', specialNote: '2026.08.18 최신 개정 · 50m 이상 · 부적당 장소 인접 시 개구부 없는 벽으로 완전 구획 필수(제3조). 구내: 6층↑·2,000㎡↑ / ★내벽 실매장 165㎡ 이상(대구 타 구·군 100㎡와 상이!).' }
+        }
+    };
+
+    let _pcLiveRules = null;
+    let _pcLiveRulesLoadedFromJson = false;
+    let _pcSelectedTobaccoDistrict = '';
+
+    function getLiveRules(override) {
+        return (override && typeof override === 'object') ? override : (_pcLiveRules || DEFAULT_LIVE_RULES);
+    }
+
+    function getLiveOrd(key, rules) {
+        const r = getLiveRules(rules);
+        const list = Array.isArray(r.daeguOrdinances) ? r.daeguOrdinances : [];
+        const fallbackList = DEFAULT_LIVE_RULES.daeguOrdinances;
+        return list.find(o => o && o.key === key) || fallbackList.find(o => o && o.key === key) || null;
+    }
+
+    function getLiveTobaccoRule(district, rules) {
+        if (!district) return null;
+        const r = getLiveRules(rules);
+        const map = (r && r.tobaccoRules) || {};
+        return map[district] || DEFAULT_LIVE_RULES.tobaccoRules[district] || null;
+    }
+
+    /**
+     * 소재지 문자열에서 대구 9개 구·군 자동 판별 (반드시 '달서구'를 '서구'보다 먼저 체크!)
+     */
+    function detectDaeguDistrict(address) {
+        const s = String(address || '').replace(/\s+/g, '');
+        if (!s) return '';
+        const hasDaegu = /대구/.test(s);
+        const hasOtherRegion = /(서울|부산|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)/.test(s);
+        if (hasOtherRegion && !hasDaegu) return '';
+        // 달서구/달성군/수성구/군위군은 전국 고유명사, 중구·동구·서구·남구·북구는 타 시·도 접두사 없을 때만 매칭
+        const ordered = ['달서구', '달성군', '수성구', '군위군', '중구', '동구', '서구', '남구', '북구'];
+        for (const dist of ordered) {
+            if (s.includes(dist)) return dist;
+        }
+        return '';
+    }
+
+    async function loadPermitLawRulesJson() {
+        try {
+            const res = await fetch(`./data/permit-law-rules.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return false;
+            const json = await res.json();
+            if (json && json.tobaccoRules && Array.isArray(json.daeguOrdinances)) {
+                _pcLiveRules = json;
+                _pcLiveRulesLoadedFromJson = true;
+                updateLawSyncBadgeUi();
+                if (document.getElementById('pc-biz-select')) runPermitCheckEvaluation();
+                return true;
+            }
+        } catch (_) {}
+        return false;
     }
 
     // 9개 시설군 (건축법 제19조 제4항 · 시행령 제14조 제5항 원문 기준)
@@ -121,7 +238,7 @@
     ];
 
     // =========================================================================
-    // 26개 핵심 실무 업종 카탈로그 (국가법령정보센터 + 대구광역시·교육청 조례 대조)
+    // 27개 핵심 실무 업종 카탈로그 (국가법령정보센터 + 대구광역시·교육청 조례 + 9개 구·군 담배소매인 규칙 대조)
     // =========================================================================
     const PERMIT_BIZ_CATALOG = [
         // 1. 교육 · 학원
@@ -574,7 +691,7 @@
             twoStairRule: '3f_400',
             keyChecklist: [
                 '★ 중개사고 최다 주의: 일반 근생(7군) → 고시원(다중생활시설, 5군)은 같은 근생이 아니라 [상위 시설군 용도변경 허가] 대상! (동일 건물 합계 500㎡ 이상은 숙박시설)',
-                '★ 국토교통부 「다중생활시설 건축기준」 및 지자체 건축조례: 실별 최소 면적(화장실 제외 7㎡ 이상 등), 창문 크기·채광, 복도 폭, 지하층 입점 금지 등 강화 기준 준수 필수',
+                '★ 「대구광역시 건축 조례」 제36조·별표 3 & 국토교통부 「다중생활시설 건축기준」: 고시원(5실 이상) 인접대지경계선 [1m 이상] 이격, 실별 최소 면적(화장실 제외 7㎡↑), 창문·채광, 복도 폭, 지하층 금지 기준 필수 확인',
                 '★ 층·면적 무관 다중이용업소 → 완비증명 + 간이스프링클러(1층 외부직접출입 단서 제외) + 방염 + 화재배상책임보험 필수',
                 '호실별 샤워·화장실 설치 시 정화조 용량 증설, 하수도 원인자부담금 및 부설주차장 추가 확보(주차장법) 이슈 반드시 사전 검토'
             ]
@@ -666,24 +783,48 @@
             ]
         },
         {
+            id: 'convenience_tobacco',
+            group: '반려동물 · 판매 · 사무 · 전문',
+            label: '편의점 · 담배소매인 지정 (GS25·CU·세븐·이마트24)',
+            keywords: ['편의점', '담배소매인', '담배', '담배권', '담배판매', 'GS25', 'CU', '세븐일레븐', '이마트24', '미니스톱', '편의점창업'],
+            fireBizId: 'retail',
+            authority: '관할 구·군청 경제과/일자리청년과(담배소매인) · 위생과(즉석조리/휴게음식점) · 세무서',
+            permitType: '담배소매인 지정 (「담배사업법」 제16조 · 시행규칙 제7조의3 · 대구 구·군 규칙)',
+            useRule: { kind: 'threshold', threshold: 1000, under: { code: 'geun1', label: '제1종 근린생활시설(소매점·편의점)', group: 7, clause: '건축법 시행령 별표 1 제3호 가목' }, over: { code: 'sales_use', label: '판매시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제7호' }, ledgerRegex: /소매점|판매시설|상점/ },
+            needsLedgerEntryChangeInGeun: false,
+            ledgerEntryChangeReason: '동일 건축물 소매점 합계 1,000㎡ 미만 제1종근생 / 1,000㎡↑ 판매시설(5군) — 「담배사업법 시행규칙」 제7조의3에 따라 적법 건축물 점포 필수(위반·가설건축물 불가)',
+            adaRule: { threshold: 50, legacyThreshold: 300, is2022Expanded50: true, label: '소매점·편의점 50㎡ 이상 시 편의시설 의무 (2022.5.1↑ 신축·용도변경 적용 / 기존 근생 단순 입점 50~299㎡ 비소급)', law: '장애인등편의법 시행령 별표 1 · 부칙 제32607호(2022.5.1)' },
+            schoolZoneRule: 'none',
+            tobaccoCheck: 'primary',
+            sewageRisk: 'low',
+            twoStairRule: '3f_400',
+            keyChecklist: [
+                '★ 중개사고 TOP 1: 편의점 매출의 핵심인 [담배소매인 지정]은 관할 구·군 규칙상 기존 소매인 영업소와 [50m 이상(외벽~외벽 보행자 최단거리)] 이격 필수! 계약 전 구청 담당부서 거리 실측 조회 및 "담배소매인 지정 불가 시 계약 해제" 특약 필수!',
+                '★ 구내소매인(거리제한 예외) 확인: ① 6층 이상·연면적 2,000㎡ 이상 건축물(내부 출입구) 또는 ② 건축물 내벽 기준 실매장면적 100㎡ 이상(슈퍼·편의점) 등은 구내소매인 지정 가능 여부 확인 (구·군별 세부 출입구 요건 확인 필수)',
+                '★ 「담배사업법 시행규칙」 제7조의3 부적당 장소 금지: 약국·병의원, 문구점·게임장·만화방 등 청소년 주로 이용 장소, 무허가·위반건축물·가설건축물, 주유소 내 미용도변경 점포는 담배소매인 지정 불가',
+                '편의점 내 즉석조리(어묵·치킨·커피머신·취식테이블) 운영 시 구청 위생과 [휴게음식점] 별도 영업신고 및 정화조·급배수 확인 + 2022.5.1↑ 신축·용도변경 50㎡↑ 장애인 편의시설 확인'
+            ]
+        },
+        {
             id: 'retail',
             group: '반려동물 · 판매 · 사무 · 전문',
-            label: '소매점 · 편의점 · 잡화 · 의류 · 무인점포',
-            keywords: ['소매점', '편의점', '마트', '슈퍼', '옷가게', '의류', '잡화', '꽃집', '안경원', '휴대폰', '무인', '무인아이스크림', '문구점', '화장품', '판매점'],
+            label: '소매점 · 마트 · 슈퍼 · 잡화 · 의류 · 무인점포',
+            keywords: ['소매점', '마트', '슈퍼', '옷가게', '의류', '잡화', '꽃집', '안경원', '휴대폰', '무인', '무인아이스크림', '문구점', '화장품', '판매점'],
             fireBizId: 'retail',
-            authority: '세무서(사업자등록) / 편의점 담배: 구청 / 즉석조리·식품: 위생과',
+            authority: '세무서(사업자등록) / 담배 판매 시 구청 / 즉석조리·식품: 위생과',
             permitType: '자유업(사업자등록) · 품목별 개별 신고(담배소매인/안경업소/휴게음식점 등)',
             useRule: { kind: 'threshold', threshold: 1000, under: { code: 'geun1', label: '제1종 근린생활시설(소매점)', group: 7, clause: '건축법 시행령 별표 1 제3호 가목' }, over: { code: 'sales_use', label: '판매시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제7호' }, ledgerRegex: /소매점|판매시설|상점/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '동일 건축물 소매점 합계 1,000㎡ 미만 제1종근생 / 1,000㎡ 이상 [판매시설(5군)] 상위군 용도변경 허가 필수',
             adaRule: { threshold: 50, legacyThreshold: 300, is2022Expanded50: true, label: '소매점 50㎡ 이상 시 편의시설 의무 (2022.5.1↑ 신축·용도변경 적용 / 기존 근생 단순 입점 50~299㎡ 비소급)', law: '장애인등편의법 시행령 별표 1 · 부칙 제32607호(2022.5.1)' },
             schoolZoneRule: 'none',
+            tobaccoCheck: 'advisory',
             sewageRisk: 'low',
             twoStairRule: '3f_400',
             keyChecklist: [
                 '동일 건축물 소매점 합계 1,000㎡ 미만 제1종근생 / 1,000㎡ 이상 [판매시설(영업시설군 5호)] 용도변경 허가 필수',
-                '편의점 담배소매인 지정: 관할 구청 [담배소매인 지정 기준]상 기존 소매인과의 이격거리(지자체 규칙 50~100m 등) 사전 조회 필수 (계약 전 미확인 시 중개사고 빈발!)',
-                '안경원(보건소 안경업소 개설등록), 의료기기 판매(구청 신고), 편의점 즉석조리(휴게음식점 신고) 등 취급 품목별 개별 인허가 확인',
+                '담배 판매(마트·슈퍼·편의점) 겸업 시: 관할 대구 구·군 담배소매인 지정기준 규칙상 이격거리(50m 이상 · 내벽 실매장 100㎡↑ 구내 예외) 사전 조회 필수',
+                '안경원(보건소 안경업소 개설등록), 의료기기 판매(구청 신고), 즉석조리(휴게음식점 신고) 등 취급 품목별 개별 인허가 확인',
                 '★ 장애인 편의시설 팩트(부칙 제32607호): 2022.5.1 이전 기존 근생 건물에 용도변경·대수선 없이 50~299㎡ 소매점 단순 입점 시 50㎡ 기준 비소급(종전 300㎡↑ 적용) · 2022.5.1 이후 신축 또는 용도변경·대수선 시 50㎡↑ 적용'
             ]
         },
@@ -1294,6 +1435,15 @@
      */
     function evaluateBusinessPermitCompliance(params) {
         const p = params || {};
+        const liveRules = getLiveRules(p.liveRules);
+        const bldgOrd = getLiveOrd('daegu_building', liveRules) || DEFAULT_LIVE_RULES.daeguOrdinances[0];
+        const urbanOrd = getLiveOrd('daegu_urban_plan', liveRules) || DEFAULT_LIVE_RULES.daeguOrdinances[1];
+        const eduOrd = getLiveOrd('daegu_academy', liveRules) || DEFAULT_LIVE_RULES.daeguOrdinances[2];
+        const sewageOrd = getLiveOrd('daegu_sewage', liveRules) || DEFAULT_LIVE_RULES.daeguOrdinances[3];
+        const parkingOrd = getLiveOrd('daegu_parking', liveRules) || DEFAULT_LIVE_RULES.daeguOrdinances[4];
+        const bldgMetrics = (bldgOrd && bldgOrd.metrics) || DEFAULT_LIVE_RULES.daeguOrdinances[0].metrics;
+        const bldgEffStr = pcFmtYmd(bldgOrd && bldgOrd.effectiveDate);
+
         const biz = getPermitBiz(p.bizType || 'academy');
         const floor = getFloorDef(p.floorType || '4_10f');
         const areaSqm = Math.max(0, Number(p.areaSqm) || 0);
@@ -1320,6 +1470,12 @@
             (landLedger && landLedger.buildingSpec && landLedger.buildingSpec.landCategory) ||
             (landPlan && landPlan.buildingSpec && landPlan.buildingSpec.landCategory) || ''
         ).trim();
+        const landAreaRaw = String(
+            (landLedger && landLedger.buildingSpec && landLedger.buildingSpec.landArea) ||
+            (landPlan && landPlan.buildingSpec && landPlan.buildingSpec.landArea) ||
+            (bldgLedger && bldgLedger.buildingSpec && bldgLedger.buildingSpec.landArea) || ''
+        ).trim();
+        const landAreaSqm = parseFloat(landAreaRaw.replace(/,/g, '')) || 0;
         const roadAccess = String(
             (landPlan && landPlan.buildingSpec && landPlan.buildingSpec.roadAccess) || ''
         ).trim();
@@ -1401,15 +1557,15 @@
         const checks = [];
 
         // ---------------------------------------------------------------------
-        // 축 1: 위반건축물 · 가설건축물 여부 (건축법 제79조)
+        // 축 1: 위반건축물 · 가설건축물 여부 (건축법 제79조 · 대구광역시 건축 조례 제42·43조)
         // ---------------------------------------------------------------------
         if (isViolationBuilding) {
             checks.push({
                 axis: '1. 위반건축물 여부',
                 level: 'danger',
                 badge: '🚨 개설·등록 반려 위험',
-                title: '건축물대장상 [위반건축물] 표기가 감지되었습니다! (건축법 제79조 제2·4항)',
-                detail: `${violationNote || '위반건축물 표기 확인'} — 시정명령 미이행 위반건축물은 관할 지자체가 영업허가·신고·등록 제한을 요청할 수 있으며(「의료법」 제33조 제7항 제4호는 무허가/미신고 건축물 개설 명시 금지), 다중이용업 완비증명·대출 진행에도 치명적 결격 사유입니다. 계약 전 시정·해제 가능 여부를 반드시 확인하세요.`
+                title: '건축물대장상 [위반건축물] 표기가 감지되었습니다! (건축법 제79조 · 대구 건축조례 제42조)',
+                detail: `${violationNote || '위반건축물 표기 확인'} — 시정명령 미이행 위반건축물은 관할 지자체가 영업허가·신고·등록 제한을 요청할 수 있으며(「의료법」 제33조 제7항 제4호·「담배사업법 시행규칙」 제7조의3 금지), ★ 「대구광역시 건축 조례」 제42조 ①에 따라 이행강제금이 [연 ${bldgMetrics.fineAnnualCount || 2}회] 반복 부과됩니다(공개공지 타 용도 전용 시 제43조 ④ 가중 대상 / 옥외계단 지붕 등 제43조 ③ 50% 감경). 계약 전 시정·해제 가능 여부를 반드시 확인하세요.`
             });
         } else if (bldgLedger || jeonyuLedger) {
             checks.push({
@@ -1420,8 +1576,8 @@
                     ? '현행 위반건축물 표기는 없으나 과거 해제·말소 이력이 확인됩니다.'
                     : '업로드된 건축물대장 기준 위반건축물 표기가 없습니다.',
                 detail: violationHistoryCleared
-                    ? `${violationNote} — 계약 직전 발급일 최신 건축물대장과 현장 불법 증축·무단 용도변경(옥상·발코니 확장 등) 유무를 한 번 더 확인하세요.`
-                    : '단, 건축물대장에 아직 미등재된 현장 불법 증축·무단 용도변경(복층 무단 설치·옥상 가설물 등)은 현장 실사로 반드시 확인해야 합니다.'
+                    ? `${violationNote} — 계약 직전 발급일 최신 건축물대장과 현장 불법 증축·무단 용도변경(옥상·발코니 확장 등) 유무를 한 번 더 확인하세요(적발 시 대구 건축조례 제42조 ① 연 ${bldgMetrics.fineAnnualCount || 2}회 이행강제금).`
+                    : `단, 건축물대장에 아직 미등재된 현장 불법 증축·무단 용도변경(복층 무단 설치·옥상 가설물 등)은 현장 실사로 반드시 확인해야 합니다(적발 시 대구 건축조례 제42조 ① 연 ${bldgMetrics.fineAnnualCount || 2}회 이행강제금).`
             });
         }
 
@@ -1504,7 +1660,7 @@
         });
 
         // ---------------------------------------------------------------------
-        // 축 3: 용도지역 · 지목 · 도로접합 (국토계획법 시행령 별표 2~20 · 대구광역시 도시계획 조례 제31~49조)
+        // 축 3: 용도지역 · 토지 · 대구 건축조례(대지분할 제37조 · 정북일조권 제40조 · 맞벽 제38조)
         // ---------------------------------------------------------------------
         const zoningCheck = evaluateZoningCompatibility(zoningId, reqUse.code, biz, groundFloors, zoningText, combinedSameUseSqm);
         const landExtraNotes = [];
@@ -1523,8 +1679,29 @@
         }
         if (landOwnerNote) landExtraNotes.push(landOwnerNote);
 
+        // 「대구광역시 건축 조례」 제37조 대지분할 최소면적 · 제40조 ①(2026.11.12 시행 정북일조권) · 제38조 맞벽건축
+        const splitMap = bldgMetrics.splitMinSqm || { res: 90, com: 150, ind: 200, green: 200, other: 90 };
+        const daylight = bldgMetrics.daylight || { lowHeightM: 10, lowSetbackM: 1.5, midHeightM: 17, midSetbackM: 5 };
+        const isResZone = ['excl_res1', 'excl_res2', 'gen_res1', 'gen_res2', 'gen_res3', 'gen_res_any', 'semi_res'].includes(zoningId);
+        const isDaylightResZone = ['excl_res1', 'excl_res2', 'gen_res1', 'gen_res2', 'gen_res3', 'gen_res_any'].includes(zoningId);
+        const isComZone = ['center_com', 'gen_com', 'near_com', 'dist_com'].includes(zoningId);
+        const isIndZone = ['excl_ind', 'gen_ind', 'semi_ind'].includes(zoningId);
+        const isGreenZone = ['pres_green', 'prod_green', 'nat_green'].includes(zoningId);
+        const zoneSplitMin = isResZone ? splitMap.res : (isComZone ? splitMap.com : (isIndZone ? splitMap.ind : (isGreenZone ? splitMap.green : splitMap.other)));
+        if (zoningId) {
+            const splitWarn = (landAreaSqm > 0 && landAreaSqm < zoneSplitMin)
+                ? ` (⚠️ 대지면적 ${pcNum(landAreaSqm, 1)}㎡ < 분할 최소면적 ${zoneSplitMin}㎡ — 추가 분할 불가!)`
+                : '';
+            landExtraNotes.push(`대구 건축조례(${bldgEffStr} 시행) 제37조 대지분할 최소 ${zoneSplitMin}㎡${splitWarn}`);
+            if (isDaylightResZone) {
+                landExtraNotes.push(`★ 제40조 ① 정북방향 일조권(${bldgEffStr} 신설 시행): 높이 ${daylight.lowHeightM}m↓ ${daylight.lowSetbackM}m↑ · ${daylight.lowHeightM}m초과~${daylight.midHeightM}m↓ ${daylight.midSetbackM}m↑ · ${daylight.midHeightM}m초과 높이의 1/2↑ (증축·신축 시 확인)`);
+            } else if (isComZone) {
+                landExtraNotes.push(`제30조 ③ 상업지역 대지 ${bldgMetrics.landscapingExemptComSqm || 500}㎡ 이하 조경 면제 · 제38조 너비 20m↑ 도로 맞벽건축(2동↓·5층↓)`);
+            }
+        }
+
         checks.push({
-            axis: '3. 용도지역(대구 조례) · 토지',
+            axis: '3. 용도지역(대구 도시계획·건축 조례) · 토지',
             level: zoningCheck.level,
             badge: zoningCheck.badge,
             title: zoningCheck.title,
@@ -1658,6 +1835,69 @@
         }
 
         // ---------------------------------------------------------------------
+        // 축 4-3: 담배소매인 지정기준 (「담배사업법 시행규칙」 제7조의3 · 대구 9개 구·군 지정기준 규칙)
+        // ---------------------------------------------------------------------
+        let tobaccoMeta = null;
+        let daeguTobaccoOrdinanceNote = '';
+        if (biz.tobaccoCheck) {
+            const isPrimaryTobacco = biz.tobaccoCheck === 'primary';
+            const detectedDistrict = String(p.selectedTobaccoDistrict || detectDaeguDistrict(address) || _pcSelectedTobaccoDistrict || '').trim();
+            const tobRule = detectedDistrict ? getLiveTobaccoRule(detectedDistrict, liveRules) : null;
+            const tobNational = (liveRules.nationalLaws || []).find(l => l.key === 'tobacco_rule') || { effectiveDate: '20260401', promulgationNo: '00027' };
+
+            if (tobRule) {
+                const distM = Number(tobRule.distanceMeters) || 50;
+                const minFl = Number(tobRule.indoorMinFloors) || 6;
+                const minGross = Number(tobRule.indoorMinGrossSqm) || 2000;
+                const minStore = Number(tobRule.indoorMinStoreSqm) || 100;
+                const meetsBuildingIndoor = groundFloors >= minFl && grossSqm >= minGross;
+                const meetsStoreIndoor = areaSqm >= minStore;
+                const indoorBits = [];
+                if (meetsBuildingIndoor) {
+                    indoorBits.push(`★ 건물 규모(${groundFloors}층·연면적 ${pcNum(grossSqm, 1)}㎡)가 구내소매인 건물 기준(${minFl}층↑·${pcNum(minGross, 0)}㎡↑) 충족(내부 출입구 요건 확인!)`);
+                }
+                if (meetsStoreIndoor) {
+                    indoorBits.push(`★ 검토 면적(${pcNum(areaSqm, 1)}㎡)이 내벽 기준 실매장 구내소매인 기준(${minStore}㎡↑) 검토 가능 구간(창고·화장실·기둥 제외 실매장 재측정 필수!)`);
+                }
+                const indoorSummary = indoorBits.length > 0
+                    ? indoorBits.join(' / ')
+                    : `구내소매인(거리제한 예외) 기준: ${minFl}층↑·연면적 ${pcNum(minGross, 0)}㎡↑(내부 출입구) 또는 내벽 기준 실매장 ${minStore}㎡↑(냉장고·계산대 포함 / 창고·화장실·기둥 제외)`;
+
+                const ruleEffTxt = pcFmtYmd(tobRule.effectiveDate);
+                const isSeogu = tobRule.district === '서구';
+                checks.push({
+                    axis: '4-3. 담배소매인 지정거리 (대구 구·군 규칙)',
+                    isTobaccoAxis: true,
+                    level: isPrimaryTobacco ? (isViolationBuilding ? 'danger' : 'warn') : 'info',
+                    badge: isViolationBuilding
+                        ? '🚨 위반건축물 지정 불가'
+                        : `대구 ${tobRule.district} ${distM}m 이상${isSeogu ? ' (개정예고)' : ''}`,
+                    title: `[대구 ${tobRule.district}] 일반소매인 영업소 간 거리 [${distM}m 이상] 필수 · 구내 실매장 ${minStore}㎡↑ (${tobRule.name})`,
+                    detail: `「담배사업법 시행규칙」 제7조의3(${pcFmtYmd(tobNational.effectiveDate)} 시행) · 「${tobRule.name}」(${ruleEffTxt} 시행 · 제${tobRule.promulgationNo || '-'}호): ① 일반소매인 기존 영업소 외벽~외벽 보행자 통행로 최단거리 [${distM}m 이상] 유지(2층↑·지하는 1층 출입구 중앙 기준), ② ${indoorSummary}, ③ 부적당 장소(약국·병의원·문구점·게임장·만화방·위반/가설건축물) 지정 불가. ④ ${tobRule.specialNote} 📞 사전 거리조회: ${tobRule.region} ${tobRule.dept}${tobRule.phone ? ` (${tobRule.phone})` : ''}`
+                });
+                daeguTobaccoOrdinanceNote = `${tobRule.name} (${ruleEffTxt} 시행 · 제${tobRule.promulgationNo || '-'}호): 일반소매인 이격거리 ${distM}m 이상 / 구내소매인 ${minFl}층↑·${pcNum(minGross, 0)}㎡↑ 또는 내벽 실매장 ${minStore}㎡↑ / 문의 ${tobRule.dept} ${tobRule.phone || ''}`;
+                tobaccoMeta = { district: tobRule.district, rule: tobRule, isPrimary: isPrimaryTobacco };
+            } else {
+                const allDistSummary = DAEGU_DISTRICTS_ORDER.map(dName => {
+                    const r = getLiveTobaccoRule(dName, liveRules);
+                    const dm = (r && r.distanceMeters) || 50;
+                    const sm = (r && r.indoorMinStoreSqm) || 100;
+                    return `${dName} ${dm}m${sm !== 100 ? `(실매장${sm}㎡)` : ''}`;
+                }).join(' · ');
+                checks.push({
+                    axis: '4-3. 담배소매인 지정거리 (대구 9개 구·군 규칙)',
+                    isTobaccoAxis: true,
+                    level: isPrimaryTobacco ? 'warn' : 'info',
+                    badge: '대구 9개 구·군 현행 50m↑ · 구 선택',
+                    title: '대구 9개 구·군 담배소매인 지정거리 조회 (소재지 입력 또는 아래 구·군 선택)',
+                    detail: `「담배사업법 시행규칙」 제7조의3(${pcFmtYmd(tobNational.effectiveDate)} 시행) 및 대구 9개 구·군 규칙 실시간 기준: [${allDistSummary}]. 공통: ① 적법 건축물(위반·가설 불가), ② 외벽~외벽 보행자 최단거리 기준, ③ 구내소매인(6층↑·연면적 2,000㎡↑ 또는 내벽 실매장 100㎡↑ · 단 군위군 165㎡↑), ④ 약국·병의원·청소년 이용장소 불가. ※ 서구 2026.10.07 전부개정규칙안 입법예고 진행 중. 위 소재지에 구·군명을 입력하거나 아래 구·군 버튼을 누르면 해당 구청 기준·담당부서 전화번호가 즉시 표시됩니다.`
+                });
+                daeguTobaccoOrdinanceNote = `대구 9개 구·군 담배소매인 지정기준 규칙: 전 구·군 현행 50m 이상 (구내 6층↑·2,000㎡↑ / 내벽 실매장 100㎡↑ · 단 군위군 165㎡↑ · 서구 2026.10.07 입법예고 진행 중)`;
+                tobaccoMeta = { district: '', rule: null, isPrimary: isPrimaryTobacco };
+            }
+        }
+
+        // ---------------------------------------------------------------------
         // 축 5: 장애인 편의시설 의무 (장애인등편의법 제9조 · 시행령 제5조③ 단서 · 별표 1 비고 · 부칙 제32607호 2022.5.1!)
         // ---------------------------------------------------------------------
         const ada = biz.adaRule;
@@ -1774,7 +2014,7 @@
 
         const infraBits = [];
         if (biz.sewageRisk === 'high') {
-            infraBits.push('★ [정화조·하수도 원인자부담금 고위험] 「하수도법」 제61조 · 「대구광역시 하수도 사용 조례」 제17조(2026.06.25 시행): 1회 행정행위 1일 오수발생량 10㎥↑ 시 [전체 오수량], 누적 10㎥↑ 시 [10㎥ 초과분]을 건축물 소유자에게 부과(기납부 오수량 공제 · 제17조 ① 7호, 용도변경 인·허가 또는 승인 전 납부 · 제17조 ② 2호). 계약 전 구청 환경/하수과에 기존 정화조 용량 확인 및 비용 부담 특약 필수!');
+            infraBits.push(`★ [정화조·하수도 원인자부담금 고위험] 「하수도법」 제61조 · 「대구광역시 하수도 사용 조례」 제17조(${pcFmtYmd(sewageOrd && sewageOrd.effectiveDate)} 시행): 1회 행정행위 1일 오수발생량 10㎥↑ 시 [전체 오수량], 누적 10㎥↑ 시 [10㎥ 초과분]을 건축물 소유자에게 부과(기납부 오수량 공제 · 제17조 ① 7호, 용도변경 인·허가 또는 승인 전 납부 · 제17조 ② 2호). 계약 전 구청 환경/하수과에 기존 정화조 용량 확인 및 비용 부담 특약 필수!`);
         } else if (biz.sewageRisk === 'medium') {
             infraBits.push('정화조·하수도(대구시 하수도 조례 제17조): 업종 전환·용도변경 시 1일 오수발생량 10㎥ 이상 증가 여부(누적 합산 주의 · 기납부 공제) 및 급배수 배관 확인 권장.');
         }
@@ -1782,17 +2022,32 @@
             infraBits.push(`★ [직통계단 2개소 필수 확인] ${twoStairReason} — 복도·계단·화장실 제외 거실 합계 기준이므로 도면·현장 직통계단 2개소 설치 여부를 반드시 확인하세요.`);
         }
         if (useCheckLevel === 'danger' || useCheckLevel === 'warn') {
-            infraBits.push('부설주차장(대구시 주차장 조례 제15·16조): 용도변경 시 법정 주차대수 증가분 확보 여부 확인 (※ 부설주차장 10대 이상 시설은 총 주차대수의 3% 이상 장애인 전용주차구획 설치 의무).');
+            infraBits.push(`부설주차장(대구시 주차장 조례 제15·16조 · ${pcFmtYmd(parkingOrd && parkingOrd.effectiveDate)} 시행): 용도변경 시 법정 주차대수 증가분 확보 여부 확인 (※ 부설주차장 10대 이상 시설은 총 주차대수의 3% 이상 장애인 전용주차구획 설치 의무).`);
+        }
+        // 「대구광역시 건축 조례」 제36조·별표 3 대지안의 공지 · 제30조 조경 · 제32조/제43조④ 공개공지
+        if (biz.id === 'gosiwon') {
+            infraBits.push(`★ [대구 건축조례 제36조·별표 3] 고시원(5실 이상)·다중/다가구(5가구↑)는 인접대지경계선으로부터 [1m 이상] 이격 기준 적용.`);
+        } else if (
+            combinedSameUseSqm >= 1000 &&
+            ['sales_use', 'sports_use', 'lodging_use', 'med_use', 'culture_use'].includes(reqUse.code)
+        ) {
+            infraBits.push(`★ [대구 건축조례 제36조·별표 3] 바닥면적 합계 1,000㎡ 이상 판매·숙박(일반숙박 제외)·문화·종교·운동·종합병원·장례식장은 건축선 [3m 이상] / 인접대지경계선 [1.5m 이상](상업지역 제외) 이격 확인.`);
+        }
+        const openSpaceMin = Number(bldgMetrics.openSpaceMinSqm) || 5000;
+        if (grossSqm >= openSpaceMin || areaSqm >= openSpaceMin) {
+            infraBits.push(`★ [대구 건축조례 제32조·제43조 ④] 바닥면적 합계 ${pcNum(openSpaceMin, 0)}㎡ 이상 판매·업무·의료·운동·숙박·위락·문화집회 시설은 공개공지(5~10%, 1개소 60㎡·폭 5m↑) 확보 대상이며, 공개공지를 테라스·적치물 등 타 용도로 전용 시 [이행강제금 가중 부과(제43조 ④)] 대상입니다!`);
+        } else if (isComZone) {
+            infraBits.push(`대구 건축조례 제30조(대지 안의 조경): 대지 200㎡↑ 조경 의무(연면적 1,000㎡↓ 5% / 2,000㎡↓ 10% / 2,000㎡↑ 15%) — 단, 상업지역 대지 ${bldgMetrics.landscapingExemptComSqm || 500}㎡ 이하는 조경 면제(제30조 ③).`);
         }
 
         checks.push({
-            axis: '6. 정화조·하수도(대구 조례) · 계단 · 주차',
-            level: (biz.sewageRisk === 'high' || needsTwoStairs) ? 'warn' : 'ok',
-            badge: needsTwoStairs ? '직통계단·정화조 확인' : (biz.sewageRisk === 'high' ? '하수도 원인자부담금 고위험' : '일반 기준 확인'),
+            axis: '6. 정화조·하수도·계단·주차·대구 건축조례',
+            level: (biz.sewageRisk === 'high' || needsTwoStairs || grossSqm >= openSpaceMin) ? 'warn' : 'ok',
+            badge: needsTwoStairs ? '직통계단·건축조례 확인' : (biz.sewageRisk === 'high' ? '하수도 원인자부담금 고위험' : (grossSqm >= openSpaceMin ? '공개공지·인프라 확인' : '일반 기준 확인')),
             title: needsTwoStairs
-                ? `직통계단 2개소 확인 대상 + ${biz.sewageRisk === 'high' ? '정화조·하수도 원인자부담금 고위험 업종' : '인프라 점검'}`
-                : (biz.sewageRisk === 'high' ? '오수발생량 높은 업종 — 정화조 용량 · 대구시 하수도 원인자부담금 사전 조회 필수' : '급배수 · 전기용량 · 대구시 주차장 조례 확인'),
-            detail: infraBits.length > 0 ? infraBits.join(' ') : '입점 전 전기 계약전력(냉난방·장비), 급배수 배관, 부설주차장 대수(대구시 주차장 조례 제16조: 10대↑ 시 장애인 주차구획 3%↑) 및 간판 설치 위치를 현장 확인하세요.'
+                ? `직통계단 2개소 확인 대상 + ${biz.sewageRisk === 'high' ? '정화조·하수도 원인자부담금 고위험 업종' : '인프라·대구 건축조례 점검'}`
+                : (biz.sewageRisk === 'high' ? '오수발생량 높은 업종 — 정화조 용량 · 대구시 하수도 원인자부담금 사전 조회 필수' : '급배수 · 전기용량 · 대구 건축/주차장 조례 확인'),
+            detail: infraBits.length > 0 ? infraBits.join(' ') : `입점 전 전기 계약전력(냉난방·장비), 급배수 배관, 부설주차장 대수(대구시 주차장 조례 제16조: 10대↑ 시 장애인 주차구획 3%↑) 및 대구 건축조례(조경·대지안의 공지·공개공지 전용 금지)를 현장 확인하세요.`
         });
 
         // ---------------------------------------------------------------------
@@ -1835,12 +2090,14 @@
             });
         }
 
-        // 대구광역시 · 대구광역시교육청 핵심 자치조례 요약 생성
+        // 대구광역시 · 대구광역시교육청 · 대구 9개 구·군 핵심 자치법규 요약 생성 (실시간 동기화 시행일 반영)
         const daeguOrdinanceNotes = [
-            zoningCheck.daeguClause || '대구광역시 도시계획 조례 제31~49조 (2026.05.11 시행): 토지이용계획확인원을 올리거나 용도지역을 선택하면 대구시 조례 허용·제한 기준이 자동 표시됩니다.',
+            zoningCheck.daeguClause || `대구광역시 도시계획 조례 제31~49조 (${pcFmtYmd(urbanOrd && urbanOrd.effectiveDate)} 시행 · 제${(urbanOrd && urbanOrd.promulgationNo) || '6487'}호): 토지이용계획확인원을 올리거나 용도지역을 선택하면 대구시 조례 허용·제한 기준이 자동 표시됩니다.`,
+            `대구광역시 건축 조례 (${bldgEffStr} 시행 · 제${(bldgOrd && bldgOrd.promulgationNo) || '6551'}호): 대지분할 최소(제37조: 주거 ${splitMap.res}·상업 ${splitMap.com}·공업/녹지 ${splitMap.ind}㎡) · 정북일조권(제40조 ① 신설: ${daylight.lowHeightM}m↓ ${daylight.lowSetbackM}m / ${daylight.lowHeightM}~${daylight.midHeightM}m ${daylight.midSetbackM}m / ${daylight.midHeightM}m↑ 1/2) · 대지안의 공지(별표 3: 고시원5실↑ 1m·1,000㎡↑ 판매/운동/의료 3m) · 조경 상업 ${bldgMetrics.landscapingExemptComSqm || 500}㎡↓ 면제(제30조③) · 공개공지 5,000㎡↑ 전용 시 이행강제금 가중(제32·43조④) · 위반건축물 연 ${bldgMetrics.fineAnnualCount || 2}회 부과(제42조①)`,
             ...(daeguEduOrdinanceNote ? [daeguEduOrdinanceNote] : []),
-            '대구광역시 하수도 사용 조례 제17조 (2026.06.25 시행): 1회 10㎥/일↑ 전체 오수량 · 누적 10㎥/일↑ 초과분 부과 / 용도변경 승인 전 납부(제17조②2호) / 기납부 오수량 공제(제17조①7호)',
-            '대구광역시 주차장 설치 및 관리 조례 제15·16조 (2025.12.10 시행): 부설주차장 10대 이상 시설은 총 주차대수의 3% 이상 장애인 전용주차구획 설치 의무'
+            ...(daeguTobaccoOrdinanceNote ? [daeguTobaccoOrdinanceNote] : []),
+            `대구광역시 하수도 사용 조례 제17조 (${pcFmtYmd(sewageOrd && sewageOrd.effectiveDate)} 시행 · 제${(sewageOrd && sewageOrd.promulgationNo) || '6490'}호): 1회 10㎥/일↑ 전체 오수량 · 누적 10㎥/일↑ 초과분 부과 / 용도변경 승인 전 납부(제17조②2호) / 기납부 오수량 공제(제17조①7호)`,
+            `대구광역시 주차장 설치 및 관리 조례 제15·16조 (${pcFmtYmd(parkingOrd && parkingOrd.effectiveDate)} 시행 · 제${(parkingOrd && parkingOrd.promulgationNo) || '6420'}호): 부설주차장 10대 이상 시설은 총 주차대수의 3% 이상 장애인 전용주차구획 설치 의무`
         ];
 
         // 종합 위험도 판정
@@ -1856,6 +2113,11 @@
         // 중개사고 예방 맞춤 특약 문구 자동 생성
         const clauseBits = [];
         clauseBits.push(`제○조(업종 개설·인허가 및 용도변경 특약) 본 임대차 목적물에 임차인의 예정 업종(${customBizInput ? `${customBizInput} / ` : ''}${biz.label}) 개설·등록·영업신고(${biz.authority})에 필요한 건축물 용도적합성, 위반건축물 해소, 소방 안전시설등 완비증명서 등 인허가 요건 충족을 계약의 전제로 한다.`);
+        if (biz.tobaccoCheck === 'primary') {
+            const dName = tobaccoMeta && tobaccoMeta.district ? `대구광역시 ${tobaccoMeta.district}` : '관할 구·군청';
+            const dM = (tobaccoMeta && tobaccoMeta.rule && tobaccoMeta.rule.distanceMeters) || 50;
+            clauseBits.push(`특히 본 계약은 「담배사업법」 및 ${dName} 담배소매인 지정기준 규칙(일반소매인 이격거리 ${dM}m 이상 등)에 따른 임차인의 [담배소매인 지정] 취득을 핵심 전제로 하며, 기존 소매인 이격거리 미달·건물 위반사항 등 임차인의 귀책 없는 사유로 담배소매인 지정이 불가(반려)한 경우 본 계약은 해지하고 임대인은 수령한 계약금 전액을 지체 없이 반환한다.`);
+        }
         if (biz.sewageRisk === 'high') {
             clauseBits.push('본 업종 입점·용도변경으로 인해 발생하는 정화조 용량 증설 및 「하수도법」·「대구광역시 하수도 사용 조례」상 하수도 원인자부담금은 사전 합의된 당사자(원칙적 부과대상: 건축물 소유자)가 부담하기로 하며, 부과 금액·시공 불가로 영업신고가 불가한 경우 본 계약은 해지하고 임대인은 계약금 전액을 반환한다.');
         }
@@ -1872,7 +2134,7 @@
             '',
             ...checks.map(c => `• [${c.axis}] ${c.badge} — ${c.title}`),
             '',
-            `※ 본 자료는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청 조례 기준 중개 사전 검토용이며, 최종 개설·등록·인허가 가능 여부는 계약·착공 전 관할 구청·교육청·보건소·소방서 최종 확인이 필요합니다.`,
+            `※ 본 자료는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·구·군 조례/규칙 기준 중개 사전 검토용이며, 최종 개설·등록·인허가 가능 여부는 계약·착공 전 관할 구청·교육청·보건소·소방서 최종 확인이 필요합니다.`,
             `최가네부동산공인중개사사무소 (대표 최이명 | 010-3548-4000)`
         ].filter(Boolean).join('\n');
 
@@ -1902,6 +2164,13 @@
             warnCount,
             checks,
             daeguOrdinanceNotes,
+            tobaccoMeta,
+            liveRulesMeta: {
+                lastVerifiedAt: liveRules.lastVerifiedAt || '',
+                lastUpdatedYmd: liveRules.lastUpdatedYmd || '',
+                totalMonitored: liveRules.totalMonitored || 28,
+                loadedFromJson: _pcLiveRulesLoadedFromJson
+            },
             fireEval,
             fireLedgerDiag,
             specialClause,
@@ -2158,6 +2427,16 @@
         runPermitCheckEvaluation();
     }
 
+    function updateLawSyncBadgeUi() {
+        const badge = document.getElementById('pc-law-sync-badge');
+        if (!badge) return;
+        const r = getLiveRules();
+        const total = Number(r.totalMonitored) || 28;
+        const verified = String(r.lastVerifiedAt || r.lastUpdatedYmd || '2026-12-12').trim();
+        const srcTag = _pcLiveRulesLoadedFromJson ? '자동동기화 ON' : '내장 기준선';
+        badge.textContent = `🔄 ${srcTag} · ${total}종 감시 (최근 검증: ${verified})`;
+    }
+
     function renderPermitResult(res) {
         _pcLastResult = res;
         const out = document.getElementById('pc-result-box');
@@ -2168,6 +2447,20 @@
             : (res.overallLevel === 'warn'
                 ? { wrap: 'bg-amber-50 border-amber-300', badge: 'bg-amber-600 text-white', title: 'text-amber-950' }
                 : { wrap: 'bg-emerald-50 border-emerald-300', badge: 'bg-emerald-700 text-white', title: 'text-emerald-950' });
+
+        const activeTobaccoDist = (res.tobaccoMeta && res.tobaccoMeta.district) || '';
+        const tobaccoPillsHtml = `
+            <div class="pt-2 mt-1 border-t border-slate-200/80 flex flex-wrap items-center gap-1">
+                <span class="text-[10px] font-black text-slate-600 mr-1">대구 구·군 바로선택:</span>
+                ${DAEGU_DISTRICTS_ORDER.map(dist => {
+                    const active = dist === activeTobaccoDist;
+                    const cls = active
+                        ? 'bg-[#0B2545] text-white border-[#0B2545]'
+                        : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-300';
+                    return `<button type="button" onclick="window.pcSelectTobaccoDistrict('${pcEsc(dist)}')" class="px-2 py-0.5 rounded-md border text-[11px] font-extrabold cursor-pointer transition ${cls}">${pcEsc(dist)}</button>`;
+                }).join('')}
+            </div>
+        `;
 
         const checkCardsHtml = res.checks.map(c => {
             const tone = c.level === 'danger'
@@ -2185,6 +2478,7 @@
                     </div>
                     <div class="text-xs sm:text-sm font-black text-slate-900 leading-snug break-words">${pcEsc(c.title)}</div>
                     <p class="text-xs text-slate-700 leading-relaxed break-words">${pcEsc(c.detail)}</p>
+                    ${c.isTobaccoAxis ? tobaccoPillsHtml : ''}
                 </div>
             `;
         }).join('');
@@ -2234,12 +2528,12 @@
                     ${checkCardsHtml}
                 </div>
 
-                <!-- 대구광역시 · 대구광역시교육청 핵심 자치조례 요약 -->
+                <!-- 대구광역시 · 대구광역시교육청 · 9개 구·군 핵심 자치법규 요약 -->
                 ${daeguNotes.length > 0 ? `
                     <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h5 class="font-black text-xs sm:text-sm text-[#0B2545]">🏛️ 대구광역시 · 대구광역시교육청 적용 조례 핵심 요약</h5>
-                            <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">국가법령정보센터 자치법규 원문 반영</span>
+                            <h5 class="font-black text-xs sm:text-sm text-[#0B2545]">🏛️ 대구광역시 · 대구교육청 · 구·군 적용 조례·규칙 핵심 요약</h5>
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">국가법령정보센터 원문 · 자동업데이트 연동</span>
                         </div>
                         <ul class="space-y-1.5 text-xs text-slate-800 leading-relaxed list-disc pl-5">
                             ${daeguNotes.map(n => `<li class="break-words">${pcEsc(n)}</li>`).join('')}
@@ -2266,7 +2560,7 @@
                         </div>
                         <pre class="text-xs leading-relaxed text-slate-800 bg-white border border-blue-200/80 rounded-xl p-3 whitespace-pre-wrap font-sans overflow-x-auto">${pcEsc(res.specialClause)}</pre>
                         <p class="text-[11px] text-slate-600 leading-relaxed">
-                            ※ 본 화면은 국가법령정보센터 현행 법령 및 대구광역시·대구광역시교육청 조례(도시계획·학원·하수도·주차장) 원문 기반 사전 검토 팩트체커입니다. 지구단위계획·건물 관리규약·현장 구조에 따라 최종 허가 여부가 달라질 수 있으므로 계약·착공 전 반드시 관할 구청·교육청·보건소·소방서에서 최종 확인하시기 바랍니다.
+                            ※ 본 화면은 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·9개 구·군 자치법규(건축·도시계획·학원·하수도·주차장·담배소매인) 원문 기반 사전 검토 팩트체커입니다. 지구단위계획·건물 관리규약·현장 구조에 따라 최종 허가 여부가 달라질 수 있으므로 계약·착공 전 반드시 관할 관청에서 최종 확인하시기 바랍니다.
                         </p>
                     </div>
                 </div>
@@ -2341,18 +2635,37 @@
                     <div class="space-y-1 min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black">
-                                <span>🏛️ 국가법령 · 대구시/교육청 조례 원문 기반 · 0원 자체 팩트체커</span>
+                                <span>🏛️ 국가법령 · 대구 조례 · 9개 구·군 담배규칙 원문 기반 · 0원 팩트체커</span>
                             </span>
-                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">건축법 · 국토계획법 · 대구 도시계획/학원/하수도/주차장 조례 · 장애인편의법 · 소방법 통합</span>
+                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">건축·도시계획·학원·하수도·주차장 조례 · 9개 구·군 담배소매인 · 장애인편의 · 소방법 통합</span>
                         </div>
                         <h3 class="text-lg sm:text-xl font-black text-[#0B2545] dark:text-white">
                             업종별 개설 · 등록 · 인허가 사전 팩트체커 (중개사고 예방)
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                             입점 예정 <b>업종(선택 또는 직접 입력)</b>과 <b>면적</b>을 넣고 <b>건축물대장 · 토지이용계획확인원 · 토지대장 PDF</b>를 올리면,
-                            <b>용도적합성·용도변경(허가/신고/기재변경)·대구시 도시계획/교육청/하수도 조례·위반건축물·장애인편의(2022.5.1 비소급 자동판별)·소방완비증명</b>까지 100% 팩트 기반으로 즉시 교차 검증합니다.
+                            <b>용도적합성·용도변경·대구 건축/도시계획/학원/하수도 조례·9개 구·군 담배소매인 거리·장애인편의(2022.5.1 비소급)·소방완비증명</b>까지 100% 팩트 기반으로 즉시 교차 검증합니다.
                         </p>
                     </div>
+                </div>
+
+                <!-- 0. 28종 법령·조례·담배규칙 자동업데이트 상태 바 -->
+                <div id="pc-law-sync-bar" class="rounded-xl border border-blue-200 bg-blue-50/60 p-3 space-y-2 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span id="pc-law-sync-badge" class="px-2.5 py-0.5 rounded-full bg-[#0B2545] text-white text-[11px] font-black">🔄 자동동기화 · 28종 감시 중</span>
+                            <span class="text-[11px] font-bold text-slate-700">국가법령 14 · 대구 조례 5 · 9개 구·군 담배규칙 9 (매주 월·목 07:47 자동감시 · 개정 시 자동 반영)</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button type="button" id="pc-law-check-btn" onclick="window.pcCheckLatestLawsNow()" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-100 border border-blue-300 text-[#003891] text-[11px] font-black cursor-pointer transition">
+                                ⚖️ 지금 실시간 개정 확인
+                            </button>
+                            <button type="button" id="pc-law-sync-btn" onclick="window.pcTriggerLawAutoUpdate()" class="px-2.5 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-[11px] font-black cursor-pointer transition">
+                                🔄 전체 28종 자동업데이트 실행
+                            </button>
+                        </div>
+                    </div>
+                    <div id="pc-law-live-result" class="hidden"></div>
                 </div>
 
                 <!-- 1. 공적장부 3종 전용 PDF 업로더 (동시·순차 자동 병합 + 드래그앤드롭 지원) -->
@@ -2429,12 +2742,12 @@
                     <div class="space-y-1 min-w-0 sm:col-span-2">
                         <label for="pc-biz-search" class="block text-xs font-black text-slate-700 dark:text-slate-200">1. 입점 예정 업종 직접 입력 (자동 매칭)</label>
                         <div class="flex items-center gap-2">
-                            <input type="text" id="pc-biz-search" oninput="window.pcOnBizSearchInput(this.value)" placeholder="예: 피아노학원, 치과, 약국, 국밥집, 카페, 필라테스, 태권도, 애견미용, 노래방, 부동산..." class="w-full min-w-0 rounded-xl border-emerald-300 bg-emerald-50/30 focus:bg-white text-sm font-bold px-3 py-2.5 text-slate-900" />
+                            <input type="text" id="pc-biz-search" oninput="window.pcOnBizSearchInput(this.value)" placeholder="예: 편의점, 담배소매인, 피아노학원, 치과, 약국, 미용실, 헬스장, 카페, 고시원, 부동산..." class="w-full min-w-0 rounded-xl border-emerald-300 bg-emerald-50/30 focus:bg-white text-sm font-bold px-3 py-2.5 text-slate-900" />
                         </div>
                         <div id="pc-biz-match-hint" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hidden"></div>
                     </div>
                     <div class="space-y-1 min-w-0 sm:col-span-2">
-                        <label for="pc-biz-select" class="block text-xs font-black text-slate-700 dark:text-slate-200">또는 26개 법정 업종에서 직접 선택</label>
+                        <label for="pc-biz-select" class="block text-xs font-black text-slate-700 dark:text-slate-200">또는 27개 법정 업종에서 직접 선택</label>
                         <select id="pc-biz-select" onchange="window.runPermitCheckEvaluation()" class="w-full rounded-xl border-slate-300 bg-white text-sm font-bold px-3 py-2.5 text-slate-900">
                             ${buildBizSelectHtml('academy')}
                         </select>
@@ -2474,7 +2787,7 @@
                     <select id="pc-zoning-select" onchange="window.runPermitCheckEvaluation()" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-bold px-3 py-2 text-slate-900">
                         ${ZONING_OPTIONS.map(z => `<option value="${pcEsc(z.id)}">${pcEsc(z.label)}</option>`).join('')}
                     </select>
-                    <input type="text" id="pc-addr-input" onchange="window.runPermitCheckEvaluation()" placeholder="소재지 (자동입력 또는 직접 입력)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
+                    <input type="text" id="pc-addr-input" onchange="window.runPermitCheckEvaluation()" placeholder="소재지 (예: 대구 수성구 범어동 — 구·군 자동 판별)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
                     <input type="text" id="pc-title-input" onchange="window.runPermitCheckEvaluation()" placeholder="건물명 · 호실 (선택)" class="w-full min-w-0 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold px-3 py-2 text-slate-900" />
                 </div>
 
@@ -2489,6 +2802,8 @@
             </div>
         `;
 
+        updateLawSyncBadgeUi();
+        loadPermitLawRulesJson();
         loadPostsForPermitChecker();
         if (_pcDocsState.buildingLedger || _pcDocsState.jeonyuLedger || _pcDocsState.landUsePlan || _pcDocsState.landLedger) {
             applyChoiceToPermitForm(_pcDocsState.selectedChoiceId);
@@ -2521,7 +2836,7 @@
         } else if (hint) {
             hint.classList.remove('hidden');
             hint.className = 'text-[11px] font-bold text-amber-700';
-            hint.textContent = `ℹ️ '${q}'에 정확히 일치하는 단축 키워드가 없습니다. 우측 26개 법정 업종에서 가장 유사한 업종을 선택해 주세요.`;
+            hint.textContent = `ℹ️ '${q}'에 정확히 일치하는 단축 키워드가 없습니다. 우측 27개 법정 업종에서 가장 유사한 업종을 선택해 주세요.`;
         }
         runPermitCheckEvaluation();
     };
@@ -2715,6 +3030,176 @@
         }
     };
 
+    window.pcSelectTobaccoDistrict = function (dist) {
+        const clean = String(dist || '').trim();
+        if (!clean || !DAEGU_DISTRICTS_ORDER.includes(clean)) return;
+        _pcSelectedTobaccoDistrict = clean;
+        const addrEl = document.getElementById('pc-addr-input');
+        if (addrEl) {
+            const curAddr = String(addrEl.value || '').trim();
+            if (!curAddr || /^대구광역시\s+[가-힣]+(?:구|군)$/.test(curAddr)) {
+                addrEl.value = `대구광역시 ${clean}`;
+            } else if (detectDaeguDistrict(curAddr) && detectDaeguDistrict(curAddr) !== clean) {
+                addrEl.value = curAddr.replace(detectDaeguDistrict(curAddr), clean);
+            }
+        }
+        runPermitCheckEvaluation();
+        pcToast(`📍 대구광역시 ${clean} 담배소매인 지정기준 규칙을 적용했습니다.`);
+    };
+
+    window.pcCheckLatestLawsNow = async function () {
+        const box = document.getElementById('pc-law-live-result');
+        const btn = document.getElementById('pc-law-check-btn');
+        if (!box) return;
+        box.classList.remove('hidden');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳ 실시간 대조 중...';
+        }
+        box.innerHTML = '<div class="p-2.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-slate-600">⚖️ 국가법령정보센터(law.go.kr)에서 핵심 법령 · 대구 건축/도시계획/학원 조례 · 구·군 담배소매인 규칙을 실시간 조회하고 있습니다...</div>';
+
+        const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
+        const r = getLiveRules();
+        const curAddr = ((document.getElementById('pc-addr-input') || {}).value || '').trim();
+        const activeDist = detectDaeguDistrict(curAddr) || _pcSelectedTobaccoDistrict || '수성구';
+        const activeTob = getLiveTobaccoRule(activeDist, r);
+        const seoguTob = getLiveTobaccoRule('서구', r);
+
+        const targets = [
+            { kind: 'law', label: '건축법 시행령', key: 'building_decree', lawName: '건축법 시행령', base: (r.nationalLaws || []).find(x => x.key === 'building_decree') },
+            { kind: 'law', label: '국토계획법 시행령', key: 'land_plan_decree', lawName: '국토의 계획 및 이용에 관한 법률 시행령', base: (r.nationalLaws || []).find(x => x.key === 'land_plan_decree') },
+            { kind: 'law', label: '담배사업법 시행규칙', key: 'tobacco_rule', lawName: '담배사업법 시행규칙', base: (r.nationalLaws || []).find(x => x.key === 'tobacco_rule') },
+            { kind: 'ord', label: '대구광역시 건축 조례', query: '대구광역시 건축 조례', regionExact: '대구광역시', base: getLiveOrd('daegu_building', r) },
+            { kind: 'ord', label: '대구광역시 도시계획 조례', query: '대구광역시 도시계획 조례', regionExact: '대구광역시', base: getLiveOrd('daegu_urban_plan', r) },
+            { kind: 'ord', label: `대구 ${activeDist} 담배소매인 규칙`, query: `대구광역시 ${activeDist} 담배소매인`, regionExact: `대구광역시 ${activeDist}`, isRule: true, base: activeTob },
+            ...(activeDist !== '서구' ? [{ kind: 'ord', label: '대구 서구 담배소매인 규칙 (입법예고 감시)', query: '대구광역시 서구 담배소매인', regionExact: '대구광역시 서구', isRule: true, base: seoguTob }] : [])
+        ];
+
+        const results = [];
+        for (const t of targets) {
+            try {
+                if (t.kind === 'law') {
+                    const res = await fetch('/api/config?action=law-search', {
+                        method: 'POST',
+                        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
+                        body: JSON.stringify({ action: 'law-search', tool: 'get_law_info', args: { law_name: t.lawName } }),
+                        cache: 'no-store'
+                    });
+                    const payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload.ok || !payload.data) throw new Error(payload.error || `HTTP ${res.status}`);
+                    const cur = payload.data['현행_시행본'] || payload.data['현행'] || payload.data;
+                    const liveEff = String(cur['시행일자'] || '').replace(/[^0-9]/g, '');
+                    const liveProm = String(cur['공포번호'] || '').trim();
+                    const baseEff = String((t.base && t.base.effectiveDate) || '');
+                    const changed = Boolean(baseEff && liveEff && liveEff !== baseEff);
+                    results.push({ label: t.label, ok: true, liveEff, liveProm, changed, baseEff });
+                } else {
+                    const res = await fetch('/api/config?action=law-search', {
+                        method: 'POST',
+                        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
+                        body: JSON.stringify({ action: 'law-search', tool: 'search_ordinances', args: { query: t.query } }),
+                        cache: 'no-store'
+                    });
+                    const payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload.ok || !payload.data) throw new Error(payload.error || `HTTP ${res.status}`);
+                    const list = payload.data['자치법규'] || payload.data['결과'] || [];
+                    const normR = (s) => String(s || '').replace(/\s+/g, '');
+                    const matched = (Array.isArray(list) ? list : [])
+                        .filter(x => normR(x['지자체']) === normR(t.regionExact) && (t.isRule ? String(x['종류'] || '').includes('규칙') : String(x['종류'] || '').includes('조례')))
+                        .sort((a, b) => String(b['시행일자'] || '').localeCompare(String(a['시행일자'] || '')))[0];
+                    if (!matched) throw new Error('검색 결과 없음');
+                    const liveEff = String(matched['시행일자'] || '').replace(/[^0-9]/g, '');
+                    const liveMst = String(matched['자치법규일련번호'] || '').trim();
+                    const baseEff = String((t.base && t.base.effectiveDate) || '');
+                    const baseMst = String((t.base && t.base.mst) || '');
+                    const changed = Boolean((baseEff && liveEff && liveEff !== baseEff) || (baseMst && liveMst && liveMst !== baseMst));
+                    results.push({ label: t.label, ok: true, liveEff, liveProm: matched['제개정구분'] || '', changed, baseEff });
+                }
+            } catch (err) {
+                results.push({ label: t.label, ok: false, error: (err && err.message) || '조회 지연', changed: false, baseEff: String((t.base && t.base.effectiveDate) || '') });
+            }
+        }
+
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚖️ 지금 실시간 개정 확인';
+        }
+
+        const changedCnt = results.filter(x => x.changed).length;
+        const okCnt = results.filter(x => x.ok).length;
+        const boxTone = changedCnt > 0 ? 'bg-amber-50 border-amber-300' : (okCnt === 0 ? 'bg-slate-50 border-slate-300' : 'bg-emerald-50 border-emerald-200');
+        const headline = changedCnt > 0
+            ? `🚨 ${changedCnt}건의 법령·조례·담배규칙 개정이 감지되었습니다! 우측 [🔄 전체 28종 자동업데이트 실행] 버튼을 눌러 즉시 반영하세요.`
+            : (okCnt === 0
+                ? 'ℹ️ 실시간 법령 서버 응답이 지연되었습니다 (내장 28종 기준선으로 정상 판정 가능)'
+                : `✅ 국가법령정보센터 실시간 대조 완료 — 핵심 법령·대구 조례·담배소매인 규칙 모두 최신 기준과 일치합니다!`);
+
+        box.innerHTML = `
+            <div class="rounded-xl border ${boxTone} p-3 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-black text-slate-900">${pcEsc(headline)}</span>
+                    <button type="button" onclick="document.getElementById('pc-law-live-result').classList.add('hidden')" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">닫기 ✕</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    ${results.map(item => {
+                        const badge = !item.ok
+                            ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">지연</span>'
+                            : (item.changed
+                                ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-black">개정감지</span>'
+                                : '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">최신일치</span>');
+                        const info = !item.ok
+                            ? `기준 ${pcFmtYmd(item.baseEff)}`
+                            : `시행 ${pcFmtYmd(item.liveEff)}${item.liveProm ? ` (${item.liveProm})` : ''}`;
+                        return `
+                            <div class="flex flex-wrap items-center justify-between gap-1 bg-white/95 rounded-lg border border-slate-200 px-2.5 py-1.5">
+                                <span class="font-extrabold text-slate-800 truncate">${pcEsc(item.label)}</span>
+                                <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 shrink-0">${pcEsc(info)} ${badge}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    };
+
+    window.pcTriggerLawAutoUpdate = async function () {
+        const btn = document.getElementById('pc-law-sync-btn');
+        const box = document.getElementById('pc-law-live-result');
+        const authHeaders = typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {};
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳ 자동업데이트 요청 중...';
+        }
+        try {
+            const res = await fetch('/api/config?action=cron-dispatch&wf=fire-law-watch.yml', {
+                method: 'POST',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
+                body: JSON.stringify({ action: 'cron-dispatch', wf: 'fire-law-watch.yml' }),
+                cache: 'no-store'
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok) {
+                pcToast('🔄 전체 28종(국가법령 14 · 대구 조례 5 · 9개 구·군 담배규칙) 자동업데이트 봇이 실행되었습니다! (약 1~2분 후 자동 반영)');
+                if (box) {
+                    box.classList.remove('hidden');
+                    box.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-xs font-bold text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                        <span>✅ <b>GitHub 자동업데이트 봇(fire-law-watch.yml) 실행 완료!</b> 약 1~2분 내 국가법령정보센터 28종을 전수 대조해 <code>data/permit-law-rules.json</code>에 자동 커밋·배포합니다. (개정 감지 시 대표님 이메일 알림 발송)</span>
+                        <button type="button" onclick="document.getElementById('pc-law-live-result').classList.add('hidden')" class="text-[11px] text-slate-500 cursor-pointer">닫기 ✕</button>
+                    </div>`;
+                }
+            } else {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+        } catch (err) {
+            pcToast(`⚠️ 자동업데이트 실행 요청 실패: ${(err && err.message) || '관리자 로그인 상태를 확인해 주세요.'}`);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '🔄 전체 28종 자동업데이트 실행';
+            }
+        }
+    };
+
     window.pcPrintReport = function () {
         if (!runPermitCheckEvaluation() || !_pcLastResult) return;
         const r = _pcLastResult;
@@ -2775,14 +3260,14 @@
       ${r.checks.map(c => `<tr><th>${pcEsc(c.axis)}</th><td class="lvl-${pcEsc(c.level)}">${pcEsc(c.badge)}</td><td><b>${pcEsc(c.title)}</b><br/>${pcEsc(c.detail)}</td></tr>`).join('')}
     </tbody>
   </table>
-  ${Array.isArray(r.daeguOrdinanceNotes) && r.daeguOrdinanceNotes.length > 0 ? `<h2>2. 대구광역시 · 대구광역시교육청 적용 조례 핵심 기준</h2>
+  ${Array.isArray(r.daeguOrdinanceNotes) && r.daeguOrdinanceNotes.length > 0 ? `<h2>2. 대구광역시 · 대구교육청 · 구·군 적용 조례·규칙 핵심 기준</h2>
   <ul>${r.daeguOrdinanceNotes.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>` : ''}
   <h2>3. 업종별 개설 · 등록 필수 확인 체크리스트</h2>
   <ul>${r.biz.keyChecklist.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>
   <h2>4. 중개사고 예방 맞춤 계약 특약 문구</h2>
   <div class="box">${pcEsc(r.specialClause)}</div>
   <div class="foot">
-    <b>※ 유의사항:</b> 본 보고서는 국가법령정보센터 현행 법령 및 대구광역시·대구광역시교육청 조례(도시계획·학원·하수도·주차장) 원문 기반 중개 사전 검토 자료이며, 지구단위계획·건물 관리규약·현장 구조에 따라 결과가 달라질 수 있으므로 최종 인허가 가능 여부는 반드시 계약·착공 전 관할 관청(구청·교육청·보건소·소방서)에서 최종 확인하시기 바랍니다.<br/>
+    <b>※ 유의사항:</b> 본 보고서는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·9개 구·군 자치법규(건축·도시계획·학원·하수도·주차장·담배소매인) 원문 기반 중개 사전 검토 자료이며, 지구단위계획·건물 관리규약·현장 구조에 따라 결과가 달라질 수 있으므로 최종 인허가 가능 여부는 반드시 계약·착공 전 관할 관청(구청·교육청·보건소·소방서)에서 최종 확인하시기 바랍니다.<br/>
     <b>최가네부동산공인중개사사무소</b> | 대표 최이명 | 등록번호 제27260-2024-00085호 (매수신청대리인 12-25-21) | 대구광역시 수성구 수성동1가 72-3번지 | 010-3548-4000 / 053-746-7114
   </div>
 </body></html>`;
@@ -2808,6 +3293,8 @@
 
     // 전역 API 노출
     window.PERMIT_BIZ_CATALOG = PERMIT_BIZ_CATALOG;
+    window.detectDaeguDistrict = detectDaeguDistrict;
+    window.getPermitLiveRules = getLiveRules;
     window.matchPermitBizByKeyword = matchBizByKeyword;
     window.evaluateBusinessPermitCompliance = evaluateBusinessPermitCompliance;
     window.mountBusinessPermitCheckerTool = mountBusinessPermitCheckerTool;

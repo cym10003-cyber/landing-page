@@ -3959,7 +3959,8 @@ const ALLOWED_ADMIN_WORKFLOWS = new Set([
   'daily-content-factory.yml',
   'daily-briefing-report.yml',
   'seo-weekly-audit.yml',
-  'weekly-listing-patrol.yml'
+  'weekly-listing-patrol.yml',
+  'fire-law-watch.yml'
 ]);
 
 async function handleCronDispatch(req, res, githubToken, expectedPw) {

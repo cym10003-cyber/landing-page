@@ -1,9 +1,9 @@
-name: Weekly Korean Fire Law Amendment Watch (Mon 07:47 KST)
+name: Twice-Weekly Korean Law, Daegu Ordinance & Tobacco Rule Auto-Sync (Mon/Thu 07:47 KST)
 
 on:
   schedule:
-    # 매주 일요일 22:47 UTC = 한국시간(KST) 매주 월요일 오전 07:47
-    - cron: '47 22 * * 0'
+    # 매주 일·수요일 22:47 UTC = 한국시간(KST) 매주 월·목요일 오전 07:47
+    - cron: '47 22 * * 0,3'
   workflow_dispatch:
     inputs:
       force_notify:
@@ -24,7 +24,7 @@ on:
           - 'true'
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 jobs:
@@ -39,15 +39,28 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Check live law.go.kr statutes against fire-law-snapshot.json
+      - name: Sync live law.go.kr statutes, Daegu ordinances & 9-district tobacco rules
         id: watch
         env:
           REPORT_PATH: /tmp/fire-law-watch.md
           FORCE_NOTIFY: ${{ inputs.force_notify || 'false' }}
           SKIP_EMAIL: ${{ inputs.skip_email || 'false' }}
+          IS_MANUAL_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
           ADMIN_NOTIFY_EMAIL: ${{ secrets.ADMIN_NOTIFY_EMAIL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: node scripts/fire-law-watch.mjs
+
+      - name: Auto-commit updated law & ordinance rules JSON (triggers Vercel deploy)
+        if: steps.watch.outputs.rules_updated == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain data/permit-law-rules.json data/fire-law-snapshot.json)" ]; then
+            git add data/permit-law-rules.json data/fire-law-snapshot.json
+            git commit -m "chore(law-sync): auto-update national laws, Daegu ordinances & tobacco rules (${{ steps.watch.outputs.date }})"
+            git pull --rebase origin main
+            git push origin main
+          fi
 
       - name: Create GitHub Issue on amendment, imminent enforcement, or manual force
         if: steps.watch.outputs.should_notify == 'true'
@@ -60,8 +73,8 @@ jobs:
             const reportPath = '/tmp/fire-law-watch.md';
             const body = fs.existsSync(reportPath)
               ? fs.readFileSync(reportPath, 'utf8')
-              : '⚠️ 소방 법령 감시 리포트 파일 생성에 실패했습니다.';
-            const title = process.env.ISSUE_TITLE || '[최가네 소방법령 감시] 실행 결과';
+              : '⚠️ 법령·조례 자동 감시 리포트 파일 생성에 실패했습니다.';
+            const title = process.env.ISSUE_TITLE || '[최가네 법령·조례 자동업데이트] 실행 결과';
             const { owner, repo } = context.repo;
 
             try {
@@ -70,7 +83,7 @@ jobs:
                 repo,
                 name: 'fire-law-watch',
                 color: 'DC2626',
-                description: '소방·다중이용업 5대 핵심 법령 개정 및 시행예정 자동 감시 알림'
+                description: '국가법령 14종·대구 조례 5종·9개 구군 담배규칙 자동 감시 및 자동업데이트 알림'
               });
             } catch (_) {}
 
@@ -92,12 +105,12 @@ jobs:
             });
             for (const iss of openIssues.data) {
               if (iss.number === created.data.number) continue;
-              if (!iss.title.startsWith('[최가네 소방법령')) continue;
+              if (!iss.title.startsWith('[최가네 소방법령') && !iss.title.startsWith('[최가네 법령·조례')) continue;
               await github.rest.issues.createComment({
                 owner,
                 repo,
                 issue_number: iss.number,
-                body: `최신 소방 법령 감시 리포트(#${created.data.number})가 발행되어 이전 알림을 자동 정리합니다.`
+                body: `최신 법령·조례 자동업데이트 리포트(#${created.data.number})가 발행되어 이전 알림을 자동 정리합니다.`
               });
               await github.rest.issues.update({
                 owner,

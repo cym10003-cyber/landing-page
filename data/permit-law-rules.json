@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 2,
+  "source": "https://www.law.go.kr/lawmcp",
+  "schedule": "매주 월·목 07:47 KST 자동감시 · 개정 시 자동 반영",
+  "totalMonitored": 28,
+  "lastVerifiedAt": "2026-12-12 06:57 KST",
+  "lastUpdatedYmd": "2026-12-12",
+  "nationalLaws": [
+    {
+      "key": "multi_use_act",
+      "category": "fire",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법",
+      "lawId": "010235",
+      "effectiveDate": "20240104",
+      "promulgationDate": "20230103",
+      "promulgationNo": "19157",
+      "mst": "247231",
+      "upcoming": [],
+      "watchScope": "다중이용업 정의·완비증명서·화재배상책임보험·안전교육·과태료"
+    },
+    {
+      "key": "multi_use_decree",
+      "category": "fire",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법 시행령",
+      "lawId": "010409",
+      "effectiveDate": "20260701",
+      "promulgationDate": "20260623",
+      "promulgationNo": "36432",
+      "mst": "287233",
+      "upcoming": [],
+      "watchScope": "제2조 다중이용업 업종·층수·면적·수용인원 기준(음식점 66/100㎡, 학원 300/100명 등)"
+    },
+    {
+      "key": "multi_use_rule",
+      "category": "fire",
+      "lawName": "다중이용업소의 안전관리에 관한 특별법 시행규칙",
+      "lawId": "010407",
+      "effectiveDate": "20260701",
+      "promulgationDate": "20260701",
+      "promulgationNo": "00628",
+      "mst": "287773",
+      "upcoming": [],
+      "watchScope": "제2조 신종 다중이용업(만화카페 50㎡·키즈카페·방탈출)·정기점검·완비증명 절차"
+    },
+    {
+      "key": "fire_facility_decree",
+      "category": "fire",
+      "lawName": "소방시설 설치 및 관리에 관한 법률 시행령",
+      "lawId": "009694",
+      "effectiveDate": "20261002",
+      "promulgationDate": "20260929",
+      "promulgationNo": "36728",
+      "mst": "290451",
+      "upcoming": [
+        {
+          "effectiveDate": "20270101",
+          "promulgationNo": "35151",
+          "mst": "267669",
+          "brokerImpact": false,
+          "note": "제41조 시험과목 면제 삭제 (중개 실무 기준 변동 없음)"
+        }
+      ],
+      "watchScope": "특정소방대상물 소방시설·스프링클러·방염대상물품·의료기관 입원실 설비 의무"
+    },
+    {
+      "key": "fire_facility_rule",
+      "category": "fire",
+      "lawName": "소방시설 설치 및 관리에 관한 법률 시행규칙",
+      "lawId": "009730",
+      "effectiveDate": "20261204",
+      "promulgationDate": "20261204",
+      "promulgationNo": "00656",
+      "mst": "292557",
+      "upcoming": [
+        {
+          "effectiveDate": "20270305",
+          "promulgationNo": "00656",
+          "mst": "292557",
+          "brokerImpact": true,
+          "note": "제23조 제2항 제3호 신설: 자체점검 종료 15일 이내 결과보고서 제출 시 자체점검 계약서(종합·작동점검 및 소방안전관리 대행 금액 구분) 첨부 의무"
+        }
+      ],
+      "watchScope": "제23조 자체점검 결과 15일 이내 보고·제25조 점검기록표 10일 이내 상시 게시·별표3 최초점검 60일"
+    },
+    {
+      "key": "building_act",
+      "category": "permit",
+      "lawName": "건축법",
+      "lawId": "001823",
+      "effectiveDate": "20261112",
+      "promulgationDate": "20260811",
+      "promulgationNo": "21880",
+      "mst": "288701",
+      "upcoming": [
+        {
+          "effectiveDate": "20270212",
+          "promulgationNo": "21880",
+          "mst": "288701"
+        },
+        {
+          "effectiveDate": "20270812",
+          "promulgationNo": "21880",
+          "mst": "288701"
+        },
+        {
+          "effectiveDate": "20270909",
+          "promulgationNo": "21901",
+          "mst": "289327"
+        },
+        {
+          "effectiveDate": "20280812",
+          "promulgationNo": "21880",
+          "mst": "288701"
+        }
+      ],
+      "watchScope": "제19조 용도변경(허가·신고·기재변경)·제79조 위반건축물"
+    },
+    {
+      "key": "building_decree",
+      "category": "permit",
+      "lawName": "건축법 시행령",
+      "lawId": "002118",
+      "effectiveDate": "20261112",
+      "promulgationDate": "20261110",
+      "promulgationNo": "36817",
+      "mst": "291715",
+      "upcoming": [
+        {
+          "effectiveDate": "20270407",
+          "promulgationNo": "36746",
+          "mst": "290833"
+        }
+      ],
+      "watchScope": "제14조 시설군·기재내용 변경 예외·제34조 직통계단 2개소·별표 1 건축물 용도 분류"
+    },
+    {
+      "key": "land_plan_decree",
+      "category": "permit",
+      "lawName": "국토의 계획 및 이용에 관한 법률 시행령",
+      "lawId": "009419",
+      "effectiveDate": "20261203",
+      "promulgationDate": "20261201",
+      "promulgationNo": "36878",
+      "mst": "292103",
+      "upcoming": [],
+      "watchScope": "별표 2~20 용도지역별 건축할 수 있는/없는 건축물"
+    },
+    {
+      "key": "ada_decree",
+      "category": "permit",
+      "lawName": "장애인·노인·임산부 등의 편의증진 보장에 관한 법률 시행령",
+      "lawId": "004627",
+      "effectiveDate": "20261110",
+      "promulgationDate": "20261110",
+      "promulgationNo": "36810",
+      "mst": "291667",
+      "upcoming": [],
+      "watchScope": "제5조 ③ 단서·별표 1 (50㎡ 기준)·비고 3 (100㎡ 미만 의원 제외)·부칙 제32607호 비소급"
+    },
+    {
+      "key": "academy_act",
+      "category": "permit",
+      "lawName": "학원의 설립·운영 및 과외교습에 관한 법률",
+      "lawId": "000850",
+      "effectiveDate": "20261001",
+      "promulgationDate": "20260331",
+      "promulgationNo": "21501",
+      "mst": "285147",
+      "upcoming": [],
+      "watchScope": "제5조 유해업소 동일건물 제한(1,650㎡·20m·6m)·제6조 학원 등록·제14조 교습소"
+    },
+    {
+      "key": "edu_env_act",
+      "category": "permit",
+      "lawName": "교육환경 보호에 관한 법률",
+      "lawId": "012494",
+      "effectiveDate": "20260603",
+      "promulgationDate": "20251202",
+      "promulgationNo": "21148",
+      "mst": "280023",
+      "upcoming": [
+        {
+          "effectiveDate": "20261216",
+          "promulgationNo": "21919",
+          "mst": "289573"
+        }
+      ],
+      "watchScope": "제8·9조 학교 절대(50m)·상대(200m) 교육환경보호구역 금지행위"
+    },
+    {
+      "key": "medical_act",
+      "category": "permit",
+      "lawName": "의료법",
+      "lawId": "001788",
+      "effectiveDate": "20261210",
+      "promulgationDate": "20260609",
+      "promulgationNo": "21776",
+      "mst": "286719",
+      "upcoming": [
+        {
+          "effectiveDate": "20261224",
+          "promulgationNo": "21238",
+          "mst": "280431"
+        },
+        {
+          "effectiveDate": "20270121",
+          "promulgationNo": "22106",
+          "mst": "291323"
+        },
+        {
+          "effectiveDate": "20270429",
+          "promulgationNo": "21599",
+          "mst": "285707"
+        },
+        {
+          "effectiveDate": "20271021",
+          "promulgationNo": "22103",
+          "mst": "291307"
+        }
+      ],
+      "watchScope": "제33조 의료기관 개설신고/허가·제7항 약국 구내·전용통로·무허가건축물 금지"
+    },
+    {
+      "key": "pharmacy_act",
+      "category": "permit",
+      "lawName": "약사법",
+      "lawId": "001783",
+      "effectiveDate": "20261127",
+      "promulgationDate": "20260526",
+      "promulgationNo": "21692",
+      "mst": "286219",
+      "upcoming": [
+        {
+          "effectiveDate": "20261223",
+          "promulgationNo": "21963",
+          "mst": "289921"
+        },
+        {
+          "effectiveDate": "20270421",
+          "promulgationNo": "22102",
+          "mst": "291249"
+        },
+        {
+          "effectiveDate": "20270916",
+          "promulgationNo": "21937",
+          "mst": "289739"
+        },
+        {
+          "effectiveDate": "20271021",
+          "promulgationNo": "22103",
+          "mst": "291303"
+        }
+      ],
+      "watchScope": "제20조 제5항 의료기관 구내·분할·전용통로 약국 개설 절대 금지"
+    },
+    {
+      "key": "tobacco_rule",
+      "category": "tobacco",
+      "lawName": "담배사업법 시행규칙",
+      "lawId": "007030",
+      "effectiveDate": "20260401",
+      "promulgationDate": "20260401",
+      "promulgationNo": "00027",
+      "mst": "285315",
+      "upcoming": [],
+      "watchScope": "제7조의3 담배소매인 지정기준(적법 건축물·영업소 간 거리·부적당한 장소)"
+    }
+  ],
+  "daeguOrdinances": [
+    {
+      "key": "daegu_building",
+      "name": "대구광역시 건축 조례",
+      "region": "대구광역시",
+      "mst": "2181437",
+      "effectiveDate": "20261112",
+      "promulgationDate": "20261030",
+      "promulgationNo": "6551",
+      "revisionType": "일부개정",
+      "dept": "건축주택국 건축과",
+      "phone": "",
+      "articleCount": 50,
+      "watchScope": "제30조 조경·제32조 공개공지·제36조/별표3 대지안의 공지·제37조 대지분할·제38조 맞벽·제40조 정북일조권·제42~43조 이행강제금",
+      "metrics": {
+        "splitMinSqm": {
+          "res": 90,
+          "com": 150,
+          "ind": 200,
+          "green": 200,
+          "other": 90
+        },
+        "daylight": {
+          "lowHeightM": 10,
+          "lowSetbackM": 1.5,
+          "midHeightM": 17,
+          "midSetbackM": 5
+        },
+        "fineAnnualCount": 2,
+        "landscapingExemptComSqm": 500,
+        "openSpaceMinSqm": 5000
+      }
+    },
+    {
+      "key": "daegu_urban_plan",
+      "name": "대구광역시 도시계획 조례",
+      "region": "대구광역시",
+      "mst": "2128915",
+      "effectiveDate": "20260511",
+      "promulgationDate": "20260511",
+      "promulgationNo": "6487",
+      "revisionType": "일부개정",
+      "dept": "",
+      "phone": "",
+      "articleCount": 126,
+      "watchScope": "제31~49조 용도지역별 건축 허용·제한 및 주거밀집지 이격거리(50m)"
+    },
+    {
+      "key": "daegu_academy",
+      "name": "대구광역시 학원의 설립ㆍ운영 및 과외교습에 관한 조례",
+      "region": "대구광역시교육청",
+      "mst": "1979325",
+      "effectiveDate": "20241030",
+      "promulgationDate": "20241030",
+      "promulgationNo": "06222",
+      "revisionType": "일부개정",
+      "dept": "교육복지과",
+      "phone": "053-231-0772",
+      "articleCount": 14,
+      "watchScope": "제2조 배상보험·제4~5조 강의실·지하실 금지·제8조 교습시간(05~22시)·별표 1 계열별 최소면적"
+    },
+    {
+      "key": "daegu_sewage",
+      "name": "대구광역시 하수도 사용 조례",
+      "region": "대구광역시",
+      "mst": "2133963",
+      "effectiveDate": "20260625",
+      "promulgationDate": "20260625",
+      "promulgationNo": "6490",
+      "revisionType": "일부개정",
+      "dept": "",
+      "phone": "",
+      "articleCount": 31,
+      "watchScope": "제17조 하수도 원인자부담금(1일 10㎥↑ 부과·기납부 공제·용도변경 승인 전 납부)"
+    },
+    {
+      "key": "daegu_parking",
+      "name": "대구광역시 주차장 설치 및 관리 조례",
+      "region": "대구광역시",
+      "mst": "2091151",
+      "effectiveDate": "20251210",
+      "promulgationDate": "20251210",
+      "promulgationNo": "6420",
+      "revisionType": "일부개정",
+      "dept": "교통정책과",
+      "phone": "",
+      "articleCount": 38,
+      "watchScope": "제15·16조 부설주차장 설치기준 및 10대↑ 시설 장애인 전용주차구획(3%↑)"
+    }
+  ],
+  "tobaccoRules": {
+    "중구": {
+      "district": "중구",
+      "name": "대구광역시 중구 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 중구",
+      "mst": "1852401",
+      "effectiveDate": "20230920",
+      "promulgationDate": "20230920",
+      "promulgationNo": "923",
+      "revisionType": "전부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "경제과",
+      "phone": "053-661-2642",
+      "specialNote": "구내소매인: 6층↑·연면적 2,000㎡↑(내부출입구) / 내벽 기준 실매장 100㎡↑(제4조). 약국·병의원·청소년 이용장소 부적당(제5조)."
+    },
+    "동구": {
+      "district": "동구",
+      "name": "대구광역시 동구 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 동구",
+      "mst": "1499975",
+      "effectiveDate": "20200601",
+      "promulgationDate": "20200601",
+      "promulgationNo": "850",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": true,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "민생경제과",
+      "phone": "053-662-4711",
+      "specialNote": "이격거리·측정방법은 규칙 [별표] 규정: 50m 이상, 구내 6층↑·연면적 2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑."
+    },
+    "서구": {
+      "district": "서구",
+      "name": "대구광역시 서구 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 서구",
+      "mst": "1411213",
+      "effectiveDate": "20190930",
+      "promulgationDate": "20190930",
+      "promulgationNo": "859",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "경제과",
+      "phone": "053-663-2641",
+      "specialNote": "현행 50m 이상 · 구내 6층↑·2,000㎡↑ / 실매장 100㎡↑. ※ 2026.10.07 전부개정규칙안 입법예고 진행 중(공포 즉시 자동업데이트 예정 — 계약 전 서구청 경제과 확인 필수)."
+    },
+    "남구": {
+      "district": "남구",
+      "name": "대구광역시 남구 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 남구",
+      "mst": "1414138",
+      "effectiveDate": "20191021",
+      "promulgationDate": "20191021",
+      "promulgationNo": "843",
+      "revisionType": "전부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "경제일자리과 에너지관리팀",
+      "phone": "053-664-2652",
+      "specialNote": "외벽~외벽 보행자 최단거리 50m 이상 · 왕복 2차선 이하 도로는 50m 이내 횡단보도 경유 / 50m 밖은 최단거리 측정(제6조). 구내 6층↑·2,000㎡↑ / 내벽 실매장 100㎡↑."
+    },
+    "북구": {
+      "district": "북구",
+      "name": "대구광역시 북구 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 북구",
+      "mst": "1692845",
+      "effectiveDate": "20220330",
+      "promulgationDate": "20220330",
+      "promulgationNo": "944",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "경제정책과",
+      "phone": "053-665-2081",
+      "specialNote": "50m 이상 · 주유소·LPG충전소·축산물판매업 등 부적당 장소와 독립 구획(외벽·출입문 분리) 명시(제3조). 구내 6층↑·2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑."
+    },
+    "수성구": {
+      "district": "수성구",
+      "name": "대구광역시 수성구 담배소매인 지정 기준에 관한 규칙",
+      "region": "대구광역시 수성구",
+      "mst": "1852459",
+      "effectiveDate": "20230920",
+      "promulgationDate": "20230920",
+      "promulgationNo": "965",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": true,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "일자리청년과",
+      "phone": "053-666-4313",
+      "specialNote": "이격거리·측정방법은 규칙 [별표 1] 규정: 50m 이상, 구내 6층↑·2,000㎡↑ / 내벽 실매장 100㎡↑. 주유소·충전소 내 별도 점포는 근린생활시설 용도변경 필수(제4조 4호)."
+    },
+    "달서구": {
+      "district": "달서구",
+      "name": "대구광역시달서구 담배소매인의 지정기준에 관한 규칙",
+      "region": "대구광역시 달서구",
+      "mst": "1358519",
+      "effectiveDate": "20180921",
+      "promulgationDate": "20180921",
+      "promulgationNo": "901",
+      "revisionType": "전부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "경제지원과",
+      "phone": "053-667-2682",
+      "specialNote": "50m 이상 · 신축상가는 보존등기·사용승인 후 60일 경과 또는 점포 1/3 이상 입점·영업 개시 시 지정공고(제2조). 구내 6층↑·2,000㎡↑(내부출입구) / 내벽 실매장 100㎡↑."
+    },
+    "달성군": {
+      "district": "달성군",
+      "name": "대구광역시 달성군 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 달성군",
+      "mst": "1332633",
+      "effectiveDate": "20180101",
+      "promulgationDate": "20171229",
+      "promulgationNo": "1421",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 100,
+      "dept": "민생경제과",
+      "phone": "053-668-2653",
+      "specialNote": "외벽~외벽 보행자 통행로 최단거리 50m 이상(2층↑·지하는 1층 출입구 중앙 기준). 구내 6층↑·2,000㎡↑ / 실매장 100㎡↑."
+    },
+    "군위군": {
+      "district": "군위군",
+      "name": "대구광역시 군위군 담배소매인 지정기준에 관한 규칙",
+      "region": "대구광역시 군위군",
+      "mst": "2162845",
+      "effectiveDate": "20260818",
+      "promulgationDate": "20260818",
+      "promulgationNo": "1301",
+      "revisionType": "일부개정",
+      "distanceMeters": 50,
+      "distanceParsedLive": true,
+      "byeolpyoParsed": false,
+      "indoorMinFloors": 6,
+      "indoorMinGrossSqm": 2000,
+      "indoorMinStoreSqm": 165,
+      "dept": "지역활력과",
+      "phone": "054-380-6231",
+      "specialNote": "2026.08.18 최신 개정 · 50m 이상 · 부적당 장소 인접 시 개구부 없는 벽으로 완전 구획 필수(제3조). 구내: 6층↑·2,000㎡↑ / ★내벽 실매장 165㎡ 이상(대구 타 구·군 100㎡와 상이!)."
+    }
+  }
+}
