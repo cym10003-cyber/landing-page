@@ -234,7 +234,7 @@
                         <button type="button" data-filter="private" onclick="setPostsAdminFilter('private')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🔒 비공개 <span id="cnt-posts-private">0</span></button>
                         <button type="button" data-filter="listing" onclick="setPostsAdminFilter('listing')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">🏢 매물리스트 <span id="cnt-posts-listing">0</span></button>
                         <button type="button" data-filter="news" onclick="setPostsAdminFilter('news')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-slate-800 border border-slate-200 hover:bg-slate-100 cursor-pointer transition">📰 소식·가이드 <span id="cnt-posts-news">0</span></button>
-                        <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 매물만 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
+                        <button type="button" data-filter="issues" onclick="setPostsAdminFilter('issues')" class="px-3.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 cursor-pointer transition" title="비표준 주소 · 중복 매물번호 · 좌표누락 · 표시·광고 법정 필수항목(입주가능일·㎡·방향기준점·중개사 5요소 등) 누락 매물 모아보기">⚠️ 점검필요 <span id="cnt-posts-issues">0</span></button>
                         <button type="button" id="btn-normalize-all-addresses" onclick="handleBulkNormalizeAddresses(false, this)" class="hidden px-3.5 py-2 rounded-xl text-sm font-extrabold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition shadow-2xs">🔧 비표준 주소 일괄 교정</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full">
@@ -2038,7 +2038,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v286"></script>
+<script src="db.js?v=20261211_v287"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
 <script src="broker-suite.js?v=20261210_v18"></script>
@@ -3032,6 +3032,56 @@ function getAdminPostHealthIssues(posts) {
             if (!Array.isArray(c) || c.length !== 2 || isNaN(Number(c[0])) || isNaN(Number(c[1]))) {
                 issues.push({ code: 'no_coords', label: '지도좌표 없음', tone: 'rose' });
             }
+            if (p.isPrivate !== true && typeof auditListingStatutoryCompliance === 'function') {
+                const audit = auditListingStatutoryCompliance(p);
+                if (audit && audit.isListing) {
+                    const propMissing = (audit.missing || []).filter(m => m.id !== 'broker5');
+                    if (propMissing.length > 0) {
+                        const shortNames = propMissing.map(m => String(m.reason || m.label || '').replace(/\s*누락$/, ''));
+                        const label = shortNames.length <= 2
+                            ? `법정누락: ${shortNames.join('·')}`
+                            : `법정누락 ${shortNames.length}건(${shortNames[0]} 외 ${shortNames.length - 1})`;
+                        issues.push({
+                            code: 'statutory_missing',
+                            label,
+                            tip: `표시·광고 법정 필수항목 누락: ${propMissing.map(m => m.reason || m.label).join(', ')}`,
+                            tone: 'rose'
+                        });
+                    }
+                    if (Array.isArray(audit.brokerMissing) && audit.brokerMissing.length > 0) {
+                        issues.push({
+                            code: 'broker5_missing',
+                            label: '중개사 5요소 누락',
+                            tip: `본문 개업공인중개사 법정 표기 누락: ${audit.brokerMissing.join(', ')}`,
+                            tone: 'rose'
+                        });
+                    }
+                    const propMissingKeyBag = propMissing.map(m => `${m.label || ''}${m.reason || ''}`).join(' ').replace(/\s+/g, '');
+                    const extraEmpty = [...new Set(audit.emptySpecs || [])].filter(ek => {
+                        const nk = String(ek || '').replace(/\s+/g, '');
+                        return nk && !propMissingKeyBag.includes(nk);
+                    });
+                    if (extraEmpty.length > 0) {
+                        const label = extraEmpty.length <= 2
+                            ? `값 비어있음(${extraEmpty.join('·')})`
+                            : `값 비어있음(${extraEmpty[0]} 외 ${extraEmpty.length - 1})`;
+                        issues.push({
+                            code: 'empty_spec',
+                            label,
+                            tip: `값이 비어 있는 항목: ${extraEmpty.join(', ')}`,
+                            tone: 'amber'
+                        });
+                    }
+                    if (Array.isArray(audit.forbiddenMatches) && audit.forbiddenMatches.length > 0) {
+                        issues.push({
+                            code: 'forbidden_word',
+                            label: `과장금지어(${audit.forbiddenMatches[0]})`,
+                            tip: `표시·광고법 주의 표현 감지: ${audit.forbiddenMatches.join(', ')}`,
+                            tone: 'rose'
+                        });
+                    }
+                }
+            }
         }
         if (issues.length > 0) totalIssuePosts++;
         issueMap.set(String(p.id), issues);
@@ -3378,6 +3428,22 @@ window.loadDashboardList = loadDashboardList;
 
 async function handleTogglePrivate(id, btnEl = null) {
     if (btnEl && btnEl.disabled) return;
+    const targetPost = Array.isArray(_adminAllPostsCache) ? _adminAllPostsCache.find(p => String(p.id) === String(id)) : null;
+    if (targetPost && targetPost.isPrivate === true && (!targetPost.category || targetPost.category === '매물리스트') && typeof auditListingStatutoryCompliance === 'function') {
+        const audit = auditListingStatutoryCompliance(targetPost);
+        if (audit && !audit.ok) {
+            const warnLines = [];
+            if (audit.missing.length) warnLines.push(`• 법정 누락: ${audit.missing.map(m => m.reason || m.label).join(', ')}`);
+            if (audit.emptySpecs.length) warnLines.push(`• 값 비어있음: ${[...new Set(audit.emptySpecs)].join(', ')}`);
+            if (audit.forbiddenMatches.length) warnLines.push(`• 과장 금지어: ${audit.forbiddenMatches.join(', ')}`);
+            const okPub = confirm(
+                `⚖️ 공개 전환 전 표시·광고 법정 점검 경고\n\n` +
+                `${warnLines.join('\n')}\n\n` +
+                `누락된 상태로 공개하면 표시·광고법 과태료 위험이 있습니다.\n[취소] 후 [수정] 버튼에서 보완하는 것을 권장합니다.\n\n그래도 지금 공개 처리하시겠습니까?`
+            );
+            if (!okPub) return;
+        }
+    }
     const prevHtml = btnEl ? btnEl.innerHTML : '';
     if (btnEl) {
         btnEl.disabled = true;
@@ -3403,7 +3469,28 @@ async function handleBulkPrivate(makePrivate, btnEl = null) {
     const ids = Array.from(_selectedPostIds);
     if (ids.length === 0) return;
     const actionLabel = makePrivate ? '비공개(거래완료 숨김)' : '공개';
-    if (!confirm(`선택한 ${ids.length}건을 한 번에 [${actionLabel}] 처리하시겠습니까?`)) return;
+    let extraWarn = '';
+    if (!makePrivate && typeof auditListingStatutoryCompliance === 'function' && Array.isArray(_adminAllPostsCache)) {
+        const idSet = new Set(ids.map(String));
+        const flagged = [];
+        for (const p of _adminAllPostsCache) {
+            if (!p || !idSet.has(String(p.id))) continue;
+            if (p.category && p.category !== '매물리스트') continue;
+            const audit = auditListingStatutoryCompliance(p);
+            if (audit && !audit.ok) {
+                const pNo = typeof getPropertyDisplayNumber === 'function' ? getPropertyDisplayNumber(p) : String(p.id).slice(-4);
+                const reasons = [
+                    ...audit.missing.map(m => m.reason || m.label),
+                    ...(audit.forbiddenMatches || []).map(w => `금지어:${w}`)
+                ].slice(0, 3).join(', ');
+                flagged.push(`#${pNo} (${reasons || '값 비어있음'})`);
+            }
+        }
+        if (flagged.length > 0) {
+            extraWarn = `\n\n⚖️ 주의: 선택 매물 중 ${flagged.length}건에 표시·광고 법정 누락 항목이 있습니다:\n- ${flagged.slice(0, 6).join('\n- ')}${flagged.length > 6 ? `\n외 ${flagged.length - 6}건` : ''}\n수정 후 공개하시는 것을 권장합니다.`;
+        }
+    }
+    if (!confirm(`선택한 ${ids.length}건을 한 번에 [${actionLabel}] 처리하시겠습니까?${extraWarn}`)) return;
 
     const prevText = btnEl ? btnEl.textContent : '';
     if (btnEl) {

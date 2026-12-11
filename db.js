@@ -850,6 +850,222 @@ function normalizeDaeguGyeongbukAddress(rawAddr, options = {}) {
   return s;
 }
 
+/**
+ * 공인중개사법 표시·광고 법정 필수 기재사항 전수 점검 (admin.html · news-write.html 공용)
+ * - 마크다운(✅ 항목 : 값) 및 HTML(<p>✅ 항목 : 값</p>) 모두 지원
+ * - 빈 값 / 미입력 플레이스홀더(약 평 (㎡), 층 / 층, 대, 만원 등) 및 과장·허위 금지어 검출
+ */
+function auditListingStatutoryCompliance(post) {
+  const p = post || {};
+  const category = String(p.category || '').trim();
+  const isListing = !category || category === '매물리스트';
+  if (!isListing) {
+    return {
+      ok: true,
+      isListing: false,
+      isLand: false,
+      isSale: false,
+      isJeonse: false,
+      checks: [],
+      missing: [],
+      missingLines: [],
+      emptySpecs: [],
+      brokerMissing: [],
+      forbiddenMatches: [],
+      passedCount: 0,
+      totalCount: 0
+    };
+  }
+
+  const title = String(p.title || '').trim();
+  const rawContent = String(p.content || '');
+  const plainText = rawContent
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ');
+  const lines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+  const normKey = (k) => String(k || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/（[^）]*）/g, '')
+    .replace(/[\s:：✅✔☑️•▪▸\-]/g, '')
+    .trim();
+
+  const pairs = [];
+  const emptySpecs = [];
+  for (const line of lines) {
+    if (/중개\s*$/.test(line) && !/[:：]/.test(line)) continue;
+    const emptyChecked = line.match(/^[✅✔☑️]\s*([^:：]{1,28}?)\s*[:：]\s*$/);
+    if (emptyChecked) {
+      const ek = emptyChecked[1].trim();
+      if (ek && !/^https?/i.test(ek)) emptySpecs.push(ek);
+      continue;
+    }
+    const clean = line.replace(/^[✅✔☑️•▪▸\-\s]+/, '').trim();
+    const m = clean.match(/^([^:：]{1,28}?)\s*[:：]\s*(.*)$/);
+    if (!m) continue;
+    const rawKey = m[1].trim();
+    if (!rawKey || /^https?/i.test(rawKey) || rawKey.includes('//')) continue;
+    const key = normKey(rawKey);
+    if (!key) continue;
+    pairs.push({ rawKey, key, value: m[2].trim(), raw: line });
+  }
+
+  const findAll = (re) => pairs.filter(x => re.test(x.key));
+  const findOne = (re) => pairs.find(x => re.test(x.key));
+  const isMeaningfulValue = (val, kind) => {
+    const v = String(val || '').replace(/\s+/g, ' ').trim();
+    if (!v) return false;
+    if (/^(?:미정|미입력|확인\s*필요|입력\s*필요|\?|-|없음\s*\(확인\s*필요\))$/.test(v)) return false;
+    if (kind === 'area') return /\d/.test(v);
+    if (kind === 'price') return /\d|협의|문의|별도|없음|무보증|면제/.test(v) && !/^만원(?:\s*부가세별도)?(?:\s*\/\s*월세\s*[:：]?\s*만원.*)?$/.test(v);
+    if (kind === 'mgmt') return !/^만원(?:\s*부가세별도)?(?:\s*\(.*\))?$/.test(v);
+    if (kind === 'floor') return /\d|전층|단층|지상|지하|통건물/.test(v) && !/^층(?:\s*\/\s*층)?$/.test(v);
+    if (kind === 'parking') return !/^대$/.test(v);
+    return true;
+  };
+  const hasVal = (pair, kind) => Boolean(pair && isMeaningfulValue(pair.value, kind));
+
+  const tradeP = findOne(/^거래형태$/);
+  const saleP = findOne(/^(?:매매가|매매금액|분양가)$/);
+  const isSale = Boolean(saleP) || Boolean(tradeP && /매매/.test(tradeP.value)) || (/매매/.test(title) && !/임대|월세|전세/.test(title));
+  const isJeonse = Boolean(findOne(/^(?:전세금|전세가)$/)) || Boolean(tradeP && /전세/.test(tradeP.value));
+  const isLand = !findOne(/^(?:건축물용도|총층수|해당층수|사용승인일|방수|욕실수)$/) && /(?:토지|나대지|임야|대지)/.test(title);
+
+  const checks = [];
+  const pushCheck = (id, label, ok, reason, stubLine, value) => {
+    checks.push({ id, label, ok: Boolean(ok), reason: ok ? '' : (reason || `${label} 누락`), stubLine: stubLine || '', value: value || '' });
+  };
+
+  // 1. 위치(소재지)
+  const locP = findOne(/^(?:위치|소재지)$/);
+  pushCheck('location', '위치(소재지)', hasVal(locP), '위치(소재지) 누락', '✅ 위치 : 대구광역시 ', locP ? locP.value : '');
+
+  // 2. 면적 + ㎡ 법정단위
+  const areaPs = findAll(/^(?:전용면적|공급면적|계약면적|연면적|대지면적|토지면적|건축면적|임대면적|면적)$/);
+  const validAreaPs = areaPs.filter(a => isMeaningfulValue(a.value, 'area'));
+  const hasAnySqm = validAreaPs.some(a => /(?:㎡|m²|m2|제곱미터)/i.test(a.value));
+  const anyPyeongMissingSqm = validAreaPs.some(a => /평/.test(a.value) && !/(?:㎡|m²|m2|제곱미터)/i.test(a.value));
+  const areaOk = validAreaPs.length > 0 && hasAnySqm && !anyPyeongMissingSqm;
+  const areaReason = validAreaPs.length === 0 ? '면적 누락' : '면적 ㎡ 단위 누락';
+  pushCheck('area', '면적·㎡', areaOk, areaReason, '✅ 전용면적 : 약 평 (㎡)', validAreaPs[0] ? validAreaPs[0].value : '');
+
+  // 3. 가격 (매매가 / 전세금 / 보증금+월세)
+  if (isSale) {
+    const sp = findOne(/^(?:매매가|매매금액|분양가|가격)$/);
+    pushCheck('price', '매매가', hasVal(sp, 'price'), '매매가 누락', '✅ 매매가 : 억원', sp ? sp.value : '');
+  } else if (isJeonse) {
+    const jp = findOne(/^(?:전세금|전세가|보증금|가격)$/);
+    pushCheck('price', '전세금', hasVal(jp, 'price'), '전세금 누락', '✅ 전세금 : 만원', jp ? jp.value : '');
+  } else {
+    const depP = findOne(/^(?:보증금|가격)$/);
+    const rentP = findOne(/^(?:월세|임대료)$/);
+    const depCombinedRent = depP && /월세\s*[:：]?\s*\S+/.test(depP.value) && !/월세\s*[:：]?\s*만원/.test(depP.value);
+    const depOk = hasVal(depP, 'price');
+    const rentOk = hasVal(rentP, 'price') || Boolean(depCombinedRent);
+    const priceReason = !depOk && !rentOk ? '보증금·월세 누락' : (!depOk ? '보증금 누락' : '월세 누락');
+    pushCheck('price', '가격(보증금·월세)', depOk && rentOk, priceReason, '✅ 보증금 : 만원 / 월세 : 만원 부가세별도', depP ? depP.value : '');
+  }
+
+  // 4. 거래형태
+  pushCheck('tradeType', '거래형태', hasVal(tradeP), '거래형태 누락', isSale ? '✅ 거래형태 : 매매계약' : '✅ 거래형태 : 임대차계약 (월세)', tradeP ? tradeP.value : '');
+
+  // 5. 중개대상물 종류(건축물용도)
+  const usageP = findOne(/^(?:중개대상물종류|건축물용도|주용도|용도|지목|용도지역)$/);
+  pushCheck('usage', '건축물용도', hasVal(usageP), '건축물용도 누락', '✅ 건축물용도 : 제2종근린생활시설', usageP ? usageP.value : '');
+
+  if (!isLand) {
+    // 6. 관리비
+    const mgmtP = findOne(/^(?:공용관리비|관리비)$/);
+    const indivP = findOne(/^개별관리비$/);
+    const mgmtOk = hasVal(mgmtP, 'mgmt') || hasVal(indivP, 'mgmt');
+    pushCheck('mgmtFee', '관리비', mgmtOk, '관리비 누락', '✅ 공용관리비 : 만원 부가세별도\n✅ 개별관리비 : 실비정산', mgmtP ? mgmtP.value : (indivP ? indivP.value : ''));
+
+    // 7. 총 층수 & 해당 층수
+    const combinedFloor = findOne(/^(?:총층수\/해당층수|총층\/해당층)$/);
+    const totalFloorP = findOne(/^(?:총층수|총층|규모)$/);
+    const targetFloorP = findOne(/^(?:해당층수|해당층|층수)$/);
+    const tfOk = hasVal(totalFloorP, 'floor') || hasVal(combinedFloor, 'floor');
+    const cfOk = hasVal(targetFloorP, 'floor') || hasVal(combinedFloor, 'floor');
+    const floorReason = !tfOk && !cfOk ? '총·해당 층수 누락' : (!tfOk ? '총 층수 누락' : '해당 층수 누락');
+    pushCheck('floor', '총·해당 층수', tfOk && cfOk, floorReason, '✅ 총 층수 : 층\n✅ 해당 층수 : 층', targetFloorP ? targetFloorP.value : (totalFloorP ? totalFloorP.value : ''));
+
+    // 8. 입주가능일
+    const moveInP = findOne(/^(?:입주가능일|입주시기|입주일|입주)$/);
+    pushCheck('moveIn', '입주가능일', hasVal(moveInP), '입주가능일 누락', '✅ 입주가능일 : 즉시 입주 (협의 가능)', moveInP ? moveInP.value : '');
+
+    // 9. 방 수 & 욕실 수
+    const combinedRB = findOne(/^(?:방수\/욕실수|방\/욕실)$/);
+    const roomsP = findOne(/^(?:방수|방갯수|방)$/);
+    const bathsP = findOne(/^(?:욕실수|화장실|화장실수|욕실)$/);
+    const roomsOk = hasVal(roomsP) || hasVal(combinedRB);
+    const bathsOk = hasVal(bathsP) || hasVal(combinedRB);
+    const rbReason = !roomsOk && !bathsOk ? '방·욕실 수 누락' : (!roomsOk ? '방 수 누락' : '욕실 수 누락');
+    pushCheck('roomsBath', '방·욕실 수', roomsOk && bathsOk, rbReason, !roomsOk && !bathsOk ? '✅ 방 수 : 해당사항없음\n✅ 욕실 수 : 1개 (외부화장실)' : (!roomsOk ? '✅ 방 수 : 해당사항없음' : '✅ 욕실 수 : 1개 (외부화장실)'), bathsP ? bathsP.value : (roomsP ? roomsP.value : ''));
+
+    // 10. 사용승인일
+    const approvalP = findOne(/^(?:사용승인일|준공일|준공연도|사용승인)$/);
+    pushCheck('approval', '사용승인일', hasVal(approvalP), '사용승인일 누락', '✅ 사용승인일 : ', approvalP ? approvalP.value : '');
+
+    // 11. 주차대수
+    const parkingP = findOne(/^(?:주차|주차대수|총주차|총주차대수)$/);
+    pushCheck('parking', '주차대수', hasVal(parkingP, 'parking'), '주차대수 누락', '✅ 주차 : 대', parkingP ? parkingP.value : '');
+
+    // 12. 방향 + 기준점
+    const dirP = findOne(/^방향$/);
+    const dirHasVal = hasVal(dirP);
+    const dirHasRef = dirHasVal && /(?:기준|출입구|주출입구|전면|거실|안방|창호|창문|창|도로|정문|호실|베란다)/.test(dirP.value);
+    const dirReason = !dirHasVal ? '방향 누락' : '방향 기준점 누락';
+    pushCheck('direction', '방향+기준점', dirHasVal && dirHasRef, dirReason, '✅ 방향 : 남향 (건물 1층 주출입구 기준)', dirP ? dirP.value : '');
+  }
+
+  // 13. 개업공인중개사 법정 5요소 (본문 표기 기준)
+  const brokerMissing = [];
+  if (!/최가네부동산/.test(plainText)) brokerMissing.push('상호');
+  if (!/최이명/.test(plainText)) brokerMissing.push('대표자성명');
+  if (!/27260-2024-00085/.test(plainText)) brokerMissing.push('등록번호');
+  if (!/(?:010-3548-4000|053-746-7114)/.test(plainText)) brokerMissing.push('연락처');
+  if (!/수성동1가\s*72-3/.test(plainText)) brokerMissing.push('사무소소재지');
+  const brokerOk = brokerMissing.length === 0;
+  pushCheck(
+    'broker5',
+    '중개사 5요소',
+    brokerOk,
+    `중개사 5요소 누락(${brokerMissing.join('·')})`,
+    '🏬개업공인중개사 정보🏬\n상호 : 최가네부동산공인중개사사무소\n대표 : 최이명\n등록번호 : 제27260-2024-00085호\n매수신청대리인 등록번호 : 12-25-21\n소재지 : 대구광역시 수성구 수성동1가 72-3번지\n연락처 : 010-3548-4000',
+    brokerOk ? '완료' : ''
+  );
+
+  // 14. 표시·광고 과장·허위 금지어
+  const fullText = `${title}\n${plainText}`;
+  const forbiddenMatches = [...new Set(
+    (fullText.match(/(?:무조건\s*대박|100%\s*(?:수익|보장|확정)|확정\s*수익|수익률\s*보장|최저가\s*보장|원금\s*보장|권리금\s*무조건|투자\s*성공\s*보장|절대\s*손해\s*없|최고급\s*보장|절대\s*안전|독점\s*보장|무조건\s*성공)/gi) || [])
+  )];
+
+  const missing = checks.filter(c => !c.ok);
+  const missingLines = missing.map(c => c.stubLine).filter(Boolean);
+  const passedCount = checks.length - missing.length;
+  const ok = missing.length === 0 && emptySpecs.length === 0 && forbiddenMatches.length === 0;
+
+  return {
+    ok,
+    isListing: true,
+    isLand,
+    isSale,
+    isJeonse,
+    checks,
+    missing,
+    missingLines,
+    emptySpecs,
+    brokerMissing,
+    forbiddenMatches,
+    passedCount,
+    totalCount: checks.length
+  };
+}
+
 async function savePost(postData) {
   const config = await loadConfig();
   const nowTs = Date.now();
@@ -2504,6 +2720,7 @@ window.bulkSetPostsPrivate = bulkSetPostsPrivate;
 window.bulkNormalizePostAddresses = bulkNormalizePostAddresses;
 window.normalizeDaeguGyeongbukAddress = normalizeDaeguGyeongbukAddress;
 window.isStandardListingAddress = isStandardListingAddress;
+window.auditListingStatutoryCompliance = auditListingStatutoryCompliance;
 window.DAEGU_GYEONGBUK_DONG_PREFIX = DAEGU_GYEONGBUK_DONG_PREFIX;
 window.renderMarkdown = renderMarkdown;
 window.markdownToText = markdownToText;

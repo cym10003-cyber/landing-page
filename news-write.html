@@ -485,7 +485,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261208_v286"></script>
+<script src="db.js?v=20261211_v287"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
     if (typeof hasVerifiedAdminSession === 'function' && !hasVerifiedAdminSession()) {
@@ -591,11 +591,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                 '✅ 엘리베이터 : 유 (대)',
                 '✅ 사용승인일 : ',
                 '✅ 건축물용도 : 제2종근린생활시설',
-                '✅ 입주가능일 : 즉시 입주 가능',
+                '✅ 입주가능일 : 즉시 입주 (협의 가능)',
                 '',
                 '⭐매물특징⭐',
                 '🔎 ',
                 '🔎 ',
+                '',
+                '🏬개업공인중개사 정보🏬',
+                '상호 : 최가네부동산공인중개사사무소',
+                '대표 : 최이명',
+                '등록번호 : 제27260-2024-00085호',
+                '매수신청대리인 등록번호 : 12-25-21',
+                '소재지 : 대구광역시 수성구 수성동1가 72-3번지',
+                '연락처 : 010-3548-4000',
                 ''
             ].join('\n');
             if (textareaForToolbar.value.trim().length > 0 && !confirm('현재 본문 커서 위치에 표준 매물정보 양식을 삽입할까요?')) return;
@@ -1241,20 +1249,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         const fullText = titleVal + '\n' + contentVal;
         const imgCount = (contentVal.match(/!\[.*?\]\(.*?\)/g) || []).length;
         const hasStdAddr = typeof isStandardListingAddress === 'function' ? isStandardListingAddress(addrVal) : Boolean(addrVal);
-        const hasArea = /(?:전용\s*면적|공급\s*면적|연면적|대지\s*면적)\s*[:：]\s*\S+/.test(contentVal) || /\d+\s*평/.test(fullText);
-        const hasFloor = /해당\s*층\s*수?\s*[:：]\s*\S+/.test(contentVal) || /(?:\d+|지하\s*\d*|전)\s*층/.test(titleVal);
-        const hasPrice = /(?:보증금|월세|매매가)\s*[:：]\s*\S+/.test(contentVal);
-        const hasTradeType = /거래\s*형태\s*[:：]\s*\S+|(?:보증금|월세|매매가|전세)\s*[:：]\s*\S+/.test(contentVal);
-        const hasSqmUnit = /(?:㎡|m²|제곱미터)/i.test(contentVal);
-        const hasApprovalDate = /사용\s*승인\s*일\s*[:：]?\s*\S+/.test(contentVal);
-        const hasDirection = /(?:방향)\s*[:：]?\s*\S+|[동서남북]{1,2}향/.test(contentVal);
-        const hasDirectionRef = /(?:주\s*출입구|출입구|전면|거실|안방|창호|창문|도로|호실)\s*기준|기준\s*[:：]?\s*(?:주출입구|거실|안방|전면)/.test(contentVal);
-        const hasUsage = /(?:건축물\s*용도|중개대상물\s*종류|주\s*용도|용도)\s*[:：]\s*\S+/.test(contentVal);
-        const hasParking = /(?:주차\s*대수|총\s*주차|주차)\s*[:：]\s*\S+/.test(contentVal);
-        const hasMgmtFee = /(?:관리비|공용관리비)\s*[:：]\s*\S+/.test(contentVal);
-        const hasRoomsBath = /(?:방\s*수|욕실\s*수|화장실)\s*[:：]?\s*\S+/.test(contentVal);
-        const hasMoveIn = /(?:입주\s*가능\s*일|입주\s*시기|즉시\s*입주)\s*[:：]?\s*\S*/.test(contentVal);
-        const forbiddenMatches = fullText.match(/(?:100%\s*보장|무조건\s*대박|확정\s*수익|수익률\s*보장|최고급\s*보장|절대\s*안전|독점\s*보장|무조건\s*성공)/g) || [];
+
+        const audit = (isListing && typeof auditListingStatutoryCompliance === 'function')
+            ? auditListingStatutoryCompliance({ title: titleVal, content: contentVal, address: addrVal, category: catVal })
+            : null;
+        window.__editorStatutoryAudit = audit;
+
+        const checkOk = (id, fallback) => {
+            if (!audit) return Boolean(fallback);
+            const found = (audit.checks || []).find(c => c.id === id);
+            return found ? found.ok : true;
+        };
+        const checkReason = (id) => {
+            if (!audit) return '';
+            const found = (audit.checks || []).find(c => c.id === id);
+            return found && !found.ok ? found.reason : '';
+        };
+
+        const forbiddenMatches = audit
+            ? (audit.forbiddenMatches || [])
+            : [...new Set(fullText.match(/(?:100%\s*(?:수익|보장|확정)|무조건\s*대박|확정\s*수익|수익률\s*보장|최저가\s*보장|원금\s*보장|권리금\s*무조건|최고급\s*보장|절대\s*안전|독점\s*보장|무조건\s*성공)/gi) || [])];
         const hasForbiddenWords = forbiddenMatches.length > 0;
         const propMatch = (titleVal + ' ' + contentVal).match(/매물\s*번호\s*[:：]?\s*(\d{3,5})/);
         const hasPropNo = Boolean(propMatch);
@@ -1271,20 +1285,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.__editorDuplicateProp = dupPost ? { no: currentPropNo, title: String(dupPost.title || '') } : null;
         const hasCoords = Array.isArray(chosenCoords) && chosenCoords.length === 2;
 
-        const missingLines = [];
-        if (isListing) {
-            if (!hasTradeType) missingLines.push('✅ 거래형태 : 임대 (월세)');
-            if (!hasArea || !hasSqmUnit) missingLines.push('✅ 전용면적 : 약 평 (㎡)');
-            if (!hasPrice) missingLines.push('✅ 보증금 : 만원 / 월세 : 만원 부가세별도');
-            if (!hasMgmtFee) missingLines.push('✅ 공용관리비 : 만원 부가세별도 (개별관리비: 전기·수도·가스 실사용 별도)');
-            if (!hasFloor) missingLines.push('✅ 총 층수 / 해당 층수 : 층 / 층');
-            if (!hasDirection || !hasDirectionRef) missingLines.push('✅ 방향 : 남향 (주출입구 기준)');
-            if (!hasRoomsBath) missingLines.push('✅ 방 수 / 욕실 수 : 해당사항없음 / 화장실 1개 (외부 남녀구분)');
-            if (!hasParking) missingLines.push('✅ 주차 : 대');
-            if (!hasApprovalDate) missingLines.push('✅ 사용승인일 : ');
-            if (!hasUsage) missingLines.push('✅ 건축물용도 : 제2종근린생활시설');
-            if (!hasMoveIn) missingLines.push('✅ 입주가능일 : 즉시 입주 가능');
-        }
+        const missingLines = (isListing && audit) ? (audit.missingLines || []) : [];
         window.__editorMissingStatutoryLines = missingLines;
         if (insertMissingBtn) {
             if (isListing && missingLines.length > 0) {
@@ -1295,20 +1296,37 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
+        const dirOk = checkOk('direction', true);
+        const dirReason = checkReason('direction');
+        const areaOk = checkOk('area', true);
+        const areaReason = checkReason('area');
+        const priceOk = checkOk('price', true);
+        const tradeOk = checkOk('tradeType', true);
+        const floorOk = checkOk('floor', true);
+        const approvalOk = checkOk('approval', true);
+        const usageOk = checkOk('usage', true);
+        const parkingOk = checkOk('parking', true);
+        const mgmtOk = checkOk('mgmtFee', true);
+        const roomsBathOk = checkOk('roomsBath', true);
+        const moveInOk = checkOk('moveIn', true);
+        const brokerOk = checkOk('broker5', true);
+
         const checks = isListing ? [
             { label: `제목 (${titleVal.length}자)`, ok: titleVal.length >= 10 },
             { label: dupPost ? `⚠️ 중복 매물번호 #${currentPropNo}` : '매물번호', ok: hasPropNo && !dupPost },
             { label: hasStdAddr ? '표준 주소' : (addrVal ? '주소 비표준(시·구 보정 필요)' : '위치/주소'), ok: hasStdAddr },
             { label: '지도 좌표', ok: hasCoords },
-            { label: '면적·㎡ 법정단위', ok: hasArea && hasSqmUnit },
-            { label: '해당 층수', ok: hasFloor },
-            { label: '가격·거래형태', ok: hasPrice && hasTradeType },
-            { label: '사용승인일(법정)', ok: hasApprovalDate },
-            { label: hasDirection && !hasDirectionRef ? '방향 기준점 누락(예: 주출입구 기준)' : '방향+기준점(법정)', ok: hasDirection && hasDirectionRef },
-            { label: '건축물용도(법정)', ok: hasUsage },
-            { label: '주차대수(법정)', ok: hasParking },
-            { label: '관리비(법정)', ok: hasMgmtFee },
-            { label: '방/욕실·입주일', ok: hasRoomsBath && hasMoveIn },
+            { label: areaOk ? '면적·㎡ 법정단위' : (areaReason || '면적·㎡ 누락'), ok: areaOk },
+            { label: floorOk ? '총·해당 층수' : (checkReason('floor') || '층수 누락'), ok: floorOk },
+            { label: (priceOk && tradeOk) ? '가격·거래형태' : ([checkReason('price'), checkReason('tradeType')].filter(Boolean).join('·') || '가격·거래형태 누락'), ok: priceOk && tradeOk },
+            { label: '사용승인일(법정)', ok: approvalOk },
+            { label: dirOk ? '방향+기준점(법정)' : (dirReason || '방향+기준점 누락'), ok: dirOk },
+            { label: '건축물용도(법정)', ok: usageOk },
+            { label: '주차대수(법정)', ok: parkingOk },
+            { label: '관리비(법정)', ok: mgmtOk },
+            { label: roomsBathOk ? '방·욕실 수(법정)' : (checkReason('roomsBath') || '방·욕실 수 누락'), ok: roomsBathOk },
+            { label: '입주가능일(법정)', ok: moveInOk },
+            { label: brokerOk ? '중개사 5요소(법정)' : (checkReason('broker5') || '중개사 5요소 누락'), ok: brokerOk },
             { label: hasForbiddenWords ? `과장 금지어 감지(${forbiddenMatches[0]})` : '표시·광고 금지어 없음', ok: !hasForbiddenWords },
             { label: `사진 ${imgCount}장`, ok: imgCount >= 1 }
         ] : [
@@ -1320,12 +1338,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const okCount = checks.filter(c => c.ok).length;
         const pct = Math.round((okCount / checks.length) * 100);
-        badgeEl.textContent = `${okCount}/${checks.length} 충족 (${pct}%)`;
-        badgeEl.className = pct >= 85 && !hasForbiddenWords
-            ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200'
-            : (pct >= 50 && !hasForbiddenWords
-                ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200'
-                : 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200');
+        const statutoryMissingCnt = (isListing && audit) ? (audit.missing || []).length : 0;
+        const emptySpecCnt = (isListing && audit) ? (audit.emptySpecs || []).length : 0;
+        const hasStatutoryDefect = isListing && (statutoryMissingCnt > 0 || emptySpecCnt > 0 || hasForbiddenWords);
+
+        if (hasStatutoryDefect) {
+            const defectCnt = statutoryMissingCnt + (hasForbiddenWords ? 1 : 0);
+            badgeEl.textContent = `⚠️ 법정 점검 ${defectCnt || emptySpecCnt}건 필요 (${okCount}/${checks.length})`;
+            badgeEl.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+        } else {
+            badgeEl.textContent = `${okCount}/${checks.length} 충족 (${pct}%)`;
+            badgeEl.className = pct >= 85 && !hasForbiddenWords
+                ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200'
+                : (pct >= 50 && !hasForbiddenWords
+                    ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200'
+                    : 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200');
+        }
 
         pillsEl.innerHTML = checks.map(c =>
             `<span class="px-2 py-0.5 rounded-md border ${c.ok ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">${c.ok ? '✓' : '△'} ${c.label.replace(/</g, '&lt;')}</span>`
@@ -1333,8 +1361,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (warnEl) {
             const warnings = [];
-            if (hasForbiddenWords) warnings.push(`🚨 과장·허위 광고 주의 표현이 감지되었습니다: "${[...new Set(forbiddenMatches)].join(', ')}" — 수정 후 등록해 주세요.`);
-            if (isListing && hasDirection && !hasDirectionRef) warnings.push('⚖️ 방향 표기 시 기준점(예: 남향 (주출입구 기준))을 반드시 병기해야 표시·광고법 과태료를 예방할 수 있습니다.');
+            if (hasForbiddenWords) warnings.push(`🚨 과장·허위 광고 주의 표현이 감지되었습니다: "${forbiddenMatches.join(', ')}" — 수정 후 등록해 주세요.`);
+            if (isListing && audit && audit.missing && audit.missing.length > 0) {
+                warnings.push(`⚖️ 표시·광고 법정 필수항목 점검 필요 (${audit.missing.length}건): ${audit.missing.map(m => m.reason || m.label).join(', ')}`);
+            }
+            if (isListing && audit && audit.emptySpecs && audit.emptySpecs.length > 0) {
+                const uniqEmpty = [...new Set(audit.emptySpecs)];
+                warnings.push(`✏️ 값이 비어 있는 항목(${uniqEmpty.join(', ')})에 실제 값을 입력해 주세요.`);
+            }
             if (warnings.length > 0) {
                 warnEl.textContent = warnings.join('  ');
                 warnEl.classList.remove('hidden');
@@ -2021,6 +2055,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                 `⚠️ 중복 매물번호 감지 (#${dup.no})\n\n이미 공개 중인 매물("${dup.title.slice(0, 40)}")과 같은 매물번호입니다.\n중복 매물번호로 그대로 저장하시겠습니까? (취소 후 번호를 변경하는 것을 권장합니다.)`
             );
             if (!proceed) return;
+        }
+
+        if (!isPrivate && category === '매물리스트' && typeof auditListingStatutoryCompliance === 'function') {
+            const audit = auditListingStatutoryCompliance({ title, content: userContent, address, category });
+            if (audit && !audit.ok) {
+                const warnLines = [];
+                if (audit.missing.length) warnLines.push(`• 법정 누락(${audit.missing.length}건): ${audit.missing.map(m => m.reason || m.label).join(', ')}`);
+                if (audit.emptySpecs.length) warnLines.push(`• 값 비어있음: ${[...new Set(audit.emptySpecs)].join(', ')}`);
+                if (audit.forbiddenMatches.length) warnLines.push(`• 과장 금지어: ${audit.forbiddenMatches.join(', ')}`);
+                const proceedLegal = confirm(
+                    `⚖️ 표시·광고 법정 필수항목 점검 경고\n\n` +
+                    `${warnLines.join('\n')}\n\n` +
+                    `누락된 상태로 공개 등록하면 공인중개사법 과태료 위험이 있습니다.\n[취소] 후 상단 [+ 누락 법정 항목 자동 삽입] 버튼 또는 본문에서 보완하는 것을 권장합니다.\n\n그래도 지금 공개 저장하시겠습니까?`
+                );
+                if (!proceedLegal) return;
+            }
         }
 
         const finalContent = (loadedStyleBlock ? loadedStyleBlock + '\n' : '') + userContent;
