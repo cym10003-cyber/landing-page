@@ -1453,16 +1453,18 @@
     window.toggleContractTerm = toggleContractTerm;
 
     function choiApplyFireSafetyClauseToContract(clauseText, meta) {
+        const m = meta || {};
+        const targetTermId = m.termId || 'st_fire_safety';
+        const toastLabel = m.toastLabel || '소방 특약';
         const cleanClause = String(clauseText || '').trim().replace(/^제[○0-9]+조\([^)]+\)\s*/, '');
-        const termObj = CONTRACT_SPECIAL_TERMS.find(t => t.id === 'st_fire_safety');
+        const termObj = CONTRACT_SPECIAL_TERMS.find(t => t.id === targetTermId);
         if (termObj && cleanClause) {
             termObj.text = cleanClause;
         }
-        _bsSelectedTermIds.add('st_fire_safety');
+        _bsSelectedTermIds.add(targetTermId);
         if (typeof switchBrokerSuiteSubTab === 'function') {
             switchBrokerSuiteSubTab('contract');
         }
-        const m = meta || {};
         const fillIfEmpty = (id, val) => {
             const el = document.getElementById(id);
             if (el && !String(el.value || '').trim() && val) el.value = val;
@@ -1477,7 +1479,7 @@
         rebuildContractPreview();
         const prevEl = document.getElementById('bs-contract-preview');
         if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        bsToast('📝 소방 특약을 계약서 초안에 넣었습니다! 체크박스로 언제든 빼거나 수정할 수 있습니다.');
+        bsToast(`📝 ${toastLabel}을(를) 계약서 초안에 넣었습니다! 체크박스로 언제든 빼거나 수정할 수 있습니다.`);
     }
     window.choiApplyFireSafetyClauseToContract = choiApplyFireSafetyClauseToContract;
 
