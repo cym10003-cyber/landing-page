@@ -218,7 +218,27 @@
         return ML_THEMES.find(t => t.id === clean) || ML_THEMES.find(t => t.id === 'classic') || ML_THEMES[0];
     }
 
-    function getDefaultMlBrandTexts() {
+    function isNonRealEstateMlItem(item) {
+        if (!item || typeof item !== 'object') return false;
+        const id = String(item.id || '');
+        const cat = String(item.category || '');
+        if (item.mode === 'property' || item.mode === 'realestate' || item.propNo || item.postId) return false;
+        if (id.startsWith('ml_os_gen_') || id.endsWith('_sh')) return true;
+        return /투잡|비부동산|에세이|리뷰|부업|지원금|절세|공구|AI·부업|일반/.test(cat);
+    }
+
+    function getDefaultMlBrandTexts(item) {
+        if (isNonRealEstateMlItem(item)) {
+            const ck = (typeof window.getChoiCompanyKnowledge === 'function') ? window.getChoiCompanyKnowledge() : null;
+            const ch = (ck && ck.sideChannelName) ? String(ck.sideChannelName).trim() : '현장사장 실무·AI 노트';
+            return {
+                brandTop: ch,
+                tipTitle: '💡 실전 한 줄 체크포인트',
+                cardFooterLeft: ch,
+                cardFooterRight: '밀어서 보기 →',
+                reelsFooter: ch
+            };
+        }
         return {
             brandTop: '최가네부동산공인중개사사무소',
             tipTitle: '💡 최가네부동산 실무 체크포인트',
@@ -229,7 +249,7 @@
     }
 
     function getItemBrandTexts(item) {
-        const defs = getDefaultMlBrandTexts();
+        const defs = getDefaultMlBrandTexts(item);
         const custom = (item && item.brandTexts && typeof item.brandTexts === 'object') ? item.brandTexts : {};
         return {
             brandTop: custom.brandTop !== undefined ? String(custom.brandTop) : defs.brandTop,
@@ -1329,7 +1349,7 @@
                 <!-- Filters & Search -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div id="ml-filter-pills" class="flex flex-wrap gap-1.5"></div>
-                    <input id="ml-search-input" type="text" oninput="window.mlSetSearch(this.value)" placeholder="제목·태그·매물번호 검색..." class="w-full sm:w-64 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-bold px-3 py-2" />
+                    <input id="ml-search-input" type="text" oninput="window.mlSetSearch(this.value)" placeholder="제목·태그·매물번호 검색..." class="w-full sm:w-64 rounded-xl border-slate-300 bg-slate-50 focus:bg-white text-slate-900 text-xs sm:text-sm font-bold px-3 py-2" />
                 </div>
 
                 <!-- Saved Items List -->
@@ -1629,6 +1649,7 @@
             `;
         } else if (_mlViewTab === 'copy') {
             const cp = item.copies || {};
+            const isNonRe = isNonRealEstateMlItem(item);
             bodyHtml = `
                 <div class="space-y-3">
                     <div class="flex justify-end">
@@ -1640,22 +1661,22 @@
                                 <span class="text-xs sm:text-sm font-black text-[#0B2545]">📸 인스타그램 캡션 (카드뉴스·릴스용)</span>
                                 <button type="button" onclick="window.mlCopyField('instagram', '인스타 캡션이 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-[#003891] text-white text-xs font-black cursor-pointer">복사</button>
                             </div>
-                            <textarea rows="12" oninput="window.mlEditCopyField('instagram', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.instagram || '')}</textarea>
+                            <textarea rows="12" oninput="window.mlEditCopyField('instagram', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-slate-900 text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.instagram || '')}</textarea>
                         </div>
                         <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-xs sm:text-sm font-black text-[#0B2545]">🧵 스레드 4연속 타래 원고</span>
                                 <button type="button" onclick="window.mlCopyField('threads', '스레드 타래 원고가 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-black cursor-pointer">복사</button>
                             </div>
-                            <textarea rows="12" oninput="window.mlEditCopyField('threads', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.threads || '')}</textarea>
+                            <textarea rows="12" oninput="window.mlEditCopyField('threads', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-slate-900 text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.threads || '')}</textarea>
                         </div>
                     </div>
                     <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs sm:text-sm font-black text-[#0B2545]">🟢 네이버 블로그 (최가네부동산로그) SEO 원고</span>
+                            <span class="text-xs sm:text-sm font-black text-[#0B2545]">${isNonRe ? '🟢 네이버 블로그 · 브런치 장문 원고' : '🟢 네이버 블로그 (최가네부동산로그) SEO 원고'}</span>
                             <button type="button" onclick="window.mlCopyField('blog', '네이버 블로그 원고가 복사되었습니다!')" class="px-3 py-1 rounded-lg bg-[#03c75a] text-white text-xs font-black cursor-pointer">복사</button>
                         </div>
-                        <textarea rows="12" oninput="window.mlEditCopyField('blog', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.blog || '')}</textarea>
+                        <textarea rows="12" oninput="window.mlEditCopyField('blog', this.value)" class="w-full rounded-xl border-slate-300 bg-white text-slate-900 text-xs sm:text-sm p-2.5 leading-relaxed">${mlEsc(cp.blog || '')}</textarea>
                     </div>
                 </div>
             `;
@@ -1715,24 +1736,24 @@
                     <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         <label class="block space-y-1">
                             <span class="text-[10.5px] font-extrabold text-slate-600">상단 상호 (카드 표지·마무리 &amp; 릴스 상단)</span>
-                            <input type="text" value="${mlEsc(bt.brandTop)}" oninput="window.mlEditBrandText('brandTop', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                            <input type="text" value="${mlEsc(bt.brandTop)}" oninput="window.mlEditBrandText('brandTop', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-slate-900 text-xs font-bold p-1.5" />
                         </label>
                         <label class="block space-y-1">
                             <span class="text-[10.5px] font-extrabold text-slate-600">카드 본문 팁 박스 제목</span>
-                            <input type="text" value="${mlEsc(bt.tipTitle)}" oninput="window.mlEditBrandText('tipTitle', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                            <input type="text" value="${mlEsc(bt.tipTitle)}" oninput="window.mlEditBrandText('tipTitle', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-slate-900 text-xs font-bold p-1.5" />
                         </label>
                         <label class="block space-y-1">
                             <span class="text-[10.5px] font-extrabold text-slate-600">카드 하단 왼쪽 서명</span>
-                            <input type="text" value="${mlEsc(bt.cardFooterLeft)}" oninput="window.mlEditBrandText('cardFooterLeft', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                            <input type="text" value="${mlEsc(bt.cardFooterLeft)}" oninput="window.mlEditBrandText('cardFooterLeft', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-slate-900 text-xs font-bold p-1.5" />
                         </label>
                         <label class="block space-y-1">
                             <span class="text-[10.5px] font-extrabold text-slate-600">카드 하단 오른쪽 안내</span>
-                            <input type="text" value="${mlEsc(bt.cardFooterRight)}" oninput="window.mlEditBrandText('cardFooterRight', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                            <input type="text" value="${mlEsc(bt.cardFooterRight)}" oninput="window.mlEditBrandText('cardFooterRight', this.value)" class="w-full rounded-lg border-slate-300 bg-white text-slate-900 text-xs font-bold p-1.5" />
                         </label>
                         <label class="block space-y-1 sm:col-span-2">
                             <span class="text-[10.5px] font-extrabold text-slate-600">9:16 릴스 하단 바 (웹사이트·전화·블로그명)</span>
                             <div class="flex gap-1.5">
-                                <input type="text" value="${mlEsc(bt.reelsFooter)}" oninput="window.mlEditBrandText('reelsFooter', this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-xs font-bold p-1.5" />
+                                <input type="text" value="${mlEsc(bt.reelsFooter)}" oninput="window.mlEditBrandText('reelsFooter', this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-slate-900 text-xs font-bold p-1.5" />
                                 <button type="button" onclick="window.mlResetBrandTexts()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 cursor-pointer shrink-0">↺ 복원</button>
                             </div>
                         </label>
@@ -1827,7 +1848,7 @@
         const item = getActiveItem();
         if (!item) return;
         if (!item.brandTexts || typeof item.brandTexts !== 'object') {
-            item.brandTexts = getDefaultMlBrandTexts();
+            item.brandTexts = getDefaultMlBrandTexts(item);
         }
         item.brandTexts[key] = String(val == null ? '' : val);
         if (_mlViewTab === 'card') renderMlCardCanvas();
@@ -1837,7 +1858,7 @@
     window.mlResetBrandTexts = function () {
         const item = getActiveItem();
         if (!item) return;
-        item.brandTexts = getDefaultMlBrandTexts();
+        item.brandTexts = getDefaultMlBrandTexts(item);
         renderDetailViewer();
         mlToast('↺ 상단·하단 고정 문구를 기본값으로 복원했습니다.');
     };
@@ -2307,8 +2328,9 @@
         if (typeof window.openReelsStudioFromLibrary === 'function') {
             window.openReelsStudioFromLibrary(item);
         } else if (typeof window.openReelsStudioFromOsmu === 'function') {
+            const isReMode = item.mode === 'realestate' || item.mode === 'property' || Boolean(item.propNo || item.postId);
             window.openReelsStudioFromOsmu({
-                mode: item.mode === 'realestate' ? 'realestate' : 'commerce',
+                mode: isReMode ? 'realestate' : 'commerce',
                 title: item.title,
                 postId: item.postId || '',
                 propNo: item.propNo || '',

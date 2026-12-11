@@ -5698,7 +5698,7 @@
     function applyLibraryItemToReels(item) {
         if (!item) return;
         _rsCurrentLibraryId = String(item.id || '');
-        const isRe = item.mode === 'realestate';
+        const isRe = item.mode === 'realestate' || item.mode === 'property' || Boolean(item.propNo || item.postId);
         _rsMode = isRe ? 'realestate' : 'commerce';
 
         ['realestate', 'commerce'].forEach(m => {
@@ -5754,7 +5754,22 @@
         _rsActiveSceneIdx = 0;
         const det = matched ? extractPostDetails(matched) : { photos: [], statLines: [] };
         _rsStatutoryLines = det.statLines || [];
-        refreshAutoRsTexts(false);
+        refreshAutoRsTexts(true);
+        if (item.brandTexts && typeof item.brandTexts === 'object') {
+            if (item.brandTexts.brandTop !== undefined) {
+                _rsTexts.brandTop = String(item.brandTexts.brandTop);
+                _rsTexts.eyebrowSub = String(item.brandTexts.brandTop);
+                _rsTextsDirty.brandTop = true;
+                _rsTextsDirty.eyebrowSub = true;
+            }
+            if (item.brandTexts.reelsFooter !== undefined) {
+                _rsTexts.footerLeft = String(item.brandTexts.reelsFooter);
+                _rsTexts.footerRight = '';
+                _rsTextsDirty.footerLeft = true;
+                _rsTextsDirty.footerRight = true;
+            }
+            syncRsGlobalTextInputs();
+        }
         renderRsScenesList();
         updateRsCompliancePanel();
         updateScriptDurationHint();
@@ -5765,6 +5780,9 @@
         if (photoPool && photoPool.length > 0) {
             loadPhotosPool(photoPool);
         } else {
+            _rsPhotoLoadSeq++;
+            _rsPhotos = [];
+            renderRsPhotoStrip();
             renderPreviewFrame(0.8);
             ensurePretendardCanvasFonts().then(() => renderPreviewFrame(0.8));
         }

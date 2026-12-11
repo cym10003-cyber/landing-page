@@ -19,10 +19,10 @@
         repName: '최이명',
         address: '대구광역시 수성구 수성동1가 72-3',
         phone: '010-3548-4000',
-        tel: '053-768-4000',
+        tel: '053-746-7114',
         email: 'cym10003@gmail.com',
         regNo: '제27260-2024-00085호',
-        auctionReg: '제12-25-21호',
+        auctionReg: '12-25-21',
         website: 'www.choi114.com',
         blogName: '최가네부동산로그',
         instaHandle: '@choigane_realty',
@@ -2110,8 +2110,8 @@
                     <label class="block space-y-1">
                         <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">유선 전화 / 매수신청대리인</span>
                         <div class="grid grid-cols-2 gap-1.5">
-                            <input id="os-kb-tel" type="text" value="${osEsc(k.tel)}" placeholder="053-768-4000" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
-                            <input id="os-kb-auctionReg" type="text" value="${osEsc(k.auctionReg)}" placeholder="제12-25-21호" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
+                            <input id="os-kb-tel" type="text" value="${osEsc(k.tel)}" placeholder="053-746-7114" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
+                            <input id="os-kb-auctionReg" type="text" value="${osEsc(k.auctionReg)}" placeholder="12-25-21" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
                         </div>
                     </label>
                     <label class="block space-y-1">
