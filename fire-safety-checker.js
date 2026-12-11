@@ -212,6 +212,650 @@
         };
     }
 
+    // =========================================================================
+    // 🏢 건축물대장 PDF 기반 건물 전체 소방·다중이용업·피난 팩트 진단 엔진
+    //    (국가법령정보센터 원문 100% 대조 — 환각 금지 / 미확인 항목은 명시적 현장확인 표기)
+    // =========================================================================
+    function parseLedgerYmdDate(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        const m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10);
+            const d = parseInt(m[3], 10);
+            if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+                return {
+                    year: y,
+                    month: mo,
+                    day: d,
+                    ymdNum: y * 10000 + mo * 100 + d,
+                    iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                    formatted: `${y}.${String(mo).padStart(2, '0')}.${String(d).padStart(2, '0')}`
+                };
+            }
+        }
+        const digits = s.replace(/[^0-9]/g, '');
+        if (digits.length === 8) {
+            const y = parseInt(digits.slice(0, 4), 10);
+            const mo = parseInt(digits.slice(4, 6), 10);
+            const d = parseInt(digits.slice(6, 8), 10);
+            if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+                return {
+                    year: y,
+                    month: mo,
+                    day: d,
+                    ymdNum: y * 10000 + mo * 100 + d,
+                    iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                    formatted: `${y}.${String(mo).padStart(2, '0')}.${String(d).padStart(2, '0')}`
+                };
+            }
+        }
+        return null;
+    }
+
+    function parseLedgerFloorMeta(floorStr) {
+        const s = String(floorStr || '').replace(/\s+/g, '').trim();
+        if (!s) return { kind: 'unknown', num: 0, floorType: '4_10f', label: '' };
+        if (/옥탑/.test(s)) return { kind: 'rooftop', num: 0, floorType: '4_10f', label: floorStr };
+        const mb = s.match(/^(?:지하|지|B)(\d+)층?$/i);
+        if (mb) {
+            const n = parseInt(mb[1], 10);
+            return { kind: 'basement', num: n, floorType: 'basement', label: `지하 ${n}층` };
+        }
+        const mg = s.match(/^(?:지상)?(\d+)층?$/);
+        if (mg) {
+            const n = parseInt(mg[1], 10);
+            const ft = n === 1 ? '1f_direct' : (n === 2 ? '2f' : (n === 3 ? '3f' : (n >= 11 ? '11f_plus' : '4_10f')));
+            return { kind: 'ground', num: n, floorType: ft, label: `지상 ${n}층` };
+        }
+        if (/전층|통건물/.test(s)) return { kind: 'whole', num: 0, floorType: 'whole', label: '전층 (통건물)' };
+        return { kind: 'unknown', num: 0, floorType: '4_10f', label: floorStr };
+    }
+
+    function inferBizTypeFromLedgerUse(useStr, floorType) {
+        const u = String(useStr || '').trim();
+        if (!u) return floorType === '1f_direct' ? 'retail' : 'office';
+        if (/교육연구|학원|교습소|직업훈련/.test(u)) return 'academy';
+        if (/독서실|스터디/.test(u)) return 'study_cafe';
+        if (/종합병원|요양병원|치과병원|한방병원|정신병원|정신의료|(?:^|[^가-힣])병원(?:$|[^가-힣])|입원실|인공신장실/.test(u)) return 'clinic_inpatient';
+        if (/(?:^|[^가-힣])(?:의원|치과의원|한의원|의료시설)/.test(u)) return 'clinic_outpatient';
+        if (/산후조리원|조산원/.test(u)) return 'postpartum';
+        if (/고시원|다중생활/.test(u)) return 'gosiwon';
+        if (/단란주점|유흥주점/.test(u)) return 'bar_karaoke';
+        if (/노래연습장|노래방/.test(u)) return 'singing_room';
+        if (/스크린골프|가상체험/.test(u)) return 'screen_golf';
+        if (/인터넷컴퓨터|PC방|피시방|게임제공/.test(u)) return 'pc_room';
+        if (/키즈카페|어린이놀이/.test(u)) return 'kids_cafe';
+        if (/방탈출/.test(u)) return 'escape_room';
+        if (/만화카페/.test(u)) return 'comic_cafe';
+        if (/목욕장|찜질방/.test(u)) return 'bathhouse';
+        if (/안마시술소/.test(u)) return 'massage';
+        if (/영화상영관|비디오물/.test(u)) return 'cinema';
+        if (/수면방|전화방|콜라텍/.test(u)) return 'sleep_colatec';
+        if (/일반음식점|대중음식점|공유주방|음식점/.test(u)) return 'restaurant_general';
+        if (/휴게음식점|카페|다방/.test(u)) return 'restaurant_cafe';
+        if (/제과점|베이커리/.test(u)) return 'bakery';
+        if (/체력단련|헬스|필라테스|요가|운동시설/.test(u)) return 'fitness';
+        if (/미용|이용원|피부관리/.test(u)) return 'beauty';
+        if (/공장|창고|제조업소/.test(u)) return 'factory_warehouse';
+        if (/업무시설|사무소|사무실|오피스/.test(u)) return 'office';
+        if (/소매점|판매시설|약국|슈퍼/.test(u)) return 'retail';
+        return floorType === '1f_direct' ? 'retail' : 'office';
+    }
+
+    function normalizeLedgerAddressKey(addr) {
+        const s = String(addr || '').replace(/\s+/g, '');
+        const m = s.match(/([가-힣]+(?:동\d*가|동|읍|면|리)\d+(?:-\d+)?)/);
+        return m ? m[1] : s.slice(0, 24);
+    }
+
+    /**
+     * 건축물대장 파싱 결과(일반/표제부/총괄표제부 + 선택적 전유부)를 국가법령정보센터 원문 기준으로 진단
+     */
+    function analyzeBuildingLedgerFireSafety(buildingLedger, jeonyuLedger) {
+        const bldg = buildingLedger && buildingLedger.ok && !buildingLedger.isLandUsePlan ? buildingLedger : null;
+        const unit = jeonyuLedger && jeonyuLedger.ok && !jeonyuLedger.isLandUsePlan ? jeonyuLedger : null;
+        const primary = bldg || unit;
+        if (!primary) return null;
+
+        const isChonggwalOnly = Boolean(bldg && bldg.isChonggwal && !unit);
+        const isJeonyuOnly = Boolean(!bldg && unit && unit.isJeonyu);
+        const hasMergedPair = Boolean(bldg && !bldg.isChonggwal && unit && unit.isJeonyu);
+
+        const docKinds = [];
+        if (bldg && bldg.docKind) docKinds.push(bldg.docKind);
+        if (unit && unit.docKind) docKinds.push(unit.docKind);
+
+        const address = (bldg && bldg.address) || (unit && unit.address) || '';
+        const roadAddress = (bldg && bldg.roadAddress) || (unit && unit.roadAddress) || '';
+        const buildingName = (bldg && bldg.buildingName) || (unit && unit.buildingName) || '';
+        const hoName = (unit && unit.hoName) || '';
+        const bs = (bldg && bldg.buildingSpec) || (unit && unit.buildingSpec) || {};
+
+        // 위반건축물 (표제부·전유부 어느 쪽이든 감지 시 반영 — 「건축법」 제79조 제2·4항)
+        const isViolationBuilding = Boolean((bldg && bldg.isViolationBuilding) || (unit && unit.isViolationBuilding));
+        const violationHistoryCleared = !isViolationBuilding && Boolean((bldg && bldg.violationHistoryCleared) || (unit && unit.violationHistoryCleared));
+        const violationNote = (bldg && bldg.violationNote) || (unit && unit.violationNote) || '';
+
+        // 숫자 제원
+        const groundFloors = Number((bldg && bldg.groundFloors) || 0);
+        const basementFloors = Number((bldg && bldg.basementFloors) || 0);
+        const totalFloorsAll = groundFloors + basementFloors;
+        const grossSqm = Number((bldg && bldg.grossFloorAreaSqm) || 0) ||
+            (() => {
+                const m = String(bs.grossFloorArea || '').replace(/,/g, '').match(/([0-9]+(?:\.[0-9]+)?)/);
+                return m ? parseFloat(m[1]) : 0;
+            })();
+        const mechanicalParkingCount = Number((bldg && bldg.mechanicalParkingCount) || 0);
+        const totalParkingCount = Number((bldg && bldg.totalParkingCount) || 0);
+        const mainUseRaw = String((bldg && bldg.mainUseRaw) || (bs.mainUseStructure || '').split('/')[0] || (unit && unit.jeonyuUse) || '').trim();
+        const isApartment = /아파트/.test(mainUseRaw);
+
+        // 허가일 · 착공일 · 사용승인일
+        const permitDate = parseLedgerYmdDate(bldg && bldg.permitDate);
+        const startDate = parseLedgerYmdDate(bldg && bldg.startDate);
+        const approvalDate = parseLedgerYmdDate(bs.approvalDate);
+
+        // unmerged rawFloorEntries 우선 사용 (없으면 floorRows fallback)
+        const rawEntries = (() => {
+            if (bldg && Array.isArray(bldg.rawFloorEntries) && bldg.rawFloorEntries.length > 0) {
+                return bldg.rawFloorEntries.map((e, i) => ({
+                    idx: i,
+                    floor: String(e.floor || '').trim(),
+                    use: String(e.use || '').trim(),
+                    sqm: Number(e.sqm) || 0
+                })).filter(e => e.sqm > 0);
+            }
+            if (bldg && Array.isArray(bldg.floorRows) && bldg.floorRows.length > 0) {
+                return bldg.floorRows.map((r, i) => {
+                    const m = String(r.area || '').replace(/,/g, '').match(/([0-9]+(?:\.[0-9]+)?)/);
+                    return {
+                        idx: i,
+                        floor: String(r.floor || '').trim(),
+                        use: String(r.use || '').trim(),
+                        sqm: m ? parseFloat(m[1]) : 0
+                    };
+                }).filter(e => e.sqm > 0);
+            }
+            return [];
+        })();
+
+        // 전 층 정밀 스캔
+        const floorSumMap = new Map();
+        const detectedMultiUses = [];
+        const academyRows = [];
+        const flameRetardantUses = [];
+        const hospitalOrVulnerableRows = [];
+        let geunsaengSqm = 0;
+        let indoorParkingSqm = 0;
+        let basementParkingSqm = 0;
+        let hasDormitory = false;
+        let hasComprehensiveMultiUse = false;
+        const distinctUseCategories = new Set();
+
+        for (const e of rawEntries) {
+            const fm = parseLedgerFloorMeta(e.floor);
+            const u = e.use || '';
+            const sqm = e.sqm;
+
+            // 층별 합산 (옥탑 제외)
+            if (fm.kind === 'basement' || fm.kind === 'ground') {
+                if (!floorSumMap.has(e.floor)) {
+                    floorSumMap.set(e.floor, { floor: e.floor, meta: fm, sqm: 0, uses: [] });
+                }
+                const bucket = floorSumMap.get(e.floor);
+                bucket.sqm += sqm;
+                if (u && !bucket.uses.includes(u)) bucket.uses.push(u);
+            }
+
+            // 용도군 분류 (복합건축물 판별)
+            if (/근린생활|근생/.test(u)) distinctUseCategories.add('근생');
+            if (/업무시설|오피스텔/.test(u)) distinctUseCategories.add('업무');
+            if (/판매시설/.test(u)) distinctUseCategories.add('판매');
+            if (/교육연구시설/.test(u)) distinctUseCategories.add('교육연구');
+            if (/의료시설|병원/.test(u)) distinctUseCategories.add('의료');
+            if (/숙박시설/.test(u)) distinctUseCategories.add('숙박');
+            if (/단독주택|다가구|다세대|공동주택|아파트|주택/.test(u)) distinctUseCategories.add('주택');
+            if (/공장|창고/.test(u)) distinctUseCategories.add('공장창고');
+            if (/운동시설/.test(u)) distinctUseCategories.add('운동');
+            if (/위락시설/.test(u)) distinctUseCategories.add('위락');
+
+            // 주차장 면적 합산 (내부/지하 주차장 200㎡ 기준)
+            if (/주차장|차고/.test(u) && !/옥외/.test(u)) {
+                indoorParkingSqm += sqm;
+                if (fm.kind === 'basement') basementParkingSqm += sqm;
+            }
+
+            // 근린생활시설 바닥면적 합계 (별표 4 마목 2) 가) 1,000㎡ 간이스프링클러)
+            const isExplicitNonGeun = /업무시설|판매시설|의료시설|교육연구시설|숙박시설|위락시설|공장|창고시설|공동주택|단독주택|다가구|다세대|아파트|오피스텔|주차장|기계실|전기실|대피실|계단실|보일러실|발전실|물탱크/.test(u);
+            if (/근린생활|근생/.test(u) || (!isExplicitNonGeun && /소매점|음식점|제과점|의원|치과의원|한의원|체력단련장|이용원|미용원|세탁소|부동산|기원|당구장|탁구장|학원|교습소|독서실|사무소|노래연습장|고시원|산후조리원/.test(u))) {
+                geunsaengSqm += sqm;
+            }
+
+            // 기존 학원·교습소·직업훈련소 합산 (건축법 별표 1 제4호 카목 500㎡ & 다중이용업소법 300명 — 독서실은 타목이므로 제외)
+            if (/학원|교습소|직업훈련/.test(u)) {
+                academyRows.push({
+                    idx: e.idx,
+                    floor: e.floor,
+                    use: u,
+                    sqm,
+                    estCap: Math.round(sqm / 1.9)
+                });
+            }
+
+            // 병원급·산후조리원·노유자·숙박시설 합산 (별표 4 라목 5) 600㎡ 스프링클러 / 마목 간이스프링클러)
+            if (/종합병원|요양병원|치과병원|한방병원|정신병원|정신의료|(?:^|[^가-힣])병원(?:$|[^가-힣])|산후조리원|조산원|노유자|숙박시설/.test(u)) {
+                hospitalOrVulnerableRows.push({ idx: e.idx, floor: e.floor, use: u, sqm });
+            }
+
+            // 방염대상물품 의무 업종 (소방시설법 시행령 제30조 제1·3호)
+            if (/(?:^|[^가-힣])(?:의원|치과의원|한의원|병원|의료시설|체력단련장|운동시설|산후조리원|조산원|노유자|숙박|공연장|종교집회장|합숙소|안마시술소|노래연습장|단란주점|유흥주점|고시원|다중생활)/.test(u)) {
+                flameRetardantUses.push({ idx: e.idx, floor: e.floor, use: u, sqm });
+            }
+
+            // 기존 다중이용업소 · 기숙사 자동 탐지
+            if (/기숙사/.test(u)) {
+                hasDormitory = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'dormitory', reason: '기숙사 (학원 100~299명 복합 기준 해당 · 시행령 제2조 제3호 나목)' });
+            } else if (/단란주점|유흥주점/.test(u)) {
+                hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '단란·유흥주점 (층·면적 무관 다중이용업 · 시행령 제2조 제1호 나목)' });
+            } else if (/노래연습장|노래방/.test(u)) {
+                hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '노래연습장 (층·면적 무관 다중이용업 · 시행령 제2조 제6호)' });
+            } else if (/고시원|다중생활/.test(u)) {
+                hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '고시원·다중생활시설 (다중이용업 · 시행령 제2조 제7호의2)' });
+            } else if (/산후조리원/.test(u)) {
+                hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '산후조리원 (다중이용업 · 시행령 제2조 제7호)' });
+            } else if (/안마시술소/.test(u)) {
+                hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '안마시술소 (다중이용업 · 시행령 제2조 제7호의5)' });
+            } else if (/영화상영관|비디오물/.test(u)) {
+                if (!/소극장/.test(u)) hasComprehensiveMultiUse = true;
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '영화상영관·비디오물감상실 (다중이용업 · 시행령 제2조 제2호)' });
+            } else if (/키즈카페|어린이놀이시설/.test(u)) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '키즈카페 (다중이용업 · 시행규칙 제2조 제5호)' });
+            } else if (/방탈출/.test(u)) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '방탈출카페 (다중이용업 · 시행규칙 제2조 제4호)' });
+            } else if (/수면방|전화방|콜라텍/.test(u)) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '수면방·전화방·콜라텍 (다중이용업 · 시행규칙 제2조 제1~3호)' });
+            } else if (/스크린골프|가상체험/.test(u)) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '스크린골프·가상체험 체육시설 (구획실 시 다중이용업 · 제7호의4)' });
+            } else if (/인터넷컴퓨터게임|PC방|피시방|게임제공/.test(u) && (fm.kind === 'basement' || (fm.kind === 'ground' && fm.num >= 2))) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: '1층 외 PC방·게임제공업 (다중이용업 · 시행령 제2조 제5호)' });
+            } else if (/만화카페/.test(u) && sqm >= 50) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: `만화카페 ${fsNum(sqm, 1)}㎡ ≥ 50㎡ (다중이용업 · 시행규칙 제2조 제6호)` });
+            } else if (/일반음식점|휴게음식점|제과점|대중음식점|공유주방/.test(u)) {
+                if (fm.kind === 'basement' && sqm >= 66) {
+                    detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: `지하층 음식점·제과점 ${fsNum(sqm, 1)}㎡ ≥ 66㎡ (다중이용업 추정)` });
+                } else if (fm.kind === 'ground' && fm.num >= 2 && sqm >= 100) {
+                    detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'multi', reason: `${e.floor} 음식점·제과점 ${fsNum(sqm, 1)}㎡ ≥ 100㎡ (다중이용업 추정)` });
+                }
+            } else if (/목욕장|찜질방/.test(u)) {
+                detectedMultiUses.push({ idx: e.idx, floor: e.floor, use: u, sqm, kind: 'check', reason: '목욕장·찜질방 (발한 설비 유무·100명 기준 확인 필요 · 제4호)' });
+            }
+        }
+
+        const existingAcademySqm = Math.round(academyRows.reduce((s, r) => s + r.sqm, 0) * 100) / 100;
+        const existingAcademyCap = existingAcademySqm > 0 ? Math.round(existingAcademySqm / 1.9) : 0;
+        const hospitalVulnerableSqm = Math.round(hospitalOrVulnerableRows.reduce((s, r) => s + r.sqm, 0) * 100) / 100;
+        geunsaengSqm = Math.round(geunsaengSqm * 100) / 100;
+
+        // 층별 최대 면적 및 직통계단 2개소 검토 대상 층 (건축법 시행령 제34조 제2항)
+        let maxBasementSqm = 0;
+        let max4PlusSqm = 0;
+        const twoStairFloors = [];
+        for (const bucket of floorSumMap.values()) {
+            const usesJoined = bucket.uses.join(', ');
+            const isUtilityOnly = bucket.uses.length > 0 && bucket.uses.every(uu => /^(?:주차장|차고|기계실|전기실|발전실|보일러실|물탱크|펌프실|계단실|대피실|창고|저수조|정화조|\s|,|\(|\))+$/.test(uu));
+            if (bucket.meta.kind === 'basement') {
+                maxBasementSqm = Math.max(maxBasementSqm, bucket.sqm);
+                if (bucket.sqm >= 200 && !isUtilityOnly) {
+                    twoStairFloors.push({ floor: bucket.floor, sqm: bucket.sqm, rule: '지하층 거실 200㎡ 이상 (건축법 시행령 제34조 제2항 제5호)' });
+                }
+            } else if (bucket.meta.kind === 'ground') {
+                if (bucket.meta.num >= 4) max4PlusSqm = Math.max(max4PlusSqm, bucket.sqm);
+                if (bucket.meta.num >= 3 && !isUtilityOnly) {
+                    const is200Cat = /학원|독서실|판매시설|의료시설|병원|노유자|숙박|다중주택|다가구/.test(usesJoined);
+                    if (is200Cat && bucket.sqm >= 200) {
+                        twoStairFloors.push({ floor: bucket.floor, sqm: bucket.sqm, rule: '3층 이상 학원·독서실·판매·의료·숙박 등 거실 200㎡ 이상 (제34조 제2항 제2호)' });
+                    } else if (bucket.sqm >= 400) {
+                        twoStairFloors.push({ floor: bucket.floor, sqm: bucket.sqm, rule: '3층 이상 일반 거실 400㎡ 이상 (제34조 제2항 제4호)' });
+                    }
+                }
+            }
+        }
+
+        // 복합건축물 여부
+        const isMixedComplex = distinctUseCategories.size >= 2 || /복합|주상복합/.test(mainUseRaw) || (mainUseRaw.split(/[,·/]/).filter(Boolean).length >= 2);
+        const isStrict1500HydrantUse = /근린생활|근생|판매|운수|의료|병원|노유자|업무|숙박|위락|공장|창고|장례|복합/.test(mainUseRaw) || geunsaengSqm > 0 || isMixedComplex;
+
+        // ---------------------------------------------------------------------
+        // 건물 전체 법정 소방시설 · 방염 · 소방안전관리자 등급 · 자체점검 시기 진단
+        // (전유부 단독 / 총괄표제부 단독인 경우는 환각 방지를 위해 제한 표시)
+        // ---------------------------------------------------------------------
+        const facilityChecks = [];
+        let safetyClass = '';
+        let safetyClassReason = '';
+        let inspectionSchedule = null;
+        let sprinkler6fNote = null;
+
+        if (!isJeonyuOnly && !isChonggwalOnly) {
+            // 1) 6~10층 2018.01.27 허가일 기준 판별 (구 화재예방법 시행령 대통령령 제27810호 2018.01.27 시행)
+            const isLegacy6to10 = groundFloors >= 6 && groundFloors <= 10 && (
+                (permitDate && permitDate.ymdNum < 20180127) ||
+                (!permitDate && approvalDate && approvalDate.ymdNum < 20180127)
+            );
+            const isPost2018_6to10 = groundFloors >= 6 && groundFloors <= 10 && permitDate && permitDate.ymdNum >= 20180127;
+            const isUncertain6to10 = groundFloors >= 6 && groundFloors <= 10 && !isLegacy6to10 && !isPost2018_6to10;
+
+            if (groundFloors >= 6 && groundFloors <= 10) {
+                if (isLegacy6to10) {
+                    sprinkler6fNote = {
+                        tone: 'amber',
+                        text: `6~10층 기존 건축물 (${permitDate ? `허가일 ${permitDate.formatted}` : `사용승인일 ${approvalDate.formatted}`} · 2018.01.27 이전) — 6층 이상 전 층 스프링클러 확대 시행 전 건축물로 일괄 소급 제외 대상이므로 스프링클러 실제 설치 여부를 현장·소방점검표에서 반드시 확인하세요.`
+                    };
+                } else if (isPost2018_6to10) {
+                    sprinkler6fNote = {
+                        tone: 'blue',
+                        text: `2018.01.27 이후 건축허가(${permitDate.formatted})된 지상 ${groundFloors}층 건축물 — 「소방시설법 시행령」 별표 4 제1호 라목 1)에 따른 전 층 스프링클러설비 의무 대상입니다.`
+                    };
+                } else {
+                    sprinkler6fNote = {
+                        tone: 'amber',
+                        text: `지상 ${groundFloors}층 건축물 — 2018.01.27 이후 건축허가·신고분부터 전 층 스프링클러 의무 적용(이전 허가분은 소급 제외)이므로 실제 설치 여부를 확인하세요.`
+                    };
+                }
+            }
+
+            // 2) 스프링클러 (별표 4 제1호 라목)
+            const sprinklerReasons = [];
+            if (groundFloors >= 11) sprinklerReasons.push(`지상 ${groundFloors}층 ≥ 6층 (전 층 · 별표 4 라목 1))`);
+            else if (isPost2018_6to10) sprinklerReasons.push(`지상 ${groundFloors}층 ≥ 6층 · 2018.01.27 이후 허가 (전 층 · 라목 1))`);
+            if (isMixedComplex && grossSqm >= 5000) sprinklerReasons.push(`복합건축물 연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 5,000㎡ (전 층 · 라목 2))`);
+            if (hospitalVulnerableSqm >= 600) sprinklerReasons.push(`병원·산후조리원·노유자·숙박 합계 ${fsNum(hospitalVulnerableSqm, 1)}㎡ ≥ 600㎡ (전 층 · 라목 5))`);
+            if (maxBasementSqm >= 1000) sprinklerReasons.push(`지하층 바닥면적 ${fsNum(maxBasementSqm, 1)}㎡ ≥ 1,000㎡ (해당 층 · 라목 7))`);
+            if (max4PlusSqm >= 1000) sprinklerReasons.push(`4층 이상 층 바닥면적 ${fsNum(max4PlusSqm, 1)}㎡ ≥ 1,000㎡ (해당 층 · 라목 7))`);
+            const hasDefiniteSprinkler = sprinklerReasons.length > 0;
+            const sprinklerPossibleLegacy = !hasDefiniteSprinkler && (isLegacy6to10 || isUncertain6to10);
+
+            if (hasDefiniteSprinkler) {
+                facilityChecks.push({ name: '스프링클러설비', level: 'required', detail: sprinklerReasons.join(' / ') });
+            } else if (sprinklerPossibleLegacy) {
+                facilityChecks.push({ name: '스프링클러설비 (현장확인)', level: 'check', detail: `지상 ${groundFloors}층 (2018.01.27 이전 허가·미확인분 소급 제외 가능 — 실제 설치 여부 확인)` });
+            }
+
+            // 3) 간이스프링클러 (별표 4 제1호 마목)
+            const miniReasons = [];
+            if (geunsaengSqm >= 1000) miniReasons.push(`근린생활시설 바닥면적 합계 ${fsNum(geunsaengSqm, 1)}㎡ ≥ 1,000㎡ (모든 층 · 별표 4 마목 2) 가))`);
+            if (hospitalVulnerableSqm > 0 && hospitalVulnerableSqm < 600) miniReasons.push(`병원급·산후조리원 등 합계 ${fsNum(hospitalVulnerableSqm, 1)}㎡ < 600㎡ (별표 4 마목 2) 다)·3) 가))`);
+            const hasMiniSprinkler = miniReasons.length > 0;
+            if (hasMiniSprinkler && !hasDefiniteSprinkler) {
+                facilityChecks.push({ name: '간이스프링클러설비', level: 'required', detail: miniReasons.join(' / ') });
+            } else if (hasMiniSprinkler && hasDefiniteSprinkler) {
+                facilityChecks.push({ name: '근생 합계 1,000㎡↑', level: 'info', detail: `근린생활시설 합계 ${fsNum(geunsaengSqm, 1)}㎡ (스프링클러 설치 시 간이스프링클러 갈음 가능)` });
+            }
+
+            // 4) 옥내소화전설비 (별표 4 제1호 다목)
+            const hydrantReasons = [];
+            if (grossSqm >= 3000) hydrantReasons.push(`연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 3,000㎡ (모든 층 · 다목 1))`);
+            else if (isStrict1500HydrantUse && grossSqm >= 1500) hydrantReasons.push(`근생·업무·복합 등 연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 1,500㎡ (모든 층 · 다목 2))`);
+            if (maxBasementSqm >= (isStrict1500HydrantUse ? 300 : 600)) hydrantReasons.push(`지하층 바닥면적 ${fsNum(maxBasementSqm, 1)}㎡ ≥ ${isStrict1500HydrantUse ? 300 : 600}㎡ (모든 층 · 다목)`);
+            if (max4PlusSqm >= (isStrict1500HydrantUse ? 300 : 600)) hydrantReasons.push(`4층 이상 층 바닥면적 ${fsNum(max4PlusSqm, 1)}㎡ ≥ ${isStrict1500HydrantUse ? 300 : 600}㎡ (모든 층 · 다목)`);
+            const hasHydrant = hydrantReasons.length > 0;
+            if (hasHydrant) {
+                facilityChecks.push({ name: '옥내소화전설비', level: 'required', detail: hydrantReasons.join(' / ') });
+            }
+
+            // 5) 물분무등소화설비 (별표 4 제1호 바목)
+            const waterSprayReasons = [];
+            if (mechanicalParkingCount >= 20) waterSprayReasons.push(`기계식 주차시설 ${mechanicalParkingCount}대 ≥ 20대 (별표 4 바목 4))`);
+            if (indoorParkingSqm >= 200) waterSprayReasons.push(`건물 내부 주차장 ${fsNum(indoorParkingSqm, 1)}㎡ ≥ 200㎡ (해당 부분 · 별표 4 바목 3))`);
+            const hasWaterSpray = waterSprayReasons.length > 0;
+            if (hasWaterSpray) {
+                facilityChecks.push({ name: '물분무등소화설비', level: 'required', detail: waterSprayReasons.join(' / ') });
+            }
+
+            // 6) 자동화재탐지설비 (별표 4 제2호 다목)
+            const autoDetectReasons = [];
+            if (groundFloors >= 6) autoDetectReasons.push(`층수 ${groundFloors}층 ≥ 6층 (다목 2))`);
+            else if ((/근린생활|근생|의료|위락|장례|복합/.test(mainUseRaw) || geunsaengSqm > 0 || isMixedComplex) && grossSqm >= 600) autoDetectReasons.push(`근생·의료·복합 등 연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 600㎡ (다목 3))`);
+            else if (/업무|판매|운동|공장|창고|문화|종교|운수/.test(mainUseRaw) && grossSqm >= 1000) autoDetectReasons.push(`업무·판매·공장·창고 등 연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 1,000㎡ (다목 4))`);
+            else if (/교육연구|수련/.test(mainUseRaw) && grossSqm >= 2000) autoDetectReasons.push(`교육연구·수련시설 연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 2,000㎡ (다목 5))`);
+            if (basementParkingSqm >= 200) autoDetectReasons.push(`지하 주차장 ${fsNum(basementParkingSqm, 1)}㎡ ≥ 200㎡ (다목 15))`);
+            const hasAutoDetect = autoDetectReasons.length > 0;
+            if (hasAutoDetect) {
+                facilityChecks.push({ name: '자동화재탐지설비', level: 'required', detail: autoDetectReasons.join(' / ') });
+            }
+
+            // 7) 비상방송설비 (별표 4 제2호 바목)
+            if (grossSqm >= 3500 || groundFloors >= 11 || basementFloors >= 3) {
+                const bcBits = [];
+                if (grossSqm >= 3500) bcBits.push(`연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 3,500㎡`);
+                if (groundFloors >= 11) bcBits.push(`지상 ${groundFloors}층 ≥ 11층`);
+                if (basementFloors >= 3) bcBits.push(`지하 ${basementFloors}층 ≥ 3층`);
+                facilityChecks.push({ name: '비상방송설비', level: 'required', detail: `${bcBits.join(' · ')} (모든 층 · 별표 4 제2호 바목)` });
+            }
+
+            // 8) 11층 이상 전 층 방염대상물품 (시행령 제30조 제10호)
+            if (groundFloors >= 11 && !isApartment) {
+                facilityChecks.push({ name: '전 층 방염대상물품 의무', level: 'required', detail: `지상 ${groundFloors}층 ≥ 11층 (아파트 제외 · 시행령 제30조 제10호)` });
+            }
+
+            // 9) 소방안전관리대상물 추정 등급 (화재의 예방 및 안전관리에 관한 법률 시행령 별표 4 — 100% 원문)
+            if ((!isApartment && (totalFloorsAll >= 30 || grossSqm >= 100000)) || (isApartment && groundFloors >= 50)) {
+                safetyClass = '특급 소방안전관리대상물';
+                safetyClassReason = isApartment
+                    ? `아파트 지상 ${groundFloors}층 ≥ 50층 (화재예방법 시행령 별표 4 제1호)`
+                    : `${totalFloorsAll >= 30 ? `지하 포함 총 ${totalFloorsAll}층 ≥ 30층` : `연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 10만㎡`} (화재예방법 시행령 별표 4 제1호)`;
+            } else if ((!isApartment && (groundFloors >= 11 || grossSqm >= 15000)) || (isApartment && groundFloors >= 30)) {
+                safetyClass = '1급 소방안전관리대상물';
+                safetyClassReason = isApartment
+                    ? `아파트 지상 ${groundFloors}층 ≥ 30층 (화재예방법 시행령 별표 4 제2호)`
+                    : `${groundFloors >= 11 ? `지상 ${groundFloors}층 ≥ 11층` : `연면적 ${fsNum(grossSqm, 1)}㎡ ≥ 15,000㎡`} (화재예방법 시행령 별표 4 제2호)`;
+            } else if (hasDefiniteSprinkler || hasHydrant || hasWaterSpray) {
+                safetyClass = '2급 소방안전관리대상물';
+                const r2 = [];
+                if (hasDefiniteSprinkler) r2.push('스프링클러');
+                if (hasHydrant) r2.push('옥내소화전');
+                if (hasWaterSpray) r2.push('물분무등소화설비(호스릴 제외)');
+                safetyClassReason = `${r2.join('·')} 설치 대상 (화재예방법 시행령 별표 4 제3호)`;
+            } else if (sprinklerPossibleLegacy) {
+                safetyClass = '2급 또는 3급 (스프링클러 설치 여부 확인)';
+                safetyClassReason = '6~10층 기존 건축물 — 스프링클러 설치 시 2급, 미설치(간이스프링클러·자탐만 설치) 시 3급 (화재예방법 시행령 별표 4)';
+            } else if (hasMiniSprinkler || hasAutoDetect) {
+                safetyClass = '3급 소방안전관리대상물';
+                safetyClassReason = `${hasMiniSprinkler ? '간이스프링클러' : '자동화재탐지설비'} 설치 대상 (화재예방법 시행령 별표 4 제4호)`;
+            } else {
+                safetyClass = '소규모 (안전관리자 비선임 구간 추정)';
+                safetyClassReason = '대장 수치상 특급·1·2·3급 기준 미만 (단, 무창층·실제 설치 소방시설·다중이용업소 여부에 따라 달라질 수 있어 현장 확인 필요)';
+            }
+
+            // 10) 자체점검 시기 계산 (소방시설법 시행규칙 별표 3 — 100% 원문)
+            const isComprehensiveTarget = Boolean(
+                hasDefiniteSprinkler ||
+                (hasWaterSpray && grossSqm >= 5000) ||
+                (hasComprehensiveMultiUse && grossSqm >= 2000)
+            );
+            const isAnyInspectTarget = isComprehensiveTarget || sprinklerPossibleLegacy || hasHydrant || hasMiniSprinkler || hasAutoDetect || hasWaterSpray;
+            if (approvalDate) {
+                const m = approvalDate.month;
+                const opMonth = ((m - 1 + 6) % 12) + 1;
+                const daysSinceApproval = Math.floor((Date.now() - new Date(approvalDate.year, approvalDate.month - 1, approvalDate.day).getTime()) / 86400000);
+                const isNew60DayCheck = daysSinceApproval >= -30 && daysSinceApproval <= 60;
+                let summary = '';
+                if (isComprehensiveTarget) {
+                    summary = safetyClass.startsWith('특급')
+                        ? `매년 ${m}월·${opMonth}월 종합점검(반기 1회 · 특급) 및 작동점검 병행`
+                        : `종합점검 매년 ${m}월(사용승인월) / 작동점검 매년 ${opMonth}월(종합점검 +6개월)`;
+                } else if (sprinklerPossibleLegacy) {
+                    summary = `스프링클러 설치 시 ${m}월 종합·${opMonth}월 작동점검 / 미설치 시 매년 ${m}월 말일 작동점검`;
+                } else if (isAnyInspectTarget) {
+                    summary = `작동점검 매년 ${m}월 말일까지 연 1회 (사용승인월 기준)`;
+                } else {
+                    summary = `사용승인월 ${m}월 (자체점검 대상 설비 설치 시 매년 ${m}월 말일 작동점검)`;
+                }
+                inspectionSchedule = {
+                    approvalFormatted: approvalDate.formatted,
+                    approvalMonth: m,
+                    workingMonth: isComprehensiveTarget ? opMonth : m,
+                    isComprehensiveTarget,
+                    isNew60DayCheck,
+                    summary
+                };
+            }
+        }
+
+        // 대상 층 선택 옵션 목록 생성 (전유부 우선 → 전 층 개별 행 → 단독·통건물 전체)
+        const floorChoices = [];
+        if (unit && unit.isJeonyu && unit.jeonyuSqm > 0) {
+            const fm = parseLedgerFloorMeta(unit.currentFloor);
+            floorChoices.push({
+                id: 'jeonyu_unit',
+                source: 'jeonyu',
+                rawEntryIdx: -1,
+                floor: unit.currentFloor || '',
+                hoName: hoName,
+                use: unit.jeonyuUse || '',
+                sqm: unit.jeonyuSqm,
+                floorType: fm.floorType,
+                bizType: inferBizTypeFromLedgerUse(unit.jeonyuUse, fm.floorType),
+                label: `🎯 전유부 호실 — ${[unit.currentFloor, hoName].filter(Boolean).join(' ')} · ${unit.jeonyuUse || '용도미상'} · ${fsNum(unit.jeonyuSqm, 1)}㎡ (약 ${fsNum(unit.jeonyuSqm / PY_TO_SQM, 1)}평)`
+            });
+        }
+        rawEntries.forEach((e, i) => {
+            const fm = parseLedgerFloorMeta(e.floor);
+            floorChoices.push({
+                id: `row_${i}`,
+                source: 'floor_row',
+                rawEntryIdx: e.idx,
+                floor: e.floor,
+                hoName: '',
+                use: e.use,
+                sqm: e.sqm,
+                floorType: fm.floorType,
+                bizType: inferBizTypeFromLedgerUse(e.use, fm.floorType),
+                label: `${e.floor} · ${e.use || '용도미상'} · ${fsNum(e.sqm, 1)}㎡ (약 ${fsNum(e.sqm / PY_TO_SQM, 1)}평)`
+            });
+        });
+        if (bldg && !bldg.isChonggwal && grossSqm > 0) {
+            floorChoices.push({
+                id: 'whole_building',
+                source: 'whole',
+                rawEntryIdx: -2,
+                floor: '전층 (통건물)',
+                hoName: '',
+                use: mainUseRaw,
+                sqm: grossSqm,
+                floorType: 'whole',
+                bizType: inferBizTypeFromLedgerUse(mainUseRaw, 'whole'),
+                label: `🏢 단독 · 통건물 전체 (${bldg.totalFloor || ''} · 연면적 ${fsNum(grossSqm, 1)}㎡ / 약 ${fsNum(grossSqm / PY_TO_SQM, 1)}평)`
+            });
+        }
+
+        // 기본 추천 선택 항목 (전유부 있으면 전유부, 아니면 비주차·비기계실 첫 상업/학원/의원 층, 없으면 첫 행)
+        let defaultChoiceId = '';
+        if (floorChoices.length > 0) {
+            if (floorChoices[0].id === 'jeonyu_unit') {
+                defaultChoiceId = 'jeonyu_unit';
+            } else {
+                const commercialRow = floorChoices.find(c => c.source === 'floor_row' && !/주차장|기계실|전기실|대피실|계단실|옥탑/.test(`${c.floor} ${c.use}`));
+                defaultChoiceId = (commercialRow || floorChoices[0]).id;
+            }
+        }
+
+        // 브리핑·인쇄·카톡 부착용 팩트 요약 텍스트 생성
+        const summaryLines = [];
+        summaryLines.push(`• 장부 구분 : ${docKinds.join(' + ')}${buildingName ? ` (${buildingName}${hoName ? ' ' + hoName : ''})` : ''}`);
+        if (!isJeonyuOnly) {
+            const specBits = [];
+            if (bldg && bldg.totalFloor) specBits.push(`규모 ${bldg.totalFloor}`);
+            if (grossSqm > 0) specBits.push(`연면적 ${fsNum(grossSqm, 1)}㎡(약 ${fsNum(grossSqm / PY_TO_SQM, 1)}평)`);
+            if (permitDate) specBits.push(`허가일 ${permitDate.formatted}`);
+            if (approvalDate) specBits.push(`사용승인일 ${approvalDate.formatted}`);
+            if (specBits.length > 0) summaryLines.push(`• 건물 제원 : ${specBits.join(' / ')}`);
+        }
+        if (isViolationBuilding) {
+            summaryLines.push(`• 🚨 위반건축물 경고 : 건축물대장 위반건축물 표기 감지(${violationNote || '확인 필요'}) — 「건축법」 제79조 제2·4항상 영업허가·신고·완비증명 제한 리스크 필수 점검`);
+        } else if (violationHistoryCleared) {
+            summaryLines.push(`• 위반건축물 : 현행 위반 표기 없음 (과거 해제·말소 이력 확인 — 최신 대장 재확인 권장)`);
+        } else {
+            summaryLines.push(`• 위반건축물 : 건축물대장상 위반 표기 없음`);
+        }
+        if (safetyClass) {
+            summaryLines.push(`• 소방안전관리 등급(추정) : ${safetyClass} — ${safetyClassReason}`);
+        }
+        if (sprinkler6fNote) {
+            summaryLines.push(`• 6~10층 스프링클러 : ${sprinkler6fNote.text}`);
+        }
+        if (facilityChecks.length > 0) {
+            summaryLines.push(`• 현행 별표 4 기준 소방시설 대조 : ${facilityChecks.map(f => `${f.name}(${f.detail})`).join(' | ')}`);
+            summaryLines.push(`• 기존 건축물 기준 특례(소방시설법 제13조 제1·3항) : 건축허가 당시보다 이후 강화된 기준은 기존 건축물에 일괄 소급되지 않으나(의료·노유자 등 별도 소급 제외), 증축·용도변경 시 변경 시점 기준 적용 — 실제 설치 현황은 건물 자체점검표·현장 확인 필수`);
+        }
+        if (inspectionSchedule) {
+            summaryLines.push(`• 자체점검 기준월 : ${inspectionSchedule.summary}${inspectionSchedule.isNew60DayCheck ? ' [신축 사용승인 60일 이내 최초점검 대상 확인]' : ''}`);
+        }
+        if (detectedMultiUses.length > 0) {
+            summaryLines.push(`• 건물 내 기존 다중이용업소·기숙사(${detectedMultiUses.length}건) : ${detectedMultiUses.map(d => `${d.floor} ${d.use}(${fsNum(d.sqm, 1)}㎡)`).join(', ')}`);
+        }
+        if (existingAcademySqm > 0) {
+            const remain500 = Math.round((500 - existingAcademySqm) * 10) / 10;
+            summaryLines.push(`• 건물 내 기존 학원·교습소 합산 : ${fsNum(existingAcademySqm, 1)}㎡(추정 약 ${existingAcademyCap}명) — ${remain500 > 0 ? `500㎡ 교육연구시설 전환까지 잔여 ${fsNum(remain500, 1)}㎡` : '500㎡ 기준 초과(교육연구시설 용도 필요)'}`);
+        }
+        if (twoStairFloors.length > 0) {
+            summaryLines.push(`• 직통계단 2개소 확인 층(건축법 시행령 제34조 제2항) : ${twoStairFloors.map(f => `${f.floor}(${fsNum(f.sqm, 1)}㎡)`).join(', ')} — 복도·계단 제외 거실 합계 기준 현장 확인`);
+        }
+
+        return {
+            docKinds,
+            isChonggwalOnly,
+            isJeonyuOnly,
+            hasMergedPair,
+            address,
+            roadAddress,
+            buildingName,
+            hoName,
+            totalFloor: (bldg && bldg.totalFloor) || '',
+            groundFloors,
+            basementFloors,
+            totalFloorsAll,
+            grossSqm,
+            mainUseRaw,
+            permitDate,
+            startDate,
+            approvalDate,
+            totalParkingCount,
+            mechanicalParkingCount,
+            indoorParkingSqm: Math.round(indoorParkingSqm * 100) / 100,
+            isViolationBuilding,
+            violationHistoryCleared,
+            violationNote,
+            safetyClass,
+            safetyClassReason,
+            sprinkler6fNote,
+            facilityChecks,
+            inspectionSchedule,
+            detectedMultiUses,
+            hasDormitory,
+            hasExistingMultiUseOrDorm: detectedMultiUses.some(d => d.kind === 'multi' || d.kind === 'dormitory'),
+            academyRows,
+            existingAcademySqm,
+            existingAcademyCap,
+            geunsaengSqm,
+            flameRetardantUses,
+            hospitalOrVulnerableRows,
+            hospitalVulnerableSqm,
+            twoStairFloors,
+            rawEntriesCount: rawEntries.length,
+            floorChoices,
+            defaultChoiceId,
+            summaryLines
+        };
+    }
+
     /**
      * 핵심 2026 소방법 · 다중이용업소 판정 엔진 (국가법령정보센터 원문 100% 대조)
      */
@@ -223,6 +867,8 @@
         const areaPyeong = areaSqm > 0 ? Math.round((areaSqm / PY_TO_SQM) * 100) / 100 : 0;
         const hasOtherMultiInBuilding = Boolean(p.hasOtherMultiInBuilding);
         const hasInteriorRemodel = p.hasInteriorRemodel !== false;
+        const ledgerDiagnosis = p.ledgerDiagnosis || null;
+        const includeLedgerInOutputs = Boolean(ledgerDiagnosis && p.includeLedgerInOutputs !== false);
         const isHighRise = floor.id === '11f_plus';
         const isBasement = floor.id === 'basement';
         const isMidHigh = ['4_10f', '11f_plus'].includes(floor.id);
@@ -432,13 +1078,19 @@
 
         // 층수·규모별 추가 리스크 포인트 (원문 기준)
         const floorNotes = [];
+        const isBuilding11PlusNonApt = Boolean(ledgerDiagnosis && ledgerDiagnosis.groundFloors >= 11 && !/아파트/.test(ledgerDiagnosis.mainUseRaw || ''));
+        if (ledgerDiagnosis && ledgerDiagnosis.isViolationBuilding) {
+            floorNotes.push(`🚨 [건축물대장 위반건축물 경고] 위반건축물 표기가 감지되었습니다(${ledgerDiagnosis.violationNote || '확인 필요'}). 「건축법」 제79조 제2·4항에 따라 영업허가·신고·완비증명 발급이 제한될 수 있으므로 계약 전 시정·해제 가능 여부를 반드시 확인하세요.`);
+        }
         if (isBasement) {
             floorNotes.push('지하층: 비상구·유도등·비상조명등·휴대용비상조명등·배연설비 확인 필수 (다중이용업 해당 시 지하층 간이스프링클러 의무, 거실 합계 200㎡ 이상 시 직통계단 2개소 확인).');
         }
         if (isHighRise) {
             floorNotes.push('11층 이상 고층: 「소방시설법 시행령」 제30조 제10호(전 층 방염대상물품 의무, 아파트 제외) 및 별표 4(6층 이상 전 층 스프링클러 설비 대상) 적용.');
+        } else if (isBuilding11PlusNonApt) {
+            floorNotes.push(`★ 건축물대장 확인(총 지상 ${ledgerDiagnosis.groundFloors}층): 11층 이상 건축물(아파트 제외)은 저층부 입점이라도 「소방시설법 시행령」 제30조 제10호에 따라 전 층 방염대상물품(커튼·블라인드·합판·벽지 등) 설치가 법적 의무입니다.`);
         } else if (isMidHigh) {
-            floorNotes.push('4~10층 중·고층: 6층 이상 건물은 「소방시설법 시행령」 별표 4상 전 층 스프링클러 대상(2018년 개정 전 준공 6~10층 기존 건물은 설치 여부 현장 확인)이며, 4~10층은 완강기·2방향 피난동선 확인 권장.');
+            floorNotes.push('4~10층 중·고층: 6층 이상 건물은 「소방시설법 시행령」 별표 4상 전 층 스프링클러 대상(2018.01.27 이전 허가 6~10층 기존 건물은 소급 제외 가능 — 설치 여부 현장 확인)이며, 4~10층은 완강기·2방향 피난동선 확인 권장.');
         }
         if (isDuplex) {
             floorNotes.push('복층(내부계단): 상·하층 바닥면적을 합산하여 다중이용업·소방시설 기준을 판정하며 1층 제외 특례가 적용되지 않습니다.');
@@ -448,6 +1100,27 @@
         }
         if (areaSqm >= 1000 && biz.rule !== 'industrial') {
             floorNotes.push('대규모 근린생활시설(합계 1,000㎡ 이상): 「소방시설법 시행령」 별표 4 제1호 마목에 따라 근린생활시설 바닥면적 합계 1,000㎡ 이상 건축물은 모든 층 간이스프링클러(또는 스프링클러) 대상입니다.');
+        }
+        if (biz.id === 'academy' && ledgerDiagnosis && ledgerDiagnosis.existingAcademySqm > 0) {
+            const selChoice = p.selectedLedgerChoice || null;
+            const isSelectedExistingAcademyRow = Boolean(
+                selChoice &&
+                selChoice.source === 'floor_row' &&
+                ledgerDiagnosis.academyRows.some(ar => ar.idx === selChoice.rawEntryIdx)
+            );
+            const isSelectedWhole = Boolean(selChoice && selChoice.source === 'whole');
+            if (isSelectedExistingAcademyRow) {
+                const otherAcadSqm = Math.max(0, Math.round((ledgerDiagnosis.existingAcademySqm - selChoice.sqm) * 100) / 100);
+                const combinedSqm = Math.round((otherAcadSqm + areaSqm) * 100) / 100;
+                const combinedCap = Math.round(combinedSqm / 1.9);
+                floorNotes.push(`★ 건축물대장 학원 합산 체크: 본 층(${fsNum(areaSqm, 1)}㎡)${otherAcadSqm > 0 ? ` + 타 층 기존 학원(${fsNum(otherAcadSqm, 1)}㎡)` : ''} = 합계 ${fsNum(combinedSqm, 1)}㎡(추정 약 ${combinedCap}명) — ${combinedSqm >= 500 ? '500㎡ 이상 [교육연구시설] 용도 확인 필수' : `500㎡ 교육연구시설 기준까지 잔여 ${fsNum(500 - combinedSqm, 1)}㎡`}.`);
+            } else if (isSelectedWhole) {
+                floorNotes.push(`★ 건축물대장 학원 합산 체크: 대장 내 기존 학원·교습소 합계 ${fsNum(ledgerDiagnosis.existingAcademySqm, 1)}㎡(추정 약 ${ledgerDiagnosis.existingAcademyCap}명) — ${ledgerDiagnosis.existingAcademySqm >= 500 ? '500㎡ 이상 [교육연구시설] 용도 확인 필수' : `500㎡ 기준까지 잔여 ${fsNum(500 - ledgerDiagnosis.existingAcademySqm, 1)}㎡`}.`);
+            } else {
+                const addedSqm = Math.round((ledgerDiagnosis.existingAcademySqm + areaSqm) * 100) / 100;
+                const addedCap = Math.round(addedSqm / 1.9);
+                floorNotes.push(`★ 건축물대장 기존 학원 합산 주의: 대장상 기존 학원 합계 ${fsNum(ledgerDiagnosis.existingAcademySqm, 1)}㎡ + 신규 ${fsNum(areaSqm, 1)}㎡ = 합산 ${fsNum(addedSqm, 1)}㎡(추정 약 ${addedCap}명, 기존 학원 호실 승계 시 중복 합산 제외) — ${addedSqm >= 500 ? '500㎡ 초과 시 [교육연구시설] 용도변경 필수!' : `500㎡ 기준 이내(잔여 ${fsNum(500 - addedSqm, 1)}㎡)`}${addedCap >= 300 ? ' · 타 학원 합산 300명 이상 다중이용업 해당 검토 필수!' : ''}`);
+            }
         }
         if (hasInteriorRemodel) {
             floorNotes.push('인테리어·칸막이 공사 시: 천장까지 막는 실(룸) 구획마다 감지기·스프링클러 헤드 증설 및 피난구유도등 시인성 확보 필요 (밀폐구조 다중이용업소는 간이스프링클러 추가 의무).');
@@ -459,6 +1132,14 @@
         const needsMiniSprinklerMulti =
             (status === 'required' || status === 'conditional') &&
             (isBasement || biz.rule === 'postpartum' || (biz.rule === 'gosiwon' && !isDirect1F));
+
+        if (ledgerDiagnosis && ledgerDiagnosis.isViolationBuilding) {
+            preOpenDocs.push({
+                name: '🚨 위반건축물 시정·해제 여부 사전 확인 (건축법 제79조)',
+                when: '임대차 계약 체결 전 필수',
+                detail: '건축물대장상 위반건축물 표기가 감지되었습니다. 시정명령 미이행 위반건축물은 지자체 영업허가·신고 제한 요청 및 다중이용업 완비증명·대출 반려 사유가 될 수 있으므로 계약 전 해소 가능 여부를 반드시 확인하세요.'
+            });
+        }
 
         if (status === 'required' || status === 'conditional') {
             preOpenDocs.push({
@@ -528,11 +1209,11 @@
                     detail: '「화재안전성능기준(NFPC 101)」: 지상 1층 다중이용업 예외 매장이라도 음식점 주방 25㎡ 미만은 K급 소화기 1대, 25㎡ 이상은 K급 1대 + 25㎡마다 분말소화기 추가 비치가 법적 의무입니다.'
                 });
             }
-            if (isHighRise && biz.rule !== 'clinic_outpatient' && biz.rule !== 'fitness') {
+            if ((isHighRise || isBuilding11PlusNonApt) && biz.rule !== 'clinic_outpatient' && biz.rule !== 'fitness') {
                 preOpenDocs.push({
                     name: '방염대상물품 확인 (11층 이상 고층 · 시행령 제30조 제10호)',
                     when: '인테리어 자재 선정 및 시공 시',
-                    detail: '11층 이상 건축물(아파트 제외)은 업종과 무관하게 커튼·블라인드·합판·벽지 등 방염대상물품 기준이 법적 의무입니다.'
+                    detail: '11층 이상 건축물(아파트 제외)은 저층부 포함 모든 층이 업종과 무관하게 커튼·블라인드·합판·벽지 등 방염대상물품 기준이 법적 의무입니다.'
                 });
             }
             if (biz.id === 'academy') {
@@ -557,6 +1238,13 @@
             deadlines.push({ cycle: `${condPrefix}매 분기 1회 (연 4회)`, title: '다중이용업소 안전시설등 정기 안전점검', desc: '시행규칙 제14조·별지 제10호 세부점검표 작성 후 1년간 자체 보관 (건물 자체점검 실시 분기는 생략 가능)' });
             deadlines.push({ cycle: `${condPrefix}2년마다 1회`, title: '다중이용업소 소방안전 보수교육', desc: '신규·직전 보수교육 받은 날이 속하는 달의 마지막 날부터 2년 이내 1회 이상 이수 (시행규칙 제5조 제3항)' });
         }
+        if (ledgerDiagnosis && ledgerDiagnosis.inspectionSchedule) {
+            deadlines.push({
+                cycle: `매년 ${ledgerDiagnosis.inspectionSchedule.approvalMonth}월 기준 (대장 사용승인일)`,
+                title: '본 건축물 자체점검 기준월 (건축물대장 자동 산출)',
+                desc: `${ledgerDiagnosis.inspectionSchedule.summary} (사용승인일 ${ledgerDiagnosis.inspectionSchedule.approvalFormatted} 기준 · 시행규칙 별표 3)`
+            });
+        }
         deadlines.push({ cycle: '사용 가능일 60일 이내', title: '특정소방대상물 최초점검 (신설 소방시설)', desc: '건축법 제22조에 따라 건축물을 사용할 수 있게 된 날부터 60일 이내 최초 종합점검 실시 (소방시설법 시행규칙 별표 3)' });
         deadlines.push({ cycle: '점검 종료 후 15일 이내', title: '건물 소방 자체점검(작동·종합) 결과 소방서 보고', desc: '공휴일·토요일 불산입 15일 이내 보고, 점검표 2년간 자체 보관 (시행규칙 제23조 · ★2027.03.05 시행예정 제23조 제2항 제3호로 관리업자 점검 시 자체점검 계약서 첨부 의무 신설)' });
         deadlines.push({ cycle: '보고 후 10일 이내 → 상시 게시', title: '자체점검기록표 출입구 게시 (2025.12.1 개정)', desc: '보고한 날부터 10일 이내 출입자가 쉽게 볼 수 있는 장소에 다음 점검기록표 작성·게시 전까지 상시 게시 (시행규칙 제25조)' });
@@ -568,17 +1256,27 @@
                 ? `입점 예정 업종(${biz.label}, ${floor.label}, 약 ${fsNum(areaSqm, 1)}㎡)은 복합건축물·업종 신고 형태·방화구획 여부에 따라 다중이용업소 해당 가능성이 있으므로 계약·착공 전 관할 소방서 최종 확인 필요 안내함.`
                 : (status === 'special'
                     ? `입원실·인공신장실 보유 의원 및 병원급 의료기관은 「소방시설법 시행령」 별표 4·제30조상 스프링클러(또는 간이스프링클러)·자동화재속보설비·방염 기준이 필수이므로 계약 전 건물 소방설비 수용 여부 관할 소방서 확인 필요 안내함.`
-                    : `입점 예정 업종(${biz.label}, ${floor.label}, 약 ${fsNum(areaSqm, 1)}㎡)은 다중이용업소 비대상 구간이나, ${(biz.rule === 'clinic_outpatient' || biz.rule === 'fitness') ? '「소방시설법 시행령」 제30조 제1호 방염대상물품 기준 및 ' : ''}인테리어 구획 변경 시 감지기·스프링클러·소화기 기준 확인 필요 안내함.`));
+                    : `입점 예정 업종(${biz.label}, ${floor.label}, 약 ${fsNum(areaSqm, 1)}㎡)은 다중이용업소 비대상 구간이나, ${(biz.rule === 'clinic_outpatient' || biz.rule === 'fitness') ? '「소방시설법 시행령」 제30조 제1호 방염대상물품 기준 및 ' : (isBuilding11PlusNonApt ? '11층 이상 건축물 전 층 방염대상물품 기준(시행령 제30조 제10호) 및 ' : '')}인테리어 구획 변경 시 감지기·스프링클러·소화기 기준 확인 필요 안내함.`));
 
-        const specialClause = (status === 'required' || status === 'conditional' || status === 'special')
+        const specialClause = (status === 'required' || status === 'conditional' || status === 'special' || (ledgerDiagnosis && ledgerDiagnosis.isViolationBuilding))
             ? `제○조(소방·인허가 특약) 본 임대차 목적물에 임차인의 예정 업종(${biz.label}) 개설을 위한 소방 안전시설등 완비증명서(또는 간이스프링클러·방염 등 필수 소방설비) 보완·설치 비용은 사전 협의된 범위로 하며, 건물 자체의 구조적 결함·위반건축물 등 임대인 귀책사유로 인허가 또는 완비증명 발급이 불가한 경우 본 계약은 무효로 하고 임대인은 수령한 계약금 전액을 임차인에게 반환한다.`
             : `제○조(소방설비 원상·보완 특약) 임차인이 인테리어 및 칸막이 구획 변경으로 인하여 감지기·스프링클러 헤드·유도등·방염대상물품 등 소방설비를 이설·증설·보완하는 경우 관계 법령에 적합하게 임차인 부담으로 시공하며, 건물 공용부 소방설비 자체의 하자는 임대인이 보수한다.`;
+
+        const ledgerConfirmNote = (includeLedgerInOutputs && ledgerDiagnosis)
+            ? ` [건축물대장 확인: ${[
+                ledgerDiagnosis.totalFloor || '',
+                ledgerDiagnosis.grossSqm > 0 ? `연면적 ${fsNum(ledgerDiagnosis.grossSqm, 1)}㎡` : '',
+                ledgerDiagnosis.safetyClass || '',
+                ledgerDiagnosis.isViolationBuilding ? '위반건축물 표기 감지(사전 확인 필수)' : '위반건축물 표기 없음',
+                ledgerDiagnosis.inspectionSchedule ? `자체점검 기준 ${ledgerDiagnosis.inspectionSchedule.approvalMonth}월` : ''
+            ].filter(Boolean).join(' / ')}]`
+            : '';
 
         const confirmSheetText = [
             '[중개대상물 확인·설명서Ⅱ (비주거용 · 별지 제20호의2서식) — ⑨ 내부·외부 시설물의 상태(건축물) > 소방 칸 기재 예시]',
             '• 소화전 : [ ] 없음 / [ ] 있음 (위치: 현장 실사 후 직접 체크·기재)',
             '• 비상벨 : [ ] 없음 / [ ] 있음 (위치: 현장 실사 후 직접 체크·기재)',
-            `• 추가 확인사항(비고) : 건물 내 소화기·자동화재탐지설비(감지기)·피난구유도등${(isHighRise || isMidHigh) ? '·스프링클러' : ''} 설치 현황을 현장 확인하였으며, ${multiConfirmPhrase}`,
+            `• 추가 확인사항(비고) : 건물 내 소화기·자동화재탐지설비(감지기)·피난구유도등${(isHighRise || isMidHigh || isBuilding11PlusNonApt) ? '·스프링클러' : ''} 설치 현황을 현장 확인하였으며, ${multiConfirmPhrase}${ledgerConfirmNote}`,
             '',
             '[임대차 계약서 추천 특약 문구]',
             specialClause
@@ -592,6 +1290,9 @@
             `• 판단 근거 : ${reasonLines[0]}`,
             reasonLines[1] ? `• 추가 체크 : ${reasonLines[1]}` : '',
             floorNotes.length ? `• 층수·시공 유의 : ${floorNotes.join(' ')}` : '',
+            ...(includeLedgerInOutputs && ledgerDiagnosis && ledgerDiagnosis.summaryLines.length > 0
+                ? ['', '■ 건축물대장 기반 건물 전체 소방 진단', ...ledgerDiagnosis.summaryLines]
+                : []),
             '',
             '■ 영업 전 확인 서류 · 설비',
             ...preOpenDocs.map((d, i) => `${i + 1}) ${d.name} (${d.when}) — ${d.detail}`),
@@ -605,11 +1306,21 @@
         // 연속 빈 줄 정리
         const briefingBody = briefingLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
+        const kakaoLedgerLine = (includeLedgerInOutputs && ledgerDiagnosis && !ledgerDiagnosis.isJeonyuOnly && !ledgerDiagnosis.isChonggwalOnly)
+            ? `🏢 건축물대장 진단: ${[
+                ledgerDiagnosis.totalFloor || '',
+                ledgerDiagnosis.safetyClass || '',
+                ledgerDiagnosis.isViolationBuilding ? '🚨위반건축물 감지' : '위반표기 없음',
+                ledgerDiagnosis.inspectionSchedule ? `자체점검 ${ledgerDiagnosis.inspectionSchedule.approvalMonth}월 기준` : ''
+            ].filter(Boolean).join(' | ')}`
+            : '';
+
         const kakaoSummary = [
             `[최가네부동산 소방 · 다중이용업 사전 확인]`,
             p.address || p.title ? `📍 대상: ${[p.address, p.title].filter(Boolean).join(' · ')}` : '',
             `🏷️ 검토 조건: ${biz.label} | ${floor.label} | ${fsNum(areaSqm, 1)}㎡(약 ${fsNum(areaPyeong, 1)}평)`,
             `🚦 판정: ${badgeText}`,
+            kakaoLedgerLine,
             '',
             `✅ 핵심 안내`,
             `• ${headline}`,
@@ -637,23 +1348,34 @@
             confirmSheetText,
             briefingTitle,
             briefingBody,
-            kakaoSummary
+            kakaoSummary,
+            ledgerDiagnosis: ledgerDiagnosis || null,
+            includeLedgerInOutputs
         };
     }
 
     /**
      * 브리핑 매물 객체에서 원클릭으로 fireSafetyBrief 페이로드 생성
      */
-    function buildFireSafetyBriefingPayload(item, bizTypeOverride) {
+    function buildFireSafetyBriefingPayload(item, bizTypeOverride, parsedLedgerOverride) {
         const inferred = inferFireInputsFromItem(item);
+        const cachedLedger = parsedLedgerOverride ||
+            (item && item.itemId && window._briefingLedgerCache && typeof window._briefingLedgerCache.get === 'function'
+                ? window._briefingLedgerCache.get(item.itemId)
+                : null);
+        const ledgerDiag = cachedLedger && cachedLedger.ok && !cachedLedger.isLandUsePlan
+            ? analyzeBuildingLedgerFireSafety(cachedLedger.isJeonyu ? null : cachedLedger, cachedLedger.isJeonyu ? cachedLedger : null)
+            : null;
         const res = evaluateFireSafetyCompliance({
             bizType: bizTypeOverride || inferred.bizType,
             floorType: inferred.floorType,
             areaSqm: inferred.areaSqm,
             address: inferred.address,
             title: inferred.title,
-            hasOtherMultiInBuilding: false,
-            hasInteriorRemodel: true
+            hasOtherMultiInBuilding: Boolean(ledgerDiag && ledgerDiag.hasExistingMultiUseOrDorm),
+            hasInteriorRemodel: true,
+            ledgerDiagnosis: ledgerDiag,
+            includeLedgerInOutputs: Boolean(ledgerDiag)
         });
         return {
             enabled: true,
@@ -677,7 +1399,16 @@
     let _fsLastResult = null;
     let _fsLastInput = null;
     let _fsPendingPrefill = null;
+    let _fsPendingLedger = null;
     let _fsPostsCache = [];
+    let _fsLedgerState = {
+        buildingLedger: null,
+        jeonyuLedger: null,
+        fileNames: [],
+        diagnosis: null,
+        selectedChoiceId: '',
+        includeInBriefing: true
+    };
 
     function fsToast(msg) {
         if (typeof window.showToast === 'function') {
@@ -885,6 +1616,281 @@
         `;
     }
 
+    function getSelectedLedgerChoice() {
+        const diag = _fsLedgerState.diagnosis;
+        if (!diag || !Array.isArray(diag.floorChoices) || !_fsLedgerState.selectedChoiceId) return null;
+        return diag.floorChoices.find(c => c.id === _fsLedgerState.selectedChoiceId) || null;
+    }
+
+    function computeOtherMultiAutoFlag(diag, choice) {
+        if (!diag) return false;
+        if (diag.hasDormitory) return true;
+        const excludeIdx = (choice && choice.source === 'floor_row') ? choice.rawEntryIdx : -999;
+        const hasOtherMulti = (diag.detectedMultiUses || []).some(d => (d.kind === 'multi' || d.kind === 'dormitory') && d.idx !== excludeIdx);
+        if (hasOtherMulti) return true;
+        // 타 학원 공존 (본 선택 행 외 다른 학원이 있거나, 전유부/신규 층 검토 시 건물 내 기존 학원이 존재하는 경우)
+        const otherAcademies = (diag.academyRows || []).filter(a => a.idx !== excludeIdx);
+        if (otherAcademies.length > 0) {
+            const otherSqm = otherAcademies.reduce((s, a) => s + a.sqm, 0);
+            const curSqm = Number(choice && choice.sqm) || 0;
+            if (Math.round((otherSqm + curSqm) / 1.9) >= 300) return true;
+        }
+        return false;
+    }
+
+    function renderBuildingLedgerDiagnosisCard() {
+        const box = document.getElementById('fs-ledger-report-box');
+        if (!box) return;
+        const diag = _fsLedgerState.diagnosis;
+        if (!diag) {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+
+        const violationBanner = diag.isViolationBuilding
+            ? `<div class="p-3 rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-black flex flex-wrap items-start gap-2">
+                <span>🚨 위반건축물 표기 감지 (「건축법」 제79조 제2·4항)</span>
+                <span class="font-semibold text-rose-100 text-xs">${fsEsc(diag.violationNote || '건축물대장상 위반건축물 표기가 확인되었습니다.')} — 시정명령 미이행 시 영업허가·신고 제한 요청 및 다중이용업 완비증명·대출 반려 리스크가 크므로 계약 전 해소 가능 여부를 반드시 확인하세요.</span>
+               </div>`
+            : (diag.violationHistoryCleared
+                ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">ℹ️ 과거 위반건축물 해제·말소 이력이 확인됩니다 (현행 상단 위반 표기 없음 · 발급일 최신 대장 재확인 권장)</div>`
+                : '');
+
+        const chonggwalGuide = diag.isChonggwalOnly
+            ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-bold leading-relaxed">
+                ⚠️ <b>총괄표제부(단지 전체 합산)</b> 문서만 업로드되었습니다. 개별 동의 층수·층별 용도·소방안전관리 등급을 정확히 진단하려면 입점 예정 동의 <b>[집합건축물대장 표제부]</b>(및 <b>[전유부]</b>) PDF를 위 영역에 추가로 올려주세요.
+               </div>`
+            : '';
+
+        const jeonyuGuide = diag.isJeonyuOnly
+            ? `<div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#0B2545] font-bold leading-relaxed">
+                💡 <b>전유부(개별 호실)</b> 기준으로 층수·전용면적·용도를 자동 입력했습니다. 건물 전체 층수·연면적·사용승인일·소방안전관리자 등급·타 층 다중이용업소 공존 여부까지 함께 진단하려면 같은 건물의 <b>[집합건축물대장 표제부] PDF</b>를 위 영역에 추가로 올려주세요 (자동 병합됩니다).
+               </div>`
+            : '';
+
+        const sprinklerNoteHtml = diag.sprinkler6fNote
+            ? `<div class="p-2.5 rounded-xl border text-xs font-bold leading-relaxed ${diag.sprinkler6fNote.tone === 'amber' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-blue-50 border-blue-200 text-blue-950'}">
+                💦 ${fsEsc(diag.sprinkler6fNote.text)}
+               </div>`
+            : '';
+
+        const facilityChipsHtml = (diag.facilityChecks && diag.facilityChecks.length > 0)
+            ? `<div class="space-y-1.5">
+                <div class="text-[11px] font-black text-slate-600">🧯 건축물대장 수치 기준 현행 소방시설 · 방염 기준 대조 (소방시설법 시행령 별표 4 · 제30조)</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    ${diag.facilityChecks.map(f => {
+                        const cls = f.level === 'required'
+                            ? 'bg-rose-50/80 border-rose-200 text-rose-950'
+                            : (f.level === 'check' ? 'bg-amber-50/80 border-amber-200 text-amber-950' : 'bg-slate-50 border-slate-200 text-slate-800');
+                        const tag = f.level === 'required' ? '현행기준' : (f.level === 'check' ? '현장확인' : '참고');
+                        const tagCls = f.level === 'required' ? 'bg-rose-600 text-white' : (f.level === 'check' ? 'bg-amber-600 text-white' : 'bg-slate-600 text-white');
+                        return `<div class="p-2 rounded-lg border ${cls} text-xs min-w-0">
+                            <div class="flex items-center justify-between gap-1.5 mb-0.5">
+                                <span class="font-black">${fsEsc(f.name)}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${tagCls}">${tag}</span>
+                            </div>
+                            <div class="text-[11px] opacity-90 leading-snug break-words">${fsEsc(f.detail)}</div>
+                        </div>`;
+                    }).join('')}
+                </div>
+                <div class="text-[11px] text-slate-600 leading-snug bg-white/80 rounded-lg border border-slate-200 px-2.5 py-1.5">
+                    ⚖️ <b>기존 건축물 소급 제외 원칙 (「소방시설법」 제13조 제1·3항):</b> 위 항목은 현행 「소방시설법 시행령」 별표 4 기준 대조입니다. ${diag.permitDate ? `건축허가(${fsEsc(diag.permitDate.formatted)})` : (diag.approvalDate ? `사용승인(${fsEsc(diag.approvalDate.formatted)})` : '건축허가')} 이후 강화된 기준은 기존 건축물에 일괄 소급되지 않으나(의료·노유자 등 별도 소급 제외), <b>증축·용도변경 시에는 변경 시점 기준이 적용</b>되므로 실제 설치 여부는 건물 자체점검표·현장에서 반드시 확인하세요.
+                </div>
+               </div>`
+            : '';
+
+        const floorScanBullets = [];
+        if (diag.detectedMultiUses.length > 0) {
+            floorScanBullets.push(`<b>기존 다중이용업소·기숙사 (${diag.detectedMultiUses.length}건 자동 탐지):</b> ${diag.detectedMultiUses.map(d => `${fsEsc(d.floor)} ${fsEsc(d.use)}(${fsEsc(fsNum(d.sqm, 1))}㎡)`).join(', ')}`);
+        } else if (!diag.isJeonyuOnly && !diag.isChonggwalOnly && diag.rawEntriesCount > 0) {
+            floorScanBullets.push(`<b>기존 다중이용업소·기숙사:</b> 층별 현황 표기 기준 탐지된 업소 없음 (단, 대장에 '근린생활시설'로만 포괄 표기된 경우 실제 입점 업종 현장 확인 필요)`);
+        }
+        if (diag.existingAcademySqm > 0) {
+            const rem = Math.round((500 - diag.existingAcademySqm) * 10) / 10;
+            floorScanBullets.push(`<b>기존 학원·교습소 합계:</b> ${fsEsc(fsNum(diag.existingAcademySqm, 1))}㎡ (추정 약 ${fsEsc(diag.existingAcademyCap)}명) — ${rem > 0 ? `500㎡ 교육연구시설 전환까지 잔여 ${fsEsc(fsNum(rem, 1))}㎡` : '⚠️ 500㎡ 초과(교육연구시설 용도 필요)'}`);
+        }
+        if (diag.geunsaengSqm > 0) {
+            floorScanBullets.push(`<b>근린생활시설 합계:</b> ${fsEsc(fsNum(diag.geunsaengSqm, 1))}㎡${diag.geunsaengSqm >= 1000 ? ' (≥ 1,000㎡ · 별표 4 마목 간이스프링클러 기준 충족)' : ''}`);
+        }
+        if (diag.flameRetardantUses.length > 0) {
+            floorScanBullets.push(`<b>방염 의무 용도 층 (${diag.flameRetardantUses.length}건 · 시행령 제30조):</b> ${diag.flameRetardantUses.slice(0, 6).map(x => `${fsEsc(x.floor)} ${fsEsc(x.use)}`).join(', ')}${diag.flameRetardantUses.length > 6 ? ` 외 ${diag.flameRetardantUses.length - 6}건` : ''}`);
+        }
+        if (diag.twoStairFloors.length > 0) {
+            floorScanBullets.push(`<b>직통계단 2개소 검토 층 (건축법 시행령 제34조 제2항):</b> ${diag.twoStairFloors.map(f => `${fsEsc(f.floor)}(${fsEsc(fsNum(f.sqm, 1))}㎡)`).join(', ')} — 복도·계단 제외 거실 합계 기준 현장 확인`);
+        }
+
+        const choiceSelectorHtml = (diag.floorChoices && diag.floorChoices.length > 0)
+            ? `<div class="p-3 rounded-xl bg-white border border-blue-200 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center min-w-0">
+                <span class="text-xs font-black text-[#003891] shrink-0">🎯 분석 대상 층 · 호실 선택</span>
+                <select id="fs-ledger-choice-select" onchange="window.fsSelectLedgerChoice(this.value)" class="flex-1 min-w-0 rounded-lg border-blue-300 bg-blue-50/40 text-xs sm:text-sm font-extrabold px-3 py-2 text-slate-900">
+                    ${diag.floorChoices.map(c => `<option value="${fsEsc(c.id)}" ${c.id === _fsLedgerState.selectedChoiceId ? 'selected' : ''}>${fsEsc(c.label)}</option>`).join('')}
+                </select>
+               </div>`
+            : '';
+
+        box.innerHTML = `
+            <div class="rounded-2xl border-2 ${diag.isViolationBuilding ? 'border-rose-400 bg-rose-50/40' : 'border-blue-300 bg-blue-50/40'} p-4 space-y-3 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-blue-200/80">
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#0B2545] text-white text-xs font-black">🏢 건축물대장 자동 소방 진단</span>
+                        <span class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-[#003891] text-[11px] font-extrabold">${fsEsc(diag.docKinds.join(' + '))}</span>
+                        ${diag.hasMergedPair ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-black">✓ 표제부+전유부 자동 병합</span>` : ''}
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-black ${diag.isViolationBuilding ? 'bg-rose-600 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">
+                            ${diag.isViolationBuilding ? '🚨 위반건축물 감지' : '✅ 위반 표기 없음'}
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                            <input type="checkbox" id="fs-include-ledger-brief" ${_fsLedgerState.includeInBriefing ? 'checked' : ''} onchange="window.fsToggleLedgerInBriefing(this.checked)" class="w-3.5 h-3.5 rounded text-[#003891]" />
+                            <span>브리핑·인쇄에 대장 진단 포함</span>
+                        </label>
+                        <button type="button" onclick="window.fsClearLedger()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-300 text-[11px] font-extrabold cursor-pointer">🗑️ 대장 초기화</button>
+                    </div>
+                </div>
+
+                ${violationBanner}
+                ${chonggwalGuide}
+                ${jeonyuGuide}
+
+                ${!diag.isJeonyuOnly && !diag.isChonggwalOnly ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1 min-w-0">
+                            <div class="text-[11px] font-black text-slate-500">건물 개요 · 인허가일</div>
+                            <div class="text-xs sm:text-sm font-black text-[#0B2545] break-words">${fsEsc(diag.buildingName || diag.address || '건축물대장')}</div>
+                            <div class="text-[11px] text-slate-700 leading-snug">
+                                ${diag.totalFloor ? `${fsEsc(diag.totalFloor)} · ` : ''}${diag.grossSqm > 0 ? `연면적 ${fsEsc(fsNum(diag.grossSqm, 1))}㎡` : ''}
+                                ${diag.permitDate ? `<br/>허가일: <b>${fsEsc(diag.permitDate.formatted)}</b>` : ''}
+                                ${diag.approvalDate ? `<br/>사용승인일: <b>${fsEsc(diag.approvalDate.formatted)}</b>` : ''}
+                                ${diag.mechanicalParkingCount > 0 ? `<br/>기계식 주차: <b>${fsEsc(diag.mechanicalParkingCount)}대</b>` : ''}
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1 min-w-0">
+                            <div class="text-[11px] font-black text-slate-500">소방안전관리자 등급 (추정)</div>
+                            <div class="text-xs sm:text-sm font-black text-[#003891] break-words">${fsEsc(diag.safetyClass || '-')}</div>
+                            <div class="text-[11px] text-slate-600 leading-snug break-words">${fsEsc(diag.safetyClassReason || '')}</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1 min-w-0">
+                            <div class="text-[11px] font-black text-slate-500">자체점검 기준월 (시행규칙 별표 3)</div>
+                            <div class="text-xs sm:text-sm font-black text-emerald-800 break-words">
+                                ${diag.inspectionSchedule ? `매년 ${fsEsc(diag.inspectionSchedule.approvalMonth)}월 기준` : '사용승인일 미기재'}
+                            </div>
+                            <div class="text-[11px] text-slate-600 leading-snug break-words">
+                                ${diag.inspectionSchedule ? fsEsc(diag.inspectionSchedule.summary) : '건축물대장 2면 사용승인일 확인 필요'}
+                                ${diag.inspectionSchedule && diag.inspectionSchedule.isNew60DayCheck ? '<br/><b class="text-rose-600">★ 신축 60일 이내 최초점검 대상 확인</b>' : ''}
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1 min-w-0">
+                            <div class="text-[11px] font-black text-slate-500">전 층 공존 · 합산 스캔 (${diag.rawEntriesCount}개 행)</div>
+                            <div class="text-xs font-extrabold text-slate-900">
+                                다중이용업·기숙사 ${diag.detectedMultiUses.length}건 / 기존 학원 ${fsEsc(fsNum(diag.existingAcademySqm, 1))}㎡
+                            </div>
+                            <div class="text-[11px] text-slate-600 leading-snug">
+                                근생 합계 ${fsEsc(fsNum(diag.geunsaengSqm, 1))}㎡ · 직통계단 2개소 확인 층 ${diag.twoStairFloors.length}곳
+                            </div>
+                        </div>
+                    </div>
+                ` : ''}
+
+                ${sprinklerNoteHtml}
+                ${facilityChipsHtml}
+
+                ${floorScanBullets.length > 0 ? `
+                    <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1 text-xs text-slate-800 leading-relaxed">
+                        <div class="text-[11px] font-black text-slate-500 mb-1">📋 전 층 현황 교차 검증 요약</div>
+                        ${floorScanBullets.map(b => `<div class="break-words">• ${b}</div>`).join('')}
+                    </div>
+                ` : ''}
+
+                ${choiceSelectorHtml}
+            </div>
+        `;
+    }
+
+    function applyLedgerChoiceToForm(choiceId, silent) {
+        const diag = _fsLedgerState.diagnosis;
+        if (!diag) return;
+        const choice = (diag.floorChoices || []).find(c => c.id === choiceId) || (diag.floorChoices || [])[0];
+        if (!choice) {
+            renderBuildingLedgerDiagnosisCard();
+            runFireSafetyEvaluation();
+            return;
+        }
+        _fsLedgerState.selectedChoiceId = choice.id;
+
+        const bizEl = document.getElementById('fs-biz-select');
+        const floorEl = document.getElementById('fs-floor-select');
+        const sqmEl = document.getElementById('fs-area-sqm');
+        const pyEl = document.getElementById('fs-area-py');
+        const addrEl = document.getElementById('fs-addr-input');
+        const titleEl = document.getElementById('fs-title-input');
+        const otherMultiEl = document.getElementById('fs-other-multi');
+
+        if (bizEl && choice.bizType) bizEl.value = choice.bizType;
+        if (floorEl && choice.floorType) floorEl.value = choice.floorType;
+        if (sqmEl && choice.sqm > 0) sqmEl.value = String(Math.round(choice.sqm * 10) / 10);
+        if (pyEl && choice.sqm > 0) pyEl.value = String(Math.round((choice.sqm / PY_TO_SQM) * 100) / 100);
+        if (addrEl) addrEl.value = diag.address || diag.roadAddress || '';
+        if (titleEl) {
+            const titleBits = [diag.buildingName, choice.floor, choice.hoName].filter(Boolean);
+            titleEl.value = titleBits.join(' ');
+        }
+        if (otherMultiEl) {
+            otherMultiEl.checked = computeOtherMultiAutoFlag(diag, choice);
+        }
+
+        renderBuildingLedgerDiagnosisCard();
+        runFireSafetyEvaluation();
+        if (!silent) {
+            fsToast(`🏢 [${choice.floor}${choice.hoName ? ' ' + choice.hoName : ''}] ${choice.use || ''} (${fsNum(choice.sqm, 1)}㎡) 기준으로 즉시 판정했습니다.`);
+        }
+    }
+
+    function applyParsedLedgerToFireTool(parsed, fileName, preservePair) {
+        if (!parsed || !parsed.ok) return false;
+        if (parsed.isLandUsePlan) {
+            fsToast('⚠️ 토지이용계획확인원은 소방 진단 대상이 아닙니다. 정부24·세움터에서 발급한 [건축물대장(일반/표제부/전유부)] PDF를 올려주세요.');
+            return false;
+        }
+
+        const newAddrKey = normalizeLedgerAddressKey(parsed.address || parsed.roadAddress);
+        const curBldgKey = _fsLedgerState.buildingLedger ? normalizeLedgerAddressKey(_fsLedgerState.buildingLedger.address || _fsLedgerState.buildingLedger.roadAddress) : '';
+        const curUnitKey = _fsLedgerState.jeonyuLedger ? normalizeLedgerAddressKey(_fsLedgerState.jeonyuLedger.address || _fsLedgerState.jeonyuLedger.roadAddress) : '';
+
+        if (!preservePair) {
+            _fsLedgerState.buildingLedger = null;
+            _fsLedgerState.jeonyuLedger = null;
+            _fsLedgerState.fileNames = [];
+        }
+
+        if (parsed.isJeonyu) {
+            // 다른 건물 표제부가 남아있으면 자동 초기화하여 혼합 방지
+            if (_fsLedgerState.buildingLedger && newAddrKey && curBldgKey && newAddrKey !== curBldgKey) {
+                _fsLedgerState.buildingLedger = null;
+                _fsLedgerState.fileNames = [];
+            }
+            _fsLedgerState.jeonyuLedger = parsed;
+        } else {
+            if (_fsLedgerState.jeonyuLedger && newAddrKey && curUnitKey && newAddrKey !== curUnitKey) {
+                _fsLedgerState.jeonyuLedger = null;
+                _fsLedgerState.fileNames = [];
+            }
+            _fsLedgerState.buildingLedger = parsed;
+        }
+        if (fileName && !_fsLedgerState.fileNames.includes(fileName)) {
+            _fsLedgerState.fileNames.push(fileName);
+        }
+
+        _fsLedgerState.diagnosis = analyzeBuildingLedgerFireSafety(_fsLedgerState.buildingLedger, _fsLedgerState.jeonyuLedger);
+        _fsLedgerState.includeInBriefing = true;
+        if (_fsLedgerState.diagnosis) {
+            const defId = _fsLedgerState.diagnosis.defaultChoiceId;
+            applyLedgerChoiceToForm(defId, true);
+        }
+        return true;
+    }
+
     function runFireSafetyEvaluation() {
         const bizType = (document.getElementById('fs-biz-select') || {}).value || 'academy';
         const floorType = (document.getElementById('fs-floor-select') || {}).value || '4_10f';
@@ -898,7 +1904,18 @@
             fsToast('⚠️ 영업장 바닥면적(㎡ 또는 평)을 입력해 주세요.');
             return false;
         }
-        const input = { bizType, floorType, areaSqm, address, title, hasOtherMultiInBuilding, hasInteriorRemodel };
+        const input = {
+            bizType,
+            floorType,
+            areaSqm,
+            address,
+            title,
+            hasOtherMultiInBuilding,
+            hasInteriorRemodel,
+            ledgerDiagnosis: _fsLedgerState.diagnosis || null,
+            includeLedgerInOutputs: Boolean(_fsLedgerState.diagnosis && _fsLedgerState.includeInBriefing),
+            selectedLedgerChoice: getSelectedLedgerChoice()
+        };
         const res = evaluateFireSafetyCompliance(input);
         renderFireSafetyResult(res, input);
         return true;
@@ -940,14 +1957,41 @@
                             </button>
                         </div>
                         <h3 class="text-lg sm:text-xl font-black text-[#0B2545] dark:text-white">
-                            소방 · 다중이용업 완비증명 판정기 &amp; 브리핑 한 장 추가
+                            소방 · 다중이용업 완비증명 판정기 &amp; 건축물대장 PDF 자동 진단
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                            임차 예정 업종 · 층수 · 바닥면적(㎡/평)만 넣으면 <b>다중이용업 해당 여부, 영업 전 필수 서류, 중개대상물 확인·설명서 소방 칸 문구, 법정 점검·게시 기한</b>을 즉시 산출해 고객 브리핑·PPTX·계약서 특약에 1클릭으로 넣고 뺄 수 있습니다.
+                            <b>건축물대장 PDF(일반·표제부·전유부)를 올리면</b> 위반건축물 여부·소방안전관리자 등급·스프링클러/옥내소화전/방염·자체점검월·건물 내 타 다중이용업소 및 학원 합산 면적을 0원으로 즉시 자동 진단하고, 고객 브리핑·PPTX·계약서 특약에 1클릭으로 반영합니다.
                         </p>
                     </div>
                 </div>
                 <div id="fs-law-status-box" class="hidden"></div>
+
+                <!-- 건축물대장 PDF 0원 자동 소방 진단 업로더 (드래그&드롭 + 표제부·전유부 동시/순차 병합 지원) -->
+                <div id="fs-ledger-dropzone"
+                     ondragover="event.preventDefault(); this.classList.add('border-[#003891]','bg-blue-50');"
+                     ondragleave="this.classList.remove('border-[#003891]','bg-blue-50');"
+                     ondrop="event.preventDefault(); this.classList.remove('border-[#003891]','bg-blue-50'); window.fsHandleLedgerFiles(event.dataTransfer && event.dataTransfer.files);"
+                     class="p-4 rounded-2xl border-2 border-dashed border-blue-300 bg-gradient-to-r from-[#f0f6ff] to-slate-50 transition space-y-2.5 min-w-0">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-sm font-black text-[#0B2545]">📄 건축물대장 PDF 업로드 → 0원 즉시 소방 진단</span>
+                                <span class="px-2 py-0.5 rounded-full bg-blue-100 text-[#003891] text-[10px] font-black">표제부 + 전유부 동시/추가 병합 지원</span>
+                            </div>
+                            <p class="text-[11px] sm:text-xs text-slate-600 leading-snug">
+                                정부24·세움터에서 저장한 <b>일반건축물대장 / 집합건축물대장(표제부·전유부)</b> PDF를 여기에 끌어다 놓거나 클릭해 선택하세요. (서버 전송 없이 브라우저에서 즉시 분석)
+                            </p>
+                        </div>
+                        <label class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#003891] hover:bg-blue-800 text-white text-xs sm:text-sm font-black cursor-pointer shadow-xs shrink-0 transition">
+                            <span>📂 건축물대장 PDF 선택</span>
+                            <input type="file" id="fs-ledger-file-input" accept=".pdf,application/pdf" multiple class="hidden" onchange="window.fsHandleLedgerFiles(this.files); this.value='';" />
+                        </label>
+                    </div>
+                    <div id="fs-ledger-upload-status" class="hidden text-xs font-bold text-[#003891]"></div>
+                </div>
+
+                <!-- 건축물대장 자동 소방 진단 리포트 영역 -->
+                <div id="fs-ledger-report-box" class="hidden"></div>
 
                 <!-- 등록 매물 1클릭 불러오기 -->
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center min-w-0">
@@ -1016,25 +2060,150 @@
         `;
 
         loadPostsForFireSafety();
-        if (_fsPendingPrefill) {
+        if (_fsPendingLedger) {
+            const pend = _fsPendingLedger;
+            _fsPendingLedger = null;
+            applyParsedLedgerToFireTool(pend.parsed, pend.fileName || '', false);
+            if (_fsPendingPrefill) {
+                const d = _fsPendingPrefill;
+                _fsPendingPrefill = null;
+                applyPrefillToDom(d);
+            }
+        } else if (_fsPendingPrefill) {
             const d = _fsPendingPrefill;
             _fsPendingPrefill = null;
             applyPrefillToDom(d);
+        } else if (_fsLedgerState.diagnosis) {
+            renderBuildingLedgerDiagnosisCard();
+            runFireSafetyEvaluation();
         } else {
             runFireSafetyEvaluation();
         }
     }
 
-    function openFireSafetyWithItem(item) {
+    function openFireSafetyWithItem(item, parsedLedger) {
         const inferred = inferFireInputsFromItem(item);
+        const ledger = parsedLedger ||
+            (item && item.itemId && window._briefingLedgerCache && typeof window._briefingLedgerCache.get === 'function'
+                ? window._briefingLedgerCache.get(item.itemId)
+                : null);
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
         if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
         if (document.getElementById('fs-biz-select')) {
-            applyPrefillToDom(inferred);
+            if (ledger && ledger.ok && !ledger.isLandUsePlan) {
+                applyParsedLedgerToFireTool(ledger, '', false);
+                applyPrefillToDom(inferred);
+            } else {
+                window.fsClearLedger(true);
+                applyPrefillToDom(inferred);
+            }
         } else {
             _fsPendingPrefill = inferred;
+            _fsPendingLedger = (ledger && ledger.ok && !ledger.isLandUsePlan) ? { parsed: ledger, fileName: '' } : null;
         }
     }
+
+    function openFireSafetyWithLedger(parsedLedger, fileName) {
+        if (!parsedLedger || !parsedLedger.ok || parsedLedger.isLandUsePlan) {
+            fsToast('⚠️ 유효한 건축물대장 PDF 분석 결과가 아닙니다.');
+            return;
+        }
+        if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
+        if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
+        if (document.getElementById('fs-biz-select')) {
+            applyParsedLedgerToFireTool(parsedLedger, fileName || '', false);
+            fsToast(`🏢 [${parsedLedger.docKind || '건축물대장'}] 소방 자동 진단을 완료했습니다!`);
+        } else {
+            _fsPendingLedger = { parsed: parsedLedger, fileName: fileName || '' };
+            _fsPendingPrefill = null;
+        }
+    }
+
+    window.fsHandleLedgerFiles = async function (fileList) {
+        const files = Array.from(fileList || []).filter(f => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')));
+        if (files.length === 0) {
+            fsToast('⚠️ 정부24·세움터에서 저장한 건축물대장 PDF 파일을 선택해 주세요.');
+            return;
+        }
+        if (typeof window.parseKoreanBuildingLedgerPdf !== 'function') {
+            fsToast('⚠️ 건축물대장 PDF 파싱 엔진을 불러오지 못했습니다. 페이지를 새로고침해 주세요.');
+            return;
+        }
+
+        const statusEl = document.getElementById('fs-ledger-upload-status');
+        if (statusEl) {
+            statusEl.classList.remove('hidden');
+            statusEl.textContent = `⏳ 건축물대장 PDF ${files.length}건에서 층수·연면적·사용승인일·위반여부·전 층 용도를 추출하고 있습니다...`;
+        }
+
+        let successCount = 0;
+        const errors = [];
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            try {
+                const parsed = await window.parseKoreanBuildingLedgerPdf(file);
+                if (!parsed || !parsed.ok) {
+                    errors.push(`${file.name}: ${(parsed && parsed.error) || '분석 실패'}`);
+                    continue;
+                }
+                if (parsed.isLandUsePlan) {
+                    errors.push(`${file.name}: 토지이용계획확인원은 소방 진단 대상이 아닙니다. 건축물대장 PDF를 올려주세요.`);
+                    continue;
+                }
+                // 같은 건물 표제부+전유부 동시/순차 업로드 시 자동 병합(preservePair=true)
+                const ok = applyParsedLedgerToFireTool(parsed, file.name, true);
+                if (ok) successCount++;
+            } catch (err) {
+                errors.push(`${file.name}: ${err && err.message ? err.message : 'PDF 분석 오류'}`);
+            }
+        }
+
+        if (statusEl) {
+            if (successCount > 0) {
+                const diag = _fsLedgerState.diagnosis;
+                statusEl.textContent = `✅ 분석 완료: ${diag ? diag.docKinds.join(' + ') : ''}${diag && diag.buildingName ? ` · ${diag.buildingName}` : ''}${errors.length ? ` (제외 ${errors.length}건)` : ''}`;
+            } else {
+                statusEl.textContent = `⚠️ ${errors[0] || '건축물대장 PDF를 읽지 못했습니다.'}`;
+            }
+        }
+
+        if (successCount > 0) {
+            const diag = _fsLedgerState.diagnosis;
+            fsToast(`🏢 건축물대장(${diag ? diag.docKinds.join(' + ') : ''}) 소방 진단을 완료했습니다!`);
+        } else if (errors.length > 0) {
+            fsToast(`⚠️ ${errors[0]}`);
+        }
+    };
+
+    window.fsSelectLedgerChoice = function (choiceId) {
+        applyLedgerChoiceToForm(choiceId, false);
+    };
+
+    window.fsToggleLedgerInBriefing = function (checked) {
+        _fsLedgerState.includeInBriefing = Boolean(checked);
+        runFireSafetyEvaluation();
+    };
+
+    window.fsClearLedger = function (silent) {
+        _fsLedgerState = {
+            buildingLedger: null,
+            jeonyuLedger: null,
+            fileNames: [],
+            diagnosis: null,
+            selectedChoiceId: '',
+            includeInBriefing: true
+        };
+        const statusEl = document.getElementById('fs-ledger-upload-status');
+        if (statusEl) {
+            statusEl.textContent = '';
+            statusEl.classList.add('hidden');
+        }
+        renderBuildingLedgerDiagnosisCard();
+        if (!silent) {
+            runFireSafetyEvaluation();
+            fsToast('🗑️ 업로드된 건축물대장 진단 정보를 초기화했습니다.');
+        }
+    };
 
     window.fsSyncArea = function (source) {
         const sqmEl = document.getElementById('fs-area-sqm');
@@ -1060,6 +2229,10 @@
         if (idxStr === '' || idxStr == null) return;
         const post = _fsPostsCache[Number(idxStr)];
         if (!post) return;
+        // 다른 매물 선택 시 이전 건축물대장 진단 정보가 섞이지 않도록 초기화
+        if (_fsLedgerState.diagnosis) {
+            window.fsClearLedger(true);
+        }
         const inferred = inferFireInputsFromItem(post);
         applyPrefillToDom(inferred);
         fsToast(`📂 매물 정보(${inferred.bizType ? getBizDef(inferred.bizType).label : ''} · ${fsNum(inferred.areaSqm, 1)}㎡)를 불러와 즉시 판정했습니다.`);
@@ -1274,6 +2447,10 @@
       ${r.floorNotes.map(x => `<li><b>${fsEsc(x)}</b></li>`).join('')}
     </ul>
   </div>
+  ${(r.includeLedgerInOutputs && r.ledgerDiagnosis && r.ledgerDiagnosis.summaryLines && r.ledgerDiagnosis.summaryLines.length > 0) ? `
+  <h2>건축물대장 기반 건물 전체 소방 진단 요약</h2>
+  <div class="box" style="margin-bottom:12px;">${fsEsc(r.ledgerDiagnosis.summaryLines.join('\n'))}</div>
+  ` : ''}
   <h2>1. 영업 개시 전 필수 서류 및 설비 확인</h2>
   <table>
     <thead><tr><th>항목</th><th>이행 시기</th><th>실무 확인 내용</th></tr></thead>
@@ -1305,9 +2482,11 @@
     window.FIRE_BIZ_CATALOG = FIRE_BIZ_CATALOG;
     window.FIRE_FLOOR_OPTIONS = FLOOR_OPTIONS;
     window.inferFireInputsFromItem = inferFireInputsFromItem;
+    window.analyzeBuildingLedgerFireSafety = analyzeBuildingLedgerFireSafety;
     window.evaluateFireSafetyCompliance = evaluateFireSafetyCompliance;
     window.buildFireSafetyBriefingPayload = buildFireSafetyBriefingPayload;
     window.mountFireSafetyCheckerTool = mountFireSafetyCheckerTool;
     window.openFireSafetyWithItem = openFireSafetyWithItem;
+    window.openFireSafetyWithLedger = openFireSafetyWithLedger;
     window.runFireSafetyEvaluation = runFireSafetyEvaluation;
 })();

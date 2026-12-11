@@ -7548,6 +7548,20 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         areaSummary: '',
         jeonyuSqm: 0,
         jeonyuUse: '',
+        permitDate: '',
+        startDate: '',
+        groundFloors: 0,
+        basementFloors: 0,
+        landAreaSqm: 0,
+        buildingAreaSqm: 0,
+        grossFloorAreaSqm: 0,
+        totalParkingCount: 0,
+        mechanicalParkingCount: 0,
+        mainUseRaw: '',
+        mainStructureRaw: '',
+        isViolationBuilding: false,
+        violationHistoryCleared: false,
+        violationNote: '',
         buildingSpec: {
             exclusiveArea: '',
             supplyArea: '',
@@ -7567,6 +7581,7 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             evacuationNote: ''
         },
         floorRows: [],
+        rawFloorEntries: [],
         badgesDetected: []
     });
 
@@ -7608,7 +7623,10 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             if (jm && jm.length <= 12) res.buildingSpec.landCategory = jm;
             const areaRaw = readBox(p1.glyphs, 360, 560, yJimok - 6, yJimok + 6);
             const landSqm = parseNum(areaRaw);
-            if (landSqm > 0) res.buildingSpec.landArea = formatSqmWithPyeong(landSqm);
+            if (landSqm > 0) {
+                res.landAreaSqm = landSqm;
+                res.buildingSpec.landArea = formatSqmWithPyeong(landSqm);
+            }
         }
 
         const yPrice = findLabelY('개별공시지가');
@@ -7707,6 +7725,27 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
     result.address = [cleanLoc, cleanJibunMain].filter(Boolean).join(' ').trim();
     result.roadAddress = formatKoreanGluedAddress(rawRoad);
 
+    // Detect 위반건축물 status (Page 1 top-right stamp box y>=490 + 변동사항 body text)
+    const p1TopHeaderCompact = readBox(p1.glyphs, 450, 840, 490, 590, '', 999).replace(/\s+/g, '');
+    const hasTopViolationStamp = /위반건축물/.test(p1TopHeaderCompact);
+    const allPagesJoinedText = pageDataList.map(pg => pg.glyphs.map(gl => gl.s).join('')).join('\n');
+    const allPagesCompact = allPagesJoinedText.replace(/\s+/g, '');
+    const violationSnippets = allPagesJoinedText.match(/.{0,24}위반\s*건축물.{0,40}/g) || [];
+    if (hasTopViolationStamp) {
+        result.isViolationBuilding = true;
+        result.violationNote = (violationSnippets[0] || '건축물대장 상단 [위반건축물] 표기 감지').replace(/\s+/g, ' ').trim();
+    } else if (/위반건축물/.test(allPagesCompact)) {
+        const hasClearedMarker = /위반건축물[^.\n]{0,30}(?:해제|말소|시정완료|표기삭제)/.test(allPagesCompact);
+        const allCleared = violationSnippets.length > 0 && violationSnippets.every(s => /해제|말소|시정\s*완료|표기\s*삭제/.test(s));
+        if (allCleared || hasClearedMarker) {
+            result.violationHistoryCleared = true;
+            result.violationNote = (violationSnippets[violationSnippets.length - 1] || '과거 위반건축물 해제 이력').replace(/\s+/g, ' ').trim();
+        } else {
+            result.isViolationBuilding = true;
+            result.violationNote = (violationSnippets[0] || '변동사항 내 위반건축물 표기 감지').replace(/\s+/g, ' ').trim();
+        }
+    }
+
     // 2. If 집합건축물대장(전유부): extract 전유부분 floor, use, exclusive area!
     if (isJeonyu) {
         const jyFloorRaw = readBox(p1.glyphs, 108, 148, 336, 378, '', 999);
@@ -7714,13 +7753,22 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         const jyUse = readBox(p1.glyphs, 234, 374, 336, 378);
         const jyAreaNum = parseNum(readBox(p1.glyphs, 374, 426, 336, 378));
         if (jyFloorRaw) result.currentFloor = normalizeLedgerFloorLabel(jyFloorRaw);
-        if (jyUse) result.jeonyuUse = jyUse;
+        if (jyUse) {
+            result.jeonyuUse = jyUse;
+            result.mainUseRaw = jyUse;
+        }
+        if (jyStruct) result.mainStructureRaw = jyStruct;
         if (jyAreaNum > 0) {
             result.jeonyuSqm = jyAreaNum;
             const py = Math.round((jyAreaNum / 3.3058) * 100) / 100;
             const roundedSqm = Math.round(jyAreaNum * 100) / 100;
             result.areaSummary = `전용 약 ${py.toLocaleString()}평 (${roundedSqm.toLocaleString()}㎡)`;
             result.buildingSpec.exclusiveArea = `${roundedSqm.toLocaleString()}㎡ (약 ${py.toLocaleString()}평)`;
+            result.rawFloorEntries.push({
+                floor: result.currentFloor || '',
+                use: jyUse || '',
+                sqm: jyAreaNum
+            });
         }
         if (jyStruct || jyUse) {
             result.buildingSpec.mainUseStructure = [jyUse, jyStruct].filter(Boolean).join(' / ');
@@ -7757,9 +7805,13 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             zoneAreaTxt ? zoneAreaTxt.replace(/외\s*(\d+)/g, ' 외 $1') : ''
         ].filter(Boolean);
         if (zoningParts.length > 0) result.buildingSpec.zoning = zoningParts.join(' · ');
-        if (mainUseTxt) result.buildingSpec.mainUseStructure = mainUseTxt;
+        if (mainUseTxt) {
+            result.mainUseRaw = mainUseTxt;
+            result.buildingSpec.mainUseStructure = mainUseTxt;
+        }
         if (bldgCount > 0) result.totalFloor = `총 ${bldgCount}개 동 (단지 총괄)`;
         if (totalParkTop > 0) {
+            result.totalParkingCount = totalParkTop;
             result.buildingSpec.parkingInfo = `총 ${totalParkTop.toLocaleString()}대`;
             if (totalParkTop >= 10) result.badgesDetected.push('주차 편함');
         }
@@ -7786,6 +7838,8 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         if (zoningParts.length > 0) result.buildingSpec.zoning = zoningParts.join(' · ');
 
         const { struct: finalStruct, use: finalUse } = splitLedgerStructAndUse(structAndUseRaw);
+        if (finalUse) result.mainUseRaw = finalUse;
+        if (finalStruct) result.mainStructureRaw = finalStruct;
         if (finalUse || finalStruct) {
             result.buildingSpec.mainUseStructure = [finalUse, finalStruct].filter(Boolean).join(' / ');
         }
@@ -7795,6 +7849,8 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             const gm = floorsRaw.match(/지상\s*[:：]?\s*(\d+)\s*층/);
             const bN = bm ? parseInt(bm[1], 10) : 0;
             const gN = gm ? parseInt(gm[1], 10) : 0;
+            result.basementFloors = bN;
+            result.groundFloors = gN;
             if (bN > 0 && gN > 0) result.totalFloor = `지하 ${bN}층~지상 ${gN}층`;
             else if (gN > 0) result.totalFloor = `지상 ${gN}층`;
             else result.totalFloor = floorsRaw;
@@ -7802,9 +7858,18 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         }
     }
 
-    if (landSqm > 0) result.buildingSpec.landArea = formatSqmWithPyeong(landSqm);
-    if (bldgSqm > 0) result.buildingSpec.buildingArea = formatSqmWithPyeong(bldgSqm);
-    if (grossSqm > 0) result.buildingSpec.grossFloorArea = formatSqmWithPyeong(grossSqm);
+    if (landSqm > 0) {
+        result.landAreaSqm = landSqm;
+        result.buildingSpec.landArea = formatSqmWithPyeong(landSqm);
+    }
+    if (bldgSqm > 0) {
+        result.buildingAreaSqm = bldgSqm;
+        result.buildingSpec.buildingArea = formatSqmWithPyeong(bldgSqm);
+    }
+    if (grossSqm > 0) {
+        result.grossFloorAreaSqm = grossSqm;
+        result.buildingSpec.grossFloorArea = formatSqmWithPyeong(grossSqm);
+    }
 
     const bcrFarParts = [];
     if (bcrNum > 0) bcrFarParts.push(`건폐율 ${(Math.round(bcrNum * 100) / 100)}%`);
@@ -7817,7 +7882,7 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
     if (grossSqm > 0) areaSumBits.push(`연면적 ${(Math.round((grossSqm / 3.3058) * 10) / 10).toLocaleString()}평`);
     if (areaSumBits.length > 0) result.areaSummary = areaSumBits.join(' / ');
 
-    // 4. Scan ALL Pages for Page-2 Specs (승강기, 주차장, 사용승인일) & 건축물현황 Floor Table!
+    // 4. Scan ALL Pages for Page-2 Specs (승강기, 주차장, 허가일/착공일/사용승인일) & 건축물현황 Floor Table!
     const rawFloorEntries = [];
     const seenFloorRowKeys = new Set();
 
@@ -7886,6 +7951,8 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             const evNearP = readParkRow(340, 352);
             const totalPark = selfP.sum + mechP.sum + evNearP.sum;
             if (totalPark > 0) {
+                result.totalParkingCount = totalPark;
+                result.mechanicalParkingCount = mechP.sum;
                 const pBits = [];
                 if (selfP.sum > 0) pBits.push(`자주식 ${selfP.sum.toLocaleString()}`);
                 if (mechP.sum > 0) pBits.push(`기계식 ${mechP.sum.toLocaleString()}`);
@@ -7898,11 +7965,22 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
                 }
             }
 
-            // Approval Date (사용승인일): right-most column x=700..795, y=325..350
-            const approvalRaw = readBox(g, 700, 795, 325, 350, '', 999);
-            const mApp = approvalRaw.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
-            if (mApp && !result.buildingSpec.approvalDate) {
-                result.buildingSpec.approvalDate = `${mApp[1]}. ${String(mApp[2]).padStart(2, '0')}. ${String(mApp[3]).padStart(2, '0')}`;
+            // Permit / Start / Approval Dates (허가일 y=393..415, 착공일 y=359..381, 사용승인일 y=325..350)
+            const formatYmdMatch = (rawStr) => {
+                const m = String(rawStr || '').match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
+                return m ? `${m[1]}. ${String(m[2]).padStart(2, '0')}. ${String(m[3]).padStart(2, '0')}` : '';
+            };
+            if (!result.permitDate) {
+                const pDate = formatYmdMatch(readBox(g, 700, 795, 393, 415, '', 999));
+                if (pDate) result.permitDate = pDate;
+            }
+            if (!result.startDate) {
+                const sDate = formatYmdMatch(readBox(g, 700, 795, 359, 381, '', 999));
+                if (sDate) result.startDate = sDate;
+            }
+            if (!result.buildingSpec.approvalDate) {
+                const aDate = formatYmdMatch(readBox(g, 700, 795, 325, 350, '', 999));
+                if (aDate) result.buildingSpec.approvalDate = aDate;
             }
 
             // Fallback: check 그밖의 기재사항 (지역/지구 supplement on Page 2 bottom-right if Page 1 zoning was empty)
@@ -7950,6 +8028,25 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
                 extractFloorHalf(g, { fl1: 472, fl2: 512, use1: 598, use2: 736, area1: 737, area2: 795 }, yMin, headerRowY - 8);
             }
         }
+    }
+
+    // Preserve unmerged sorted floor entries for exact multi-use/academy/근생 area diagnosis
+    result.rawFloorEntries = rawFloorEntries
+        .slice()
+        .sort((a, b) => getLedgerFloorSortKey(a.floor) - getLedgerFloorSortKey(b.floor));
+
+    // Fallback numeric floor counts if Page 1 header failed to parse them
+    if (result.groundFloors === 0 || result.basementFloors === 0) {
+        let maxG = 0;
+        let maxB = 0;
+        for (const e of result.rawFloorEntries) {
+            const mg = String(e.floor || '').match(/지상\s*(\d+)/);
+            const mb = String(e.floor || '').match(/지하\s*(\d+)/);
+            if (mg) maxG = Math.max(maxG, parseInt(mg[1], 10));
+            if (mb) maxB = Math.max(maxB, parseInt(mb[1], 10));
+        }
+        if (result.groundFloors === 0 && maxG > 0) result.groundFloors = maxG;
+        if (result.basementFloors === 0 && maxB > 0) result.basementFloors = maxB;
     }
 
     // Aggregate same-floor entries cleanly & sort from deepest basement -> 1F -> top -> 옥탑

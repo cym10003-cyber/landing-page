@@ -2060,7 +2060,7 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261211_v288"></script>
+<script src="db.js?v=20261211_v289"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
 <script src="broker-suite.js?v=20261211_v20"></script>
@@ -2075,7 +2075,7 @@
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 <script src="media-library.js?v=20261210_v4"></script>
 <script src="ai-company-os.js?v=20261210_v5"></script>
-<script src="fire-safety-checker.js?v=20261211_v5"></script>
+<script src="fire-safety-checker.js?v=20261211_v6"></script>
 <script src="briefing-pptx.js?v=20261211_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -6650,6 +6650,12 @@ function applyParsedLedgerToBriefingItem(itemIdx, parsed) {
         }).catch(() => {});
     }
 
+    // Cache parsed building ledger in memory (not serialized to briefings.json) so 1-click fire-safety diagnosis uses exact ledger facts!
+    if (item && item.itemId && parsed && parsed.ok && !parsed.isLandUsePlan) {
+        window._briefingLedgerCache = window._briefingLedgerCache || new Map();
+        window._briefingLedgerCache.set(item.itemId, parsed);
+    }
+
     return {
         filledCount,
         floorCount: Array.isArray(parsed.floorRows) ? parsed.floorRows.length : 0
@@ -7345,6 +7351,9 @@ function renderBriefingEditorItems() {
                             <span>📄 건축물대장 PDF 자동입력</span>
                             <input type="file" accept=".pdf,application/pdf" id="bf-item-${idx}-ledger-autofill-input" class="hidden" onchange="handleBuildingLedgerAutoFillUpload(${idx}, this)" />
                         </label>
+                        <button type="button" onclick="openFireSafetyFromBriefingItem(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer transition shadow-xs" title="이 매물(및 업로드한 건축물대장) 정보로 소방·완비증명·위반건축물·소방안전관리 등급을 즉시 진단합니다">
+                            <span>🔥 소방·대장 진단</span>
+                        </button>
                     </div>
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="moveBriefingItem(${idx}, -1)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer" title="위로 이동">▲</button>
