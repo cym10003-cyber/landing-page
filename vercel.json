@@ -1,5 +1,5 @@
 {
-  "ignoreCommand": "if git log -1 --pretty=%B | grep -qE '\\[skip ci\\]|\\[skip vercel\\]'; then exit 0; fi; BASE=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; if ! git diff --quiet \"$BASE\" HEAD -- data/permit-law-rules.json 2>/dev/null; then exit 1; fi; if git diff --quiet \"$BASE\" HEAD -- . ':(exclude)data' 2>/dev/null; then exit 0; fi; exit 1",
+  "ignoreCommand": "git log -1 --format=%B|grep -qE '\\[skip (ci|vercel)\\]'&&exit 0;B=${VERCEL_GIT_PREVIOUS_SHA:-HEAD^};git diff --quiet \"$B\" HEAD -- data/permit-law-rules.json||exit 1;git diff --quiet \"$B\" HEAD -- . ':!data'&&exit 0;exit 1",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
