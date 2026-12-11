@@ -2075,7 +2075,7 @@
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 <script src="media-library.js?v=20261210_v4"></script>
 <script src="ai-company-os.js?v=20261210_v5"></script>
-<script src="fire-safety-checker.js?v=20261211_v3"></script>
+<script src="fire-safety-checker.js?v=20261211_v4"></script>
 <script src="briefing-pptx.js?v=20261211_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -5232,6 +5232,9 @@ function pickTargetBriefingItemIdx(actionLabel) {
 }
 
 async function choiAttachRealTradeToBriefing(payload) {
+    if (!_briefingInitialized && typeof initBriefingAndMemoTab === 'function') {
+        try { await initBriefingAndMemoTab(); } catch (_) {}
+    }
     const idx = pickTargetBriefingItemIdx('국토부 실거래가 섹션 넣기');
     if (idx < 0) return;
     const item = _editingBriefingItems[idx];
@@ -5257,6 +5260,9 @@ async function choiAttachRealTradeToBriefing(payload) {
 window.choiAttachRealTradeToBriefing = choiAttachRealTradeToBriefing;
 
 async function choiAttachCommercialToBriefing(payload) {
+    if (!_briefingInitialized && typeof initBriefingAndMemoTab === 'function') {
+        try { await initBriefingAndMemoTab(); } catch (_) {}
+    }
     const idx = pickTargetBriefingItemIdx('반경 상권·공백업종 섹션 넣기');
     if (idx < 0) return;
     const item = _editingBriefingItems[idx];
@@ -5282,6 +5288,9 @@ async function choiAttachCommercialToBriefing(payload) {
 window.choiAttachCommercialToBriefing = choiAttachCommercialToBriefing;
 
 async function choiAttachFireSafetyToBriefing(payload) {
+    if (!_briefingInitialized && typeof initBriefingAndMemoTab === 'function') {
+        try { await initBriefingAndMemoTab(); } catch (_) {}
+    }
     const wasEmpty = !Array.isArray(_editingBriefingItems) || _editingBriefingItems.length === 0;
     const idx = pickTargetBriefingItemIdx('소방 · 다중이용업 사전 확인서 넣기');
     if (idx < 0) return;
@@ -7722,6 +7731,16 @@ async function saveCurrentBriefing(showShareToast = true, silent = false, trigge
                     item._addressDirty = false;
                 }
             }
+        }
+
+        // Guard against overwriting remote briefings.json with an uninitialized empty store
+        if (!_briefingInitialized || (!_briefingStore.updatedAt && (_briefingStore.briefings || []).length === 0 && (_briefingStore.memos || []).length === 0)) {
+            const freshStore = await getBriefingData();
+            if (!freshStore || !Array.isArray(freshStore.briefings)) {
+                throw new Error('기존 브리핑 데이터를 불러오지 못해 덮어쓰기를 방지했습니다. 잠시 후 다시 저장해 주세요.');
+            }
+            _briefingStore = freshStore;
+            _briefingInitialized = true;
         }
 
         const existingIdx = (_briefingStore.briefings || []).findIndex(b => String(b.id) === id);
