@@ -320,6 +320,7 @@
                     (Array.isArray(item.floorRows) && item.floorRows.length > 0) ||
                     (briefingObj.showRealTradeBrief !== false && item.realTradeBrief && item.realTradeBrief.enabled && item.realTradeBrief.body) ||
                     (briefingObj.showCommercialBrief !== false && item.commercialBrief && item.commercialBrief.enabled && item.commercialBrief.body) ||
+                    (briefingObj.showFireSafetyBrief !== false && item.fireSafetyBrief && item.fireSafetyBrief.enabled && item.fireSafetyBrief.body) ||
                     (briefingObj.showDistrictReport !== false && item.districtReport && item.districtReport.enabled && (item.districtReport.axis1 || item.districtReport.zone));
 
                 return {
@@ -615,6 +616,9 @@
                     if (briefingObj.showCommercialBrief !== false && e.item.commercialBrief && e.item.commercialBrief.enabled && e.item.commercialBrief.body) {
                         blocks.push({ title: `🗺️ ${e.item.commercialBrief.title || '주변 상권 및 공백 업종 분석'}`, body: cleanPlain(e.item.commercialBrief.body) });
                     }
+                    if (briefingObj.showFireSafetyBrief !== false && e.item.fireSafetyBrief && e.item.fireSafetyBrief.enabled && e.item.fireSafetyBrief.body) {
+                        blocks.push({ title: `🔥 ${e.item.fireSafetyBrief.title || '소방 · 다중이용업 사전 확인서'}`, body: cleanPlain(e.item.fireSafetyBrief.body) });
+                    }
                     if (briefingObj.showDistrictReport !== false && e.item.districtReport && e.item.districtReport.enabled && (e.item.districtReport.axis1 || e.item.districtReport.zone)) {
                         const savedDr = e.item.districtReport;
                         const dr = (!savedDr.manualEdited && typeof window.buildFactBasedBriefingReport === 'function')
@@ -630,18 +634,20 @@
 
                     const availH = Math.max(1.8, 6.95 - cursorY);
                     if (blocks.length > 0) {
-                        const cols = blocks.length >= 2 ? 2 : 1;
-                        const colW = cols === 2 ? 6.02 : 12.33;
-                        blocks.slice(0, 2).forEach((blk, bi) => {
-                            const bx = 0.5 + bi * 6.31;
+                        const shown = blocks.slice(0, 3);
+                        const cols = shown.length;
+                        const gap = 0.22;
+                        const colW = (12.33 - gap * (cols - 1)) / cols;
+                        shown.forEach((blk, bi) => {
+                            const bx = 0.5 + bi * (colW + gap);
                             sExt.addShape('roundRect', { x: bx, y: cursorY, w: colW, h: availH, fill: { color: COLORS.surface }, line: { color: COLORS.border, pt: 0.75 } });
-                            sExt.addText(blk.title.slice(0, 48), {
-                                x: bx + 0.18, y: cursorY + 0.14, w: colW - 0.36, h: 0.34,
-                                fontFace: FONT_FACE, fontSize: 11.5, bold: true, color: COLORS.primary
+                            sExt.addText(blk.title.slice(0, cols === 3 ? 34 : 48), {
+                                x: bx + 0.16, y: cursorY + 0.14, w: colW - 0.32, h: 0.34,
+                                fontFace: FONT_FACE, fontSize: cols === 3 ? 10.5 : 11.5, bold: true, color: COLORS.primary
                             });
-                            sExt.addText(blk.body.slice(0, 620), {
-                                x: bx + 0.18, y: cursorY + 0.52, w: colW - 0.36, h: availH - 0.66,
-                                fontFace: FONT_FACE, fontSize: 9.5, color: COLORS.ink, valign: 'top'
+                            sExt.addText(blk.body.slice(0, cols === 3 ? 460 : 620), {
+                                x: bx + 0.16, y: cursorY + 0.52, w: colW - 0.32, h: availH - 0.66,
+                                fontFace: FONT_FACE, fontSize: cols === 3 ? 8.8 : 9.5, color: COLORS.ink, valign: 'top'
                             });
                         });
                     }

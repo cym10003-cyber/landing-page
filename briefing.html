@@ -1325,7 +1325,7 @@
     </div>
 
     <script src="db.js?v=20261211_v288"></script>
-    <script src="briefing-pptx.js?v=20261211_v3"></script>
+    <script src="briefing-pptx.js?v=20261211_v4"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -2991,6 +2991,7 @@
             const showDistrict = b.showDistrictReport !== false;
             const showRealTradeBrief = b.showRealTradeBrief !== false;
             const showCommercialBrief = b.showCommercialBrief !== false;
+            const showFireSafetyBrief = b.showFireSafetyBrief !== false;
             const showSimulator = b.showSimulator !== false;
             const vatEl = document.getElementById('toggle-vat-calc');
             const includeVat = vatEl ? vatEl.checked : (b.includeVat !== false);
@@ -3529,6 +3530,33 @@
                     `;
                 }
 
+                let fireSafetyBriefHtml = '';
+                const fsb = (item.fireSafetyBrief && typeof item.fireSafetyBrief === 'object') ? item.fireSafetyBrief : null;
+                if (showFireSafetyBrief && fsb && fsb.enabled !== false && String(fsb.body || '').trim()) {
+                    const fsTitle = cleanBrandTextForMode(String(fsb.title || '소방 · 다중이용업 사전 확인서').trim());
+                    const fsBody = cleanBrandTextForMode(String(fsb.body || '').trim());
+                    const fsBadge = cleanBrandTextForMode(String(fsb.badge || '소방 · 다중이용업 참고').trim());
+                    const fsStatus = String(fsb.status || '').trim();
+                    const fsBorder = fsStatus === 'required' ? 'border-rose-200' : (fsStatus === 'conditional' || fsStatus === 'special' ? 'border-amber-200' : 'border-emerald-200');
+                    const fsBadgeCls = fsStatus === 'required'
+                        ? 'text-rose-800 bg-rose-50 border-rose-200'
+                        : (fsStatus === 'conditional' || fsStatus === 'special'
+                            ? 'text-amber-900 bg-amber-50 border-amber-200'
+                            : 'text-emerald-800 bg-emerald-50 border-emerald-200');
+                    fireSafetyBriefHtml = `
+                        <div class="bg-white border ${fsBorder} rounded-lg p-3.5 sm:p-4 space-y-2 print-subblock-avoid">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                                <div class="text-sm sm:text-base font-black text-[#0B2545] flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-[19px] text-rose-600">local_fire_department</span>
+                                    <span>${escHtml(fsTitle)}</span>
+                                </div>
+                                <span class="text-xs font-extrabold ${fsBadgeCls} px-2.5 py-0.5 rounded border">${escHtml(fsBadge)}</span>
+                            </div>
+                            <div class="text-xs sm:text-sm leading-relaxed text-slate-700 font-medium whitespace-pre-line">${escHtml(fsBody)}</div>
+                        </div>
+                    `;
+                }
+
                 // Interactive Real-Time Financial Simulator (Screen-only .no-print, works in both branded & internal mode!)
                 const hasSimData = isSale ? saleP > 0 : (rent > 0 || dep > 0);
                 const simulatorHtml = (showSimulator && hasSimData) ? `
@@ -3924,9 +3952,10 @@
                             <!-- 4-Axis Deep District Commercial Analysis Card -->
                             ${districtReportHtml}
 
-                            <!-- Optional Toggleable Real-Trade & Commercial-Area Analysis Cards -->
+                            <!-- Optional Toggleable Real-Trade, Commercial-Area & Fire-Safety Analysis Cards -->
                             ${realTradeBriefHtml}
                             ${commercialBriefHtml}
+                            ${fireSafetyBriefHtml}
 
                             <!-- Real-Time Interactive Financial Simulator (No Print) -->
                             ${simulatorHtml}
