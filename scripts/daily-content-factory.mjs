@@ -1327,8 +1327,15 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
     theme: 'minimal_white',
     dmKeyword: '가이드',
     mode: 'info',
-    coverThumb: 'https://www.choi114.com/og_home.jpg',
-    photoUrls: ['https://www.choi114.com/og_home.jpg'],
+    coverThumb: '',
+    photoUrls: [],
+    brandTexts: {
+      brandTop: '현장사장 실무·AI 노트',
+      tipTitle: '💡 실전 한 줄 체크포인트',
+      cardFooterLeft: '현장사장 실무·AI 노트',
+      cardFooterRight: '밀어서 보기 →',
+      reelsFooter: `현장사장 실무·AI 노트  |  ${shBlueprint.nicheLabel}`
+    },
     createdAt: new Date(nowTs - 1000).toISOString(),
     updatedAt: nowTs - 1000,
     cards: [
@@ -1375,7 +1382,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         title: '지금 저장해 두고\n필요할 때 꺼내 보세요 📌',
         highlight: '공식 포털 최신 공고 확인 필수',
         points: (shBlueprint.officialLinks || []).map(l => `${l.name} | ${l.url}`),
-        tip: '최가네부동산 1인 AI 콘텐츠 공장 · 자체 집필 실무 가이드'
+        tip: '공식 포털 기준 자체 집필 실무 가이드 · 최신 공고를 확인하세요'
       }
     ],
     reelsScenes: [

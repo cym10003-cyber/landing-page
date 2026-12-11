@@ -3803,10 +3803,13 @@ async function handleWriterCompose(req, res, body) {
     ].filter(Boolean).join('\n');
 
     const models = getGeminiModelChain(false, body && body.model).slice(0, 3);
+    const minPolishedLen = Math.max(150, Math.min(900, Math.floor(draftBody.length * 0.55)));
     const run = await executeGeminiChain({
       apiKey: geminiKey,
       candidates: models,
       deadlineAt: Date.now() + 26000,
+      reserveForSecondaryMs: 10000,
+      reserveForTertiaryMs: 4000,
       buildPayload: (cand, useThinking) => {
         const genCfg = { temperature: 0.45, responseMimeType: 'application/json', maxOutputTokens: 12288 };
         if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
@@ -3815,10 +3818,23 @@ async function handleWriterCompose(req, res, body) {
       parseResponse: (rawText) => {
         const parsed = parseJsonSafelyFromGemini(rawText);
         if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'edit-invalid-json' };
-        if (typeof parsed.polishedBody !== 'string' || parsed.polishedBody.trim().length < 150) {
-          return { ok: false, reason: 'edit-body-too-short' };
+        const pBody = typeof parsed.polishedBody === 'string' ? parsed.polishedBody.replace(/\\n/g, '\n').trim() : '';
+        if (pBody.length < minPolishedLen) {
+          return { ok: false, reason: pBody.length < 150 ? 'edit-body-too-short' : 'edit-body-truncated' };
         }
-        return { ok: true, value: parsed };
+        const normalized = {
+          polishedTitle: typeof parsed.polishedTitle === 'string' && parsed.polishedTitle.trim() ? parsed.polishedTitle.trim() : draftTitle,
+          polishedBody: pBody,
+          polishedThreads: Array.isArray(parsed.polishedThreads)
+            ? parsed.polishedThreads.map(t => String(t || '').replace(/\\n/g, '\n').trim().slice(0, 480)).filter(Boolean).slice(0, 5)
+            : [],
+          editorNotes: Array.isArray(parsed.editorNotes)
+            ? parsed.editorNotes.map(n => String(n || '').trim()).filter(Boolean).slice(0, 5)
+            : [],
+          readabilityScore: Math.min(100, Math.max(70, Number(parsed.readabilityScore) || 93)),
+          aiToneCount: Math.max(0, Number(parsed.aiToneCount) || 0)
+        };
+        return { ok: true, value: normalized };
       }
     });
 
@@ -3886,6 +3902,8 @@ async function handleWriterCompose(req, res, body) {
     apiKey: geminiKey,
     candidates: models,
     deadlineAt: Date.now() + 34000,
+    reserveForSecondaryMs: 12000,
+    reserveForTertiaryMs: 5000,
     buildPayload: (cand, useThinking) => {
       const genCfg = { temperature: 0.72, responseMimeType: 'application/json', maxOutputTokens: 16384 };
       if (useThinking && cand.thinking) genCfg.thinkingConfig = { thinkingLevel: cand.thinking };
@@ -3894,10 +3912,23 @@ async function handleWriterCompose(req, res, body) {
     parseResponse: (rawText) => {
       const parsed = parseJsonSafelyFromGemini(rawText);
       if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'draft-invalid-json' };
-      if (typeof parsed.blogBody !== 'string' || parsed.blogBody.trim().length < 220) {
+      const bBody = typeof parsed.blogBody === 'string' ? parsed.blogBody.replace(/\\n/g, '\n').trim() : '';
+      if (bBody.length < 220) {
         return { ok: false, reason: 'draft-body-too-short' };
       }
-      return { ok: true, value: parsed };
+      const normalized = {
+        blogTitles: Array.isArray(parsed.blogTitles)
+          ? parsed.blogTitles.map(x => String(x || '').trim()).filter(Boolean).slice(0, 3)
+          : (typeof parsed.blogTitle === 'string' && parsed.blogTitle.trim() ? [parsed.blogTitle.trim()] : []),
+        blogBody: bBody,
+        threads: Array.isArray(parsed.threads)
+          ? parsed.threads.map(t => String(t || '').replace(/\\n/g, '\n').trim().slice(0, 480)).filter(Boolean).slice(0, 5)
+          : [],
+        instagramCaption: typeof parsed.instagramCaption === 'string' ? parsed.instagramCaption.replace(/\\n/g, '\n').trim() : '',
+        kakaoBrief: typeof parsed.kakaoBrief === 'string' ? parsed.kakaoBrief.replace(/\\n/g, '\n').trim() : '',
+        hookQuote: typeof parsed.hookQuote === 'string' ? parsed.hookQuote.trim().slice(0, 34) : ''
+      };
+      return { ok: true, value: normalized };
     }
   });
 

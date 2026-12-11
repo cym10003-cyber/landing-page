@@ -139,7 +139,7 @@
     let _osGeneralCategory = '에세이·경험담·칼럼';
     let _osFramework = 'essay'; // 'essay' | 'column' | 'viral' | 'review'
     let _osSelectedPostId = '';
-    let _osDraftInputs = { topic: '', fieldMemo: '', honestCon: '', sourceNotes: '' };
+    let _osDraftInputs = { topic: '', fieldMemo: '', honestCon: '', sourceNotes: '', useAi: true, autoSaveLib: true };
     let _osRunState = {
         running: false,
         steps: {
@@ -629,7 +629,7 @@
                 address: '',
                 coordinates: null,
                 gu: '',
-                photos: ['https://www.choi114.com/og_home.jpg'],
+                photos: [],
                 samplePicks: [],
                 specLines: noteLines.map((ln, idx) => ({ key: `참고 포인트 ${idx + 1}`, value: ln })),
                 compStats: { gu: cat, sameGuCount: 0, noPremCount: 0, totalPublic: 0 },
@@ -1017,44 +1017,49 @@
             hookQuote,
             aiUsed,
             aiModelLabel,
-            _blogBodyEdited: false
+            _blogBodyEdited: false,
+            _anyEdited: false
         };
     }
 
     // AGENT 4: 김편집장 (Stage 3 Senior Chief Editor 2nd-Pass Polish + Quality Score)
+    const AI_CLICHE_RE = /(?:살펴보겠습니다|알아보겠습니다|결론적으로|엄선한|압도적|완벽한|파괴적인|혁신적인|최적화된|물론입니다!|놓치지 마세요|기회를 잡아보세요|하는 것이 중요합니다|[라다]고 할 수 있습니다)/g;
+
+    function softenEditorText(txt) {
+        let out = applyCompanyBannedWordFilter(txt);
+        // Strip remaining universal AI clichés even if omitted from custom bannedWords
+        out = out.replace(/(?:살펴보겠습니다|알아보겠습니다|결론적으로|최적화된|물론입니다!|놓치지 마세요|기회를 잡아보세요)/g, '');
+        // Trim excessive exclamation marks (!!+ -> .)
+        out = out.replace(/!{2,}/g, '.');
+        // Break giant walls of text (> 180 chars without newline) after Korean sentence boundary for mobile readability
+        out = out.split('\n').map(line => {
+            if (line.length <= 180 || /^[#|\-•*]/.test(line.trim())) return line;
+            return line.replace(/([가-힣][.?!])\s+(?=[가-힣A-Za-z0-9"'\[])/g, '$1\n');
+        }).join('\n');
+        return out.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
     function runLocalEditorPolish(brief, draft) {
         const k = brief.knowledge || _osKnowledge;
         const isGeneral = brief.mode === 'general';
         const legal5Line = `${k.officeName} | 대표 ${k.repName} | ${k.address} | ${k.phone} | 등록번호 ${k.regNo}`;
 
-        const aiClicheRe = /(?:살펴보겠습니다|알아보겠습니다|결론적으로|엄선한|압도적|완벽한|파괴적인|혁신적인|최적화된|물론입니다!|놓치지 마세요|기회를 잡아보세요)/g;
-        const rawMatches = (String(draft.blogBody || '').match(aiClicheRe) || []).length;
+        const rawMatches = (String(draft.blogBody || '').match(AI_CLICHE_RE) || []).length;
 
-        const softenRhythm = (txt) => {
-            let out = applyCompanyBannedWordFilter(txt);
-            // Trim excessive exclamation marks (!!+ -> .)
-            out = out.replace(/!{2,}/g, '.');
-            // Break giant walls of text (> 180 chars without newline) after Korean sentence boundary for mobile readability
-            out = out.split('\n').map(line => {
-                if (line.length <= 180 || /^[#|\-•*]/.test(line.trim())) return line;
-                return line.replace(/([가-힣][.?!])\s+(?=[가-힣A-Za-z0-9"'\[])/g, '$1\n');
-            }).join('\n');
-            return out.replace(/\n{3,}/g, '\n\n').trim();
-        };
-
-        let polishedTitle = applyCompanyBannedWordFilter(draft.blogTitle).replace(/!{2,}/g, '');
-        let polishedBody = softenRhythm(draft.blogBody);
-        let polishedThreads = (draft.threadsPosts || []).map(t => applyCompanyBannedWordFilter(t).replace(/!{2,}/g, '').slice(0, 480));
+        let polishedTitle = applyCompanyBannedWordFilter(draft.blogTitle).replace(/!{2,}/g, '').trim();
+        let polishedBody = softenEditorText(draft.blogBody);
+        let polishedThreads = (draft.threadsPosts || []).map(t => applyCompanyBannedWordFilter(t).replace(/!{2,}/g, '').trim().slice(0, 480));
 
         if (!isGeneral && !polishedBody.includes(k.regNo)) {
             polishedBody += `\n\n[개업공인중개사 표시사항]\n${legal5Line}`;
         }
 
-        const remainingAi = (polishedBody.match(aiClicheRe) || []).length;
+        const remainingAi = (polishedBody.match(AI_CLICHE_RE) || []).length;
         const lines = polishedBody.split('\n').filter(l => l.trim().length > 0);
         const avgLineLen = lines.length ? Math.round(polishedBody.length / lines.length) : 80;
         let score = 86;
         if (remainingAi === 0) score += 5;
+        else score -= Math.min(12, remainingAi * 4);
         if (brief.fieldMemo) score += 4;
         if (brief.honestCon) score += 3;
         if (avgLineLen <= 95) score += 2;
@@ -1125,14 +1130,27 @@
                     const respJson = await res.json().catch(() => ({}));
                     if (respJson && respJson.ok && respJson.mode === 'gemini' && respJson.data) {
                         const ed = respJson.data;
-                        const cleanTitle = applyCompanyBannedWordFilter(ed.polishedTitle || writerDraft.blogTitle);
-                        let cleanBody = applyCompanyBannedWordFilter(ed.polishedBody || writerDraft.blogBody);
+                        const rawEdBody = String(ed.polishedBody || writerDraft.blogBody || '');
+                        const preCleanMatches = (rawEdBody.match(AI_CLICHE_RE) || []).length;
+                        const cleanTitle = applyCompanyBannedWordFilter(ed.polishedTitle || writerDraft.blogTitle).replace(/!{2,}/g, '').trim();
+                        let cleanBody = softenEditorText(rawEdBody);
                         if (!isGeneral && !cleanBody.includes(k.regNo)) {
                             cleanBody += `\n\n[개업공인중개사 표시사항]\n${legal5Line}`;
                         }
                         const cleanThreads = (Array.isArray(ed.polishedThreads) && ed.polishedThreads.length >= 2)
-                            ? ed.polishedThreads.map(t => applyCompanyBannedWordFilter(t).slice(0, 480)).filter(Boolean)
+                            ? ed.polishedThreads.map(t => applyCompanyBannedWordFilter(t).replace(/!{2,}/g, '').trim().slice(0, 480)).filter(Boolean)
                             : writerDraft.threadsPosts;
+
+                        const realAiToneCount = (cleanBody.match(AI_CLICHE_RE) || []).length;
+                        const baseScore = Math.min(100, Math.max(70, Number(ed.readabilityScore) || 94));
+                        const verifiedScore = realAiToneCount > 0 ? Math.max(72, baseScore - realAiToneCount * 4) : baseScore;
+                        const notesList = (Array.isArray(ed.editorNotes) && ed.editorNotes.length
+                            ? ed.editorNotes.map(x => String(x || '').trim()).filter(Boolean).slice(0, 4)
+                            : ['문장 리듬·도입 훅·AI투 제거 2차 퇴고 완료']);
+                        if (preCleanMatches > realAiToneCount) {
+                            notesList.push(`최종 안전 검수에서 잔여 AI 상투어 ${preCleanMatches - realAiToneCount}건을 추가 정리했습니다.`);
+                        }
+
                         finalDraft.blogTitle = cleanTitle;
                         if (Array.isArray(finalDraft.blogTitles) && finalDraft.blogTitles.length > 0) {
                             const rest = finalDraft.blogTitles.slice(1).filter(t => t && t !== cleanTitle);
@@ -1143,11 +1161,9 @@
                         finalDraft.blogBody = cleanBody;
                         finalDraft.threadsPosts = cleanThreads;
                         editorReport = {
-                            editorNotes: Array.isArray(ed.editorNotes) && ed.editorNotes.length
-                                ? ed.editorNotes.map(x => String(x || '').trim()).filter(Boolean).slice(0, 5)
-                                : ['문장 리듬·도입 훅·AI투 제거 2차 퇴고 완료'],
-                            readabilityScore: Math.min(100, Math.max(70, Number(ed.readabilityScore) || 94)),
-                            aiToneCount: Math.max(0, Number(ed.aiToneCount) || 0),
+                            editorNotes: notesList.slice(0, 5),
+                            readabilityScore: verifiedScore,
+                            aiToneCount: realAiToneCount,
                             editorAiUsed: true,
                             editorModelLabel: respJson.modelLabel || respJson.model || 'Gemini 김편집장'
                         };
@@ -1159,6 +1175,12 @@
         if (!editorReport) {
             const localEd = runLocalEditorPolish(brief, finalDraft);
             finalDraft.blogTitle = localEd.polishedTitle;
+            if (Array.isArray(finalDraft.blogTitles) && finalDraft.blogTitles.length > 0) {
+                const rest = finalDraft.blogTitles.slice(1).filter(t => t && t !== localEd.polishedTitle);
+                finalDraft.blogTitles = [localEd.polishedTitle, ...rest].slice(0, 3);
+            } else {
+                finalDraft.blogTitles = [localEd.polishedTitle];
+            }
             finalDraft.blogBody = localEd.polishedBody;
             finalDraft.threadsPosts = localEd.polishedThreads;
             editorReport = {
@@ -1170,8 +1192,9 @@
             };
         }
 
-        // Keep siteMarkdown synced with polished title/body when AI edited
-        if (editorReport.editorAiUsed || finalDraft.aiUsed) {
+        // Keep siteMarkdown synced whenever AI ran OR local editor modified title/body
+        const textChanged = finalDraft.blogBody !== writerDraft.blogBody || finalDraft.blogTitle !== writerDraft.blogTitle;
+        if (editorReport.editorAiUsed || finalDraft.aiUsed || textChanged) {
             const coverMd = (!isGeneral && brief.photos && brief.photos[0])
                 ? `![${finalDraft.blogTitle.replace(/[\[\]()]/g, '')}](${brief.photos[0]})\n\n`
                 : '';
@@ -1487,6 +1510,21 @@
         }
 
         const bundleId = `ml_os_${isGeneral ? 'gen' : (brief.propNo || 're')}_${Date.now().toString(36)}`;
+        const bundleBrandTexts = isGeneral
+            ? {
+                brandTop: k.sideChannelName,
+                tipTitle: '💡 실전 한 줄 체크포인트',
+                cardFooterLeft: k.sideChannelName,
+                cardFooterRight: '밀어서 보기 →',
+                reelsFooter: `${k.sideChannelName}  |  ${brief.generalCategory || '실무·에세이 노트'}`
+            }
+            : {
+                brandTop: k.officeName,
+                tipTitle: `💡 ${k.shortOffice} 실무 체크포인트`,
+                cardFooterLeft: `${k.officeName}  |  ${k.website}`,
+                cardFooterRight: '밀어서 보기 →',
+                reelsFooter: `${k.website}  |  ${k.phone}  |  ${k.blogName}`
+            };
         const bundle = {
             id: bundleId,
             kind: 'bundle',
@@ -1497,10 +1535,11 @@
             status: 'draft',
             propNo: brief.propNo || '',
             postId: brief.postId || '',
-            coverThumb: brief.photos[0] || '',
+            coverThumb: isGeneral ? '' : (brief.photos[0] || ''),
             mode: brief.mode === 'listing' ? 'property' : 'info',
             theme: isGeneral ? 'minimal_white' : 'classic',
-            photoUrls: brief.photos.slice(0, 8),
+            photoUrls: isGeneral ? [] : brief.photos.slice(0, 8),
+            brandTexts: bundleBrandTexts,
             cards,
             reelsScenes,
             copies: {
@@ -1656,7 +1695,11 @@
             const badgeCls = st.status === 'running' ? 'bg-amber-200 text-amber-950 animate-pulse' :
                 st.status === 'done' ? 'bg-emerald-100 text-emerald-800' :
                 st.status === 'error' ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-600';
-            const cardBorder = st.status === 'done' ? 'border-emerald-400 bg-emerald-50/40' : (st.status === 'running' ? 'border-amber-400 bg-white' : 'border-slate-200 bg-white');
+            const cardBorder = st.status === 'done'
+                ? 'border-emerald-400 bg-emerald-50/40'
+                : (st.status === 'running'
+                    ? 'border-amber-400 bg-amber-50/30'
+                    : (st.status === 'error' ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'));
             return `
                 <div id="os-step-card-${key}" class="rounded-2xl border-2 ${cardBorder} p-3 space-y-1.5 transition min-w-0">
                     <div class="flex items-center justify-between gap-2">
@@ -1693,8 +1736,8 @@
                 <!-- Domain-specific primary input -->
                 ${isListing ? `
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                        <input type="text" id="os-post-search" oninput="window.osFilterPosts(this.value)" placeholder="매물번호·동·업종 검색 (예: 1654, 범어동)..." class="rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-slate-50 focus:bg-white min-w-0" />
-                        <select id="os-post-select" onchange="window.osSelectPost(this.value)" class="md:col-span-2 rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-white min-w-0">
+                        <input type="text" id="os-post-search" oninput="window.osFilterPosts(this.value)" placeholder="매물번호·동·업종 검색 (예: 1654, 범어동)..." class="rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-slate-50 focus:bg-white text-slate-900 min-w-0" />
+                        <select id="os-post-select" onchange="window.osSelectPost(this.value)" class="md:col-span-2 rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold bg-white text-slate-900 min-w-0">
                             ${_osPosts.slice(0, 120).map(p => {
                                 const no = getPropNo(p);
                                 return `<option value="${osEsc(p.id)}" ${String(p.id) === String(_osSelectedPostId) ? 'selected' : ''}>[#${osEsc(no)}] ${osEsc(String(p.title || '').slice(0, 56))}</option>`;
@@ -1711,9 +1754,9 @@
                                 `).join('')}
                             </div>
                         ` : ''}
-                        <input type="text" id="os-topic-input" value="${osEsc(_osDraftInputs.topic)}" placeholder="${isGeneral ? '예: 1인 사업자가 AI 자동화로 매일 1시간 아끼는 현실 루틴 / 소상공인 정책자금 신청 전 꼭 알아야 할 것' : '예: 2026년 대구 수성구 무권리 상가 임대 시세와 창업 전 체크리스트'}" class="w-full rounded-xl border border-slate-300 p-3 text-sm font-bold bg-white" />
+                        <input type="text" id="os-topic-input" value="${osEsc(_osDraftInputs.topic)}" placeholder="${isGeneral ? '예: 1인 사업자가 AI 자동화로 매일 1시간 아끼는 현실 루틴 / 소상공인 정책자금 신청 전 꼭 알아야 할 것' : '예: 2026년 대구 수성구 무권리 상가 임대 시세와 창업 전 체크리스트'}" class="w-full rounded-xl border border-slate-300 p-3 text-sm font-bold bg-white text-slate-900" />
                         ${isGeneral ? `
-                            <textarea id="os-source-notes" rows="2" placeholder="📎 참고 메모 · 핵심 숫자 · 공식 출처 · 제품 스펙이 있다면 자유롭게 붙여넣으세요 (선택)" class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs font-medium">${osEsc(_osDraftInputs.sourceNotes)}</textarea>
+                            <textarea id="os-source-notes" rows="2" placeholder="📎 참고 메모 · 핵심 숫자 · 공식 출처 · 제품 스펙이 있다면 자유롭게 붙여넣으세요 (선택)" class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-900 p-2.5 text-xs font-medium">${osEsc(_osDraftInputs.sourceNotes)}</textarea>
                         ` : ''}
                     </div>
                 `}
@@ -1722,29 +1765,29 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-3">
                     <label class="block space-y-1 min-w-0">
                         <span class="text-[11.5px] font-black text-[#0B2545]">🎙️ 대표님 현장 찐메모 / 직접 겪은 디테일 <span class="text-indigo-700 font-bold">(1줄만 넣어도 작가 필력 10배↑)</span></span>
-                        <textarea id="os-field-memo" rows="2" placeholder="${osEsc(memoPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white p-2 text-xs font-medium">${osEsc(_osDraftInputs.fieldMemo)}</textarea>
+                        <textarea id="os-field-memo" rows="2" placeholder="${osEsc(memoPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white text-slate-900 p-2 text-xs font-medium">${osEsc(_osDraftInputs.fieldMemo)}</textarea>
                     </label>
                     <label class="block space-y-1 min-w-0">
                         <span class="text-[11.5px] font-black text-[#0B2545]">⚖️ 솔직한 아쉬운 점 / 주의할 함정 1가지 + 대안 <span class="text-rose-700 font-bold">(광고티 제거 치트키)</span></span>
-                        <textarea id="os-honest-con" rows="2" placeholder="${osEsc(conPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white p-2 text-xs font-medium">${osEsc(_osDraftInputs.honestCon)}</textarea>
+                        <textarea id="os-honest-con" rows="2" placeholder="${osEsc(conPlaceholder)}" class="w-full rounded-xl border border-indigo-200 bg-white text-slate-900 p-2 text-xs font-medium">${osEsc(_osDraftInputs.honestCon)}</textarea>
                     </label>
                 </div>
 
                 <!-- Framework + Options + Launch & Master Prompt Copy -->
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1">
-                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700">
+                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
                             <span>글쓰기 스타일:</span>
-                            <select id="os-framework-select" onchange="window.osSetFramework(this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-extrabold max-w-full">
+                            <select id="os-framework-select" onchange="window.osSetFramework(this.value)" class="rounded-lg border border-slate-300 bg-white text-slate-900 px-2 py-1.5 text-xs font-extrabold max-w-full">
                                 ${WRITER_FRAMEWORKS.map(f => `<option value="${osEsc(f.id)}" ${_osFramework === f.id ? 'selected' : ''}>${osEsc(f.label)}</option>`).join('')}
                             </select>
                         </label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="checkbox" id="os-opt-ai" checked class="w-4 h-4 accent-[#003891]" />
+                            <input type="checkbox" id="os-opt-ai" ${_osDraftInputs.useAi ? 'checked' : ''} class="w-4 h-4 accent-[#003891]" />
                             <span>✨ Gemini AI 작가 + 김편집장 2차 퇴고 <span class="text-slate-500 font-semibold">(실패 시 0원 로컬 전환)</span></span>
                         </label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="checkbox" id="os-opt-savelib" checked class="w-4 h-4 accent-emerald-600" />
+                            <input type="checkbox" id="os-opt-savelib" ${_osDraftInputs.autoSaveLib ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
                             <span>🗂️ 보관함 자동 저장</span>
                         </label>
                     </div>
@@ -1819,25 +1862,25 @@
                                 <button type="button" onclick="window.osPickAltTitle(${idx})" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition text-left ${t === res.writer.blogTitle ? 'bg-[#0B2545] text-white border-[#0B2545]' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">제목 ${idx + 1}: ${osEsc(t.slice(0, 42))}${t.length > 42 ? '…' : ''}</button>
                             `).join('')}
                         </div>
-                        <input type="text" id="os-out-blog-title" value="${osEsc(res.writer.blogTitle)}" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-sm font-black" />
+                        <input type="text" id="os-out-blog-title" value="${osEsc(res.writer.blogTitle)}" class="w-full rounded-xl border border-slate-300 bg-slate-50 text-slate-900 p-2.5 text-sm font-black" />
                     </div>
 
-                    <textarea id="os-out-blog-body" rows="13" class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(res.writer.blogBody)}</textarea>
+                    <textarea id="os-out-blog-body" rows="13" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-3 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(res.writer.blogBody)}</textarea>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                         <div>
                             <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-extrabold text-slate-600">📸 인스타그램 캡션</span>
+                                <span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">📸 인스타그램 캡션</span>
                                 <button type="button" onclick="window.osCopyField('os-out-insta', '✅ 인스타 캡션을 복사했습니다!')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 text-white text-xs font-black cursor-pointer">📋 인스타 복사</button>
                             </div>
-                            <textarea id="os-out-insta" rows="4" class="w-full rounded-xl border border-slate-200 bg-pink-50/30 p-2.5 text-xs">${osEsc(res.writer.instagramCaption || '')}</textarea>
+                            <textarea id="os-out-insta" rows="4" class="w-full rounded-xl border border-slate-200 bg-pink-50/30 text-slate-900 p-2.5 text-xs">${osEsc(res.writer.instagramCaption || '')}</textarea>
                         </div>
                         <div>
                             <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-extrabold text-slate-600">💬 카톡 공유용 요약</span>
+                                <span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">💬 카톡 공유용 요약</span>
                                 <button type="button" onclick="window.osCopyField('os-out-kakao', '✅ 카톡 요약을 복사했습니다!')" class="px-2.5 py-1 rounded-lg bg-[#FEE500] text-[#191600] text-xs font-black cursor-pointer">📋 카톡 복사</button>
                             </div>
-                            <textarea id="os-out-kakao" rows="4" class="w-full rounded-xl border border-slate-200 bg-amber-50/40 p-2.5 text-xs">${osEsc(res.writer.kakaoBrief)}</textarea>
+                            <textarea id="os-out-kakao" rows="4" class="w-full rounded-xl border border-slate-200 bg-amber-50/40 text-slate-900 p-2.5 text-xs">${osEsc(res.writer.kakaoBrief)}</textarea>
                         </div>
                     </div>
                 </div>
@@ -1858,7 +1901,7 @@
                                 <span>스레드 ${idx + 1} / ${res.writer.threadsPosts.length} (${p.length}자)</span>
                                 <button type="button" onclick="window.osCopyField('os-thread-${idx}', '✅ ${idx + 1}번 스레드를 복사했습니다!')" class="text-[#003891] hover:underline cursor-pointer">복사</button>
                             </div>
-                            <textarea id="os-thread-${idx}" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm bg-white">${osEsc(p)}</textarea>
+                            <textarea id="os-thread-${idx}" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm bg-white text-slate-900">${osEsc(p)}</textarea>
                         </div>
                     `).join('')}
                 </div>
@@ -2045,64 +2088,64 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">중개사무소 공식 명칭 (필수 1/5)</span>
-                        <input id="os-kb-officeName" type="text" value="${osEsc(k.officeName)}" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold" />
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">중개사무소 공식 명칭 (필수 1/5)</span>
+                        <input id="os-kb-officeName" type="text" value="${osEsc(k.officeName)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm font-bold" />
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">대표 개업공인중개사 성명 (필수 2/5)</span>
-                        <input id="os-kb-repName" type="text" value="${osEsc(k.repName)}" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold" />
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">대표 개업공인중개사 성명 (필수 2/5)</span>
+                        <input id="os-kb-repName" type="text" value="${osEsc(k.repName)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm font-bold" />
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">개설등록번호 (필수 3/5)</span>
-                        <input id="os-kb-regNo" type="text" value="${osEsc(k.regNo)}" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold" />
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">개설등록번호 (필수 3/5)</span>
+                        <input id="os-kb-regNo" type="text" value="${osEsc(k.regNo)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm font-bold" />
                     </label>
                     <label class="block space-y-1 sm:col-span-2">
-                        <span class="text-xs font-extrabold text-slate-700">사무소 소재지 (필수 4/5)</span>
-                        <input id="os-kb-address" type="text" value="${osEsc(k.address)}" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold" />
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">사무소 소재지 (필수 4/5)</span>
+                        <input id="os-kb-address" type="text" value="${osEsc(k.address)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm font-bold" />
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">대표 연락처 (필수 5/5)</span>
-                        <input id="os-kb-phone" type="text" value="${osEsc(k.phone)}" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm font-bold" />
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">대표 연락처 (필수 5/5)</span>
+                        <input id="os-kb-phone" type="text" value="${osEsc(k.phone)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm font-bold" />
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">유선 전화 / 매수신청대리인</span>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">유선 전화 / 매수신청대리인</span>
                         <div class="grid grid-cols-2 gap-1.5">
-                            <input id="os-kb-tel" type="text" value="${osEsc(k.tel)}" placeholder="053-768-4000" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
-                            <input id="os-kb-auctionReg" type="text" value="${osEsc(k.auctionReg)}" placeholder="제12-25-21호" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
+                            <input id="os-kb-tel" type="text" value="${osEsc(k.tel)}" placeholder="053-768-4000" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
+                            <input id="os-kb-auctionReg" type="text" value="${osEsc(k.auctionReg)}" placeholder="제12-25-21호" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
                         </div>
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">공식 이메일 · 홈페이지</span>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">공식 이메일 · 홈페이지</span>
                         <div class="grid grid-cols-2 gap-1.5">
-                            <input id="os-kb-email" type="email" value="${osEsc(k.email)}" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
-                            <input id="os-kb-website" type="text" value="${osEsc(k.website)}" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
+                            <input id="os-kb-email" type="email" value="${osEsc(k.email)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
+                            <input id="os-kb-website" type="text" value="${osEsc(k.website)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
                         </div>
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">네이버 블로그명 · 인스타</span>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">네이버 블로그명 · 인스타</span>
                         <div class="grid grid-cols-2 gap-1.5">
-                            <input id="os-kb-blogName" type="text" value="${osEsc(k.blogName)}" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
-                            <input id="os-kb-instaHandle" type="text" value="${osEsc(k.instaHandle)}" class="w-full rounded-xl border border-slate-300 p-2 text-xs font-bold" />
+                            <input id="os-kb-blogName" type="text" value="${osEsc(k.blogName)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
+                            <input id="os-kb-instaHandle" type="text" value="${osEsc(k.instaHandle)}" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2 text-xs font-bold" />
                         </div>
                     </label>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">🏆 핵심 중개 실적·강점 (한 줄에 1개)</span>
-                        <textarea id="os-kb-achievements" rows="4" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc((k.achievements || []).join('\n'))}</textarea>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🏆 핵심 중개 실적·강점 (한 줄에 1개)</span>
+                        <textarea id="os-kb-achievements" rows="4" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc((k.achievements || []).join('\n'))}</textarea>
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">🗣️ 대표님 말투 규칙 (voice.md 핵심)</span>
-                        <textarea id="os-kb-toneRules" rows="4" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc(k.toneRules)}</textarea>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🗣️ 대표님 말투 규칙 (voice.md 핵심)</span>
+                        <textarea id="os-kb-toneRules" rows="4" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc(k.toneRules)}</textarea>
                     </label>
                     <label class="block space-y-1">
                         <span class="text-xs font-extrabold text-rose-700">🚫 절대 금지어 (쉼표 구분 · AI 상투어 & 과태료 주의어 자동 제거)</span>
-                        <textarea id="os-kb-bannedWords" rows="3" class="w-full rounded-xl border border-rose-200 bg-rose-50/40 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc((k.bannedWords || []).join(', '))}</textarea>
+                        <textarea id="os-kb-bannedWords" rows="3" class="w-full rounded-xl border border-rose-200 bg-rose-50/40 text-slate-900 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc((k.bannedWords || []).join(', '))}</textarea>
                     </label>
                     <label class="block space-y-1">
-                        <span class="text-xs font-extrabold text-slate-700">📍 대구·경산 권역별 상권 지식 메모</span>
-                        <textarea id="os-kb-districtNotes" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc(k.districtNotes)}</textarea>
+                        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">📍 대구·경산 권역별 상권 지식 메모</span>
+                        <textarea id="os-kb-districtNotes" rows="3" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs sm:text-sm leading-relaxed">${osEsc(k.districtNotes)}</textarea>
                     </label>
                 </div>
 
@@ -2112,7 +2155,7 @@
                         <h4 class="text-xs sm:text-sm font-black text-[#0B2545]">✍️ 내 베스트 글 샘플 (Few-shot · 작가 필력 핵심 재료)</h4>
                         <p class="text-[11px] text-slate-600 mt-0.5">대표님이 직접 썼거나 맘에 드는 블로그·스레드·에세이 문단 2~3개를 <code class="px-1 bg-white rounded">---</code> 로 구분해 붙여넣어 두세요. 쓰쟁이 작가와 김편집장이 이 문장 길이·호흡·어미를 그대로 닮게 집필·퇴고합니다.</p>
                     </div>
-                    <textarea id="os-kb-writingSamples" rows="6" class="w-full rounded-xl border border-indigo-200 bg-white p-2.5 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(k.writingSamples || '')}</textarea>
+                    <textarea id="os-kb-writingSamples" rows="6" class="w-full rounded-xl border border-indigo-200 bg-white text-slate-900 p-2.5 text-xs sm:text-sm leading-relaxed font-medium">${osEsc(k.writingSamples || '')}</textarea>
                 </div>
 
                 <!-- Non-Real-Estate Persona (비부동산 글쓰기용 필명·채널) -->
@@ -2124,15 +2167,15 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                         <label class="block space-y-1">
                             <span class="text-xs font-extrabold text-emerald-900">채널명 / 필명</span>
-                            <input id="os-kb-sideChannelName" type="text" value="${osEsc(k.sideChannelName || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                            <input id="os-kb-sideChannelName" type="text" value="${osEsc(k.sideChannelName || '')}" class="w-full rounded-xl border border-emerald-200 bg-white text-slate-900 p-2 text-xs sm:text-sm font-bold" />
                         </label>
                         <label class="block space-y-1 md:col-span-2">
                             <span class="text-xs font-extrabold text-emerald-900">필자 한 줄 소개</span>
-                            <input id="os-kb-sideAuthorBio" type="text" value="${osEsc(k.sideAuthorBio || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                            <input id="os-kb-sideAuthorBio" type="text" value="${osEsc(k.sideAuthorBio || '')}" class="w-full rounded-xl border border-emerald-200 bg-white text-slate-900 p-2 text-xs sm:text-sm font-bold" />
                         </label>
                         <label class="block space-y-1 md:col-span-3">
                             <span class="text-xs font-extrabold text-emerald-900">비부동산 글 마무리 CTA 문구</span>
-                            <input id="os-kb-sideCtaFooter" type="text" value="${osEsc(k.sideCtaFooter || '')}" class="w-full rounded-xl border border-emerald-200 bg-white p-2 text-xs sm:text-sm font-bold" />
+                            <input id="os-kb-sideCtaFooter" type="text" value="${osEsc(k.sideCtaFooter || '')}" class="w-full rounded-xl border border-emerald-200 bg-white text-slate-900 p-2 text-xs sm:text-sm font-bold" />
                         </label>
                     </div>
                 </div>
@@ -2168,6 +2211,10 @@
         if (conEl) _osDraftInputs.honestCon = conEl.value;
         const notesEl = document.getElementById('os-source-notes');
         if (notesEl) _osDraftInputs.sourceNotes = notesEl.value;
+        const aiEl = document.getElementById('os-opt-ai');
+        if (aiEl) _osDraftInputs.useAi = Boolean(aiEl.checked);
+        const saveEl = document.getElementById('os-opt-savelib');
+        if (saveEl) _osDraftInputs.autoSaveLib = Boolean(saveEl.checked);
     }
 
     window.osSetMode = function (mode) {
@@ -2241,27 +2288,55 @@
 
     window.osCopyMasterWriterPrompt = async function () {
         captureDraftInputs();
-        await ensurePosts();
+        if (_osMode !== 'general') await ensurePosts();
         const res = _osRunState.result;
+        const cw = window.ChoiCopyWriter || null;
         let post = null;
         let topic = _osDraftInputs.topic;
-        let specLines = (res && res.brief && res.brief.specLines) || [];
-        let compStats = (res && res.brief && res.brief.compStats) || null;
+        let specLines = [];
+        let compStats = null;
+
         if (_osMode === 'listing') {
             const sel = document.getElementById('os-post-select');
-            const targetId = (sel && sel.value) || _osSelectedPostId;
-            post = _osPosts.find(p => String(p.id) === String(targetId)) || _osPosts[0] || null;
-            if (post && specLines.length === 0) {
-                const rawBody = String(post.content || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<[^>]+>/g, ' ').trim();
-                const specRe = /^[✅•\-*]?\s*(소재지|위치|거래\s*형태|매매가|보증금|월세|임대료|관리비|권리금|전용\s*면적|공급\s*면적|연면적|해당\s*층수?|층수|용도|주차|사용승인일|입주\s*가능일|방향)\s*[:：]\s*(.+)$/gm;
-                const tmp = [];
-                let sm;
-                while ((sm = specRe.exec(rawBody)) !== null && tmp.length < 16) {
-                    tmp.push({ key: sm[1].replace(/\s+/g, ''), value: sm[2].replace(/[*#`]/g, '').trim() });
+            const targetId = sel ? sel.value : _osSelectedPostId;
+            post = targetId ? (_osPosts.find(p => String(p.id) === String(targetId)) || null) : (_osPosts[0] || null);
+            if (post) {
+                const reuseBrief = res && res.brief && res.brief.mode === 'listing' && String(res.brief.postId) === String(post.id);
+                if (reuseBrief && Array.isArray(res.brief.specLines) && res.brief.specLines.length > 0) {
+                    specLines = res.brief.specLines;
+                    compStats = res.brief.compStats || null;
+                } else {
+                    const rawBody = String(post.content || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<[^>]+>/g, ' ').trim();
+                    const specRe = /^[✅•\-*]?\s*(소재지|위치|거래\s*형태|매매가|보증금|월세|임대료|관리비|권리금|전용\s*면적|공급\s*면적|연면적|해당\s*층수?|층수|용도|건축물\s*용도|주차|사용승인일|입주\s*가능일|방향|화장실)\s*[:：]\s*(.+)$/gm;
+                    const tmp = [];
+                    let sm;
+                    while ((sm = specRe.exec(rawBody)) !== null && tmp.length < 16) {
+                        let val = sm[2].replace(/[*#`]/g, '').trim();
+                        if (/면적/.test(sm[1]) && cw && typeof cw.autoAppendSqmIfMissing === 'function') {
+                            val = cw.autoAppendSqmIfMissing(val);
+                        }
+                        if (/방향/.test(sm[1]) && cw && typeof cw.ensureDirectionReference === 'function') {
+                            val = cw.ensureDirectionReference(val);
+                        }
+                        tmp.push({ key: sm[1].replace(/\s+/g, ''), value: val });
+                    }
+                    specLines = tmp;
+                    const guMatch = `${post.address || ''} ${post.title || ''}`.match(/(수성구|중구|동구|서구|남구|북구|달서구|달성군|경산시?)/);
+                    const gu = guMatch ? (guMatch[1] === '경산' ? '경산시' : guMatch[1]) : '대구';
+                    const sameGu = _osPosts.filter(p => `${p.address || ''} ${p.title || ''}`.includes(gu));
+                    const noPremCount = sameGu.filter(p => /무권리/.test(`${p.title || ''} ${p.content || ''}`)).length;
+                    compStats = { gu, sameGuCount: sameGu.length, noPremCount, totalPublic: _osPosts.length };
                 }
-                specLines = tmp;
             }
+        } else if (_osMode === 'realestate') {
+            const cleanTopic = String(topic || '').trim();
+            const guMatch = cleanTopic.match(/(수성구|중구|동구|서구|남구|북구|달서구|달성군|경산시?)/);
+            const targetGu = guMatch ? (guMatch[1] === '경산' ? '경산시' : guMatch[1]) : '';
+            const pool = targetGu ? _osPosts.filter(p => `${p.address || ''} ${p.title || ''}`.includes(targetGu)) : _osPosts;
+            const noPremCount = pool.filter(p => /무권리/.test(`${p.title || ''} ${p.content || ''}`)).length;
+            compStats = { gu: targetGu || '대구 전체', sameGuCount: pool.length, noPremCount, totalPublic: _osPosts.length };
         }
+
         const prompt = buildMasterWriterPrompt({
             mode: _osMode,
             post,
@@ -2284,8 +2359,21 @@
         const chosen = res.writer.blogTitles[idx];
         if (!chosen) return;
         res.writer.blogTitle = chosen;
-        if (res.designer && res.designer.bundle && res.designer.bundle.copies) {
-            res.designer.bundle.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
+        res.writer._anyEdited = true;
+        if (typeof res.writer.siteMarkdown === 'string' && /^##\s+/m.test(res.writer.siteMarkdown)) {
+            res.writer.siteMarkdown = res.writer.siteMarkdown.replace(/^##\s+.+$/m, `## ${chosen}`);
+        }
+        if (res.designer && res.designer.bundle) {
+            const b = res.designer.bundle;
+            b.title = (res.brief && res.brief.mode === 'listing' && res.brief.propNo)
+                ? `[#${res.brief.propNo}] ${chosen}`
+                : chosen;
+            if (Array.isArray(b.cards) && b.cards[0]) {
+                b.cards[0].title = chosen.slice(0, 46);
+            }
+            if (b.copies) {
+                b.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
+            }
         }
         renderApprovalDesk();
     };
@@ -2334,8 +2422,12 @@
         const res = _osRunState.result;
         if (!res || !res.writer) return;
         const titleEl = document.getElementById('os-out-blog-title');
-        if (titleEl && titleEl.value.trim()) {
+        if (titleEl && titleEl.value.trim() && titleEl.value.trim() !== res.writer.blogTitle) {
             res.writer.blogTitle = titleEl.value.trim();
+            res.writer._anyEdited = true;
+            if (typeof res.writer.siteMarkdown === 'string' && /^##\s+/m.test(res.writer.siteMarkdown)) {
+                res.writer.siteMarkdown = res.writer.siteMarkdown.replace(/^##\s+.+$/m, `## ${res.writer.blogTitle}`);
+            }
         }
         const bodyEl = document.getElementById('os-out-blog-body');
         if (bodyEl) {
@@ -2343,26 +2435,42 @@
             if (nextBody !== res.writer.blogBody) {
                 res.writer.blogBody = nextBody;
                 res.writer._blogBodyEdited = true;
+                res.writer._anyEdited = true;
             }
         }
         const instaEl = document.getElementById('os-out-insta');
-        if (instaEl) {
+        if (instaEl && instaEl.value !== res.writer.instagramCaption) {
             res.writer.instagramCaption = instaEl.value;
+            res.writer._anyEdited = true;
         }
         const kakaoEl = document.getElementById('os-out-kakao');
-        if (kakaoEl) {
+        if (kakaoEl && kakaoEl.value !== res.writer.kakaoBrief) {
             res.writer.kakaoBrief = kakaoEl.value;
+            res.writer._anyEdited = true;
         }
         if (Array.isArray(res.writer.threadsPosts)) {
             res.writer.threadsPosts = res.writer.threadsPosts.map((p, i) => {
                 const box = document.getElementById(`os-thread-${i}`);
-                return box ? box.value : p;
+                if (box && box.value !== p) {
+                    res.writer._anyEdited = true;
+                    return box.value;
+                }
+                return p;
             });
         }
-        if (res.designer && res.designer.bundle && res.designer.bundle.copies) {
-            res.designer.bundle.copies.instagram = res.writer.instagramCaption;
-            res.designer.bundle.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
-            res.designer.bundle.copies.threads = (res.writer.threadsPosts || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n');
+        if (res.designer && res.designer.bundle) {
+            const b = res.designer.bundle;
+            b.title = (res.brief && res.brief.mode === 'listing' && res.brief.propNo)
+                ? `[#${res.brief.propNo}] ${res.writer.blogTitle}`
+                : res.writer.blogTitle;
+            if (Array.isArray(b.cards) && b.cards[0] && res.writer.blogTitle) {
+                b.cards[0].title = res.writer.blogTitle.slice(0, 46);
+            }
+            if (b.copies) {
+                b.copies.instagram = res.writer.instagramCaption;
+                b.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
+                b.copies.threads = (res.writer.threadsPosts || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n');
+            }
         }
     }
 
@@ -2379,8 +2487,8 @@
 
         try {
             if (_osMode !== 'general') await ensurePosts();
-            const useAi = Boolean(document.getElementById('os-opt-ai') && document.getElementById('os-opt-ai').checked);
-            const autoSaveLib = !document.getElementById('os-opt-savelib') || document.getElementById('os-opt-savelib').checked;
+            const useAi = Boolean(document.getElementById('os-opt-ai') ? document.getElementById('os-opt-ai').checked : _osDraftInputs.useAi);
+            const autoSaveLib = Boolean(document.getElementById('os-opt-savelib') ? document.getElementById('os-opt-savelib').checked : _osDraftInputs.autoSaveLib);
             const framework = (document.getElementById('os-framework-select') && document.getElementById('os-framework-select').value) || _osFramework || 'essay';
             _osFramework = framework;
 
@@ -2388,6 +2496,9 @@
             let topic = '';
             if (_osMode === 'listing') {
                 const sel = document.getElementById('os-post-select');
+                if (sel && sel.value === '') {
+                    throw new Error('검색 결과에 맞는 매물이 없습니다. 검색어를 지우고 매물을 선택해 주세요.');
+                }
                 const targetId = (sel && sel.value) || _osSelectedPostId;
                 post = _osPosts.find(p => String(p.id) === String(targetId)) || _osPosts[0] || null;
                 if (!post) throw new Error('등록된 공개 매물을 불러오지 못했습니다.');
@@ -2432,7 +2543,13 @@
             osToast(`🎉 AI 직원팀 4명 퇴고 완료! (김편집장 가독성 ${editor.readabilityScore}점 · AI투 ${editor.aiToneCount}건)`);
         } catch (err) {
             console.error('[ai-company-os] run failed:', err);
-            osToast(`⚠️ ${(err && err.message) || 'AI 직원팀 실행 중 오류가 발생했습니다.'}`);
+            const errMsg = (err && err.message) || 'AI 직원팀 실행 중 오류가 발생했습니다.';
+            ['research', 'writer', 'editor', 'designer'].forEach(k => {
+                if (_osRunState.steps[k] && _osRunState.steps[k].status === 'running') {
+                    setStepStatus(k, 'error', errMsg);
+                }
+            });
+            osToast(`⚠️ ${errMsg}`);
         } finally {
             _osRunState.running = false;
             if (btn) {
@@ -2519,6 +2636,10 @@
             osToast('⚠️ 먼저 AI 직원팀을 실행해 주세요.');
             return;
         }
+        if (res.brief && res.brief.mode === 'general') {
+            osToast('⚠️ 비부동산 글은 네이버 블로그·브런치·스레드·보관함으로 발행해 주세요.');
+            return;
+        }
         const title = String(res.writer.blogTitle || '').trim();
         if (!title) {
             osToast('⚠️ 발행할 글 제목을 입력해 주세요.');
@@ -2581,10 +2702,13 @@
         const res = _osRunState.result;
         const bundle = res && res.designer && res.designer.bundle;
         const itemId = bundle && bundle.id;
-        if (bundle && (!res.designer.savedToLibrary || res.writer._blogBodyEdited) && typeof window.saveToMediaLibrary === 'function') {
+        if (bundle && (!res.designer.savedToLibrary || res.writer._blogBodyEdited || res.writer._anyEdited) && typeof window.saveToMediaLibrary === 'function') {
             try {
                 const sv = await window.saveToMediaLibrary(bundle, { silent: true });
-                if (sv && sv.ok) res.designer.savedToLibrary = true;
+                if (sv && sv.ok) {
+                    res.designer.savedToLibrary = true;
+                    res.writer._anyEdited = false;
+                }
             } catch (_) {}
         }
         if (typeof window.openMediaLibraryTab === 'function') {
