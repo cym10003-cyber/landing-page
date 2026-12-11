@@ -575,9 +575,9 @@
             : `제○조(소방설비 원상·보완 특약) 임차인이 인테리어 및 칸막이 구획 변경으로 인하여 감지기·스프링클러 헤드·유도등·방염대상물품 등 소방설비를 이설·증설·보완하는 경우 관계 법령에 적합하게 임차인 부담으로 시공하며, 건물 공용부 소방설비 자체의 하자는 임대인이 보수한다.`;
 
         const confirmSheetText = [
-            '[중개대상물 확인·설명서Ⅱ (비주거용) — ⑩ 내·외부 시설물의 상태 > 소방 칸 기재 예시]',
-            '• 소화전 : [ ] 있음 / [ ] 없음 (위치: 현장 실사 후 직접 체크·기재)',
-            '• 비상벨 : [ ] 있음 / [ ] 없음 (위치: 현장 실사 후 직접 체크·기재)',
+            '[중개대상물 확인·설명서Ⅱ (비주거용 · 별지 제20호의2서식) — ⑨ 내부·외부 시설물의 상태(건축물) > 소방 칸 기재 예시]',
+            '• 소화전 : [ ] 없음 / [ ] 있음 (위치: 현장 실사 후 직접 체크·기재)',
+            '• 비상벨 : [ ] 없음 / [ ] 있음 (위치: 현장 실사 후 직접 체크·기재)',
             `• 추가 확인사항(비고) : 건물 내 소화기·자동화재탐지설비(감지기)·피난구유도등${(isHighRise || isMidHigh) ? '·스프링클러' : ''} 설치 현황을 현장 확인하였으며, ${multiConfirmPhrase}`,
             '',
             '[임대차 계약서 추천 특약 문구]',
@@ -737,8 +737,8 @@
         const sel = document.getElementById('fs-post-select');
         if (!sel) return;
         const cur = sel.value;
-        sel.innerHTML = `<option value="">-- 등록 매물에서 주소·층수·면적 자동 불러오기 (선택) --</option>` +
-            _fsPostsCache.slice(0, 200).map((p, idx) => {
+        sel.innerHTML = `<option value="">-- 등록 매물에서 주소·층수·면적 자동 불러오기 (${_fsPostsCache.length}건 · 선택) --</option>` +
+            _fsPostsCache.map((p, idx) => {
                 const no = (String(p.title || '').match(/매물번호\s*[:：]?\s*(\d+)/) || String(p.content || '').match(/매물번호\s*[:：]?\s*(\d+)/) || [])[1] || '';
                 const label = `${no ? `[#${no}] ` : ''}${String(p.title || p.address || '매물').slice(0, 52)}`;
                 return `<option value="${idx}">${fsEsc(label)}</option>`;
@@ -798,7 +798,7 @@
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">업종: ${fsEsc(res.biz.label)}</span>
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">층수: ${fsEsc(res.floor.label)}</span>
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">면적: ${fsEsc(fsNum(res.areaSqm, 1))}㎡ (약 ${fsEsc(fsNum(res.areaPyeong, 1))}평)</span>
-                        ${res.academyCapacity > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200">학원 추정 수용인원: 약 ${fsEsc(res.academyCapacity)}명 (÷1.9㎡)</span>` : ''}
+                        ${res.academyCapacity > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200">${res.biz.id === 'study_cafe' ? '독서실(학원법) 추정 수용인원' : '학원 추정 수용인원'}: 약 ${fsEsc(res.academyCapacity)}명 (÷1.9㎡ 반올림)</span>` : ''}
                     </div>
                     <ul class="space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed pt-1 list-disc pl-5">
                         ${res.reasonLines.map(r => `<li>${fsEsc(r)}</li>`).join('')}
