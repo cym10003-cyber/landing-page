@@ -7523,12 +7523,15 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
     const isLandUsePlan = !isBuildingLedger && (
         (/토지이용계획/.test(p1AllCompact) && (/개별공시지가/.test(p1AllCompact) || /지목/.test(p1AllCompact)))
     );
+    const isLandLedger = !isBuildingLedger && !isLandUsePlan && (
+        (/(?:토지대장|임야대장)/.test(p1AllCompact.slice(0, 260)) && (/지목/.test(p1AllCompact) || /토지표시/.test(p1AllCompact) || /소유자/.test(p1AllCompact)))
+    );
 
-    if (!isBuildingLedger && !isLandUsePlan) {
+    if (!isBuildingLedger && !isLandUsePlan && !isLandLedger) {
         return {
             ok: false,
             isUnsupportedFormat: true,
-            error: '건축물대장 또는 토지이용계획확인원 PDF 양식이 아닙니다. 정부24·세움터(건축물대장) 또는 토지이음(토지이용계획확인원)에서 저장한 원본 PDF를 올려주세요.'
+            error: '건축물대장·토지대장·토지이용계획확인원 PDF 양식이 아닙니다. 정부24·세움터(건축물대장·토지대장) 또는 토지이음(토지이용계획확인원)에서 저장한 원본 PDF를 올려주세요.'
         };
     }
 
@@ -7538,6 +7541,7 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         isJeonyu: false,
         isChonggwal: false,
         isLandUsePlan: false,
+        isLandLedger: false,
         isWholeBuilding: false,
         buildingName: '',
         hoName: '',
@@ -7562,6 +7566,7 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         isViolationBuilding: false,
         violationHistoryCleared: false,
         violationNote: '',
+        landOwnerNote: '',
         buildingSpec: {
             exclusiveArea: '',
             supplyArea: '',
@@ -7663,6 +7668,102 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             if (zoningList.length > 0) res.buildingSpec.zoning = zoningList.slice(0, 4).join(' · ');
             if (roadList.length > 0) res.buildingSpec.roadAccess = roadList.slice(0, 3).join(' · ');
         }
+        return res;
+    }
+
+    // =========================================================================
+    // [BRANCH C] 토지대장 / 임야대장 (정부24)
+    // =========================================================================
+    if (isLandLedger) {
+        const res = baseResult();
+        res.docKind = /임야대장/.test(p1AllCompact.slice(0, 260)) ? '임야대장' : '토지대장';
+        res.isLandLedger = true;
+        res.isWholeBuilding = true;
+
+        const extractPageLines = (glyphs) => {
+            const rows = [];
+            for (const g of glyphs) {
+                let r = rows.find(rr => Math.abs(rr.y - g.y) <= 3.5);
+                if (!r) { r = { y: g.y, items: [] }; rows.push(r); }
+                r.items.push(g);
+            }
+            rows.sort((a, b) => b.y - a.y);
+            return rows.map(r => {
+                r.items.sort((a, b) => a.x - b.x);
+                let line = '';
+                let prevEnd = null;
+                for (const g of r.items) {
+                    if (prevEnd !== null && (g.x - prevEnd) > 6) line += ' ';
+                    line += g.s;
+                    prevEnd = Math.max(prevEnd || 0, g.x + g.w);
+                }
+                return line.replace(/[ \t]+/g, ' ').trim();
+            }).filter(Boolean);
+        };
+        const linesArr = pageDataList.flatMap(pg => extractPageLines(pg.glyphs));
+        const allTextSpaced = linesArr.join('\n');
+        const allCompact = allTextSpaced.replace(/\s+/g, '');
+
+        // 소재지 + 지번 추출
+        const mLoc = allTextSpaced.match(/((?:서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도|제주도)[^\n]{3,40})/);
+        const mJibun = allTextSpaced.match(/지\s*번\s*[:：]?\s*(산?\d+(?:-\d+)?)/);
+        if (mLoc) {
+            let locClean = formatKoreanGluedAddress(mLoc[1].replace(/지\s*번.*$/, '').replace(/축척.*$/, '').trim());
+            if (mJibun && !locClean.includes(mJibun[1])) locClean = `${locClean} ${mJibun[1]}`;
+            res.address = locClean.trim();
+        }
+
+        // 지목 추출 (표준 28개 지목 중 최신 행 기준)
+        const jimokList = ['대', '전', '답', '과수원', '목장용지', '임야', '광천지', '염전', '공장용지', '학교용지', '주차장', '주유소용지', '창고용지', '도로', '철도용지', '제방', '하천', '구거', '유지', '양어장', '수도용지', '공원', '체육용지', '유원지', '종교용지', '사적지', '묘지', '잡종지'];
+        const jmMatches = [];
+        for (const ln of linesArr) {
+            if (/발급번호|페이지|축척|도면번호|1\/\d+/.test(ln)) continue;
+            // Look for lines containing a valid 지목 token next to numeric area (㎡ or decimal)
+            const mRow = ln.match(new RegExp(`(?:^|\\s)(${jimokList.join('|')})\\s+([0-9,]+(?:\\.[0-9]+)?)\\s*(?:㎡)?(?:\\s|$)`));
+            if (mRow) {
+                const sqVal = parseNum(mRow[2]);
+                if (sqVal >= 1) jmMatches.push({ jimok: mRow[1], sqm: sqVal });
+            }
+        }
+        if (jmMatches.length > 0) {
+            const latest = jmMatches[jmMatches.length - 1];
+            res.buildingSpec.landCategory = latest.jimok;
+            if (latest.sqm > 0) {
+                res.landAreaSqm = latest.sqm;
+                res.buildingSpec.landArea = formatSqmWithPyeong(latest.sqm);
+                res.areaSummary = `대지 ${(Math.round((latest.sqm / 3.3058) * 10) / 10).toLocaleString()}평 (${latest.sqm.toLocaleString()}㎡)`;
+            }
+        } else {
+            const mJmSimple = allTextSpaced.match(/지\s*목[^\n가-힣]{0,12}([가-힣]{1,5})/);
+            if (mJmSimple && jimokList.includes(mJmSimple[1])) res.buildingSpec.landCategory = mJmSimple[1];
+            const mAreaSimple = allTextSpaced.match(/면\s*적[^\d]{0,15}([0-9,]+(?:\.[0-9]+)?)/);
+            if (mAreaSimple) {
+                const sq = parseNum(mAreaSimple[1]);
+                if (sq > 0) {
+                    res.landAreaSqm = sq;
+                    res.buildingSpec.landArea = formatSqmWithPyeong(sq);
+                }
+            }
+        }
+
+        // 개별공시지가 추출
+        const priceMatches = [...allTextSpaced.matchAll(/(\d{4})\s*[\.\-/]\s*(\d{1,2})[^\d]{0,10}([0-9,]{4,})\s*원?/g)];
+        if (priceMatches.length > 0) {
+            const lp = priceMatches[priceMatches.length - 1];
+            const wonPerSqm = parseInt(lp[3].replace(/,/g, ''), 10);
+            if (wonPerSqm >= 1000) {
+                const manPerPy = Math.round((wonPerSqm * 3.3058) / 10000);
+                res.buildingSpec.officialLandPrice = `${wonPerSqm.toLocaleString()}원/㎡ (약 ${manPerPy.toLocaleString()}만원/평, ${lp[1]}/${lp[2].padStart(2, '0')} 기준)`;
+            }
+        }
+
+        // 공유지분·대지권 여부 참고 감지
+        if (/공유지연명부|공유자|지분\s*\d+\/\d+/.test(allCompact)) {
+            res.landOwnerNote = '공유지분(다수 소유자) 기재 확인 — 임대차·용도변경·건축행위 시 공유자 지분 과반/전원 동의 여부 확인 필요';
+        } else if (/대지권등록부/.test(allCompact)) {
+            res.landOwnerNote = '집합건물 대지권 등록 토지 — 공용부분·관리규약(업종제한) 확인 권장';
+        }
+
         return res;
     }
 

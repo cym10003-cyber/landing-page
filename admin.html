@@ -1452,6 +1452,9 @@
                     <button type="button" id="bs-subtab-btn-firesafety" onclick="switchBrokerSuiteSubTab('firesafety')" class="px-3 py-3 rounded-xl bg-rose-50/80 text-rose-800 border border-rose-200 hover:bg-rose-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>🔥 소방·완비증명</span>
                     </button>
+                    <button type="button" id="bs-subtab-btn-permit" onclick="switchBrokerSuiteSubTab('permit')" class="px-3 py-3 rounded-xl bg-emerald-50/80 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                        <span>🏛️ 업종 개설·인허가</span>
+                    </button>
                 </div>
             </div>
 
@@ -1773,6 +1776,11 @@
             <div id="bs-subview-firesafety" class="hidden overflow-x-hidden">
                 <div id="bs-firesafety-mount"></div>
             </div>
+
+            <!-- NEW PERMIT CHECKER: 🏛️ 업종별 개설 · 등록 · 인허가 팩트체커 -->
+            <div id="bs-subview-permit" class="hidden overflow-x-hidden">
+                <div id="bs-permit-mount"></div>
+            </div>
         </div>
 
         <!-- Tab 6: AI Content Factory & Side-Hustle Studio -->
@@ -2060,10 +2068,10 @@
     </a>
   </div>
 </div>
-<script src="db.js?v=20261211_v289"></script>
+<script src="db.js?v=20261211_v290"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
-<script src="broker-suite.js?v=20261211_v20"></script>
+<script src="broker-suite.js?v=20261211_v21"></script>
 <script src="broker-automation.js?v=20261208_v7"></script>
 <script src="ai-pro-suite.js?v=20261210_v10"></script>
 <script src="content-studio.js?v=20261210_v3"></script>
@@ -2075,7 +2083,8 @@
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
 <script src="media-library.js?v=20261210_v4"></script>
 <script src="ai-company-os.js?v=20261210_v5"></script>
-<script src="fire-safety-checker.js?v=20261211_v6"></script>
+<script src="fire-safety-checker.js?v=20261211_v7"></script>
+<script src="permit-checker.js?v=20261211_v1"></script>
 <script src="briefing-pptx.js?v=20261211_v5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {

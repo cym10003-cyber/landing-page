@@ -314,8 +314,8 @@
      * 건축물대장 파싱 결과(일반/표제부/총괄표제부 + 선택적 전유부)를 국가법령정보센터 원문 기준으로 진단
      */
     function analyzeBuildingLedgerFireSafety(buildingLedger, jeonyuLedger) {
-        const bldg = buildingLedger && buildingLedger.ok && !buildingLedger.isLandUsePlan ? buildingLedger : null;
-        const unit = jeonyuLedger && jeonyuLedger.ok && !jeonyuLedger.isLandUsePlan ? jeonyuLedger : null;
+        const bldg = buildingLedger && buildingLedger.ok && !buildingLedger.isLandUsePlan && !buildingLedger.isLandLedger ? buildingLedger : null;
+        const unit = jeonyuLedger && jeonyuLedger.ok && !jeonyuLedger.isLandUsePlan && !jeonyuLedger.isLandLedger ? jeonyuLedger : null;
         const primary = bldg || unit;
         if (!primary) return null;
 
@@ -1363,7 +1363,7 @@
             (item && item.itemId && window._briefingLedgerCache && typeof window._briefingLedgerCache.get === 'function'
                 ? window._briefingLedgerCache.get(item.itemId)
                 : null);
-        const ledgerDiag = cachedLedger && cachedLedger.ok && !cachedLedger.isLandUsePlan
+        const ledgerDiag = cachedLedger && cachedLedger.ok && !cachedLedger.isLandUsePlan && !cachedLedger.isLandLedger
             ? analyzeBuildingLedgerFireSafety(cachedLedger.isJeonyu ? null : cachedLedger, cachedLedger.isJeonyu ? cachedLedger : null)
             : null;
         const res = evaluateFireSafetyCompliance({
@@ -1849,8 +1849,8 @@
 
     function applyParsedLedgerToFireTool(parsed, fileName, preservePair) {
         if (!parsed || !parsed.ok) return false;
-        if (parsed.isLandUsePlan) {
-            fsToast('⚠️ 토지이용계획확인원은 소방 진단 대상이 아닙니다. 정부24·세움터에서 발급한 [건축물대장(일반/표제부/전유부)] PDF를 올려주세요.');
+        if (parsed.isLandUsePlan || parsed.isLandLedger) {
+            fsToast('⚠️ 토지대장·토지이용계획확인원은 [🏛️ 업종 개설·인허가] 탭에서 용도지역·지목과 함께 자동 분석할 수 있습니다. 소방 진단은 [건축물대장(일반/표제부/전유부)] PDF를 올려주세요.');
             return false;
         }
 
@@ -2064,6 +2064,7 @@
             const pend = _fsPendingLedger;
             _fsPendingLedger = null;
             applyParsedLedgerToFireTool(pend.parsed, pend.fileName || '', false);
+            if (pend.secondary) applyParsedLedgerToFireTool(pend.secondary, '', true);
             if (_fsPendingPrefill) {
                 const d = _fsPendingPrefill;
                 _fsPendingPrefill = null;
@@ -2089,9 +2090,10 @@
                 : null);
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
         if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
+        const validLedger = ledger && ledger.ok && !ledger.isLandUsePlan && !ledger.isLandLedger ? ledger : null;
         if (document.getElementById('fs-biz-select')) {
-            if (ledger && ledger.ok && !ledger.isLandUsePlan) {
-                applyParsedLedgerToFireTool(ledger, '', false);
+            if (validLedger) {
+                applyParsedLedgerToFireTool(validLedger, '', false);
                 applyPrefillToDom(inferred);
             } else {
                 window.fsClearLedger(true);
@@ -2099,22 +2101,24 @@
             }
         } else {
             _fsPendingPrefill = inferred;
-            _fsPendingLedger = (ledger && ledger.ok && !ledger.isLandUsePlan) ? { parsed: ledger, fileName: '' } : null;
+            _fsPendingLedger = validLedger ? { parsed: validLedger, fileName: '' } : null;
         }
     }
 
-    function openFireSafetyWithLedger(parsedLedger, fileName) {
-        if (!parsedLedger || !parsedLedger.ok || parsedLedger.isLandUsePlan) {
+    function openFireSafetyWithLedger(parsedLedger, fileName, secondaryLedger) {
+        if (!parsedLedger || !parsedLedger.ok || parsedLedger.isLandUsePlan || parsedLedger.isLandLedger) {
             fsToast('⚠️ 유효한 건축물대장 PDF 분석 결과가 아닙니다.');
             return;
         }
+        const sec = secondaryLedger && secondaryLedger.ok && !secondaryLedger.isLandUsePlan && !secondaryLedger.isLandLedger ? secondaryLedger : null;
         if (typeof window.showAdminTab === 'function') window.showAdminTab('suite');
         if (typeof window.switchBrokerSuiteSubTab === 'function') window.switchBrokerSuiteSubTab('firesafety');
         if (document.getElementById('fs-biz-select')) {
             applyParsedLedgerToFireTool(parsedLedger, fileName || '', false);
-            fsToast(`🏢 [${parsedLedger.docKind || '건축물대장'}] 소방 자동 진단을 완료했습니다!`);
+            if (sec) applyParsedLedgerToFireTool(sec, '', true);
+            fsToast(`🏢 [${parsedLedger.docKind || '건축물대장'}${sec ? ' + ' + (sec.docKind || '전유부') : ''}] 소방 자동 진단을 완료했습니다!`);
         } else {
-            _fsPendingLedger = { parsed: parsedLedger, fileName: fileName || '' };
+            _fsPendingLedger = { parsed: parsedLedger, fileName: fileName || '', secondary: sec };
             _fsPendingPrefill = null;
         }
     }
@@ -2146,8 +2150,8 @@
                     errors.push(`${file.name}: ${(parsed && parsed.error) || '분석 실패'}`);
                     continue;
                 }
-                if (parsed.isLandUsePlan) {
-                    errors.push(`${file.name}: 토지이용계획확인원은 소방 진단 대상이 아닙니다. 건축물대장 PDF를 올려주세요.`);
+                if (parsed.isLandUsePlan || parsed.isLandLedger) {
+                    errors.push(`${file.name}: 토지대장·토지이용계획확인원은 [🏛️ 업종 개설·인허가] 탭에서 자동 분석할 수 있습니다. 소방 진단은 건축물대장 PDF를 올려주세요.`);
                     continue;
                 }
                 // 같은 건물 표제부+전유부 동시/순차 업로드 시 자동 병합(preservePair=true)

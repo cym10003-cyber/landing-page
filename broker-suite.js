@@ -339,6 +339,7 @@
     let _bsMediaLibMounted = false;
     let _bsCompanyOsMounted = false;
     let _bsFireSafetyMounted = false;
+    let _bsPermitMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
@@ -346,7 +347,7 @@
             'companyos',
             'realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice',
             'osmu', 'research', 'reels', 'longform', 'medialib',
-            'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist', 'firesafety'
+            'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist', 'firesafety', 'permit'
         ];
         keys.forEach(k => {
             const btn = document.getElementById(`bs-subtab-btn-${k}`);
@@ -365,7 +366,9 @@
                             ? 'px-3 py-3 rounded-xl bg-blue-50/80 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
                             : (k === 'firesafety'
                                 ? 'px-3 py-3 rounded-xl bg-rose-50/80 dark:bg-slate-800 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-slate-700 hover:bg-rose-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
-                                : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'))));
+                                : (k === 'permit'
+                                    ? 'px-3 py-3 rounded-xl bg-emerald-50/80 dark:bg-slate-800 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
+                                    : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap')))));
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
@@ -377,6 +380,10 @@
         if (sub === 'firesafety' && !_bsFireSafetyMounted && typeof window.mountFireSafetyCheckerTool === 'function') {
             window.mountFireSafetyCheckerTool('bs-firesafety-mount');
             _bsFireSafetyMounted = true;
+        }
+        if (sub === 'permit' && !_bsPermitMounted && typeof window.mountBusinessPermitCheckerTool === 'function') {
+            window.mountBusinessPermitCheckerTool('bs-permit-mount');
+            _bsPermitMounted = true;
         }
         if (sub === 'realtrade' && !_bsRealTradeMounted && typeof window.mountRealTradeTool === 'function') {
             window.mountRealTradeTool('bs-realtrade-mount');
