@@ -453,24 +453,40 @@
     }
 
     function detectListingCategory(title, usage, recBizRaw, cleanMainBody, isWhole, isSale, floorShort) {
-        const intentText = `${recBizRaw} ${title}`;
-        const hasMedicalIntent = /병의원|의원|의료시설|한의원|치과|클리닉|병원/.test(intentText);
-        const hasMedicalUsage = /의원|의료시설/.test(usage);
-        const hasAcademy = /학원|교습소|강의실|독서실|스터디/.test(intentText);
-        const hasBeautyFit = /뷰티|미용|피부|네일|필라테스|PT|헬스|피트니스|요가|스튜디오/.test(intentText);
-        const hasFnbRetail = /카페|음식점|식당|베이커리|판매점|소매점|약국|매장|점포/.test(intentText) && !hasMedicalIntent;
-        const hasOfficeIntent = /사무실|업무시설|사무소|오피스|법인|변호사|법무|세무|보험/.test(intentText);
+        const titleClean = String(title || '').replace(
+            /(?:효성|경북대학교|경북대|영대|계명대동산|동산|파티마|칠곡경대|칠곡경북대|대구한의대학교|대구한의대|삼덕|가톨릭|대구가톨릭|보훈|근로복지|곽|드림)병원(?:역|네거리|사거리|인근|앞)?/g,
+            ''
+        );
+        const recFirst = String(recBizRaw || '').split(/[,·/]/)[0].trim();
+        const usageStr = String(usage || '');
+        const usageIsAcademy = /교육연구시설|교육연구|\(학원\)|학원|교습소|독서실/.test(usageStr);
+        const usageIsMedical = /(?:^|[^가-힣])(?:의원|의료시설|한의원|치과의원|치과|한방병원|병원)/.test(usageStr);
+        const usageIsOffice = /업무시설|\(사무소\)|\(사무실\)|\(영업소\)/.test(usageStr);
+        const usageIsFoodRetail = /일반음식점|휴게음식점|대중음식점|소매점|판매시설|제과점/.test(usageStr);
+
+        const titleHasMedical = /병의원|메디컬|한의원|치과|내과|피부과|성형외과|정형외과|클리닉|(?:^|[^가-힣])의원(?![가-힣])|병원\s*(?:임대|매매|자리|추천|우대|의원)/.test(titleClean);
+        const titleHasAcademy = /학원|교습소|강의실|독서실|스터디/.test(titleClean);
+        const recFirstMedical = /병의원|의원|한의원|치과|클리닉|병원/.test(recFirst);
+        const recFirstAcademy = /학원|교습소|강의실|독서실|스터디/.test(recFirst);
+        const hasBeautyFit = /뷰티|미용|피부|네일|필라테스|PT|헬스|피트니스|요가|스튜디오/.test(`${titleClean} ${recFirst}`);
+        const hasFnbRetail = /카페|음식점|식당|베이커리|판매점|소매점|약국|매장|점포/.test(`${titleClean} ${recBizRaw}`) && !titleHasMedical && !recFirstMedical;
+        const hasOfficeIntent = /사무실|업무시설|사무소|오피스|법인|변호사|법무|세무|보험/.test(`${titleClean} ${recBizRaw}`);
         const isFirstFloor = /(?:^|[^\d])1층(?:\b|$|\s)/.test(floorShort) && !/~/.test(floorShort);
 
         if (isWhole) return 'whole';
-        if (hasMedicalIntent) return 'medical';
-        if (hasAcademy) return 'academy';
+        // 건축물대장 확정 용도 1순위 준수 (교육연구시설(학원)·업무시설(사무실)을 병의원으로 오분류 원천 차단!)
+        if (usageIsAcademy) return 'academy';
+        if (usageIsMedical) return 'medical';
+        if (usageIsOffice) return 'office';
+        if (usageIsFoodRetail) return hasBeautyFit ? 'beauty' : 'retail';
+
+        if ((titleHasMedical || recFirstMedical) && !(titleHasAcademy && !titleHasMedical)) return 'medical';
+        if (titleHasAcademy || recFirstAcademy) return 'academy';
         if (hasBeautyFit) return 'beauty';
         if (isFirstFloor && (hasFnbRetail || !hasOfficeIntent)) return 'retail';
         if (hasFnbRetail && !hasOfficeIntent) return 'retail';
         if (hasOfficeIntent) return 'office';
-        if (hasMedicalUsage && !recBizRaw) return 'medical';
-        if (/근린생활/.test(usage) && isFirstFloor) return 'retail';
+        if (/근린생활/.test(usageStr) && isFirstFloor) return 'retail';
         return 'general';
     }
 
@@ -998,11 +1014,16 @@
             s4Raw.push({ title: `엘리베이터 ${evClean} 운행`, desc: '방문객·직원 전 층 이동 동선 편리' });
         }
 
-        // (6) 병의원 용도 / 주차관리인 무료주차 / 인접 층 확장 등 실제 강점으로 빈 슬롯(4개) 채우기
-        if (s4Raw.length < 4 && /의원|의료시설/.test(usage)) {
+        // (6) 건축물대장 확정 용도(의원/학원) / 주차관리인 무료주차 / 인접 층 확장 등 실제 강점으로 빈 슬롯(4개) 채우기
+        if (s4Raw.length < 4 && /의원|의료시설|한의원/.test(usage)) {
             s4Raw.push({
                 title: '의원 용도 등록 완료',
                 desc: `${usageShort} 등록으로 병의원 개원 시 별도 용도변경 불필요`
+            });
+        } else if (s4Raw.length < 4 && /교육연구|학원/.test(usage)) {
+            s4Raw.push({
+                title: '학원 용도 등록 완료',
+                desc: `${usageShort} 등록으로 학원·독서실 개원 시 별도 용도변경 불필요`
             });
         }
         if (s4Raw.length < 4 && (parkPerks.includes('주차관리인 상주') || parkPerks.includes('고객 무료주차') || parkPerks.includes('고정주차 1대') || parkPerks.length >= 2)) {
@@ -1103,7 +1124,7 @@
                 badge: '04  |  공간 활용 · 추천 업종',
                 head1: areaHeadLabel,
                 headAccent: pyShort.replace(/^약\s*/, ''),
-                head2: category === 'medical' ? '병의원 공간 배치 예시' : '공간 배치 예시',
+                head2: category === 'medical' ? '병의원 공간 배치 예시' : (category === 'academy' ? '학원 공간 배치 예시' : '공간 배치 예시'),
                 cols: zoneCols,
                 recLabel: '추천 업종',
                 recBiz
@@ -1226,7 +1247,7 @@
                 badgeLabel: '현장 핵심 정리',
                 title1: `왜 ${dongToken}`,
                 title2: `${listingNo}번`,
-                title3: isWhole ? '단독 통건물인가?' : (category === 'medical' ? '병의원 자리인가?' : '추천 매물인가?'),
+                title3: isWhole ? '단독 통건물인가?' : (category === 'medical' ? '병의원 자리인가?' : (category === 'academy' ? '학원 자리인가?' : '추천 매물인가?')),
                 quote,
                 kpis
             },
@@ -1237,7 +1258,7 @@
                 footerLine2: `${BROKER.address}  |  등록번호 ${BROKER.regNo}  |  매수신청대리인 ${BROKER.auctionReg}`
             },
             s8: {
-                pill: category === 'medical' ? '병의원 · 상가 · 사무실 중개 전문' : '상가 · 사무실 · 사옥 중개 전문',
+                pill: category === 'medical' ? '병의원 · 상가 · 사무실 중개 전문' : (category === 'academy' ? '학원 · 상가 · 사무실 중개 전문' : '상가 · 사무실 · 사옥 중개 전문'),
                 subNo: `매물번호 ${listingNo}`,
                 headline: '현장 투어 ·\n맞춤 상담',
                 repPrefix: `${BROKER.shortOffice} 대표소장`,

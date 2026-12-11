@@ -405,7 +405,7 @@
             { page: 3, role: '강점 1 (입지)', headline: `${shortLoc} 핵심 입지`, body: `${addr}\n접근성과 가시성, 주변 유동·업무 배후 수요 점검 완료` },
             { page: 4, role: '강점 2 (내부)', headline: '내부 컨디션·공간 활용', body: features[1] || '반듯한 구조로 집기 배치 및 공간 효율 우수' },
             { page: 5, role: '강점 3 (편의)', headline: '주차·승강기·고정비', body: `주차: ${(postMeta && postMeta.parking) || '현장확인'} / 승강기: ${(postMeta && postMeta.elevator) || '현장확인'}\n관리비: ${(postMeta && postMeta.maintRaw) || '확인'}` },
-            { page: 6, role: '추천 업종', headline: '이런 대표님께 추천', body: pain ? `고민 해결: ${pain}` : '법인 오피스 · 전문직 사무소 · 병의원 · 상담센터 · 실속 창업' },
+            { page: 6, role: '추천 업종', headline: '이런 대표님께 추천', body: pain ? `고민 해결: ${pain}` : (/교육연구|학원/.test(String((postMeta && postMeta.usage) || '')) ? '전문 학원 · 어학원 · 관리형 독서실 · 교육센터 (교육연구시설 용도 기준)' : (/의원|의료|한의원/.test(String((postMeta && postMeta.usage) || '')) ? '병의원 · 한의원 · 치과 · 메디컬 클리닉 (의원 용도 기준)' : (/업무시설|사무소|사무실/.test(String((postMeta && postMeta.usage) || '')) ? '법인 오피스 · 지사 · 전문직 사무소 · 상담센터 (업무·사무소 용도 기준)' : '법인 오피스 · 전문직 사무소 · 상담센터 · 근린생활시설'))) },
             { page: 7, role: '법정 상세표', headline: `매물번호 ${propNo} 상세 정보`, body: statutoryLinesCompact(statutory && statutory.statutoryLines) },
             { page: 8, role: 'CTA · 브랜드', headline: '최가네부동산로그 · 010-3548-4000', body: `최가네부동산공인중개사사무소 (대표 최이명)\n대구 수성구 수성동1가 72-3 | 제27260-2024-00085호\nchoi114.com 매물번호 ${propNo}` }
         ];

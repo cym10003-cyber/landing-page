@@ -52,16 +52,20 @@
     ];
 
     const KNOWN_BUILDINGS = [
+        '수성엠비션타워', '진주빌딩', '수성S큐브', '만촌역태왕디아너스', '태왕디아너스',
+        '범어353타워', '아우름타워', '제이제이타워', '메타타워V', '디센터1976', '황금메딕스타워',
+        '성원넥서스', '동양생명빌딩', '송림빌딩', 'KT대구타워', 'JM타워', '반월타워',
+        '수성범어W스퀘어', '범어네거리클래시아', '두류센트레빌더시티', '수협G타워', '범어엔타워',
         '센텀스퀘어', '삼성생명빌딩', '대구스테이션센터', '반고개역푸르지오', '푸르지오아파트',
         '신세계백화점', '대구스타디움', '범어롯데캐슬', '두산위브더제니스', '수성SK리더스뷰',
         '그랜드호텔', '대구법원', '수성구청', '동대구복합환승센터', '경북대학교병원', '계명대동산병원'
     ];
 
     const KNOWN_LANDMARKS = [
-        '신세계백화점', '대구스타디움', '신천시장', '웨딩골목', '웨딩거리', '새길시장', '서문시장',
+        '신세계백화점', '대구스타디움', '수성알파시티', '신천시장', '웨딩골목', '웨딩거리', '새길시장', '서문시장',
         '수성못', '김광석거리', '동성로', '반월당', '범어네거리', '만촌네거리', '황금네거리',
         '두류네거리', '죽전네거리', '본리네거리', '성당못', '수성IC', '동대구IC', '북대구IC',
-        '달구벌대로', '동대구로', '수성로', '태평로', '국채보상로', '중앙대로', '들안길', '시지광장'
+        '들안길', '시지광장', '펜타힐즈', '목련시장', '효성병원'
     ];
 
     // =========================================================================
@@ -524,7 +528,10 @@
         const isUltraStation = Boolean(stationName) && new RegExp(`${stationName}[^\\n]{0,12}(?:초역세권|바로\\s*앞|도보\\s*[1-3]분)`).test(`${title}\n${featText}\n${bodyLeadOnly}`);
         const stationTag = stationName ? (isUltraStation ? `${stationName} 초역세권` : `${stationName} 인근`) : '';
 
-        const buildingName = findFirstInList(anchorSources, KNOWN_BUILDINGS);
+        const dynamicBldgMatch = title.match(/([가-힣A-Za-z0-9]{2,16}(?:타워[A-Za-z0-9]*|빌딩|스퀘어|메디타워|센트레빌|디센터\d*|디아너스|파크드림[A-Za-z]?|프라자|플라자|S큐브))/);
+        const rawDynBldg = dynamicBldgMatch ? dynamicBldgMatch[1] : '';
+        const dynBldgName = /^(?:주차장빌딩|꼬마빌딩|상가빌딩|메디컬빌딩|오피스빌딩|신축빌딩|대형빌딩|근생빌딩|수익형빌딩|전용빌딩|병원빌딩|학원빌딩)$/.test(rawDynBldg) ? '' : rawDynBldg;
+        const buildingName = findFirstInList(anchorSources, KNOWN_BUILDINGS) || dynBldgName;
         const landmarkName = findFirstInList(anchorSources, KNOWN_LANDMARKS, buildingName);
         const roadM = `${title}\n${featText}\n${bodyLeadOnly}`.match(/(달구벌대로|동대구로|수성로|태평로|국채보상로|중앙대로|신천대로|신천동로|청수로|명덕로|앞산순환로|범안로|화랑로|공평로|달서대로)/);
         const roadName = roadM ? roadM[1] : '';
@@ -625,48 +632,83 @@
             }
         }
 
-        // 추천 업종 & 카테고리
+        // 추천 업종 & 카테고리 (건축물대장 용도 1순위 준수 — 교육연구시설(학원)·업무시설(사무실)을 병의원으로 오분류 원천 차단!)
         let recBizRaw = '';
         const recM = body.match(/🔎\s*추천\s*업종\s*[:：]\s*([^\n]+)/);
         if (recM) recBizRaw = recM[1].trim();
 
-        const isMedical = /의원|의료시설/.test(usageRaw) || /병의원|한의원|치과|내과|클리닉/.test(`${title} ${recBizRaw}`);
+        const titleNoHospitalLandmark = title.replace(
+            /(?:효성|경북대학교|경북대|영대|계명대동산|동산|파티마|칠곡경대|칠곡경북대|대구한의대학교|대구한의대|삼덕|가톨릭|대구가톨릭|보훈|근로복지|곽|드림)병원(?:역|네거리|사거리|인근|앞)?/g,
+            ''
+        );
+        const isMedicalUsage = /(?:^|[^가-힣])(?:의원|의료시설|한의원|치과의원|치과|한방병원|병원)/.test(usageRaw);
+        const isAcademyUsage = /교육연구시설|교육연구|\(학원\)|학원|교습소|독서실/.test(usageRaw);
+        const isOfficeUsage = /업무시설|\(사무소\)|\(사무실\)|\(영업소\)/.test(usageRaw);
+        const isFoodRetailUsage = /일반음식점|휴게음식점|대중음식점|소매점|판매시설|제과점/.test(usageRaw);
+        const isIndustrialUsage = /공장|창고|지식산업/.test(usageRaw);
+
+        const recFirst = recBizRaw.split(/[,·/]/)[0].trim();
+        const titleHasMedical = /병의원|메디컬|한의원|치과|내과|피부과|성형외과|정형외과|클리닉|(?:^|[^가-힣])의원(?![가-힣])|병원\s*(?:임대|매매|자리|추천|우대|의원)/.test(titleNoHospitalLandmark);
+        const titleHasAcademy = /학원|교습소|독서실|스터디/.test(titleNoHospitalLandmark);
+        const recFirstMedical = /병의원|의원|한의원|치과|클리닉|병원/.test(recFirst);
+        const recFirstAcademy = /학원|교습소|독서실|스터디/.test(recFirst);
+        const isFirstFloor = /(?:^|[^\d])1층(?:\b|$|\s)/.test(floorShort) && !/[~～-]/.test(floorShort);
+
         let category = 'office';
         if (isSale && isWhole) category = 'sale_building';
         else if (isSale) category = 'sale';
         else if (isWhole) category = 'whole';
-        else if (isMedical) category = 'medical';
-        else if (/학원|교습소/.test(`${title} ${recBizRaw}`)) category = 'academy';
-        else if (/뷰티|미용|피부|필라테스|스튜디오/.test(`${title} ${recBizRaw}`)) category = 'beauty';
-        else if (/상가|식당|카페|음식점|매장|소매|점포/.test(`${title} ${recBizRaw}`) && (!/사무실/.test(title) || /1층/.test(floorShort))) category = 'retail';
+        else if (isAcademyUsage) category = 'academy';
+        else if (isMedicalUsage) category = 'medical';
+        else if (isOfficeUsage || isIndustrialUsage) category = 'office';
+        else if (isFoodRetailUsage) {
+            category = /뷰티|미용|피부|필라테스|스튜디오/.test(`${titleNoHospitalLandmark} ${recFirst}`) ? 'beauty' : 'retail';
+        } else if ((titleHasMedical || recFirstMedical) && !(titleHasAcademy && !titleHasMedical)) {
+            category = 'medical';
+        } else if (titleHasAcademy || recFirstAcademy) {
+            category = 'academy';
+        } else if (/뷰티|미용|피부|필라테스|스튜디오/.test(`${titleNoHospitalLandmark} ${recFirst}`)) {
+            category = 'beauty';
+        } else if (/상가|식당|카페|음식점|매장|소매|점포|베이커리/.test(`${titleNoHospitalLandmark} ${recBizRaw}`) && (!/사무실/.test(titleNoHospitalLandmark) || isFirstFloor)) {
+            category = 'retail';
+        }
+        const isMedical = category === 'medical';
 
         const moveInImmediate = /즉시/.test(moveInRaw);
         const moveInShort = moveInImmediate ? '즉시 입주 가능' : (moveInRaw ? moveInRaw.split('(')[0].trim() : '입주 일정 협의');
 
-        // 입지 핵심 한 줄 요약 (Anchor Phrase)
+        // 입지 핵심 한 줄 요약 (Anchor Phrase — 동일 단어 중복 원천 차단)
         const geoAnchor = (() => {
+            let out = '';
             if (stationName && buildingName && buildingName !== stationName) {
-                return buildingName.includes(stationName) ? `${buildingName} 인근` : `${stationName} 앞 ${buildingName}`;
+                out = buildingName.includes(stationName) ? `${buildingName} 인근` : `${stationName} 앞 ${buildingName}`;
+            } else if (stationName && landmarkName && landmarkName !== roadName && landmarkName !== stationName) {
+                out = landmarkName.includes(stationName) ? landmarkName : `${stationName} · ${landmarkName}`;
+            } else if (stationName && roadName && stationName !== roadName) {
+                out = `${stationName} ${roadName}`;
+            } else if (landmarkName && roadName && landmarkName !== roadName && !landmarkName.includes(roadName) && !roadName.includes(landmarkName)) {
+                out = `${landmarkName} ${roadName}`;
+            } else if (stationTag) {
+                out = stationTag;
+            } else if (buildingName) {
+                out = buildingName.includes(dongName) ? buildingName : `${dongName} ${buildingName}`;
+            } else if (landmarkName) {
+                out = landmarkName.includes(dongName) ? landmarkName : `${dongName} ${landmarkName}`;
+            } else if (roadName) {
+                out = roadName.includes(dongName) ? roadName : `${dongName} ${roadName}`;
+            } else {
+                out = districtShort;
             }
-            if (stationName && landmarkName && landmarkName !== roadName) {
-                return landmarkName.includes(stationName) ? landmarkName : `${stationName} · ${landmarkName}`;
-            }
-            if (stationName && roadName) return `${stationName} ${roadName}`;
-            if (landmarkName && roadName) return `${landmarkName} ${roadName}`;
-            if (stationTag) return stationTag;
-            if (buildingName) return buildingName.includes(dongName) ? buildingName : `${dongName} ${buildingName}`;
-            if (landmarkName) return landmarkName.includes(dongName) ? landmarkName : `${dongName} ${landmarkName}`;
-            if (roadName) return `${dongName} ${roadName}`;
-            return districtShort;
+            return out.replace(/\s+/g, ' ').replace(/(\S+)\s+\1(?=\s|$)/g, '$1').trim();
         })();
 
-        // 매물 유형 명사 (자연스러운 한국어 호칭)
+        // 매물 유형 명사 (자연스러운 한국어 호칭 — 건축물용도 100% 일치)
         const spaceNoun = (() => {
             if (isSale && isWhole) return '통건물';
             if (isSale) return '상업용 매물';
             if (isWhole) return isDuplex ? '복층 통건물' : '단독 통건물';
-            if (category === 'medical') return '병의원 자리';
-            if (category === 'academy') return '학원 자리';
+            if (category === 'medical') return pyeong >= 80 ? '대형 병의원 자리' : '병의원 자리';
+            if (category === 'academy') return pyeong >= 80 ? '대형 학원 자리' : '학원 자리';
             if (category === 'beauty') return '스튜디오·뷰티 공간';
             if (category === 'retail') return isCorner ? '코너 상가' : '매장 자리';
             return pyeong >= 80 ? '대형 오피스' : '사무실';
@@ -687,6 +729,8 @@
             isWhole,
             isDuplex,
             isMedical,
+            isMedicalUsage,
+            isAcademyUsage,
             isAllCommercial,
             pyeong,
             sqm,
@@ -1175,11 +1219,16 @@
             });
         }
 
-        // (6) 병의원 용도 / 확장 계약 / 무권리 / 입주 일정 보완
-        if (f.isMedical && s4Cards.length < 4) {
+        // (6) 건축물대장 확정 용도(의원/학원) / 확장 계약 / 무권리 / 입주 일정 보완
+        if (f.isMedicalUsage && s4Cards.length < 4) {
             s4Cards.push({
-                title: '의원 용도 · 개원 적합',
-                desc: `${f.usageShort || '근린생활시설'} 기준 병의원·클리닉 개원 동선 검토에 유리`
+                title: '의원 용도 등록 완료',
+                desc: `${f.usageShort || '근린생활시설(의원)'} 등록으로 병의원 개원 시 별도 용도변경 부담 절감`
+            });
+        } else if (f.isAcademyUsage && s4Cards.length < 4) {
+            s4Cards.push({
+                title: '학원 용도 등록 완료',
+                desc: `${f.usageShort || '교육연구시설(학원)'} 등록으로 학원·독서실 개원 시 별도 용도변경 불필요`
             });
         }
         if (f.expandText && s4Cards.length < 4) {
@@ -1281,7 +1330,7 @@
         d.s6.title2 = `${f.propNo}번`;
         d.s6.title3 = style === 'numbers'
             ? '숫자로 보는 핵심'
-            : (f.isSale ? '건물 매매인가?' : (f.isWhole ? '단독 통건물인가?' : (f.isMedical ? '병의원 자리인가?' : '자리를 볼 만한가?')));
+            : (f.isSale ? '건물 매매인가?' : (f.isWhole ? '단독 통건물인가?' : (f.category === 'medical' ? '병의원 자리인가?' : (f.category === 'academy' ? '학원 자리인가?' : '자리를 볼 만한가?'))));
 
         d.s6.quote = composeEditorialQuote(f, style);
         d.s6.kpis = composeEditorialKpis(f, style);
@@ -1740,7 +1789,7 @@
             ].filter(Boolean).slice(0, 3).join(' · ');
             sc2Script = f.isDemolished
                 ? `내부 철거가 끝나 있어 별도 철거비 없이 원하시는 도면대로 바로 시공할 수 있습니다. 건축물 용도는 ${f.usageShort || '근린생활시설'}입니다.`
-                : `${f.floorShort || '해당층'} 약 ${shortArea} 규모${f.elevActual ? '에 현황 엘리베이터가 운행 중' : (f.hasElevator ? '에 엘리베이터가 운행 중' : '')}입니다. 건축물 용도는 ${f.usageShort || '근린생활시설'}입니다.`;
+                : `${f.floorShort || '해당층'} 약 ${shortArea}${f.sqm > 0 ? `(${f.sqm}㎡)` : ''} 규모${f.elevActual ? '에 현황 엘리베이터가 운행 중' : (f.hasElevator ? '에 엘리베이터가 운행 중' : '')}입니다. 건축물 용도는 ${f.usageShort || '근린생활시설'}입니다.`;
         }
 
         // ---------- 씬 3: 고정비 숫자 계산 · 주차 · 입지 실무 ----------
