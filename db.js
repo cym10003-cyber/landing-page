@@ -7587,7 +7587,8 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
         },
         floorRows: [],
         rawFloorEntries: [],
-        badgesDetected: []
+        badgesDetected: [],
+        specialZones: []
     });
 
     // =========================================================================
@@ -7668,6 +7669,34 @@ async function parseKoreanBuildingLedgerPdf(pdfInput) {
             if (zoningList.length > 0) res.buildingSpec.zoning = zoningList.slice(0, 4).join(' · ');
             if (roadList.length > 0) res.buildingSpec.roadAccess = roadList.slice(0, 3).join(' · ');
         }
+
+        // Extract 다른 법령 등에 따른 지역·지구등 (교육환경보호구역, 지구단위계획구역, 산업단지, 개발제한구역 등)
+        const otherLawBox = readBox(p1.glyphs, 210, 565, 430, 686, ' ');
+        const combinedZonesRaw = `${lawBox || ''} , ${otherLawBox || ''}`;
+        const specialPatterns = [
+            { re: /지구단위계획구역/, label: '지구단위계획구역' },
+            { re: /절대보호구역/, label: '교육환경 절대보호구역(학교 50m)' },
+            { re: /상대보호구역/, label: '교육환경 상대보호구역(학교 200m)' },
+            { re: /교육환경보호구역/, label: '교육환경보호구역' },
+            { re: /개발제한구역/, label: '개발제한구역(그린벨트)' },
+            { re: /(?:국가|일반|도시첨단|농공)산업단지/, label: '산업단지' },
+            { re: /전통상업보존구역/, label: '전통상업보존구역' },
+            { re: /정비구역|재정비촉진지구/, label: '정비구역·재정비촉진지구' },
+            { re: /문화재보존영향검토대상구역|역사문화환경보존지역/, label: '문화재보존·역사문화환경구역' },
+            { re: /방화지구/, label: '방화지구' },
+            { re: /고도지구|최고고도지구/, label: '고도지구' },
+            { re: /가축사육제한구역/, label: '가축사육제한구역' }
+        ];
+        const foundZones = [];
+        for (const sp of specialPatterns) {
+            if (sp.label === '교육환경보호구역' && foundZones.some(z => /교육환경\s*(?:절대|상대)보호구역/.test(z))) {
+                continue;
+            }
+            if (sp.re.test(combinedZonesRaw) && !foundZones.includes(sp.label)) {
+                foundZones.push(sp.label);
+            }
+        }
+        res.specialZones = foundZones;
         return res;
     }
 

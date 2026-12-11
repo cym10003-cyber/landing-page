@@ -253,7 +253,7 @@
             useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(학원)', group: 7, clause: '건축법 시행령 별표 1 제4호 카목' }, over: { code: 'edu_use', label: '교육연구시설(학원)', group: 6, clause: '건축법 시행령 별표 1 제10호 라목' }, ledgerRegex: /학원|교습소|직업훈련/ },
             needsLedgerEntryChangeInGeun: true,
             ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [학원·교습소·직업훈련소(제4호 카목)]로 변경 시 건축물대장 기재내용 변경 신청 필수',
-            adaRule: { threshold: 0, label: '면적 무관 의무 대상 (500㎡↓ 제2종근생 학원 / 500㎡↑ 교육연구시설 모두 해당 · 단, 2022.5.1 이전 기존 건물 단순 승계는 종전 규정)', law: '장애인등편의법 시행령 별표 1' },
+            adaRule: { threshold: 0, is2024NewTarget: true, legacyThreshold: 500, label: '제2종근생 학원(500㎡↓): 2025.3.20/9.20 신축·허가부터 의무 (기존 건물은 부칙 제34892호 제3조 비소급) / 500㎡↑ 교육연구시설은 종전부터 의무', law: '장애인등편의법 시행령 별표 1 제2호 나목 (6) · 사목 (2) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             academyHazardCheck: true,
             daeguAcademyRule: 'academy',
@@ -264,7 +264,7 @@
                 '★ 「대구광역시 학원 조례」 제4·5조: 단위 강의실 30~135㎡(종합반 85㎡↓), 실습실 45㎡↑, [지하실 학원 설치 원칙 금지](한 방향 이상 지상 완전노출 예외), 칸막이 시 타 강의실 경유 출입 불가, 남·여 화장실 구분',
                 '★ 「대구광역시 학원 조례」 제2·8조: 교습시간 [05:00~22:00], 배상책임보험 필수(1인당 1.5억↑ · 1사고당 10억↑ · 의료실비 3천만↑), 건물 내 학원·독서실 전체 수용인원 300명↑ 시 한국전기안전공사 [전기안전점검확인서] 필수',
                 '「학원법」 제5조: 연면적 1,650㎡ 미만 건물은 유해업소(단란·유흥주점, 노래연습장, 숙박업 등 · PC방 제외)와 동일 건물 입점 불가 / 1,650㎡↑은 같은 층 20m·위아래 층 6m 이격',
-                '동일 건축물 학원 합계 500㎡ 미만 제2종근생 / 500㎡↑ [교육연구시설], 3층↑ 거실 200㎡↑ 시 직통계단 2개소 필수'
+                '동일 건축물 학원·교습소 합계(공용 비례배분 포함) 500㎡ 미만 제2종근생 / 500㎡↑ [교육연구시설], 3층↑ 거실 200㎡↑ 시 직통계단 2개소 필수'
             ]
         },
         {
@@ -275,10 +275,10 @@
             fireBizId: 'academy',
             authority: '대구광역시 관할 교육지원청 (학원·교습소 담당)',
             permitType: '설립·운영 신고 (「학원법」 제14조 · 처리기간 8일)',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(교습소)', group: 7, clause: '건축법 시행령 별표 1 제4호 카목' }, over: { code: 'edu_use', label: '교육연구시설', group: 6, clause: '건축법 시행령 별표 1 제10호' }, ledgerRegex: /학원|교습소|직업훈련/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(교습소)', group: 7, clause: '건축법 시행령 별표 1 제4호 카목' }, over: { code: 'edu_use', label: '교육연구시설', group: 6, clause: '건축법 시행령 별표 1 제10호 라목' }, ledgerRegex: /학원|교습소|직업훈련/ },
             needsLedgerEntryChangeInGeun: true,
             ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: [교습소(제4호 카목)]는 근생 상호 변경이라도 건축물대장 기재내용 변경 신청 필수',
-            adaRule: { threshold: 0, label: '면적 무관 의무 대상 (제2종근생 교습소 · 별표 1)', law: '장애인등편의법 시행령 별표 1' },
+            adaRule: { threshold: 0, is2024NewTarget: true, legacyThreshold: 500, label: '제2종근생 교습소(500㎡↓): 2025.3.20/9.20 신축·허가부터 의무 (기존 건물은 부칙 제34892호 제3조 비소급)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (6) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             academyHazardCheck: true,
             daeguAcademyRule: 'gyoseupso',
@@ -288,7 +288,7 @@
                 '교습소는 교습자 1인이 1개소에서 1과목만 직접 교습 가능(강사 채용 불가 · 「학원법」 제14조 · 일시 수용인원 9명 이하)',
                 '★ 「대구광역시 학원 조례」 제5조 ④·제8조·제2조: [지하실 교습소 설치 금지](한 방향 이상 지상 완전노출 예외), 교습시간 [05:00~22:00], 배상책임보험(1인당 1.5억↑ · 1사고당 5억↑ · 의료실비 3천만↑)',
                 '「학원법」 제5조: 학교교과교습 교습소 역시 유해업소 동일 건물 제한(연면적 1,650㎡ 미만 전 층 불가 / 1,650㎡↑ 20m·6m 이격 · PC방 제외) 적용',
-                '동일 건축물 내 기존 학원·교습소 합산 면적이 500㎡ 이상이면 [교육연구시설] 용도 확인 필수'
+                '동일 건축물 내 기존 학원·교습소 합산 면적(공용 비례배분 포함)이 500㎡ 이상이면 [교육연구시설] 용도 확인 필수'
             ]
         },
         {
@@ -302,7 +302,7 @@
             useRule: { kind: 'fixed', req: { code: 'geun2', label: '제2종 근린생활시설(독서실)', group: 7, clause: '건축법 시행령 별표 1 제4호 타목 (면적 무관)' } },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '독서실(제4호 타목)은 제1·2종 근생 상호 변경 예외 범위이나, 교육청 등록 시 건축물대장상 독서실 표기 또는 용도 확인을 요구할 수 있어 사전 문의 권장',
-            adaRule: { threshold: 0, label: '독서실: 면적 무관 대상 / 휴게음식점형 스터디카페: 2022.5.1↑ 신축·용도변경 50㎡↑(기존 건물 300㎡↑)', law: '장애인등편의법 시행령 별표 1' },
+            adaRule: { threshold: 0, is2024NewTarget: true, legacyThreshold: null, label: '제2종근생 독서실: 2025.3.20/9.20 신축·허가부터 의무 (기존 건물은 부칙 제34892호 제3조 비소급 · 휴게음식점형은 50㎡↑ 별도)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (7) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             academyHazardCheck: false,
             daeguAcademyRule: 'study_cafe',
@@ -554,7 +554,7 @@
             useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(체력단련장)', group: 7, clause: '건축법 시행령 별표 1 제4호 파목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호' }, ledgerRegex: /체력단련|에어로빅|테니스|볼링|당구|실내낚시|골프연습|놀이형|운동시설/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '500㎡ 미만 체력단련장은 근생 내 변경 예외이나, 500㎡ 이상이 되면 [운동시설(영업시설군 5호)]로 상위군 용도변경 허가 필수!',
-            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 해당 시 장애인 편의시설 의무 (별표 1)', law: '장애인등편의법 시행령 별표 1 차목' },
+            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 전환 시 편의시설 확인 (별표 1 제2호 차목: 체육관·운동장 및 부수건축물 500㎡↑ 기준 · 체력단련장 적용 여부 구청 확인)', law: '장애인등편의법 시행령 별표 1 제2호 차목' },
             schoolZoneRule: 'none',
             sewageRisk: 'high',
             twoStairRule: '3f_400',
@@ -573,10 +573,10 @@
             fireBizId: 'fitness',
             authority: '관할 구청 문화체육과 (체육시설업 담당)',
             permitType: '신고 체육시설업(체육도장업) 신고 (「체육시설법」 제20조 · 처리기한 7일)',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun1', label: '제1종 근린생활시설(탁구장·체육도장)', group: 7, clause: '건축법 시행령 별표 1 제3호 마목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호' }, ledgerRegex: /탁구장|체육도장|운동시설/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun1', label: '제1종 근린생활시설(탁구장·체육도장)', group: 7, clause: '건축법 시행령 별표 1 제3호 마목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호 가목' }, ledgerRegex: /탁구장|체육도장|운동시설/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '탁구장·체육도장은 500㎡ 미만 [제1종 근린생활시설(제3호 마목)] 해당 — 500㎡ 이상이면 운동시설(5군) 용도변경 허가 필수',
-            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 해당 시 편의시설 의무 (별표 1)', law: '장애인등편의법 시행령 별표 1 차목' },
+            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 전환 시 편의시설 확인 (별표 1 제2호 차목: 체육관·운동장 500㎡↑ 기준 · 체육도장 적용 여부 구청 확인)', law: '장애인등편의법 시행령 별표 1 제2호 차목' },
             schoolZoneRule: 'none',
             sewageRisk: 'low',
             twoStairRule: '3f_400',
@@ -594,10 +594,10 @@
             fireBizId: 'screen_golf',
             authority: '관할 구청 문화체육과 (체육시설업 담당)',
             permitType: '신고 체육시설업(골프연습장업/가상체험 체육시설업) 신고 (「체육시설법」 제20조)',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(골프연습장)', group: 7, clause: '건축법 시행령 별표 1 제4호 파목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호' }, ledgerRegex: /골프연습|체력단련|당구|볼링|테니스|놀이형|운동시설/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(골프연습장)', group: 7, clause: '건축법 시행령 별표 1 제4호 파목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호 가목' }, ledgerRegex: /골프연습|체력단련|당구|볼링|테니스|놀이형|운동시설/ },
             needsLedgerEntryChangeInGeun: true,
             ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 500㎡ 미만 근생이라도 [골프연습장(제4호 파목)]은 건축물대장 기재내용 변경 신청 필수! (500㎡↑은 운동시설 용도변경 허가)',
-            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 해당 시 편의시설 의무 (별표 1)', law: '장애인등편의법 시행령 별표 1 차목' },
+            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 전환 시 편의시설 확인 (별표 1 제2호 차목: 체육관·운동장 500㎡↑ 기준 · 골프연습장 적용 여부 구청 확인)', law: '장애인등편의법 시행령 별표 1 제2호 차목' },
             schoolZoneRule: 'none',
             sewageRisk: 'medium',
             twoStairRule: '3f_400',
@@ -615,10 +615,10 @@
             fireBizId: 'office',
             authority: '관할 구청 문화체육과 (체육시설업 담당)',
             permitType: '신고 체육시설업(당구장업) 신고 (「체육시설법」 제20조)',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(당구장)', group: 7, clause: '건축법 시행령 별표 1 제4호 파목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호' }, ledgerRegex: /당구|체력단련|골프연습|볼링|테니스|운동시설/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(당구장)', group: 7, clause: '건축법 시행령 별표 1 제4호 파목' }, over: { code: 'sports_use', label: '운동시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제13호 가목' }, ledgerRegex: /당구|체력단련|골프연습|볼링|테니스|운동시설/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '500㎡ 미만 제2종근생 / 500㎡ 이상 운동시설(영업시설군 5호) 용도변경 허가 필수',
-            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 해당 시 편의시설 의무', law: '장애인등편의법 시행령 별표 1 차목' },
+            adaRule: { threshold: 500, label: '운동시설(500㎡ 이상) 전환 시 편의시설 확인 (별표 1 제2호 차목: 체육관·운동장 500㎡↑ 기준 · 당구장 적용 여부 구청 확인)', law: '장애인등편의법 시행령 별표 1 제2호 차목' },
             schoolZoneRule: 'none',
             sewageRisk: 'low',
             twoStairRule: '3f_400',
@@ -682,10 +682,10 @@
             fireBizId: 'gosiwon',
             authority: '관할 구청 건축과 (용도변경) + 관할 소방서 (완비증명)',
             permitType: '건축물 용도변경 허가 + 다중이용업 안전시설등 완비증명',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'gosiwon_use', label: '제2종 근린생활시설 중 다중생활시설 (★영업시설군 5호!)', group: 5, clause: '건축법 시행령 별표 1 제4호 거목 · 제14조 제5항 제5호' }, over: { code: 'lodging_use', label: '숙박시설 (영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제15호' }, ledgerRegex: /다중생활|고시원/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'gosiwon_use', label: '제2종 근린생활시설 중 다중생활시설 (★영업시설군 5호!)', group: 5, clause: '건축법 시행령 별표 1 제4호 거목 · 제14조 제5항 제5호' }, over: { code: 'lodging_use', label: '숙박시설 (다중생활시설 · 영업시설군 5호)', group: 5, clause: '건축법 시행령 별표 1 제15호 다목' }, ledgerRegex: /다중생활|고시원/ },
             needsLedgerEntryChangeInGeun: true,
             ledgerEntryChangeReason: '★ 중개사고 주의! 고시원(다중생활시설)은 제2종근생이더라도 「건축법 시행령」 제14조 제5항상 [영업시설군(5호)]이므로 일반 근생(7호)·업무(8호)에서 변경 시 [상위군 용도변경 허가] 필수!',
-            adaRule: { threshold: 500, label: '다중생활시설(500㎡ 미만)은 별표 1 의무대상 아님 / 500㎡↑ 숙박시설 전환 + 객실 30실 이상 시 의무 대상 (별표 1 타목)', law: '장애인등편의법 시행령 별표 1 타목 (1)' },
+            adaRule: { threshold: null, applicable: false, label: '다중생활시설(고시원) 자체는 별표 1 의무대상 아님 (단, 일반숙박·생활숙박시설 30실↑ 전환 시 별표 1 제2호 타목(1) 의무 적용)', law: '장애인등편의법 시행령 별표 1 제2호 타목 (1)' },
             schoolZoneRule: 'none',
             sewageRisk: 'high',
             twoStairRule: '3f_400',
@@ -730,7 +730,7 @@
             useRule: { kind: 'threshold', threshold: 300, under: { code: 'geun1', label: '제1종 근린생활시설(동물병원)', group: 7, clause: '건축법 시행령 별표 1 제3호 카목' }, over: { code: 'geun2', label: '제2종 근린생활시설(동물병원)', group: 7, clause: '건축법 시행령 별표 1 제4호 차목' }, ledgerRegex: /동물병원|동물미용|동물위탁/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '동일 건축물 합계 300㎡ 미만 제1종근생 / 300㎡ 이상 제2종근생 — 근생 상호 변경 예외 범위이나 구청 개설신고 시 용도 확인 권장',
-            adaRule: { threshold: 300, label: '제2종근생 동물병원(300㎡ 이상) 해당 시 장애인 편의시설 의무 (별표 1)', law: '장애인등편의법 시행령 별표 1 제2종근생 (5)' },
+            adaRule: { threshold: 300, is2024NewTarget: true, legacyThreshold: null, label: '제2종근생 동물병원(300㎡ 이상): 2025.3.20/9.20 신축·허가부터 의무 (기존 건물은 부칙 제34892호 제3조 비소급)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (5) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             sewageRisk: 'medium',
             twoStairRule: '3f_400',
@@ -751,7 +751,7 @@
             useRule: { kind: 'threshold', threshold: 300, under: { code: 'geun1', label: '제1종 근린생활시설(동물미용·위탁)', group: 7, clause: '건축법 시행령 별표 1 제3호 카목' }, over: { code: 'geun2', label: '제2종 근린생활시설(동물미용·위탁)', group: 7, clause: '건축법 시행령 별표 1 제4호 차목' }, ledgerRegex: /동물병원|동물미용|동물위탁/ },
             needsLedgerEntryChangeInGeun: false,
             ledgerEntryChangeReason: '동일 건축물 합계 300㎡ 미만 제1종근생 / 300㎡ 이상 제2종근생 (건축법 시행령 별표 1)',
-            adaRule: { threshold: 300, label: '300㎡ 이상 제2종근생 해당 시 장애인 편의시설 의무 (별표 1)', law: '장애인등편의법 시행령 별표 1 제2종근생 (5)' },
+            adaRule: { threshold: 300, is2024NewTarget: true, legacyThreshold: null, label: '제2종근생 동물미용·위탁(300㎡ 이상): 2025.3.20/9.20 신축·허가부터 의무 (기존 건물은 부칙 제34892호 제3조 비소급)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (5) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             sewageRisk: 'medium',
             twoStairRule: '3f_400',
@@ -905,13 +905,14 @@
             useRule: { kind: 'fixed', req: { code: 'geun1', label: '제1종 근린생활시설(목욕장)', group: 7, clause: '건축법 시행령 별표 1 제3호 다목 (면적 무관)' } },
             needsLedgerEntryChangeInGeun: true,
             ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [목욕장(제3호 다목)]은 건축물대장 기재내용 변경 신청 필수!',
-            adaRule: { threshold: 500, label: '목욕장 바닥면적 합계 500㎡ 이상 시 장애인 편의시설 의무 (별표 1 제1종근생 4)', law: '장애인등편의법 시행령 별표 1 제1종근생 (4)' },
+            adaRule: { threshold: 300, label: '목욕장 바닥면적 합계 300㎡ 이상 시 장애인 편의시설 의무 (별표 1 제2호 가목 4 · 2022.5.1 이전 기존 동일용도 단순 승계는 종전 500㎡↑ 유지)', law: '장애인등편의법 시행령 별표 1 제2호 가목 (4) · 비고 2' },
             schoolZoneRule: 'none',
             sewageRisk: 'high',
             twoStairRule: '3f_400',
             keyChecklist: [
                 '★ 「건축법 시행령」 제14조 제4항 단서: 근생 상호 변경 예외에서 [목욕장]은 제외 → 반드시 건축물대장 기재내용 변경 신청 필수!',
                 '★ 「다중이용업소법 시행령」 제2조 제4호: 전용 찜질방(발한 설비)은 규모 무관 다중이용업소, 물 목욕탕+발한실 겸업은 발한 부분 수용인원 100명↑ 시 완비증명 필수',
+                '★ 「장애인등편의법 시행령」 별표 1 제2호 가목 (4): 목욕장은 동일 건축물 합계 [300㎡ 이상] 시 장애인 편의시설 의무 대상!',
                 '대용량 급배수·보일러·방수·정화조 용량 및 하수도 원인자부담금(대구시 하수도 조례 제17조 — 초고위험) 사전 산정 필수'
             ]
         },
@@ -923,38 +924,40 @@
             fireBizId: 'massage',
             authority: '관할 시·군·구청 (보건소 의약과) + 관할 소방서(완비증명)',
             permitType: '안마시술소/안마원 개설신고 (「의료법」 제82조 · 시행규칙)',
-            useRule: { kind: 'fixed', req: { code: 'geun2', label: '제2종 근린생활시설(안마시술소)', group: 7, clause: '건축법 시행령 별표 1 제4호 너목' } },
+            useRule: { kind: 'fixed', req: { code: 'geun2', label: '제2종 근린생활시설(안마시술소 · 단, 소규모 안마원은 제1종근생 제3호 라목)', group: 7, clause: '건축법 시행령 별표 1 제4호 러목 (안마원: 제3호 라목)' } },
             needsLedgerEntryChangeInGeun: true,
-            ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [안마시술소(제4호 너목)]는 건축물대장 기재내용 변경 신청 필수!',
-            adaRule: { threshold: null, applicable: false, label: '별표 1 일반 의무시설 아님 (단, 안마시술소 시설·출입 기준 확인)', law: '장애인등편의법 시행령 별표 1' },
+            ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 제1·2종 근생 내 변경이라도 [안마시술소(제4호 러목) · 안마원(제3호 라목)]은 건축물대장 기재내용 변경 신청 필수!',
+            adaRule: { threshold: 0, is2024NewTarget: true, legacyThreshold: 500, label: '안마시술소 면적 무관 대상 (별표 1 제2호 나목 4 · 기존 건물은 부칙 제34892호 경과조치 확인)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (4) · 부칙 제34892호' },
             schoolZoneRule: 'none',
             sewageRisk: 'medium',
             twoStairRule: '3f_400',
             keyChecklist: [
-                '★ 대구시 도시계획 조례 제33~35조·제49조: 제1·2·3종 일반주거지역·전용주거·보전녹지·계획관리지역에서는 [안마시술소] 입지 불가! (상업·준주거·일반/준공업·자연녹지 등 확인)',
+                '★ 대구시 도시계획 조례 제33~35조·제49조: 제1·2·3종 일반주거지역·전용주거·보전녹지·계획관리지역에서는 [안마시술소(제4호 러목)] 입지 불가! (단, 소규모 [안마원]은 제1종근생 제3호 라목이므로 구분 확인 필수)',
                 '「의료법」 제82조: 시각장애인 안마사 자격인정 보유자만 개설 가능 (무자격 마사지·타이마사지 업소는 불법 개설 주의)',
-                '「다중이용업소법 시행령」 제2조 제6호: 안마시술소는 층·면적 무관 다중이용업소(완비증명·방염·화재배상책임보험 필수 · 단, 의료법상 소규모 안마원 여부 소방서 확인)'
+                '「다중이용업소법 시행령」 제2조 제6호: 안마시술소는 층·면적 무관 다중이용업소(완비증명·방염·화재배상책임보험 필수 · 단, 의료법상 소규모 안마원 여부 소방서 확인)',
+                '「장애인등편의법 시행령」 별표 1 제2호 나목 (4): 안마시술소는 편의시설 설치 대상시설(2024.9.19 개정 부칙 제34892호 경과조치 적용 여부 구청 확인)'
             ]
         },
         {
             id: 'cinema',
             group: '특수 다중이용 · 문화 · 산업',
-            label: '영화상영관 · 비디오물감상실 · 소극장',
+            label: '영화상영관 · 비디오물감상실 · 소극장 · 공연장',
             keywords: ['영화관', '영화상영관', '비디오물감상실', 'DVD방', '멀티방', '소극장', '공연장'],
             fireBizId: 'cinema',
             authority: '관할 구청 문화체육과 + 관할 소방서(완비증명)',
             permitType: '영화상영관·비디오물감상실업 등록 (「영화비디오법」 제36·58조)',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'culture_use', label: '문화 및 집회시설 (4군 · 공연장 500㎡↓ 2종근생 예외)', group: 4, clause: '건축법 시행령 별표 1 제5호 가목 (공연장 500㎡↓ 제4호 라목)' }, over: { code: 'culture_use', label: '문화 및 집회시설 (문화집회시설군 4호)', group: 4, clause: '건축법 시행령 별표 1 제5호 가목' }, ledgerRegex: /문화|집회|공연장|영화|비디오/ },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(공연장·비디오물감상실)', group: 7, clause: '건축법 시행령 별표 1 제4호 가목 (500㎡ 미만)' }, over: { code: 'culture_use', label: '문화 및 집회시설(공연장 · 4군)', group: 4, clause: '건축법 시행령 별표 1 제5호 가목 (500㎡ 이상)' }, ledgerRegex: /문화|집회|공연장|영화|비디오/ },
             needsLedgerEntryChangeInGeun: true,
-            ledgerEntryChangeReason: '근생(7군)·업무(8군) → 문화 및 집회시설(4군)은 [상위 시설군 용도변경 허가] 필수 (공연장 500㎡ 미만은 제2종근생 기재내용 변경 확인)',
-            adaRule: { threshold: 300, label: '공연장·관람장·전시장(300㎡ 또는 500㎡ 기준) 장애인 편의시설 의무 (별표 1 라목)', law: '장애인등편의법 시행령 별표 1 라목' },
+            ledgerEntryChangeReason: '「건축법 시행령」 제14조 제4항 단서: 500㎡ 미만 근생 내 변경이라도 [공연장·비디오물감상실(제4호 가목)] 기재내용 변경 신청 필수 (500㎡↑은 문화 및 집회시설 4군 상위 용도변경 허가 필수!)',
+            adaRule: { threshold: 0, is2024NewTarget: true, legacyThreshold: 300, label: '공연장(500㎡↓ 제2호 나목 3 / 500㎡↑ 다목 1): 2025.3.20/9.20 신축·허가부터 면적 무관 의무 (기존 건물은 종전 300㎡↑ 기준)', law: '장애인등편의법 시행령 별표 1 제2호 나목 (3) · 다목 (1) · 부칙 제34892호' },
             schoolZoneRule: 'strict_all',
             sewageRisk: 'medium',
-            twoStairRule: '3f_200',
+            twoStairRule: 'cinema_any',
             keyChecklist: [
                 '★ 「교육환경 보호에 관한 법률」 제9조: 비디오물감상실·복합영상물제공업(멀티방)은 학교 절대(50m)·상대(200m) 보호구역 제한 적용!',
+                '★ 「건축법 시행령」 별표 1 제4호 가목·제5호 가목: 동일 건축물 합계 500㎡ 미만 [제2종 근생 공연장](기재내용 변경 필수), 500㎡ 이상 [문화 및 집회시설(4군)] 상위 용도변경 허가 필수!',
                 '★ 「다중이용업소법 시행령」 제2조 제2호: 영화상영관·비디오물감상실·소극장은 층·면적 무관 다중이용업소 → 완비증명·방염·비상구·피난안내영상물 필수',
-                '「건축법 시행령」 제34조 제2항 제1호: 문화 및 집회시설(공연장·집회장·관람장) 바닥면적 합계 200㎡↑(피난층 외) 시 직통계단 2개소 필수'
+                '★ 「건축법 시행령」 제34조 제2항 제1호: 피난층 외의 층(2층 포함)에서 제2종근생 공연장은 [300㎡ 이상], 문화 및 집회시설은 [200㎡ 이상] 시 직통계단 2개소 필수!'
             ]
         },
         {
@@ -986,15 +989,15 @@
             fireBizId: 'factory_warehouse',
             authority: '관할 구·군청 경제과/건축과 (공장등록 · 식품제조업 시 위생과)',
             permitType: '공장등록(건축면적 500㎡↑ 의무 · 「산업집적법」 제16조) / 제조업소 건축용도 확인',
-            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(제조업소 · 배출시설 기준 충족 시)', group: 7, clause: '건축법 시행령 별표 1 제4호 너목 (500㎡ 미만)' }, over: { code: 'factory_use', label: '공장 · 창고시설 (산업 등 시설군 2호)', group: 2, clause: '건축법 시행령 별표 1 제17·18호' }, ledgerRegex: /공장|창고|제조업소|운수/ },
-            needsLedgerEntryChangeInGeun: true,
-            ledgerEntryChangeReason: '★ 500㎡ 미만 제조업소는 제2종근생(배출시설 설치허가 대상 제외)이나 [기재내용 변경] 확인, 500㎡↑ 공장·창고는 [산업등시설군 2호] 상위군 용도변경 허가 필수!',
-            adaRule: { threshold: 500, label: '공장(물품 제조·가공·수리 500㎡ 이상) 장애인 편의시설 기준 확인 (별표 1 파목)', law: '장애인등편의법 시행령 별표 1 파목' },
+            useRule: { kind: 'threshold', threshold: 500, under: { code: 'geun2', label: '제2종 근린생활시설(제조업소 · 배출시설 기준 충족 시)', group: 7, clause: '건축법 시행령 별표 1 제4호 너목 (500㎡ 미만)' }, over: { code: 'factory_use', label: '공장 · 창고시설 (산업 등 시설군 2호)', group: 2, clause: '건축법 시행령 별표 1 제17·18호' }, ledgerRegex: /공장|창고|제조업소|수리점|운수/ },
+            needsLedgerEntryChangeInGeun: false,
+            ledgerEntryChangeReason: '★ 500㎡ 미만 무배출 제조업소(제4호 너목)는 제2종근생이나 배출시설(대기/수질/소음·진동) 미해당 확인 필수, 500㎡↑ 공장·창고는 [산업등시설군 2호] 상위군 용도변경 허가 필수!',
+            adaRule: { threshold: null, factoryEmployerRule: true, label: '「장애인고용촉진법」상 장애인고용의무 사업주(상시근로자 50명↑) 운영 공장 해당 시 의무 (별표 1 제2호 파목)', law: '장애인등편의법 시행령 별표 1 제2호 파목' },
             schoolZoneRule: 'none',
             sewageRisk: 'medium',
             twoStairRule: '3f_400',
             keyChecklist: [
-                '★ 「건축법 시행령」 별표 1 제4호 너목: 500㎡ 미만 소규모 제조업소(공방·식품제조 등)는 대기/수질/소음·진동 배출시설 허가·신고 대상에 해당하지 않아야 제2종근생 입점 가능!',
+                '★ 「건축법 시행령」 별표 1 제4호 너목: 500㎡ 미만 소규모 제조업소(공방·식품제조 등)는 대기/수질/소음·진동 배출시설 허가·신고 대상에 해당하지 않아야(또는 폐수 전량 위탁처리) 제2종근생 입점 가능!',
                 '★ 「대구광역시 건축 조례」 제36조·별표 3: 500㎡↑ 공장·창고(전용·일반공업·산단 제외)는 준공업 건축선 1.5m·인접대지 1m / 기타지역 건축선 3m·인접대지 1.5m 이격 기준 확인',
                 '산업단지(성서·서대구·달성·국가산단 등) 내 입주 시 관리공단 [입주계약] 및 업종코드(한국표준산업분류) 적합 여부 사전 조회 필수',
                 '전기 수전용량(삼상 동력), 층고·지게차/화물차 진입 도로폭, 폐수·소음·악취 민원 및 「소방시설법」 특정소방대상물·위험물 저장 여부 확인 필수'
@@ -1686,26 +1689,83 @@
             ? { code: curUseManual.id, group: curUseManual.group, label: curUseManual.label }
             : parseCurrentUseCodeFromText(curUseRawText);
 
-        // 동일 건축물 내 기존 동종 용도 합산 면적 계산 (건축물대장 rawEntries 기준 — 선택 행·기포함 전유부 중복 제외!)
+        // 동일 건축물 내 기존 동종 용도 합산 면적 & 포괄 근생 행 & 동일 층 합산 계산 (선택 행·기포함 전유부 중복 제외!)
+        const excludeIdx = (selectedChoice && selectedChoice.source === 'floor_row') ? selectedChoice.rawEntryIdx : -999;
         let existingSameUseSqm = 0;
-        if (rawEntries.length > 0 && biz.useRule && biz.useRule.ledgerRegex) {
-            const excludeIdx = (selectedChoice && selectedChoice.source === 'floor_row') ? selectedChoice.rawEntryIdx : -999;
+        const existingSameUseRows = [];
+        const genericGeunsaengRows = [];
+        const rawSpecialZones = Array.isArray(landPlan && landPlan.specialZones) ? landPlan.specialZones.slice() : [];
+        if (zoningText && /지구단위계획구역/.test(zoningText) && !rawSpecialZones.includes('지구단위계획구역')) {
+            rawSpecialZones.unshift('지구단위계획구역');
+        }
+        const isLivestockBizRelevant = ['vet_clinic', 'pet_salon', 'factory_warehouse'].includes(biz.id);
+        const specialZones = rawSpecialZones.filter((z, idx, arr) => {
+            if (arr.indexOf(z) !== idx) return false;
+            if (z === '가축사육제한구역' && !isLivestockBizRelevant) return false;
+            if (z === '교육환경보호구역' && arr.some(x => /교육환경\s*(?:절대|상대)보호구역/.test(x))) return false;
+            return true;
+        });
+
+        const selectedFloorExact = String((selectedChoice && selectedChoice.floor) || '').trim();
+        let sameFloorOtherSqm = 0;
+        let sameFloorTotalSqm = 0;
+        const isSameFloorEntry = (entryFloor) => {
+            const ef = String(entryFloor || '').trim();
+            if (!ef) return false;
+            if (selectedFloorExact) return ef === selectedFloorExact;
+            if (floor.id === 'basement') return /^지하\s*1층?$/i.test(ef) || /^B1$/i.test(ef);
+            if (floor.id === '1f_direct' || floor.id === '1f_mall') return /^(?:지상\s*)?1층$/.test(ef);
+            if (floor.id === '2f') return /^(?:지상\s*)?2층$/.test(ef);
+            if (floor.id === '3f') return /^(?:지상\s*)?3층$/.test(ef);
+            return false;
+        };
+
+        if (rawEntries.length > 0) {
             for (let i = 0; i < rawEntries.length; i++) {
+                const rowUse = String(rawEntries[i].use || '').trim();
+                const rowSqm = Number(rawEntries[i].sqm) || 0;
+                if (isSameFloorEntry(rawEntries[i].floor)) {
+                    sameFloorTotalSqm += rowSqm;
+                    if (i !== excludeIdx) sameFloorOtherSqm += rowSqm;
+                }
                 if (i === excludeIdx) continue;
-                if (biz.useRule.ledgerRegex.test(rawEntries[i].use || '')) {
-                    existingSameUseSqm += Number(rawEntries[i].sqm) || 0;
+                if (biz.useRule && biz.useRule.ledgerRegex && biz.useRule.ledgerRegex.test(rowUse)) {
+                    existingSameUseSqm += rowSqm;
+                    existingSameUseRows.push({ floor: rawEntries[i].floor || '', use: rowUse, sqm: rowSqm });
+                } else if (/근린생활/.test(rowUse)) {
+                    const stripped = rowUse
+                        .replace(/제?\s*[12]\s*종/g, '')
+                        .replace(/근린생활시설|근린생활|근생/g, '')
+                        .replace(/[(),·•/\s및등]+/g, '')
+                        .trim();
+                    if (!stripped && rowSqm > 0) {
+                        genericGeunsaengRows.push({ floor: rawEntries[i].floor || '', use: rowUse, sqm: rowSqm });
+                    }
                 }
             }
             existingSameUseSqm = Math.round(existingSameUseSqm * 100) / 100;
+            sameFloorOtherSqm = Math.round(sameFloorOtherSqm * 100) / 100;
+            sameFloorTotalSqm = Math.round(sameFloorTotalSqm * 100) / 100;
         }
         const isWholeSelected = Boolean(selectedChoice && selectedChoice.source === 'whole');
+        const isFloorRowSelected = Boolean(selectedChoice && selectedChoice.source === 'floor_row');
+        if (!isFloorRowSelected && sameFloorTotalSqm > 0) {
+            // 전유부 또는 수동 입력 시 표제부 해당 층 전체 면적에 본 호실이 이미 포함되어 있으므로 차감 산정
+            sameFloorOtherSqm = Math.max(0, Math.round((sameFloorTotalSqm - areaSqm) * 100) / 100);
+        }
+        const sameFloorEffectiveTotal = isFloorRowSelected
+            ? Math.round((sameFloorOtherSqm + areaSqm) * 100) / 100
+            : (sameFloorTotalSqm > 0 ? Math.max(sameFloorTotalSqm, areaSqm) : 0);
+
         const isJeonyuAlreadySameUse = Boolean(
             selectedChoice &&
             selectedChoice.source === 'jeonyu' &&
             biz.useRule && biz.useRule.ledgerRegex &&
             biz.useRule.ledgerRegex.test(selectedChoice.use || '')
         );
+        let jeonyuDeductedSqm = 0;
         if (isJeonyuAlreadySameUse && existingSameUseSqm > 0) {
+            jeonyuDeductedSqm = Math.round(Math.min(existingSameUseSqm, areaSqm) * 100) / 100;
             existingSameUseSqm = Math.max(0, Math.round((existingSameUseSqm - areaSqm) * 100) / 100);
         }
         const combinedSameUseSqm = isWholeSelected
@@ -1757,7 +1817,10 @@
         let useCheckTitle = `필요 건축물 용도: [${reqUse.label}] (${reqUse.clause})`;
         const useDetails = [];
         if (existingSameUseSqm > 0 && !isWholeSelected) {
-            useDetails.push(`★ 동일 건축물 기존 동종 용도(${pcNum(existingSameUseSqm, 1)}㎡) + 본 영업장(${pcNum(areaSqm, 1)}㎡) = 합산 ${pcNum(combinedSameUseSqm, 1)}㎡ 기준으로 판정했습니다(기존 호실 승계 시 중복 합산 제외).`);
+            const matchedDesc = existingSameUseRows.length > 0
+                ? ` [${existingSameUseRows.slice(0, 4).map(r => `${r.floor} ${r.use} ${pcNum(r.sqm, 1)}㎡`).join(', ')}${existingSameUseRows.length > 4 ? ` 외 ${existingSameUseRows.length - 4}건` : ''}${jeonyuDeductedSqm > 0 ? ` · 본 전유호실 기포함분 ${pcNum(jeonyuDeductedSqm, 1)}㎡ 차감` : ''}]`
+                : '';
+            useDetails.push(`★ 동일 건축물 기존 동종 용도(${pcNum(existingSameUseSqm, 1)}㎡${matchedDesc}) + 본 영업장(${pcNum(areaSqm, 1)}㎡) = 합산 ${pcNum(combinedSameUseSqm, 1)}㎡ 기준으로 판정했습니다(「건축법 시행령」 별표 1 비고 1·2: 공용부분 비례배분 포함 · 기존 호실 승계 시 중복 제외).`);
         }
 
         if (curUseParsed.code) {
@@ -2066,24 +2129,65 @@
         }
 
         // ---------------------------------------------------------------------
-        // 축 5: 장애인 편의시설 의무 (장애인등편의법 제9조 · 시행령 제5조③ 단서 · 별표 1 비고 · 부칙 제32607호 2022.5.1!)
+        // 축 5: 장애인 편의시설 의무 (장애인등편의법 제9조 · 시행령 제5조③ 단서 · 별표 1 · 부칙 제32607호/제34892호!)
         // ---------------------------------------------------------------------
         const ada = biz.adaRule;
-        const adaNotApplicable = ada.applicable === false || ada.threshold === null;
+        const adaNotApplicable = (ada.applicable === false || ada.threshold === null) && !ada.factoryEmployerRule;
         const isPre2022 = bldgDateInt > 0 && bldgDateInt < 20220501;
         const isPost2022 = bldgDateInt >= 20220501;
         const needsUseChange = useCheckLevel === 'danger' || useCheckLevel === 'warn';
+        // 대통령령 제34892호 (2024.9.19 공포) 적용일: 연면적 2,000㎡↑ 2025.03.20 / 2,000㎡↓ 2025.09.20
+        const decree2024CutoffInt = (grossSqm >= 2000) ? 20250320 : 20250920;
+        const decree2024CutoffStr = (grossSqm >= 2000) ? '2025.03.20' : (grossSqm > 0 ? '2025.09.20' : '2025.03.20·09.20');
+        const isPre2024Decree = bldgDateInt > 0 && bldgDateInt < (grossSqm > 0 ? decree2024CutoffInt : 20250320);
+        const isPost2024Decree = bldgDateInt >= (grossSqm > 0 ? decree2024CutoffInt : 20250920);
 
         let adaLevel = 'ok';
         let adaBadge = '';
         let adaTitle = '';
         let adaDetail = '';
 
-        if (adaNotApplicable) {
+        if (ada.factoryEmployerRule) {
+            adaLevel = 'info';
+            adaBadge = '상시근로자 50명↑ 기준';
+            adaTitle = '공장 장애인 편의시설 — 면적 아닌 [장애인고용의무 사업주(상시 50명↑)] 여부 기준 (별표 1 파목)';
+            adaDetail = '「장애인등편의법 시행령」 별표 1 제2호 파목: 물품 제조·가공·수리 공장은 바닥면적이 아니라 「장애인고용촉진 및 직업재활법」상 장애인고용의무가 있는 사업주(상시근로자 50명 이상)가 운영하는 시설에 한해 편의시설 설치 의무가 적용됩니다.';
+        } else if (adaNotApplicable) {
             adaLevel = 'ok';
             adaBadge = '별표 1 의무대상 아님';
             adaTitle = ada.label;
             adaDetail = '「장애인등편의법 시행령」 별표 1 설치 대상시설에는 해당하지 않으나, 개별 업종 법령(음악산업법·식품위생법·건축법)의 출입구·통로폭·피난 기준은 별도 확인해야 합니다.';
+        } else if (ada.is2024NewTarget) {
+            // 2024.9.19 대통령령 제34892호 신설·확대 대상: 제2종근생 학원·교습소·독서실·동물병원(300㎡↑)·공연장(500㎡↓)·안마시술소
+            const minReq = Number(ada.threshold) || 0;
+            const legacyTh = ada.legacyThreshold;
+            const hitsLegacy = legacyTh !== null && legacyTh !== undefined && combinedSameUseSqm >= legacyTh;
+            if (minReq > 0 && combinedSameUseSqm < minReq) {
+                adaLevel = 'ok';
+                adaBadge = `기준(${minReq}㎡) 미만`;
+                adaTitle = `동일 건축물 합계 ${pcNum(combinedSameUseSqm, 1)}㎡ < ${minReq}㎡ — 제1종근생 해당으로 편의시설 의무 제외`;
+                adaDetail = `${ada.label} — 현재 합계 ${pcNum(combinedSameUseSqm, 1)}㎡로 ${minReq}㎡ 미만(제1종근생)에 해당하나, 같은 건물 내 동일 업종 합산이 ${minReq}㎡ 이상이 되면 제2종근생 기준을 확인해야 합니다.`;
+            } else if (hitsLegacy) {
+                adaLevel = 'warn';
+                adaBadge = `${legacyTh}㎡↑ 종전 기준 의무`;
+                adaTitle = `동일 건축물 합계 ${pcNum(combinedSameUseSqm, 1)}㎡ ≥ ${legacyTh}㎡ — 신축·기존 건물 모두 편의시설 확인 필수`;
+                adaDetail = `「장애인등편의법 시행령」 별표 1 (${ada.law}): ${legacyTh}㎡ 이상 구간은 2024.9.19 개정 이전 종전 규정에서도 설치 의무 대상입니다. 주출입구 접근로·단차 제거(경사로)·출입문 유효폭(0.9m↑)·장애인 화장실·승강기 등 기준 충족 여부를 관할 구청에 확인하세요 (단, 기존 동일 용도 단순 승계는 기존 준공 기준 유지).`;
+            } else if (isPost2024Decree) {
+                adaLevel = 'warn';
+                adaBadge = `2025년 신축·허가 의무`;
+                adaTitle = `${decree2024CutoffStr} 이후 건물(${bldgDateLabel}) — 2024.9.19 개정 편의시설 의무 적용! (${pcNum(combinedSameUseSqm, 1)}㎡)`;
+                adaDetail = `「장애인등편의법 시행령」 별표 1 (${ada.law}) · 부칙 제34892호 제2조: 적용일(${decree2024CutoffStr}) 이후 허가·신축 건축물이므로 주출입구 접근로·경사로·출입문 유효폭(0.9m↑)·장애인 화장실 등 의무 기준을 관할 구청에 반드시 확인하세요.`;
+            } else if (isPre2024Decree) {
+                adaLevel = 'ok';
+                adaBadge = '기존 건물 비소급 (부칙 제3조)';
+                adaTitle = `적용일(${decree2024CutoffStr}) 이전 기존 건물(${bldgDateLabel}) — 2024.9.19 신설 기준 비소급! (${pcNum(combinedSameUseSqm, 1)}㎡)`;
+                adaDetail = `★ 핵심 팩트(대통령령 제34892호 부칙 제3조 ①② · 2024.9.19 공포): 연면적 2,000㎡ 이상은 2025.03.20, 2,000㎡ 미만은 2025.09.20 전에 이미 설치(허가·시공)된 기존 건축물은 이후 증축·대수선·용도변경을 하더라도 2024.9.19 신설·확대된 제2종근생 기준이 소급 적용되지 않고 [종전의 규정]에 따릅니다!${legacyTh ? ` (단, 동일 건물 합계 ${legacyTh}㎡ 이상 구간으로 넘어가면 종전 규정상 의무 대상)` : ''}`;
+            } else {
+                adaLevel = 'warn';
+                adaBadge = '허가일·연면적 확인 (부칙 제3조)';
+                adaTitle = `2024.9.19 개정 대상(${pcNum(combinedSameUseSqm, 1)}㎡) — 기존 건물(2025.3.20/9.20 이전)은 비소급 · 신축은 의무`;
+                adaDetail = `★ 핵심 팩트(대통령령 제34892호 부칙 제2·3조): ① 연면적 2,000㎡↑은 2025.03.20, 2,000㎡↓은 2025.09.20 이후 신축·허가 건물부터 편의시설 의무 적용! ② 그 이전 기존 건축물은 용도변경·대수선을 하더라도 종전의 규정이 적용됩니다. 건축물대장 PDF를 올리시면 허가일·연면적으로 자동 판별합니다.`;
+            }
         } else if (ada.is2022Expanded50) {
             // 소매점 · 휴게/일반음식점 · 제과점 · 이용원/미용원 · 키즈카페 음식점겸업 (2022.5.1 대통령령 제32607호 300㎡→50㎡ 확대 · 부칙 제2조 비소급!)
             if (combinedSameUseSqm < 50) {
@@ -2118,22 +2222,17 @@
                 adaDetail = `★ 핵심 팩트(시행령 부칙 제32607호 제2조 · 2022.5.1 시행): ① 2022.5.1 이전 기존 근생 건물에 용도변경·대수선 없이 단순 임차·영업신고 시 50㎡ 기준 [비소급](종전 300㎡↑ 기준)! ② 2022.5.1 이후 신축·허가 건물이거나 용도변경·대수선 수반 시 [50㎡↑ 편의시설 의무 적용]! 위에서 건축물대장 PDF를 올리시면 허가일·사용승인일로 자동 판별해 드립니다.`;
             }
         } else if (ada.biko100ExemptOnChange) {
-            // 의원 · 치과의원 · 한의원 · 산후조리원 (시행령 제5조 ③ 단서 · 별표 1 비고 3: 100㎡ 미만 기존 건물 용도변경 제외!)
-            if (combinedSameUseSqm < 100 && isPre2022) {
-                adaLevel = 'ok';
-                adaBadge = '100㎡ 미만 용도변경 제외';
-                adaTitle = `100㎡ 미만 기존 건물(${bldgDateLabel}) 용도변경 — 장애인 편의시설 의무 제외 (${pcNum(combinedSameUseSqm, 1)}㎡)`;
-                adaDetail = `「장애인등편의법 시행령」 제5조 제3호 단서 · 별표 1 비고 3: 바닥면적 합계 100㎡ 미만 의원·치과의원·한의원·산후조리원은 기존 건물에서 용도변경·대수선으로 입점할 때 장애인 편의시설 설치 의무에서 제외됩니다 (단, 신축·별동 증축·전부 개축·재축만 적용).`;
-            } else if (combinedSameUseSqm < 100 && !isPost2022) {
-                adaLevel = 'warn';
-                adaBadge = '100㎡ 미만 · 신축 여부 확인';
-                adaTitle = `100㎡ 미만(${pcNum(combinedSameUseSqm, 1)}㎡) — 기존 건물 용도변경 제외 / 신축(2022.5.1↑) 시 의무 (비고 3)`;
-                adaDetail = `「장애인등편의법 시행령」 제5조 제3호 단서 · 별표 1 비고 3: 100㎡ 미만 의원·산후조리원은 기존 건물 용도변경 시 편의시설 설치 대상에서 제외되나, 신축·별동 증축·전부 개축·재축은 적용됩니다. 건축물대장 PDF를 올려 허가·사용승인일을 확인하세요.`;
+            // 의원 · 치과의원 · 한의원 · 산후조리원 (시행령 제5조 ③ 단서 · 별표 1 가목 8 · 비고 3: 100㎡ 미만 기존 건물 용도변경·대수선 제외!)
+            if (combinedSameUseSqm < 100) {
+                adaLevel = (bldgDateInt > 0) ? 'ok' : 'warn';
+                adaBadge = '100㎡ 미만 기존건물 용도변경 제외';
+                adaTitle = `100㎡ 미만(${pcNum(combinedSameUseSqm, 1)}㎡${bldgDateLabel ? ` · ${bldgDateLabel}` : ''}) — 기존 건물 용도변경·대수선 의무 제외 (신축·별동증축·전부개축만 의무)`;
+                adaDetail = `★ 핵심 팩트(「장애인등편의법 시행령」 제5조 제3호 단서 · 별표 1 제2호 가목 8 · 비고 3): 바닥면적 합계 100㎡ 미만 의원·치과의원·한의원·산후조리원은 기존 건축물에서 용도변경·대수선으로 입점할 때 장애인 편의시설 설치 의무에서 제외됩니다! (단, 최초 신축·별개의 건축물 증축·전부 개축·재축 시에는 면적 무관 의무 적용 — 신축 분양 상가 최초 입점 여부 확인)`;
             } else {
                 adaLevel = 'warn';
-                adaBadge = '편의시설 확인 필수';
-                adaTitle = `${isPost2022 ? `2022.5.1↑ 신축 건물(${bldgDateLabel})` : `100㎡ 이상(${pcNum(combinedSameUseSqm, 1)}㎡)`} — 장애인 편의시설 확인 필수 (별표 1 가목 8)`;
-                adaDetail = `「장애인등편의법」 제9조 · 시행령 별표 1 가목 (8) · 비고 3: 주출입구 접근로·단차 제거(경사로)·출입문 유효폭(0.9m↑)·장애인 화장실·승강기 등 기준 적용 여부를 관할 구청·보건소에 반드시 확인하세요 (※ 기존 동일 용도 단순 승계 시 종전 기준 유지).`;
+                adaBadge = '100㎡↑ 편의시설 확인 필수';
+                adaTitle = `동일 건축물 합계 ${pcNum(combinedSameUseSqm, 1)}㎡(≥ 100㎡${bldgDateLabel ? ` · ${bldgDateLabel}` : ''}) — 용도변경·대수선·신축 시 편의시설 확인 필수 (별표 1 가목 8)`;
+                adaDetail = `「장애인등편의법」 제9조 · 시행령 제5조 ③ · 별표 1 제2호 가목 (8) · 비고 3: 100㎡ 이상 의원·산후조리원은 신축·용도변경·대수선 시 주출입구 접근로·단차 제거(경사로)·출입문 유효폭(0.9m↑)·장애인 화장실·승강기(500㎡↑ 의무/미만 권장 등 별표 2 기준) 적용 여부를 관할 구청·보건소에 반드시 확인하세요 (※ 2022.5.1 이전 이미 동일 용도였던 공간을 용도변경·대수선 없이 단순 승계 시 종전 500㎡↑ 기준 유지).`;
             }
         } else {
             const adaTriggered = ada.threshold === 0 || combinedSameUseSqm >= ada.threshold;
@@ -2163,18 +2262,35 @@
         const isNonEvacFloor = floor.id !== '1f_direct' && floor.id !== '1f_mall';
         let needsTwoStairs = false;
         let twoStairReason = '';
+        let twoStairFloorLimit = isBasement ? 200 : (is3PlusFloor ? 400 : 0);
         if (isBasement && areaSqm >= 200) {
             needsTwoStairs = true;
             twoStairReason = `지하층 거실 바닥면적 ${pcNum(areaSqm, 1)}㎡ ≥ 200㎡ (건축법 시행령 제34조 제2항 제5호)`;
-        } else if ((biz.twoStairRule === 'any_200' || reqUse.code === 'amuse_use') && areaSqm >= 200 && isNonEvacFloor) {
-            needsTwoStairs = true;
-            twoStairReason = `위락시설 주점영업 층(피난층 외) 바닥면적 ${pcNum(areaSqm, 1)}㎡ ≥ 200㎡ (제34조 제2항 제1호)`;
-        } else if (is3PlusFloor && (biz.twoStairRule === '3f_200' || reqUse.code === 'sales_use' || reqUse.code === 'lodging_use') && areaSqm >= 200) {
-            needsTwoStairs = true;
-            twoStairReason = `3층 이상 학원·독서실·의료·판매·숙박시설 거실 ${pcNum(areaSqm, 1)}㎡ ≥ 200㎡ (제34조 제2항 제2호)`;
-        } else if (is3PlusFloor && biz.twoStairRule === 'pc_3f_300' && areaSqm >= 300) {
-            needsTwoStairs = true;
-            twoStairReason = `3층 이상 PC방 바닥면적 ${pcNum(areaSqm, 1)}㎡ ≥ 300㎡ (제34조 제2항 제2호)`;
+        } else if (biz.twoStairRule === 'cinema_any' && isNonEvacFloor) {
+            const cinemaLimit = reqUse.code === 'culture_use' ? 200 : 300;
+            twoStairFloorLimit = cinemaLimit;
+            if (areaSqm >= cinemaLimit) {
+                needsTwoStairs = true;
+                twoStairReason = `${reqUse.code === 'culture_use' ? '문화 및 집회시설 공연장' : '제2종근생 공연장'}(피난층 외) 바닥면적 ${pcNum(areaSqm, 1)}㎡ ≥ ${cinemaLimit}㎡ (제34조 제2항 제1호)`;
+            }
+        } else if ((biz.twoStairRule === 'any_200' || reqUse.code === 'amuse_use') && isNonEvacFloor) {
+            twoStairFloorLimit = 200;
+            if (areaSqm >= 200) {
+                needsTwoStairs = true;
+                twoStairReason = `위락시설 주점영업 층(피난층 외) 바닥면적 ${pcNum(areaSqm, 1)}㎡ ≥ 200㎡ (제34조 제2항 제1호)`;
+            }
+        } else if (is3PlusFloor && (biz.twoStairRule === '3f_200' || reqUse.code === 'sales_use' || reqUse.code === 'lodging_use')) {
+            twoStairFloorLimit = 200;
+            if (areaSqm >= 200) {
+                needsTwoStairs = true;
+                twoStairReason = `3층 이상 학원·독서실·의료·판매·숙박시설 거실 ${pcNum(areaSqm, 1)}㎡ ≥ 200㎡ (제34조 제2항 제2호)`;
+            }
+        } else if (is3PlusFloor && biz.twoStairRule === 'pc_3f_300') {
+            twoStairFloorLimit = 300;
+            if ((combinedSameUseSqm >= 300 && areaSqm >= 200) || areaSqm >= 300) {
+                needsTwoStairs = true;
+                twoStairReason = `3층 이상 PC방(해당 용도 합계 ${pcNum(combinedSameUseSqm, 1)}㎡ ≥ 300㎡ · 거실 200㎡↑) (제34조 제2항 제2호)`;
+            }
         } else if (is3PlusFloor && areaSqm >= 400) {
             needsTwoStairs = true;
             twoStairReason = `3층 이상 일반 거실 ${pcNum(areaSqm, 1)}㎡ ≥ 400㎡ (제34조 제2항 제4호)`;
@@ -2187,7 +2303,7 @@
             infraBits.push('정화조·하수도(대구시 하수도 조례 제17조): 업종 전환·용도변경 시 1일 오수발생량 10㎥ 이상 증가 여부(누적 합산 주의 · 기납부 공제) 및 급배수 배관 확인 권장.');
         }
         if (needsTwoStairs) {
-            infraBits.push(`★ [직통계단 2개소 필수 확인] ${twoStairReason} — 복도·계단·화장실 제외 거실 합계 기준이므로 도면·현장 직통계단 2개소 설치 여부를 반드시 확인하세요.`);
+            infraBits.push(`★ [직통계단 2개소 필수 확인] ${twoStairReason} — 복도·계단·화장실 제외 거실 합계 기준이며, 2개소 출입구 간 이격거리(평면 대각선 1/2↑ · 스프링클러 시 1/3↑, 피난방화규칙 제8조 ②)까지 도면·현장 확인 필수!`);
         }
         if (useCheckLevel === 'danger' || useCheckLevel === 'warn') {
             infraBits.push(`부설주차장(대구시 주차장 조례 제15·16조 · ${pcFmtYmd(parkingOrd && parkingOrd.effectiveDate)} 시행): 용도변경 시 법정 주차대수 증가분 확보 여부 확인 (※ 부설주차장 10대 이상 시설은 총 주차대수의 3% 이상 장애인 전용주차구획 설치 의무).`);
@@ -2262,6 +2378,289 @@
             });
         }
 
+        // ---------------------------------------------------------------------
+        // 중개사가 추가로 꼭 확인해야 할 체크포인트 (동일업종 합산·서류누락·연쇄규제·현장실사)
+        // ---------------------------------------------------------------------
+        const additionalChecks = [];
+        const addCheck = (priority, category, itemTitle, why, howToVerify) => {
+            additionalChecks.push({ priority, category, title: itemTitle, why, howToVerify });
+        };
+
+        // (A) 공적장부 누락 · 교차발급 가이드
+        if (!bldgLedger && jeonyuLedger) {
+            addCheck(
+                'critical',
+                '공적장부 추가 발급',
+                '집합건축물대장 [표제부](및 총괄표제부) 추가 업로드 필수',
+                '현재 [전유부] 1장만 분석되어 건물 전체의 타 호실 동일업종 누적면적, 표제부 위반건축물, 연면적, 건축허가일, 부설주차장 총 대수, 건물 소방안전관리 등급을 확인할 수 없습니다.',
+                '정부24·세움터에서 해당 동 [집합건축물대장 표제부](같은 대지 내 2동 이상이면 [총괄표제부] 포함) PDF를 발급해 위 칸에 추가로 올리세요.'
+            );
+        } else if (bldgLedger && bldgLedger.isChonggwal) {
+            addCheck(
+                'critical',
+                '공적장부 추가 발급',
+                '해당 동 [표제부] 및 해당 호실 [전유부] 추가 업로드 필수',
+                '총괄표제부에는 층별 세부 용도·면적과 개별 동 위반내역이 생략됩니다. 또한 「건축법 시행령」 별표 1 제3호 가목에 따라 하나의 대지에 2동 이상 건축물이 있으면 같은 건축물로 보아 동일업종 면적을 합산 검토해야 합니다.',
+                '임대할 동(棟)의 [표제부]와 [전유부] PDF를 함께 발급해 교차분석하고, 다른 동에 동일 업종이 입점해 있는지도 확인하세요.'
+            );
+        } else if (!bldgLedger && !jeonyuLedger) {
+            addCheck(
+                'warn',
+                '공적장부 추가 발급',
+                '건축물대장(표제부·전유부) PDF 업로드 후 위반건축물·동일업종 합산·허가일 확정',
+                '현재 수동 입력 기준 사전 검토입니다. 실제 건축물대장의 위반건축물 표기, 타 층 동일업종 누적면적, 부속용도(주차장·기계실) 여부, 건축허가일(장애인편의·스프링클러 비소급 판별)은 대장 원본 확인이 필수입니다.',
+                '정부24·세움터에서 최신 건축물대장 PDF를 내려받아 위 업로드 칸에 넣으세요.'
+            );
+        }
+        if (!landPlan) {
+            addCheck(
+                'warn',
+                '공적장부 추가 발급',
+                '토지이용계획확인원(토지이음 무료) 추가 발급·교차검증 권장',
+                '건축물대장만으로는 [지구단위계획구역(권장·불허용도)], [학교 교육환경보호구역(절대 50m·상대 200m)], [접도 도로폭(판매시설 15m↑ 등)], 구 대장 누락 [용도지역 1·2·3종 구분]을 놓쳐 중개사고가 발생할 수 있습니다.',
+                '토지이음(eum.go.kr)에서 지번 조회 후 PDF 저장 → 위 [토지이용계획확인원 올리기]에 넣으세요.'
+            );
+        }
+
+        // (B) 동일 건축물 내 동일업종 바닥면적 합산 정밀 가이드 (별표 1 비고 제1·2호 + 초과 시 연쇄규제!)
+        let areaThreshold = 0;
+        let overUseLabel = '';
+        let overUseCode = '';
+        let overUseGroup = 0;
+        let underUseGroup = 7;
+        if (biz.useRule.kind === 'threshold') {
+            areaThreshold = biz.useRule.threshold;
+            overUseLabel = biz.useRule.over.label;
+            overUseCode = biz.useRule.over.code;
+            overUseGroup = biz.useRule.over.group;
+            underUseGroup = biz.useRule.under.group;
+        } else if (biz.useRule.kind === 'multi_tier') {
+            const topTier = biz.useRule.tiers[biz.useRule.tiers.length - 1];
+            const midTier = biz.useRule.tiers.length >= 3 ? biz.useRule.tiers[1] : biz.useRule.tiers[0];
+            areaThreshold = midTier.max;
+            overUseLabel = topTier.label;
+            overUseCode = topTier.code;
+            overUseGroup = topTier.group;
+            underUseGroup = midTier.group;
+        }
+
+        if (areaThreshold > 0) {
+            const isExceeded = combinedSameUseSqm >= areaThreshold;
+            const isNearLimit = !isExceeded && combinedSameUseSqm >= areaThreshold * 0.75;
+            const remainSqm = Math.max(0, Math.round((areaThreshold - combinedSameUseSqm) * 10) / 10);
+            const isHigherGroupJump = overUseGroup > 0 && underUseGroup > 0 && overUseGroup < underUseGroup;
+            const isDanran = biz.id === 'bar_danran';
+            const sameRowsTxt = existingSameUseSqm > 0 && existingSameUseRows.length > 0
+                ? `대장에서 탐지된 기존 동종 용도 [${existingSameUseRows.slice(0, 4).map(r => `${r.floor} ${r.use} ${pcNum(r.sqm, 1)}㎡`).join(', ')}${existingSameUseRows.length > 4 ? ` 외 ${existingSameUseRows.length - 4}건` : ''}${jeonyuDeductedSqm > 0 ? ` · 본 전유호실 기포함분 ${pcNum(jeonyuDeductedSqm, 1)}㎡ 차감` : ''}] 합계 ${pcNum(existingSameUseSqm, 1)}㎡ + 본 영업장 ${pcNum(areaSqm, 1)}㎡ = 총 ${pcNum(combinedSameUseSqm, 1)}㎡.`
+                : `검토 면적 ${pcNum(combinedSameUseSqm, 1)}㎡(기준 ${pcNum(areaThreshold, 0)}㎡).`;
+
+            if (isExceeded) {
+                const rawChainItems = [];
+                if (isHigherGroupJump) {
+                    rawChainItems.push(`[상위 시설군 용도변경 허가](「건축법」 제19조 ②: ${FACILITY_GROUPS[underUseGroup]}→${FACILITY_GROUPS[overUseGroup]}, 500㎡↑ 허가는 건축사 설계 및 사용승인 필수)`);
+                    rawChainItems.push(`[부설주차장 추가 확보](「대구시 주차장 조례」 제15조·별표 2: 용도 전환으로 법정 주차대수가 늘어나면 부족분 확보 불가 시 용도변경 자체가 반려!)`);
+                    rawChainItems.push(`[구조안전 확인서 제출 여부](「건축법 시행령」 제32조: 상위군 용도변경·대수선 수반 시 기존 건물 구조안전/내진 확인 필요 여부 건축사 사전 검토)`);
+                } else if (overUseGroup > underUseGroup) {
+                    rawChainItems.push(`[하위 시설군 용도변경 신고](「건축법」 제19조 ②: ${FACILITY_GROUPS[underUseGroup]}→${FACILITY_GROUPS[overUseGroup]}) 및 용도지역 한도(예: 1종일반주거 500㎡↑ 업무시설 불가) 확인`);
+                    rawChainItems.push(`[부설주차장 기준 변동 여부](「대구시 주차장 조례」 제15조: 용도 전환에 따른 주차대수 증감 확인)`);
+                } else if (underUseGroup === 7 && overUseGroup === 7) {
+                    rawChainItems.push(`[제1종→제2종 근생 전환](용도지역 허용 여부·정화조 용량 및 하수도 원인자부담금·장애인편의시설 기준 확인)`);
+                } else {
+                    rawChainItems.push(`[같은 시설군(${FACILITY_GROUPS[overUseGroup]}) 내 건축물대장 기재내용 변경 신청](「건축법」 제19조 ③) 및 전환 용도의 용도지역·부설주차장 기준 확인`);
+                }
+                if (['edu_use', 'sales_use', 'lodging_use', 'culture_use', 'amuse_use', 'med_use'].includes(overUseCode)) {
+                    rawChainItems.push(`[직통계단 2개소·피난 기준 강화](「건축법 시행령」 제34조 ②: [${overUseLabel}] 전환 시 피난층 외/3층 이상 2개소 기준이 400㎡→200㎡로 강화!)`);
+                } else {
+                    rawChainItems.push(`[직통계단·피난 기준 확인](「건축법 시행령」 제34조 ②: 지하층 200㎡↑ · 3층 이상 거실 400㎡↑ 해당 여부 확인)`);
+                }
+                rawChainItems.push(`[장애인 편의시설·소방 등급 확인](「장애인등편의법」·「소방시설법」: 500㎡↑ 교육연구/업무/운동, 1,000㎡↑ 판매, 300㎡↑ 휴게음식점·동물병원 등 전환 기준 확인)`);
+                const circNums = ['①', '②', '③', '④', '⑤', '⑥'];
+                const chainItems = rawChainItems.map((txt, idx) => `${circNums[idx] || `${idx + 1}.`} ${txt}`);
+                addCheck(
+                    'critical',
+                    '동일업종 합산 초과 · 연쇄규제',
+                    `합산 ${pcNum(combinedSameUseSqm, 1)}㎡ ≥ [${pcNum(areaThreshold, 0)}㎡] 기준 초과 → [${overUseLabel}] 연쇄규제 필수 확인!`,
+                    `${sameRowsTxt} 기준(${pcNum(areaThreshold, 0)}㎡)을 초과하므로 아래 사항을 반드시 확인해야 합니다: ${chainItems.join(' / ')} ※ 단, 「건축법 시행령」 별표 1 비고 제2호에 따라 집합건물 등 내부가 독립 구분된 별개 호실은 원칙적 구분 산정 대상이나, ${isDanran ? '[단란주점(제4호 더목)]은 내부 구분과 무관하게 무조건 건물 전체 합산!' : '(가) 동일인이 둘 이상 호실·층 사용, (나) 다른 임차인이라도 통로·창고 공유·동일 명칭 홍보/연계 사용, (다) 비구분 통건물(일반건축물)인 경우 모두 합산됩니다!'}`,
+                    '관할 구청 건축과(세움터 용도별 누적면적 조회) 및 건축사사무소에 [주차대수 증가분 · 구조안전 · 직통계단 · 용도변경 허가 가능 여부]를 계약 전 사전 검토받으세요.'
+                );
+            } else if (isNearLimit) {
+                addCheck(
+                    'critical',
+                    '동일업종 합산 임박 (공용면적 주의)',
+                    `[${pcNum(areaThreshold, 0)}㎡] 기준까지 잔여 ${pcNum(remainSqm, 1)}㎡ 임박 — 공용면적 비례배분·타 호실 합산 시 초과 위험!`,
+                    `${sameRowsTxt} 「건축법 시행령」 별표 1 비고 제1호에 따라 법정 "해당 용도로 쓰는 바닥면적"은 전용면적이 아니라 [실사용면적 + 공용부분(복도·계단·화장실 등) 비례배분 면적]을 합한 면적입니다! 임대차계약서 전용면적만 보고 ${pcNum(areaThreshold, 0)}㎡ 미만이라 안심했다가 공용면적 비례배분이나 같은 건물(또는 같은 대지 내 다른 동)의 기존 동일업종 면적이 더해져 ${pcNum(areaThreshold, 0)}㎡를 넘기면 즉시 [${overUseLabel}]로 전환되어 용도변경 허가·주차장 추가 확보 문제가 발생합니다.`,
+                    '건축물대장상 [전용+공용(공급) 바닥면적]으로 재계산하고, 관할 구청 건축과(세움터)에서 건물 내 동일 세부용도 기존 누적면적을 반드시 조회하세요.'
+                );
+            } else if (existingSameUseSqm > 0) {
+                addCheck(
+                    'warn',
+                    '동일업종 합산 확인',
+                    `건물 내 기존 동일업종(${pcNum(existingSameUseSqm, 1)}㎡) 탐지 — 공용면적 포함 ${pcNum(areaThreshold, 0)}㎡ 미만 유지 확인`,
+                    `${sameRowsTxt} 현재 기준(${pcNum(areaThreshold, 0)}㎡) 대비 잔여 ${pcNum(remainSqm, 1)}㎡입니다. 「건축법 시행령」 별표 1 비고 제1·2호(공용부분 비례배분 · 동일인 다수 호실 합산 · 통로/창고/명칭 연계 사용 합산${isDanran ? ' · 단란주점은 구분 여부 무관 무조건 합산' : ''}) 및 같은 대지 내 다른 동(棟) 존재 여부까지 함께 확인하세요.`,
+                    '관할 구청 건축과(세움터)에서 기존 동일용도 누적면적 및 본 호실 공용면적 비례배분 포함 바닥면적을 최종 확인하세요.'
+                );
+            } else {
+                addCheck(
+                    'tip',
+                    '동일업종 합산 원칙',
+                    `같은 건물(·같은 대지 타 동) 동일업종 합산 ${pcNum(areaThreshold, 0)}㎡ 초과 여부 사전 확인`,
+                    `「건축법 시행령」 별표 1 비고 제1·2호: 바닥면적은 공용부분(복도·계단·화장실) 비례배분 면적을 포함하며, 같은 대지 내 2동 이상 건축물도 같은 건축물로 봅니다. 독립 구분 호실은 구분 산정이 원칙이나, ${isDanran ? '[단란주점(더목)]은 구분 여부와 무관하게 무조건 합산' : '동일인이 둘 이상 호실 사용(나목) 또는 다른 임차인 간 통로·창고 공유/동일 명칭 연계 사용(다목) · 비구분 일반건축물은 합산'}되어 ${pcNum(areaThreshold, 0)}㎡ 이상이 되면 [${overUseLabel}] 용도변경 허가·부설주차장 추가 확보·직통계단·장애인편의 기준이 연쇄 적용됩니다.`,
+                    '임대인·관리사무소·현장 간판 및 구청 건축과(세움터)에서 타 층·타 동 동일업종 입점 면적을 확인하세요.'
+                );
+            }
+        }
+
+        // (B-2) 건축물대장 층별현황에 세부용도 없이 '근린생활시설'로만 포괄 표기된 층 경고
+        if (genericGeunsaengRows.length > 0 && (areaThreshold > 0 || biz.academyHazardCheck)) {
+            const genPreview = genericGeunsaengRows.slice(0, 4).map(r => `${r.floor} ${r.use}(${pcNum(r.sqm, 1)}㎡)`).join(', ');
+            addCheck(
+                'warn',
+                '대장 포괄표기 숨은 업종',
+                `대장에 세부업종 없이 [근린생활시설]로만 표기된 층 ${genericGeunsaengRows.length}건 — 현장 간판·실사용 업종 필수 확인!`,
+                `탐지 행: ${genPreview}${genericGeunsaengRows.length > 4 ? ` 외 ${genericGeunsaengRows.length - 4}건` : ''}. 대장에 세부 업종명이 생략되어 있으면 자동 면적 합산${biz.academyHazardCheck ? ' 및 유해업소(단란·노래연습장 등) 탐지' : ''}에서 누락될 수 있습니다.`,
+                '현장 건물 간판·층별 안내판·임대인 확인을 통해 해당 층에 실제로 어떤 업종이 몇 ㎡로 영업 중인지 반드시 직접 확인하세요.'
+            );
+        }
+
+        // (B-3) 학원·교습소 전용 2중 합산 트랩 (건축 500㎡ vs 소방·전기 수용인원 300명!)
+        if (biz.id === 'academy' || biz.id === 'gyoseupso') {
+            addCheck(
+                'warn',
+                '학원 2중 합산 주의',
+                '학원은 ① 건축용도(500㎡: 학원·교습소 합산)와 ② 소방·전기(300명: 학원·독서실 합산) 기준이 별도!',
+                '① 「건축법 시행령」 별표 1 제4호 카목: 같은 건축물 내 학원+교습소+직업훈련소 합계 500㎡↑ 시 [교육연구시설] 용도변경 허가(독서실은 제4호 타목으로 별도). ② 「다중이용업소법 시행령」 제2조 ③ · 「대구시 학원 조례」: 건물 내 학원·독서실 전체 수용인원 합산(강의실 면적 ÷ 1.9㎡)이 300명↑(또는 100~299명+타 다중이용업소 공존)이면 다중이용업 완비증명 + 한국전기안전공사 [전기안전점검확인서] 필수!',
+                '관할 교육지원청(학원담당) 및 관할 소방서에서 건물 내 기존 학원·독서실 등록 현황과 총 수용인원을 계약 전 확인하세요.'
+            );
+        }
+
+        // (C) 같은 층 면적 합산에 따른 직통계단 2개소 함정 (건축법 시행령 제34조 제2항)
+        if (isNonEvacFloor && twoStairFloorLimit > 0 && !needsTwoStairs && sameFloorEffectiveTotal >= twoStairFloorLimit) {
+            addCheck(
+                'critical',
+                '같은 층 직통계단 2개소 주의',
+                `해당 층 대장 전체 면적(${pcNum(sameFloorEffectiveTotal, 1)}㎡) ≥ 직통계단 2개소 기준(${twoStairFloorLimit}㎡) — 같은 층 타 호실 합산 확인!`,
+                `본 영업장(${pcNum(areaSqm, 1)}㎡)만 보면 기준(${twoStairFloorLimit}㎡) 미만이지만, 「건축법 시행령」 제34조 제2항은 [그 층의 해당 용도(또는 거실) 바닥면적 합계]로 판단합니다! 같은 층의 다른 호실(${pcNum(sameFloorOtherSqm, 1)}㎡)과 합산 시 ${twoStairFloorLimit}㎡ 이상이 되면 직통계단 2개소(출입구 간 이격거리 대각선 1/2↑ · 스프링클러 시 1/3↑) 및 계단 유효너비 기준이 적용되어 1계단 건물은 인허가가 불가할 수 있습니다.`,
+                '해당 층에 직통계단이 실제로 2개소 이상 있는지, 같은 층 타 호실 용도가 무엇인지 현장 및 건축물 현황도(평면도)에서 반드시 확인하세요.'
+            );
+        } else if (needsTwoStairs) {
+            addCheck(
+                'critical',
+                '직통계단 이격거리·유효너비',
+                '직통계단 2개소 개수뿐 아니라 [계단 간 이격거리] · [유효너비]까지 현장 실측 필수!',
+                '「건축물의 피난·방화구조 등의 기준에 관한 규칙」 제8조 ②·제15조: 가장 먼 직통계단 2개소 출입구 간 직선거리가 건물 평면 최대 대각선의 1/2 이상(스프링클러 설치 시 1/3 이상)이어야 하며, 리모델링·손잡이 시공으로 계단 유효너비가 축소된 구 건물은 용도변경 심사가 반려될 수 있습니다.',
+                '건축물 현황도(평면도)와 현장 계단 위치·유효너비·피난통로 장애물(적치물/잠금장치)을 실측 확인하세요.'
+            );
+        }
+
+        // (D) 토지이용계획확인원에서 실제 감지된 특이 지구·구역 알림
+        if (specialZones.length > 0) {
+            const hasDistUnit = specialZones.includes('지구단위계획구역');
+            const hasSchoolZone = specialZones.some(z => /보호구역/.test(z));
+            const hasIndComplex = specialZones.includes('산업단지');
+            const hasGreenBelt = specialZones.includes('개발제한구역(그린벨트)');
+            if (hasDistUnit) {
+                addCheck(
+                    'critical',
+                    '토지이용계획 특이구역',
+                    '토지이용계획확인원에서 [지구단위계획구역]이 감지되었습니다 — 권장·불허용도 필수 열람!',
+                    '지구단위계획구역은 일반 용도지역(대구 도시계획 조례)에서 허용되는 업종이라도 구역별 시행지침(권장용도·불허용도·지정층수·주차·간판 기준)에 따라 특정 업종 입점이 금지될 수 있습니다.',
+                    '토지이음(eum.go.kr) [지구단위계획 고시문/시행지침] 또는 관할 구청 도시계획과에서 해당 필지의 불허용도표를 계약 전 반드시 열람하세요.'
+                );
+            }
+            if (hasSchoolZone) {
+                const schoolLabels = specialZones.filter(z => /보호구역/.test(z)).join(', ');
+                addCheck(
+                    (biz.schoolZoneRule === 'strict_all' || biz.schoolZoneRule === 'no_kinder_univ') ? 'critical' : 'warn',
+                    '토지이용계획 특이구역',
+                    `토지이용계획확인원에서 [${schoolLabels}] 감지!`,
+                    '「교육환경 보호에 관한 법률」 제8·9조에 따라 학교 절대보호구역(50m) 금지 및 상대보호구역(200m) 심의 대상 업종(단란·유흥주점, 노래연습장, PC방, 비디오물감상실, 전화방, 무도장, 숙박업 등)은 개설이 제한됩니다. (담배소매인 등 타 업종도 인접 학교 동선 확인 권장)',
+                    '관할 교육지원청(교육환경보호담당)에 지번·예정업종을 사전 조회하여 금지/심의 대상 여부를 서면 확인하세요.'
+                );
+            }
+            if (hasIndComplex) {
+                addCheck(
+                    'critical',
+                    '토지이용계획 특이구역',
+                    '토지이용계획확인원에서 [산업단지] 감지 — 관리공단 입주업종코드 사전 확인 필수!',
+                    '산업단지(성서·서대구·달성·대구국가산단 등) 및 지식산업센터는 「산업집적법」에 따라 지원시설구역·산업시설구역별 허용 업종코드(한국표준산업분류)가 엄격히 제한되며, 미계약 입주 시 형사처벌·퇴거 대상입니다.',
+                    '한국산업단지공단 대구지역본부 또는 해당 산업단지 관리공단에 필지·호실의 지원시설 여부와 입주가능 업종코드를 사전 조회하세요.'
+                );
+            }
+            if (hasGreenBelt) {
+                addCheck(
+                    'critical',
+                    '토지이용계획 특이구역',
+                    '토지이용계획확인원에서 [개발제한구역(그린벨트)] 감지 — 행위허가·용도변경 엄격 제한!',
+                    '「개발제한구역의 지정 및 관리에 관한 특별조치법」상 신축·증축·용도변경이 엄격히 제한되며, 기존 적법 건축물 외 업종 전환(특히 음식점·근생)은 구청 행위허가 가능 여부 확인이 필수입니다.',
+                    '관할 구·군청 도시과/개발제한구역 담당 부서에 기존 건축물 이력 및 예정 업종 용도변경 가능 여부를 사전 문의하세요.'
+                );
+            }
+            const otherSpecial = specialZones.filter(z => !/지구단위계획구역|보호구역|산업단지|개발제한구역/.test(z));
+            if (otherSpecial.length > 0) {
+                addCheck(
+                    'warn',
+                    '토지이용계획 특이구역',
+                    `토지이용계획 추가 지정 구역 감지: [${otherSpecial.join(' · ')}]`,
+                    '다른 법령 등에 따른 지역·지구등 지정 구역은 건축선·외벽 마감(방화지구)·높이(고도지구)·정비사업(정비구역)·문화재 심의·대규모점포 제한(전통상업보존구역) 등 추가 규제가 적용될 수 있습니다.',
+                    '토지이용계획확인원 2쪽 행위제한 내용 및 관할 구청 담당 부서에서 본 업종 영향을 확인하세요.'
+                );
+            }
+        }
+
+        // (E) 실무 현장·민사 필수 체크 (서류에 절대 안 나오는 중개사고 원인 4종!)
+        const needsMgmtRuleCheck = Boolean(jeonyuLedger) || ['pharmacy', 'convenience_tobacco', 'beauty', 'real_estate_office', 'clinic_outpatient', 'clinic_inpatient', 'restaurant_cafe', 'bakery', 'academy', 'vet_clinic', 'pet_salon', 'fitness'].includes(biz.id);
+        if (needsMgmtRuleCheck) {
+            addCheck(
+                'warn',
+                '관리규약 · 독점업종 (민사)',
+                '집합상가·주상복합 관리규약 및 분양계약서 [업종제한·독점조항] 확인 필수',
+                '건축법·지자체 공법상 인허가가 정상 통과되더라도, 상가 관리규약이나 분양계약서에 동종업종 제한(약국·편의점·부동산·미용실·카페·병의원·학원·애견 등) 조항이 있으면 기존 점포로부터 [영업금지 가처분·손해배상] 소송을 당할 수 있습니다.',
+                '상가 관리사무소·관리단에서 관리규약 원문과 임대인의 분양계약서 업종제한 조항을 계약 전 서면 확인하세요.'
+            );
+        }
+
+        const needsPriorClosureCheck = !['office', 'factory_warehouse'].includes(biz.id);
+        if (needsPriorClosureCheck) {
+            addCheck(
+                'warn',
+                '전 임차인 폐업 · 승계 확인',
+                '전 임차인의 기존 영업신고·등록(·담배소매인) 폐업 완료 및 행정처분 승계 여부 확인',
+                '동일 소재지·호실에 전 임차인의 식품접객업·공중위생업·학원·약국·병의원·체육시설·노래방·PC방·담배소매인 등록이 말소(폐업)되지 않으면 신규 신고·등록이 반려됩니다. 또한 영업자 지위승계 시 전 영업자의 행정처분(영업정지 등)이 승계될 수 있습니다.',
+                '관할 구청 담당과(위생과·문화체육과·경제과·보건소·교육지원청)에 해당 호실 기존 인허가 폐업 처리 및 행정처분 이력을 사전 조회하세요.'
+            );
+        }
+
+        // (F) 업종별 물리 인프라 · 기계식주차 확인
+        const infraCheckParts = [];
+        if (['restaurant_general', 'restaurant_cafe', 'bakery', 'bar_danran', 'bar_yuheung', 'bathhouse'].includes(biz.id)) {
+            infraCheckParts.push('주방 급배수·그리스트랩(유수분리기), 옥상까지 연결되는 배기덕트(연통) 설치 경로 및 임대인·관리단 동의, 도시가스(LPG) 인입, 전기 계약전력 승압 가능 여부');
+        } else if (['fitness', 'martial_arts', 'screen_golf', 'kids_cafe'].includes(biz.id)) {
+            infraCheckParts.push('바닥 적재하중(기구·충격), 천장 유효층고(보 하단 실측), 샤워실 방수·급배수·온수 전력, 하층 층간소음 차음 조건');
+        } else if (['clinic_outpatient', 'clinic_inpatient', 'postpartum', 'vet_clinic'].includes(biz.id)) {
+            infraCheckParts.push('진료실·체어 급배수(특히 치과 배관 코어천공 가능 여부), X-ray/CT 차폐 공간, 전기 계약전력, 의료폐기물 보관 공간, 환자용 승강기 규격');
+        } else if (['beauty', 'pet_salon'].includes(biz.id)) {
+            infraCheckParts.push('샴푸대/애견욕조 급배수 및 털 거름망 배관, 순간온수기 전기 계약전력, 소음·냄새 환기 및 관리단 동의');
+        } else if (['pc_room', 'factory_warehouse'].includes(biz.id)) {
+            infraCheckParts.push('삼상 동력·대용량 전기 수전용량(변압기 여유), 화물차/지게차 진입 도로폭, 소음·진동·배출시설 민원 여부');
+        } else {
+            infraCheckParts.push('전기 계약전력(냉난방기·장비 동시 가동), 실외기 설치 위치(관리단 규정), 급배수·환기 및 간판 부착 위치 동의');
+        }
+        const mechParkCnt = Number((bldgLedger && bldgLedger.mechanicalParkingCount) || 0);
+        if (mechParkCnt > 0) {
+            infraCheckParts.push(`★ 대장상 기계식 주차장 ${mechParkCnt}대 감지 — SUV·대형세단·전기차 입고 제한 및 정기검사 유효 여부 확인 필수!`);
+        }
+        addCheck(
+            'tip',
+            '물리 설비 · 현장 실사',
+            `[${biz.label}] 필수 설비·인프라 및 현장 대장 일치(무단복층·불법증축) 실사`,
+            `${infraCheckParts.join(' / ')}. 아울러 건축물대장에 위반 표기가 없더라도 현장에 불법 발코니 확장·옥상 가건물·무단 복층(중층)·공개공지 테라스 전용이 있으면 구청·교육청·소방서 현장 실사에서 즉시 반려됩니다.`,
+            '현장 방문 시 분전반(계약전력)·배관·덕트 경로·계단·불법 증축 유무를 체크하고, 인허가·설비 불가 시 계약금 반환 특약을 계약서에 넣으세요.'
+        );
+
+        // 우선순위 정렬 (critical -> warn -> tip)
+        const prioOrder = { critical: 0, warn: 1, tip: 2 };
+        additionalChecks.sort((a, b) => (prioOrder[a.priority] ?? 9) - (prioOrder[b.priority] ?? 9));
+
         // 대구광역시 · 대구광역시교육청 · 대구 9개 구·군 핵심 자치법규 요약 생성 (실시간 동기화 시행일 반영)
         const daeguOrdinanceNotes = [
             zoningCheck.daeguClause || `대구광역시 도시계획 조례 제31~49조 (${pcFmtYmd(urbanOrd && urbanOrd.effectiveDate)} 시행 · 제${(urbanOrd && urbanOrd.promulgationNo) || '6487'}호): 토지이용계획확인원을 올리거나 용도지역을 선택하면 대구시 조례 허용·제한 기준이 자동 표시됩니다.`,
@@ -2300,6 +2699,10 @@
         const specialClause = clauseBits.join(' ');
 
         // 카톡·문자 사전안내 요약
+        const topExtraLines = additionalChecks
+            .filter(x => x.priority === 'critical' || x.priority === 'warn')
+            .slice(0, 4)
+            .map(x => `• [${x.category}] ${x.title}`);
         const kakaoSummary = [
             `[최가네부동산 업종 개설·인허가·소방 사전 팩트체크]`,
             address || title ? `📍 대상: ${[address, title].filter(Boolean).join(' · ')}` : '',
@@ -2308,6 +2711,7 @@
             `🚦 종합 결과: ${overallBadge}`,
             '',
             ...checks.map(c => `• [${c.axis}] ${c.badge} — ${c.title}`),
+            ...(topExtraLines.length > 0 ? ['', '[추가 현장·관청 필수 확인사항]', ...topExtraLines] : []),
             '',
             `※ 본 자료는 국가법령정보센터 현행 법령 및 대구광역시·대구교육청·구·군 조례/규칙 기준 중개 사전 검토용이며, 최종 개설·등록·인허가·완비증명 가능 여부는 계약·착공 전 관할 구청·교육청·보건소·소방서 최종 확인이 필요합니다.`,
             `최가네부동산공인중개사사무소 (대표 최이명 | 010-3548-4000)`
@@ -2332,12 +2736,20 @@
             curUseParsed,
             reqUse,
             existingSameUseSqm,
+            existingSameUseRows,
+            jeonyuDeductedSqm,
             combinedSameUseSqm,
+            genericGeunsaengRows,
+            sameFloorOtherSqm,
+            sameFloorTotalSqm,
+            sameFloorEffectiveTotal,
+            specialZones,
             overallLevel,
             overallBadge,
             dangerCount,
             warnCount,
             checks,
+            additionalChecks,
             daeguOrdinanceNotes,
             tobaccoMeta,
             liveRulesMeta: {
@@ -2754,25 +3166,76 @@
             `;
         })() : '';
 
+        const extraChecks = Array.isArray(res.additionalChecks) ? res.additionalChecks : [];
+        const critCnt = extraChecks.filter(x => x.priority === 'critical').length;
+        const warnExtraCnt = extraChecks.filter(x => x.priority === 'warn').length;
+        const tipCnt = extraChecks.filter(x => x.priority === 'tip').length;
+        const additionalChecksHtml = extraChecks.length > 0 ? `
+            <div id="pc-additional-checks-panel" class="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/40 p-4 space-y-3 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-200/80">
+                    <div class="min-w-0">
+                        <h5 class="font-black text-sm sm:text-base text-[#0B2545] flex flex-wrap items-center gap-1.5">
+                            <span>🔎 중개사가 추가로 꼭 확인해야 할 체크포인트</span>
+                            <span class="text-[11px] font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">동일업종 합산 · 서류누락 · 현장·관청 확인</span>
+                        </h5>
+                        <p class="text-[11px] text-slate-600 mt-0.5">업로드한 서류와 업종·면적·층수 기준에서 서류만 보고 놓치기 쉬운 중개사고 포인트만 팩트 기반으로 추렸습니다.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black shrink-0">
+                        ${critCnt > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white">🚨 필수 ${critCnt}건</span>` : ''}
+                        ${warnExtraCnt > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-600 text-white">⚠️ 사전 ${warnExtraCnt}건</span>` : ''}
+                        ${tipCnt > 0 ? `<span class="px-2 py-0.5 rounded-full bg-slate-700 text-white">🔍 현장 ${tipCnt}건</span>` : ''}
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                    ${extraChecks.map(item => {
+                        const pTone = item.priority === 'critical'
+                            ? { card: 'border-rose-300 bg-rose-50/60', badge: 'bg-rose-600 text-white', label: '🚨 필수 확인' }
+                            : (item.priority === 'warn'
+                                ? { card: 'border-amber-300 bg-white', badge: 'bg-amber-600 text-white', label: '⚠️ 사전 확인' }
+                                : { card: 'border-slate-200 bg-white', badge: 'bg-slate-700 text-white', label: '🔍 현장 확인' });
+                        return `
+                            <div class="rounded-xl border ${pTone.card} p-3 space-y-1.5 min-w-0 flex flex-col justify-between">
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-900/5 text-[10px] font-black text-slate-700">${pcEsc(item.category)}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${pTone.badge} shrink-0">${pcEsc(pTone.label)}</span>
+                                    </div>
+                                    <div class="text-xs sm:text-[13px] font-black text-slate-900 leading-snug break-words">${pcEsc(item.title)}</div>
+                                    <p class="text-[11px] sm:text-xs text-slate-700 leading-relaxed break-words">${pcEsc(item.why)}</p>
+                                </div>
+                                <div class="pt-1.5 mt-1 border-t border-slate-200/80 text-[11px] font-bold text-[#003891] leading-snug break-words">
+                                    📍 확인처·방법: <span class="font-semibold text-slate-800">${pcEsc(item.howToVerify)}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        ` : '';
+
+        const spZones = Array.isArray(res.specialZones) ? res.specialZones : [];
+
         out.innerHTML = `
-            <div class="space-y-4">
+            <div class="space-y-4 min-w-0">
                 <!-- 종합 판정 배너 -->
-                <div class="rounded-2xl border-2 ${bannerTone.wrap} p-4 sm:p-5 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-black ${bannerTone.badge}">${pcEsc(res.overallBadge)}</span>
-                        <span class="text-xs font-extrabold text-[#003891] bg-white px-2.5 py-1 rounded-lg border border-blue-200">
+                <div class="rounded-2xl border-2 ${bannerTone.wrap} p-4 sm:p-5 space-y-2.5 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-black break-words ${bannerTone.badge}">${pcEsc(res.overallBadge)}</span>
+                        <span class="text-xs font-extrabold text-[#003891] bg-white px-2.5 py-1 rounded-lg border border-blue-200 break-words">
                             🏛️ 관청: ${pcEsc(res.biz.authority)}
                         </span>
                     </div>
-                    <h4 class="text-base sm:text-lg font-black ${bannerTone.title} leading-snug">
+                    <h4 class="text-base sm:text-lg font-black ${bannerTone.title} leading-snug break-words">
                         ${res.customBizInput ? `[${pcEsc(res.customBizInput)}] → ` : ''}${pcEsc(res.biz.label)} 개설·인허가·소방 통합 팩트체크
                     </h4>
-                    <div class="flex flex-wrap gap-2 text-xs font-bold text-slate-700">
-                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">절차: ${pcEsc(res.biz.permitType)}</span>
-                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">필요 용도: ${pcEsc(res.reqUse.label)}</span>
+                    <div class="flex flex-wrap gap-2 text-xs font-bold text-slate-700 min-w-0">
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 break-words">절차: ${pcEsc(res.biz.permitType)}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 break-words">필요 용도: ${pcEsc(res.reqUse.label)}</span>
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">검토 면적: ${pcEsc(pcNum(res.areaSqm, 1))}㎡ (약 ${pcEsc(pcNum(res.areaPyeong, 1))}평)</span>
+                        ${res.existingSameUseSqm > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-black break-words">동종 합산: ${pcEsc(pcNum(res.combinedSameUseSqm, 1))}㎡ (기존 ${pcEsc(pcNum(res.existingSameUseSqm, 1))}㎡ 포함)</span>` : ''}
                         <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">층수: ${pcEsc(res.floor.label)}</span>
                         ${res.bldgDateLabel ? `<span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">📅 ${pcEsc(res.bldgDateLabel)}</span>` : ''}
+                        ${spZones.map(z => `<span class="px-2.5 py-1 rounded-lg bg-rose-100 border border-rose-300 text-rose-900 font-black break-words">🗺️ ${pcEsc(z)}</span>`).join('')}
                     </div>
                 </div>
 
@@ -2799,6 +3262,9 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     ${checkCardsHtml}
                 </div>
+
+                <!-- 🔎 중개사가 추가로 꼭 확인해야 할 체크포인트 (동일업종 합산·서류누락·연쇄규제·현장실사) -->
+                ${additionalChecksHtml}
 
                 <!-- 🔥 소방 · 다중이용업 완비증명 정밀 진단 섹션 (통합 내장) -->
                 ${firePanelHtml}
@@ -3568,8 +4034,20 @@
             return;
         }
         const statusColor = r.overallLevel === 'danger' ? '#dc2626' : (r.overallLevel === 'warn' ? '#d97706' : '#047857');
+        let secNo = 2;
+        const extraPrintSection = Array.isArray(r.additionalChecks) && r.additionalChecks.length > 0 ? `
+  <h2>${secNo++}. 중개사 추가 현장 · 관청 필수 확인사항 (${r.additionalChecks.length}건)</h2>
+  <table>
+    <thead><tr><th>분류 · 중요도</th><th>추가 확인 내용 및 법정 사유</th><th style="width:26%;">확인처 · 방법</th></tr></thead>
+    <tbody>
+      ${r.additionalChecks.map(x => `<tr><th>${pcEsc(x.category)}<br/><span class="${x.priority === 'critical' ? 'lvl-danger' : (x.priority === 'warn' ? 'lvl-warn' : 'lvl-ok')}">${x.priority === 'critical' ? '필수 확인' : (x.priority === 'warn' ? '사전 확인' : '현장 확인')}</span></th><td><b>${pcEsc(x.title)}</b><br/>${pcEsc(x.why)}</td><td>${pcEsc(x.howToVerify)}</td></tr>`).join('')}
+    </tbody>
+  </table>` : '';
+        const daeguPrintSection = Array.isArray(r.daeguOrdinanceNotes) && r.daeguOrdinanceNotes.length > 0 ? `
+  <h2>${secNo++}. 대구광역시 · 대구교육청 · 구·군 적용 조례·규칙 핵심 기준</h2>
+  <ul>${r.daeguOrdinanceNotes.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>` : '';
         const firePrintSection = fe ? `
-  <h2>3. 소방 · 다중이용업 완비증명 정밀 확인 (${pcEsc(fe.badgeText)})</h2>
+  <h2>${secNo++}. 소방 · 다중이용업 완비증명 정밀 확인 (${pcEsc(fe.badgeText)})</h2>
   ${r.fireLedgerDiag && Array.isArray(r.fireLedgerDiag.summaryLines) && r.fireLedgerDiag.summaryLines.length > 0 ? `<div class="box" style="margin-bottom:8px;">${pcEsc(r.fireLedgerDiag.summaryLines.join('\n'))}</div>` : ''}
   ${Array.isArray(fe.preOpenDocs) && fe.preOpenDocs.length > 0 ? `<table>
     <thead><tr><th>영업 전 필수 소방 서류·설비</th><th style="width:22%;">이행 시기</th><th>법정 확인 내용</th></tr></thead>
@@ -3581,7 +4059,6 @@
   </table>` : ''}
   ${fe.confirmSheetText ? `<div class="box" style="margin-bottom:8px;">${pcEsc(fe.confirmSheetText)}</div>` : ''}
 ` : '';
-        const nextIdx = fe ? 4 : 3;
         const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>업종 개설·인허가·소방 통합 팩트체크 보고서 - 최가네부동산</title>
 <style>
   @page { size: A4; margin: 13mm; }
@@ -3622,7 +4099,7 @@
     <div class="vh">${r.customBizInput ? `[${pcEsc(r.customBizInput)}] ` : ''}${pcEsc(r.biz.label)} — ${pcEsc(r.biz.permitType)}</div>
     <div class="meta">
       ${r.address || r.title ? `대상 물건: ${pcEsc([r.address, r.title].filter(Boolean).join(' · '))} | ` : ''}
-      층수: ${pcEsc(r.floor.label)} | 면적: ${pcEsc(pcNum(r.areaSqm, 1))}㎡(약 ${pcEsc(pcNum(r.areaPyeong, 1))}평)${r.bldgDateLabel ? ` | ${pcEsc(r.bldgDateLabel)}` : ''} | 관할: ${pcEsc(r.biz.authority)}
+      층수: ${pcEsc(r.floor.label)} | 면적: ${pcEsc(pcNum(r.areaSqm, 1))}㎡(약 ${pcEsc(pcNum(r.areaPyeong, 1))}평)${r.existingSameUseSqm > 0 ? ` | 동종 합산: ${pcEsc(pcNum(r.combinedSameUseSqm, 1))}㎡` : ''}${r.bldgDateLabel ? ` | ${pcEsc(r.bldgDateLabel)}` : ''} | 관할: ${pcEsc(r.biz.authority)}
     </div>
   </div>
   <h2>1. 법정 개설 · 인허가 · 소방 교차 검증 결과</h2>
@@ -3632,12 +4109,12 @@
       ${r.checks.map(c => `<tr><th>${pcEsc(c.axis)}</th><td class="lvl-${pcEsc(c.level)}">${pcEsc(c.badge)}</td><td><b>${pcEsc(c.title)}</b><br/>${pcEsc(c.detail)}</td></tr>`).join('')}
     </tbody>
   </table>
-  ${Array.isArray(r.daeguOrdinanceNotes) && r.daeguOrdinanceNotes.length > 0 ? `<h2>2. 대구광역시 · 대구교육청 · 구·군 적용 조례·규칙 핵심 기준</h2>
-  <ul>${r.daeguOrdinanceNotes.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>` : ''}
+  ${extraPrintSection}
+  ${daeguPrintSection}
   ${firePrintSection}
-  <h2>${nextIdx}. 업종별 개설 · 등록 필수 확인 체크리스트</h2>
+  <h2>${secNo++}. 업종별 개설 · 등록 필수 확인 체크리스트</h2>
   <ul>${r.biz.keyChecklist.map(x => `<li>${pcEsc(x)}</li>`).join('')}</ul>
-  <h2>${nextIdx + 1}. 중개사고 예방 맞춤 계약 특약 문구</h2>
+  <h2>${secNo++}. 중개사고 예방 맞춤 계약 특약 문구</h2>
   <div class="box">${pcEsc(r.specialClause)}</div>
   <div class="foot">
     <b>※ 유의사항:</b> 본 보고서는 국가법령정보센터 현행 법령(건축·국토계획·장애인편의·소방·다중이용업·담배사업법) 및 대구광역시·대구교육청·9개 구·군 자치법규 원문 기반 중개 사전 검토 자료이며, 지구단위계획·건물 관리규약·현장 구조에 따라 결과가 달라질 수 있으므로 최종 인허가·완비증명 가능 여부는 반드시 계약·착공 전 관할 관청(구청·교육청·보건소·소방서)에서 최종 확인하시기 바랍니다.<br/>
