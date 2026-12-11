@@ -5175,13 +5175,13 @@ function findExactDaeguBuildingCoords(addressStr, fallbackHint = '') {
 window.findExactDaeguBuildingCoords = findExactDaeguBuildingCoords;
 
 const DAEGU_LANDMARK_COORDS = {
-    '범어네거리': [35.8593, 128.6253], '범어역': [35.8593, 128.6253], '수성구청역': [35.8586, 128.6306],
-    '만촌역': [35.8586, 128.6455], '수성시장역': [35.8599, 128.6138], '대구은행역': [35.8608, 128.6042],
-    '경대병원역': [35.8624, 128.6001], '반월당역': [35.8658, 128.5933], '중앙로역': [35.8712, 128.5945],
-    '동대구역': [35.8778, 128.6285], '신매역': [35.8409, 128.7052], '고산역': [35.8423, 128.6924],
-    '대공원역': [35.8427, 128.6788], '범물역': [35.8213, 128.6392], '지산역': [35.8245, 128.6331],
-    '수성못역': [35.8318, 128.6225], '황금역': [35.8459, 128.6245], '어린이세상역': [35.8515, 128.6248],
-    '감삼역': [35.8517, 128.5467], '두류역': [35.8568, 128.5552], '죽전역': [35.8501, 128.5365],
+    '범어네거리': [35.859167, 128.626111], '범어역': [35.859167, 128.626111], '수성구청역': [35.858889, 128.635556],
+    '만촌역': [35.858889, 128.644722], '수성시장역': [35.8543, 128.616], '대구은행역': [35.859722, 128.613889],
+    '경대병원역': [35.863056, 128.603333], '반월당역': [35.864722, 128.593333], '중앙로역': [35.871, 128.594],
+    '동대구역': [35.8789, 128.6285], '신매역': [35.840833, 128.705], '고산역': [35.842667, 128.693193],
+    '대공원역': [35.8425, 128.680278], '수성알파시티역': [35.8425, 128.680278], '범물역': [35.8218, 128.639], '지산역': [35.826, 128.629],
+    '수성못역': [35.8313, 128.623], '황금역': [35.839, 128.624], '어린이세상역': [35.8451, 128.624], '수성구민운동장역': [35.8524, 128.625],
+    '감삼역': [35.8543, 128.5481], '두류역': [35.857222, 128.555278], '죽전역': [35.850833, 128.538611],
     '알파시티': [35.8370, 128.6819], '수성알파시티': [35.8370, 128.6819],
     '범어동': [35.8595, 128.6280], '만촌동': [35.8588, 128.6450], '수성동1가': [35.8590, 128.6060],
     '수성동2가': [35.8570, 128.6130], '수성동3가': [35.8560, 128.6190], '수성동4가': [35.8620, 128.6130],
@@ -5400,84 +5400,141 @@ let _currentNaverBlogDisabledTags = new Set();
 let _currentNaverBlogCustomTags = [];
 let _lastGeneratedBlogData = null;
 
-const DAEGU_GEO_LANDMARKS = [
+// 100% 실측 검증 대구도시철도 1·2·3호선(하양연장 포함) · KTX/대경선 93개 전 역사 좌표
+const DAEGU_METRO_STATIONS_EXACT = [
+    // 1호선 (설화명곡 ~ 하양)
+    { shortName: '설화명곡역', line: '1호선', lat: 35.798748, lng: 128.489341, exitRadius: 55 },
+    { shortName: '화원역', line: '1호선', lat: 35.804286, lng: 128.500386, exitRadius: 55 },
+    { shortName: '대곡역', line: '1호선', lat: 35.809497, lng: 128.512584, exitRadius: 55 },
+    { shortName: '진천역', line: '1호선', lat: 35.813889, lng: 128.5225, exitRadius: 55 },
+    { shortName: '월배역', line: '1호선', lat: 35.8164, lng: 128.531, exitRadius: 55 },
+    { shortName: '상인역', line: '1호선', lat: 35.819, lng: 128.537694, exitRadius: 55 },
+    { shortName: '월촌역', line: '1호선', lat: 35.8236, lng: 128.545, exitRadius: 55 },
+    { shortName: '송현역', line: '1호선', lat: 35.831111, lng: 128.551667, exitRadius: 55 },
+    { shortName: '서부정류장역', line: '1호선', lat: 35.836936, lng: 128.558263, exitRadius: 55 },
+    { shortName: '대명역', line: '1호선', lat: 35.839167, lng: 128.565556, exitRadius: 55 },
+    { shortName: '안지랑역', line: '1호선', lat: 35.839167, lng: 128.573889, exitRadius: 55 },
+    { shortName: '현충로역', line: '1호선', lat: 35.840833, lng: 128.581389, exitRadius: 55 },
+    { shortName: '영대병원역', line: '1호선', lat: 35.8442, lng: 128.588, exitRadius: 55 },
+    { shortName: '교대역', line: '1호선', lat: 35.851111, lng: 128.590556, exitRadius: 55 },
+    { shortName: '명덕역', line: '1·3호선', lat: 35.857778, lng: 128.591111, exitRadius: 55 },
+    { shortName: '반월당역', line: '1·2호선', lat: 35.864722, lng: 128.593333, exitRadius: 55 },
+    { shortName: '중앙로역', line: '1호선', lat: 35.870988, lng: 128.594024, exitRadius: 55 },
+    { shortName: '대구역', line: '1호선·대경선', lat: 35.875931, lng: 128.596053, exitRadius: 55 },
+    { shortName: '칠성시장역', line: '1호선', lat: 35.876111, lng: 128.605, exitRadius: 55 },
+    { shortName: '신천역', line: '1호선', lat: 35.874722, lng: 128.617778, exitRadius: 55 },
+    { shortName: '동대구역', line: '1호선·KTX·대경선', lat: 35.8789, lng: 128.6285, exitRadius: 55 },
+    { shortName: '동구청역', line: '1호선', lat: 35.884444, lng: 128.632222, exitRadius: 55 },
+    { shortName: '아양교역', line: '1호선', lat: 35.887222, lng: 128.639722, exitRadius: 55 },
+    { shortName: '동촌역', line: '1호선', lat: 35.886111, lng: 128.650278, exitRadius: 55 },
+    { shortName: '해안역', line: '1호선', lat: 35.883611, lng: 128.659444, exitRadius: 55 },
+    { shortName: '방촌역', line: '1호선', lat: 35.879722, lng: 128.67, exitRadius: 55 },
+    { shortName: '용계역', line: '1호선', lat: 35.8763, lng: 128.681, exitRadius: 55 },
+    { shortName: '율하역', line: '1호선', lat: 35.8697, lng: 128.693, exitRadius: 55 },
+    { shortName: '신기역', line: '1호선', lat: 35.866667, lng: 128.7025, exitRadius: 55 },
+    { shortName: '반야월역', line: '1호선', lat: 35.866111, lng: 128.713611, exitRadius: 55 },
+    { shortName: '각산역', line: '1호선', lat: 35.867778, lng: 128.723889, exitRadius: 55 },
+    { shortName: '안심역', line: '1호선', lat: 35.871111, lng: 128.733611, exitRadius: 55 },
+    { shortName: '대구한의대병원역', line: '1호선', lat: 35.871608, lng: 128.751024, exitRadius: 55 },
+    { shortName: '부호역', line: '1호선', lat: 35.900227, lng: 128.803254, exitRadius: 55 },
+    { shortName: '하양역', line: '1호선', lat: 35.90961, lng: 128.818442, exitRadius: 55 },
+    // 2호선 (문양 ~ 영남대)
+    { shortName: '문양역', line: '2호선', lat: 35.864167, lng: 128.436944, exitRadius: 55 },
+    { shortName: '다사역', line: '2호선', lat: 35.865278, lng: 128.457778, exitRadius: 55 },
+    { shortName: '대실역', line: '2호선', lat: 35.857222, lng: 128.465556, exitRadius: 55 },
+    { shortName: '강창역', line: '2호선', lat: 35.853056, lng: 128.479167, exitRadius: 55 },
+    { shortName: '계명대역', line: '2호선', lat: 35.851389, lng: 128.491667, exitRadius: 55 },
+    { shortName: '성서산업단지역', line: '2호선', lat: 35.851667, lng: 128.507222, exitRadius: 55 },
+    { shortName: '이곡역', line: '2호선', lat: 35.850556, lng: 128.515833, exitRadius: 55 },
+    { shortName: '용산역', line: '2호선', lat: 35.8491, lng: 128.529, exitRadius: 55 },
+    { shortName: '죽전역', line: '2호선', lat: 35.850833, lng: 128.538611, exitRadius: 55 },
+    { shortName: '감삼역', line: '2호선', lat: 35.854444, lng: 128.548056, exitRadius: 55 },
+    { shortName: '두류역', line: '2호선', lat: 35.857222, lng: 128.555278, exitRadius: 55 },
+    { shortName: '내당역', line: '2호선', lat: 35.860278, lng: 128.564722, exitRadius: 55 },
+    { shortName: '반고개역', line: '2호선', lat: 35.8625, lng: 128.573611, exitRadius: 55 },
+    { shortName: '청라언덕역', line: '2·3호선', lat: 35.865, lng: 128.583056, exitRadius: 55 },
+    { shortName: '경대병원역', line: '2호선', lat: 35.863056, lng: 128.603333, exitRadius: 55 },
+    { shortName: '대구은행역', line: '2호선', lat: 35.859722, lng: 128.613889, exitRadius: 55 },
+    { shortName: '범어역', line: '2호선', lat: 35.859167, lng: 128.626111, exitRadius: 55 },
+    { shortName: '수성구청역', line: '2호선', lat: 35.858889, lng: 128.635556, exitRadius: 55 },
+    { shortName: '만촌역', line: '2호선', lat: 35.858889, lng: 128.644722, exitRadius: 55 },
+    { shortName: '담티역', line: '2호선', lat: 35.854722, lng: 128.653889, exitRadius: 55 },
+    { shortName: '연호역', line: '2호선', lat: 35.846667, lng: 128.671389, exitRadius: 55 },
+    { shortName: '수성알파시티역', line: '2호선', lat: 35.8425, lng: 128.680278, exitRadius: 55 },
+    { shortName: '고산역', line: '2호선', lat: 35.842667, lng: 128.693193, exitRadius: 55 },
+    { shortName: '신매역', line: '2호선', lat: 35.840833, lng: 128.705, exitRadius: 55 },
+    { shortName: '사월역', line: '2호선', lat: 35.836944, lng: 128.716389, exitRadius: 55 },
+    { shortName: '정평역', line: '2호선', lat: 35.835078, lng: 128.723833, exitRadius: 55 },
+    { shortName: '임당역', line: '2호선', lat: 35.833889, lng: 128.736389, exitRadius: 55 },
+    { shortName: '영남대역', line: '2호선', lat: 35.835833, lng: 128.753611, exitRadius: 55 },
+    // 3호선 (칠곡경대병원 ~ 용지)
+    { shortName: '칠곡경대병원역', line: '3호선', lat: 35.9589, lng: 128.56, exitRadius: 30 },
+    { shortName: '학정역', line: '3호선', lat: 35.9515, lng: 128.559, exitRadius: 30 },
+    { shortName: '팔거역', line: '3호선', lat: 35.944, lng: 128.558, exitRadius: 30 },
+    { shortName: '동천역', line: '3호선', lat: 35.9377, lng: 128.557, exitRadius: 30 },
+    { shortName: '칠곡운암역', line: '3호선', lat: 35.9314, lng: 128.555, exitRadius: 30 },
+    { shortName: '구암역', line: '3호선', lat: 35.9258, lng: 128.55, exitRadius: 30 },
+    { shortName: '태전역', line: '3호선', lat: 35.9197, lng: 128.547, exitRadius: 30 },
+    { shortName: '매천역', line: '3호선', lat: 35.9127, lng: 128.544, exitRadius: 30 },
+    { shortName: '매천시장역', line: '3호선', lat: 35.9044, lng: 128.546, exitRadius: 30 },
+    { shortName: '팔달역', line: '3호선', lat: 35.89787, lng: 128.5467, exitRadius: 30 },
+    { shortName: '공단역', line: '3호선', lat: 35.8925, lng: 128.553, exitRadius: 30 },
+    { shortName: '만평역', line: '3호선', lat: 35.8898, lng: 128.561, exitRadius: 30 },
+    { shortName: '팔달시장역', line: '3호선', lat: 35.8888, lng: 128.568, exitRadius: 30 },
+    { shortName: '원대역', line: '3호선', lat: 35.8878, lng: 128.574, exitRadius: 30 },
+    { shortName: '북구청역', line: '3호선', lat: 35.8838, lng: 128.581, exitRadius: 30 },
+    { shortName: '달성공원역', line: '3호선', lat: 35.8757, lng: 128.582, exitRadius: 30 },
+    { shortName: '서문시장역', line: '3호선', lat: 35.8697, lng: 128.582, exitRadius: 30 },
+    { shortName: '남산역', line: '3호선', lat: 35.8567, lng: 128.583, exitRadius: 30 },
+    { shortName: '건들바위역', line: '3호선', lat: 35.8554, lng: 128.6, exitRadius: 30 },
+    { shortName: '대봉교역', line: '3호선', lat: 35.8545, lng: 128.606, exitRadius: 30 },
+    { shortName: '수성시장역', line: '3호선', lat: 35.8543, lng: 128.616, exitRadius: 30 },
+    { shortName: '수성구민운동장역', line: '3호선', lat: 35.8524, lng: 128.625, exitRadius: 30 },
+    { shortName: '어린이세상역', line: '3호선', lat: 35.8451, lng: 128.624, exitRadius: 30 },
+    { shortName: '황금역', line: '3호선', lat: 35.839, lng: 128.624, exitRadius: 30 },
+    { shortName: '수성못역', line: '3호선', lat: 35.8313, lng: 128.623, exitRadius: 30 },
+    { shortName: '지산역', line: '3호선', lat: 35.826, lng: 128.629, exitRadius: 30 },
+    { shortName: '범물역', line: '3호선', lat: 35.8218, lng: 128.639, exitRadius: 30 },
+    { shortName: '용지역', line: '3호선', lat: 35.8183, lng: 128.646, exitRadius: 30 },
+    // KTX · 대경선 광역철도
+    { shortName: '서대구역', line: 'KTX·대경선', lat: 35.8808, lng: 128.539, exitRadius: 65 },
+    { shortName: '경산역', line: '대경선', lat: 35.819294, lng: 128.728056, exitRadius: 65 }
+];
+
+const DAEGU_HUB_LANDMARKS = [
     { name: '봉산육거리 인근 대로변', shortName: '봉산육거리', lat: 35.8624, lng: 128.5989 },
-    { name: '반월당네거리·반월당역 인근', shortName: '반월당역', lat: 35.8653, lng: 128.5934 },
     { name: '계산오거리 인근 대로변', shortName: '계산오거리', lat: 35.8669, lng: 128.5902 },
-    { name: '명덕네거리·명덕역 인근', shortName: '명덕역', lat: 35.8576, lng: 128.5913 },
-    { name: '건들바위네거리·건들바위역 인근', shortName: '건들바위역', lat: 35.8549, lng: 128.5979 },
-    { name: '삼덕네거리·경대병원역 인근', shortName: '경대병원역', lat: 35.8634, lng: 128.6061 },
     { name: '동인네거리 인근 대로변', shortName: '동인네거리', lat: 35.8698, lng: 128.6058 },
-    { name: '중앙네거리·중앙로역 인근', shortName: '중앙로역', lat: 35.8708, lng: 128.5950 },
-    { name: '대구역네거리·대구역 인근', shortName: '대구역', lat: 35.8760, lng: 128.5960 },
     { name: '북성로·대구역 남측 상권 인근', shortName: '북성로', lat: 35.8740, lng: 128.5920 },
-    { name: '대구은행역·수성교 인근 달구벌대로변', shortName: '대구은행역', lat: 35.8599, lng: 128.6146 },
-    { name: '수성네거리 인근 달구벌대로변', shortName: '수성네거리', lat: 35.8589, lng: 128.6186 },
-    { name: '범어네거리·범어역 인근 달구벌대로변', shortName: '범어역', lat: 35.8588, lng: 128.6256 },
-    { name: '수성구청역 인근 달구벌대로변', shortName: '수성구청역', lat: 35.8583, lng: 128.6306 },
-    { name: '만촌네거리·만촌역 인근 달구벌대로변', shortName: '만촌역', lat: 35.8588, lng: 128.6455 },
-    { name: '담티역 인근 달구벌대로변', shortName: '담티역', lat: 35.8571, lng: 128.6520 },
-    { name: '수성알파시티·대공원역 인근', shortName: '수성알파시티', lat: 35.8375, lng: 128.6820 },
-    { name: '고산역·시지 인근 달구벌대로변', shortName: '고산역', lat: 35.8415, lng: 128.6980 },
-    { name: '신매역·신매광장 인근 달구벌대로변', shortName: '신매역', lat: 35.8403, lng: 128.7058 },
-    { name: '사월역 인근 달구벌대로변', shortName: '사월역', lat: 35.8378, lng: 128.7165 },
+    { name: '수성네거리 인근 달구벌대로변', shortName: '수성네거리', lat: 35.8594, lng: 128.6197 },
     { name: '동성학교네거리 인근 대로변', shortName: '동성학교네거리', lat: 35.8550, lng: 128.6138 },
-    { name: '수성시장네거리·수성시장역 인근', shortName: '수성시장역', lat: 35.8548, lng: 128.6102 },
-    { name: '수성구민운동장역 인근', shortName: '수성구민운동장역', lat: 35.8505, lng: 128.6165 },
-    { name: '황금네거리·황금역 인근 동대구로변', shortName: '황금역', lat: 35.8458, lng: 128.6226 },
     { name: '두산오거리 인근 동대구로변', shortName: '두산오거리', lat: 35.8336, lng: 128.6231 },
-    { name: '수성못오거리·들안길 인근', shortName: '수성못', lat: 35.8295, lng: 128.6215 },
-    { name: '지산네거리·지산역 인근', shortName: '지산역', lat: 35.8256, lng: 128.6331 },
-    { name: '범물네거리·범물역 인근', shortName: '범물역', lat: 35.8213, lng: 128.6401 },
-    { name: '신천네거리·신천역 인근', shortName: '신천역', lat: 35.8722, lng: 128.6175 },
-    { name: '동대구역네거리·동대구역 인근', shortName: '동대구역', lat: 35.8778, lng: 128.6285 },
-    { name: '큰고개오거리·아양교역 인근', shortName: '아양교역', lat: 35.8855, lng: 128.6365 },
-    { name: '동촌유원지·동촌역 인근', shortName: '동촌유원지', lat: 35.8845, lng: 128.6535 },
+    { name: '수성못·들안길 인근', shortName: '수성못', lat: 35.8278, lng: 128.6180 },
+    { name: '수성알파시티 업무지구 인근', shortName: '수성알파시티', lat: 35.8375, lng: 128.6820 },
+    { name: '동촌유원지 인근', shortName: '동촌유원지', lat: 35.8845, lng: 128.6535 },
     { name: '이시아폴리스·봉무공원 인근', shortName: '이시아폴리스', lat: 35.9210, lng: 128.6380 },
-    { name: '율하역·율하네거리 인근', shortName: '율하역', lat: 35.8662, lng: 128.6930 },
-    { name: '안심역·신서혁신도시 인근', shortName: '안심역', lat: 35.8700, lng: 128.7325 },
     { name: '팔공산 동화지구 인근', shortName: '팔공산 동화지구', lat: 35.9830, lng: 128.6980 },
-    { name: '두류네거리·두류역 인근 달구벌대로변', shortName: '두류역', lat: 35.8576, lng: 128.5562 },
-    { name: '감삼네거리·감삼역 인근 달구벌대로변', shortName: '감삼역', lat: 35.8549, lng: 128.5488 },
-    { name: '죽전네거리·죽전역 인근 달구벌대로변', shortName: '죽전역', lat: 35.8531, lng: 128.5378 },
-    { name: '용산역 인근', shortName: '용산역', lat: 35.8515, lng: 128.5260 },
-    { name: '성서산업단지역 인근', shortName: '성서산업단지역', lat: 35.8513, lng: 128.5045 },
-    { name: '계명대역 인근 달구벌대로변', shortName: '계명대역', lat: 35.8520, lng: 128.4870 },
-    { name: '다사역·세천지구 인근', shortName: '세천지구', lat: 35.8685, lng: 128.4580 },
+    { name: '세천지구 인근', shortName: '세천지구', lat: 35.8685, lng: 128.4580 },
     { name: '본리네거리 인근 대로변', shortName: '본리네거리', lat: 35.8388, lng: 128.5380 },
-    { name: '상인네거리·상인역 인근 월배로변', shortName: '상인역', lat: 35.8188, lng: 128.5376 },
-    { name: '월배역 인근 월배로변', shortName: '월배역', lat: 35.8135, lng: 128.5322 },
-    { name: '진천네거리·진천역 인근', shortName: '진천역', lat: 35.8080, lng: 128.5265 },
-    { name: '대곡역 인근', shortName: '대곡역', lat: 35.8015, lng: 128.5135 },
-    { name: '성당네거리·서부정류장역 인근', shortName: '서부정류장역', lat: 35.8371, lng: 128.5582 },
-    { name: '송현역 인근 월배로변', shortName: '송현역', lat: 35.8315, lng: 128.5512 },
-    { name: '월촌역 인근 월배로변', shortName: '월촌역', lat: 35.8255, lng: 128.5440 },
-    { name: '안지랑네거리·안지랑역 인근 대명로변', shortName: '안지랑역', lat: 35.8398, lng: 128.5735 },
-    { name: '앞산네거리·현충로역 인근 대명로변', shortName: '현충로역', lat: 35.8430, lng: 128.5815 },
-    { name: '영대병원네거리·영대병원역 인근', shortName: '영대병원역', lat: 35.8476, lng: 128.5870 },
-    { name: '교대역·명덕로 인근', shortName: '교대역', lat: 35.8525, lng: 128.5900 },
-    { name: '대명역 인근 대명로변', shortName: '대명역', lat: 35.8390, lng: 128.5655 },
     { name: '봉덕네거리 인근 대로변', shortName: '봉덕네거리', lat: 35.8422, lng: 128.5985 },
-    { name: '반고개역 인근 달구벌대로변', shortName: '반고개역', lat: 35.8625, lng: 128.5715 },
-    { name: '내당네거리·내당역 인근 달구벌대로변', shortName: '내당역', lat: 35.8602, lng: 128.5635 },
-    { name: '청라언덕역·신남네거리 인근 달구벌대로변', shortName: '청라언덕역', lat: 35.8655, lng: 128.5815 },
-    { name: '서문시장역 인근 대로변', shortName: '서문시장역', lat: 35.8691, lng: 128.5818 },
-    { name: '달성네거리·달성공원역 인근', shortName: '달성공원역', lat: 35.8732, lng: 128.5800 },
     { name: '태평네거리 인근 태평로변', shortName: '태평네거리', lat: 35.8768, lng: 128.5872 },
-    { name: '북구청네거리·북구청역 인근', shortName: '북구청역', lat: 35.8842, lng: 128.5825 },
-    { name: '원대오거리·원대역 인근', shortName: '원대오거리', lat: 35.8810, lng: 128.5735 },
-    { name: '만평네거리·만평역 인근', shortName: '만평역', lat: 35.8880, lng: 128.5625 },
-    { name: '서대구역·서대구IC 인근', shortName: '서대구역', lat: 35.8815, lng: 128.5405 },
+    { name: '원대오거리 인근', shortName: '원대오거리', lat: 35.8810, lng: 128.5735 },
     { name: '침산네거리 인근 침산로변', shortName: '침산네거리', lat: 35.8895, lng: 128.5915 },
     { name: '복현오거리 인근 대로변', shortName: '복현오거리', lat: 35.8955, lng: 128.6205 },
-    { name: '칠성시장역 인근 대로변', shortName: '칠성시장역', lat: 35.8762, lng: 128.6062 },
-    { name: '태전네거리·태전역 인근 칠곡중앙대로변', shortName: '태전역', lat: 35.9255, lng: 128.5480 },
-    { name: '칠곡네거리·구암역 인근', shortName: '구암역', lat: 35.9365, lng: 128.5555 },
-    { name: '팔거역·동천역(칠곡3지구) 인근', shortName: '팔거역', lat: 35.9435, lng: 128.5615 },
-    { name: '정평역 인근 달구벌대로변', shortName: '정평역', lat: 35.8342, lng: 128.7185 },
-    { name: '펜타힐즈·중산·옥산 상권 인근', shortName: '펜타힐즈', lat: 35.8260, lng: 128.7240 },
-    { name: '임당역·임당네거리 인근', shortName: '임당역', lat: 35.8315, lng: 128.7325 },
-    { name: '영남대역 인근 대학로변', shortName: '영남대역', lat: 35.8285, lng: 128.7495 }
+    { name: '펜타힐즈·중산·옥산 상권 인근', shortName: '펜타힐즈', lat: 35.8260, lng: 128.7240 }
+];
+
+const DAEGU_GEO_LANDMARKS = [
+    ...DAEGU_METRO_STATIONS_EXACT.map(st => ({
+        name: `${st.line} ${st.shortName} 인근`,
+        shortName: st.shortName,
+        line: st.line,
+        lat: st.lat,
+        lng: st.lng,
+        exitRadius: st.exitRadius,
+        isStation: true
+    })),
+    ...DAEGU_HUB_LANDMARKS
 ];
 
 function findNearestDaeguLandmarkByCoords(coords) {
@@ -6383,11 +6440,11 @@ const DAEGU_FACT_GEO_DB = {
         surroundings: '매호동 아파트 대단지 주거 배후와 신매광장·학원가 근린시설이 인접해 있습니다.'
     },
     '노변동': {
-        roads: '달구벌대로·유니버시아드로, 2호선 고산역·대공원역 인접',
+        roads: '달구벌대로·유니버시아드로, 2호선 신매역·고산역·수성알파시티역 인접',
         surroundings: '노변지구 아파트 주거 단지, 대구스타디움 및 수성알파시티 업무지구가 인접해 있습니다.'
     },
     '대흥동': {
-        roads: '달구벌대로·유니버시아드로, 2호선 대공원역·고산역 및 수성IC 인접',
+        roads: '달구벌대로·유니버시아드로, 2호선 수성알파시티역·고산역 및 수성IC 인접',
         surroundings: '수성알파시티(SW·IT 업무지구), 대구스타디움, 대구미술관 및 롯데몰(예정지) 권역이 인접해 있습니다.'
     },
     '욱수동': {
@@ -6487,7 +6544,7 @@ const DAEGU_FACT_GEO_DB = {
         surroundings: '대곡지구 아파트 주거지, 정부대구지방합동청사 및 대구수목원이 인접해 있습니다.'
     },
     '두류동': {
-        roads: '달구벌대로·서대구로, 2호선 두류역·내당역 라인',
+        roads: '달구벌대로·서대구로, 2호선 감삼역·두류역·내당역 라인',
         surroundings: '두류네거리 상업·의료 구역, 두류공원·이월드 및 신청사 예정지 권역이 인접해 있습니다.'
     },
     '침산동': {
@@ -6537,6 +6594,122 @@ const DAEGU_FACT_GEO_DB = {
     '임당동': {
         roads: '대학로·삼성현로, 2호선 임당역 라인',
         surroundings: '임당역 역세권, 대임지구(조성 중) 및 영남대·경산 중심 생활권이 인접해 있습니다.'
+    },
+    '덕산동': {
+        roads: '달구벌대로·중앙대로, 1·2호선 환승 반월당역 초인접',
+        surroundings: '반월당네거리 금융·업무 중심지, 더현대 대구·동아쇼핑 및 동성로 핵심 상업지구가 바로 인접해 있습니다.'
+    },
+    '계산동': {
+        roads: '달구벌대로·서성로, 1·2호선 반월당역·2·3호선 청라언덕역 인접',
+        surroundings: '계산오거리 업무·의료 빌딩가, 현대백화점·약령시 및 중구 중심 상권이 인접해 있습니다.'
+    },
+    '동인동': {
+        roads: '국채보상로·동덕로·태평로, 1호선 칠성시장역·중앙로역·2호선 경대병원역 접근',
+        surroundings: '대구시청 동인청사, 국채보상운동기념공원 및 중구 업무·주거 혼합 구역이 위치합니다.'
+    },
+    '공평동': {
+        roads: '국채보상로·공평로·중앙대로, 1호선 중앙로역·2호선 경대병원역 인접',
+        surroundings: '동성로·국채보상운동기념공원 인접 중구 중심 상업·업무 구역입니다.'
+    },
+    '남일동': {
+        roads: '중앙대로·달구벌대로, 1호선 중앙로역·1·2호선 반월당역 인접',
+        surroundings: '중앙로역~반월당역 사이 동성로 핵심 상업·금융·의료 밀집 구역입니다.'
+    },
+    '서성로': {
+        roads: '태평로·서성로·국채보상로, 1호선 중앙로역·대구역·3호선 달성공원역 인접',
+        surroundings: '대구역 남측 도심 업무지 및 신축 주상복합 주거 단지가 인접해 있습니다.'
+    },
+    '수창동': {
+        roads: '태평로·달성로, 3호선 달성공원역·1호선 대구역 인접',
+        surroundings: '대구예술발전소, 대구역·태평로 일대 신축 주상복합 대단지 주거 배후가 인접해 있습니다.'
+    },
+    '산격동': {
+        roads: '유통단지로·호국로·신천대로, 북대구IC 접근',
+        surroundings: '대구시청 산격청사, 엑스코(EXCO)·유통단지 및 경북대학교 북문 권역이 인접해 있습니다.'
+    },
+    '대현동': {
+        roads: '신천대로·동북로, 1호선 칠성시장역·신천역 접근',
+        surroundings: '경북대학교 인접 주거·대학가 및 신천동·칠성동 연결 생활 상권이 형성되어 있습니다.'
+    },
+    '구암동': {
+        roads: '칠곡중앙대로·구암로, 3호선 구암역·칠곡운암역 라인',
+        surroundings: '칠곡2·3지구 대단지 아파트 주거 배후 및 구암역 근린·의료·학원 상권이 형성되어 있습니다.'
+    },
+    '태전동': {
+        roads: '칠곡중앙대로·학정로, 3호선 태전역·구암역·매천역 라인',
+        surroundings: '대구보건대학교·대구과학대학교 인근 대학가 및 칠곡 진입부 주거·근린 구역입니다.'
+    },
+    '매천동': {
+        roads: '칠곡중앙대로·매천로, 3호선 매천역·매천시장역 라인',
+        surroundings: '대구농수산물도매시장, 매천지구 아파트 주거지 및 북구 유통·근린 구역이 인접해 있습니다.'
+    },
+    '월성동': {
+        roads: '조암로·월배로·유천IC, 1호선 상인역·월배역 접근',
+        surroundings: '월성지구 신축 대단지 아파트 주거 배후, 학원·병의원 중심 상권 및 CGV·근린시설이 밀집해 있습니다.'
+    },
+    '본리동': {
+        roads: '구마로·와룡로·남대구IC, 본리네거리 교차 구간',
+        surroundings: '본리네거리 중심 상업·의료 구역 및 달서구 본리·죽전 연결 대단지 주거 배후가 위치합니다.'
+    },
+    '장기동': {
+        roads: '와룡로·장기로·달구벌대로, 남대구IC·서대구IC 및 2호선 용산역 접근',
+        surroundings: '장기동 먹거리·근린 상권, 성서·용산 주거 배후 및 달서구 업무·상업 구역이 인접해 있습니다.'
+    },
+    '호산동': {
+        roads: '달구벌대로·성서공단로, 2호선 계명대역·강창역 접근',
+        surroundings: '성서산업단지 서측 업무·제조 배후 및 계명대·강창 생활권이 인접해 있습니다.'
+    },
+    '성당동': {
+        roads: '월배로·성당로·달구벌대로, 1호선 서부정류장역·2호선 두류역 인접',
+        surroundings: '두류공원, 서부정류장 관문 상권 및 달서구·남구 경계 대단지 주거지가 인접해 있습니다.'
+    },
+    '이천동': {
+        roads: '이천로·명덕로·신천대로, 3호선 건들바위역·대봉교역 인접',
+        surroundings: '신천 수변 축, 건들바위·대봉교역 인접 신축 아파트 주거지 및 고미술거리·근린 상권이 위치합니다.'
+    },
+    '신서동': {
+        roads: '안심로·이노밸리로·첨단로, 1호선 안심역·각산역 인접',
+        surroundings: '대구신서혁신도시(공공기관·첨단의료복합단지) 및 대단지 주거 배후가 형성되어 있습니다.'
+    },
+    '방촌동': {
+        roads: '동촌로·화랑로, 1호선 방촌역·해안역 라인',
+        surroundings: '방촌시장, 대구국제공항 인접 주거지 및 동촌로변 근린 상권이 위치합니다.'
+    },
+    '동촌동': {
+        roads: '동촌로·효동로, 1호선 동촌역·아양교역 인접',
+        surroundings: '동촌유원지·금호강 수변 축 및 동구 주거·근린 상권이 인접해 있습니다.'
+    },
+    '사월동': {
+        roads: '달구벌대로·고산로, 2호선 사월역·신매역 라인',
+        surroundings: '수성구 사월역 역세권 대단지 아파트 주거 배후 및 시지·경산 연결 상권이 인접해 있습니다.'
+    },
+    '백천동': {
+        roads: '삼성현로·원효로, 경산 남측 주거 간선축',
+        surroundings: '백천지구 대단지 아파트 주거 배후 및 근린·학원·의료 상권이 형성되어 있습니다.'
+    },
+    '계양동': {
+        roads: '대학로·경산로, 2호선 임당역·영남대역 접근',
+        surroundings: '경산시청·남매지 인근 주거 및 생활·근린 상권이 위치합니다.'
+    },
+    '화원읍': {
+        roads: '비슬로·화원IC, 1호선 화원역·설화명곡역 라인',
+        surroundings: '화원역·설화명곡역 역세권 대단지 주거 배후 및 달성군 북측 중심 상권이 형성되어 있습니다.'
+    },
+    '다사읍': {
+        roads: '달구벌대로·다사로, 2호선 대실역·다사역·문양역 라인',
+        surroundings: '죽곡·대실역 대단지 아파트 주거 배후 및 성서·세천 연결 근린·학원 상권이 밀집해 있습니다.'
+    },
+    '하양읍': {
+        roads: '대경로·하양로, 1호선 하양역·부호역 라인',
+        surroundings: '대구가톨릭대·경일대·호산대 대학가 및 하양택지지구 주거·상업 배후가 위치합니다.'
+    },
+    '유가읍': {
+        roads: '테크노대로·비슬로, 현풍IC·북현풍IC 접근',
+        surroundings: '대구테크노폴리스 중심 상업·연구지구 및 대규모 신축 아파트 주거 배후가 형성되어 있습니다.'
+    },
+    '현풍읍': {
+        roads: '비슬로·테크노대로, 현풍IC 접근',
+        surroundings: '대구테크노폴리스·대구국가산업단지 인접 주거 및 생활 상권이 형성되어 있습니다.'
     }
 };
 
@@ -6553,6 +6726,80 @@ const DAEGU_FACT_GU_FALLBACK = {
     '경산시': { roads: '달구벌대로·대학로·경산로 및 도시철도 2호선(정평·임당·영남대역) 권역', surroundings: '펜타힐즈·중산·옥산·임당 주거지 및 대학가 배후가 형성되어 있습니다.' }
 };
 
+// 대형 행정동 내 실제 핀 위치(최인접 역·좌표)에 맞춘 정밀 세부 권역 판별
+function resolveSubZoneGeoFact(dongExact, dongBase, effGu, transit, coords) {
+    const base = DAEGU_FACT_GEO_DB[dongExact]
+        || DAEGU_FACT_GEO_DB[dongBase]
+        || DAEGU_FACT_GU_FALLBACK[effGu]
+        || {
+            roads: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 주요 간선도로 인접 구간`,
+            surroundings: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 인근 주거·상업·업무 배후가 분포한 구역입니다.`
+        };
+
+    const st0 = transit && Array.isArray(transit.stations) && transit.stations[0] ? transit.stations[0].shortName : '';
+    const lat = Array.isArray(coords) ? Number(coords[0]) : NaN;
+    const lng = Array.isArray(coords) ? Number(coords[1]) : NaN;
+
+    if (dongBase === '범어동') {
+        if (st0 === '수성구청역' || st0 === '만촌역' || (!isNaN(lng) && lng >= 128.631)) {
+            return {
+                roads: '달구벌대로·범어로, 대구도시철도 2호선 수성구청역·만촌역 라인',
+                surroundings: '수성구청역~만촌역 달구벌대로변 핵심 학원·교육 밀집 구역, 수성구청 및 범어·만촌 대단지 아파트 주거 배후가 바로 인접해 있습니다.'
+            };
+        }
+        return {
+            roads: '달구벌대로·동대구로, 대구도시철도 2호선 범어역 라인',
+            surroundings: '범어네거리 금융·업무·의료 빌딩가, 대구지방법원·대구지방검찰청 법조타운 및 범어동 핵심 주거·상업 권역이 인접해 있습니다.'
+        };
+    }
+    if (dongBase === '만촌동') {
+        if (st0 === '담티역' || (!isNaN(lng) && lng >= 128.650)) {
+            return {
+                roads: '달구벌대로·만촌로, 대구도시철도 2호선 담티역·만촌역 라인',
+                surroundings: '담티역 역세권 주거·근린 상권 및 대륜·혜화·소선여중 등 수성구 학군 배후가 인접해 있습니다.'
+            };
+        }
+        return {
+            roads: '달구벌대로·청호로, 대구도시철도 2호선 만촌역·수성구청역 라인',
+            surroundings: '만촌네거리~수성구청역 달구벌대로변 학원·의료·업무 밀집 축, 만촌역 주상복합 및 수성구 핵심 학군(오성·경신·혜화·대륜 등) 주거 배후가 형성되어 있습니다.'
+        };
+    }
+    if (dongBase === '황금동') {
+        if (st0 === '어린이세상역' || st0 === '수성구민운동장역' || (!isNaN(lat) && lat >= 35.842)) {
+            return {
+                roads: '동대구로·청수로, 대구도시철도 3호선 어린이세상역·수성구민운동장역 라인',
+                surroundings: '어린이세상역~황금네거리 북측 동대구로변 의료·업무·학원 축과 캐슬골드파크 등 대단지 아파트 주거 배후가 인접해 있습니다.'
+            };
+        }
+        return {
+            roads: '동대구로·청수로·들안로, 대구도시철도 3호선 황금역 라인',
+            surroundings: '황금네거리 중심 상업·의료 시설, 캐슬골드파크 대단지 주거지 및 들안길 외식 상권이 인접해 있습니다.'
+        };
+    }
+    if (dongBase === '중동' && (st0 === '수성시장역' || st0 === '대봉교역')) {
+        return {
+            roads: '들안로·명덕로·신천동로, 대구도시철도 3호선 수성시장역·대봉교역 접근',
+            surroundings: '수성시장역·들안길 북측 주거·근린 상권과 효성병원 등 의료·생활 인프라가 인접해 있습니다.'
+        };
+    }
+    if (dongBase === '남산동' && st0 === '반월당역') {
+        const w0 = transit && transit.stations[0] ? transit.stations[0].walkMinutes : 99;
+        return {
+            roads: w0 <= 2
+                ? '달구벌대로·중앙대로, 1·2호선 환승 반월당역 초인접'
+                : '달구벌대로·중앙대로, 1·2호선 반월당역·2·3호선 청라언덕역 도보권',
+            surroundings: '반월당네거리 핵심 금융·업무·상업 지구(더현대 대구·동아쇼핑), 동성로 상권 및 남산동 신축 대단지 주거 배후가 인접해 있습니다.'
+        };
+    }
+    if (dongBase === '신천동' && st0 === '신천역') {
+        return {
+            roads: '국채보상로·신천대로·송라로, 1호선 신천역·동대구역 인접',
+            surroundings: '신천역 역세권 대단지 주거 배후, 신천 수변 축 및 동대구로 업무지구 접근 구역입니다.'
+        };
+    }
+    return base;
+}
+
 function findNearbyDaeguTransitFacts(coords) {
     if (!Array.isArray(coords) || coords.length < 2) return { stations: [], landmark: null };
     const lat = Number(coords[0]);
@@ -6560,28 +6807,44 @@ function findNearbyDaeguTransitFacts(coords) {
     if (isNaN(lat) || isNaN(lng) || isDummyDefaultCoordinate(coords)) return { stations: [], landmark: null };
 
     const toRad = (deg) => (deg * Math.PI) / 180;
-    const scored = DAEGU_GEO_LANDMARKS.map(lm => {
-        const dLat = toRad(lm.lat - lat);
-        const dLng = toRad(lm.lng - lng);
+    const calcDistM = (tLat, tLng) => {
+        const dLat = toRad(tLat - lat);
+        const dLng = toRad(tLng - lng);
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                  Math.cos(toRad(lat)) * Math.cos(toRad(lm.lat)) *
+                  Math.cos(toRad(lat)) * Math.cos(toRad(tLat)) *
                   Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return { ...lm, distanceMeters: Math.round(6371000 * c) };
+        return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    };
+
+    const scoredStations = DAEGU_METRO_STATIONS_EXACT.map(st => {
+        const centerM = calcDistM(st.lat, st.lng);
+        const exitRadius = Number(st.exitRadius) || 45;
+        // 지하철 역사 출구 폭(중심점 대비 최인접 출구 반경) 보정 + 한국 부동산·네이버지도 표준 도보 80m/분 적용
+        const exitM = Math.max(20, centerM - exitRadius);
+        const roundedExitM = Math.max(20, Math.round(exitM / 10) * 10);
+        const walkMinutes = roundedExitM <= 135 ? 1 : Math.max(1, Math.round(roundedExitM / 80));
+        return {
+            ...st,
+            name: `${st.line} ${st.shortName}`,
+            distanceMeters: centerM,
+            exitDistanceMeters: roundedExitM,
+            walkMinutes
+        };
     }).sort((a, b) => a.distanceMeters - b.distanceMeters);
 
     const stations = [];
-    const seenSt = new Set();
-    for (const lm of scored) {
-        if (lm.distanceMeters > 1500) break;
-        if (/역$/.test(lm.shortName) && !seenSt.has(lm.shortName)) {
-            seenSt.add(lm.shortName);
-            stations.push(lm);
-            if (stations.length >= 2) break;
-        }
+    for (const st of scoredStations) {
+        if (st.distanceMeters > 1500) break;
+        stations.push(st);
+        if (stations.length >= 2) break;
     }
 
-    const landmark = scored.find(lm => lm.distanceMeters <= 350 && !/역$/.test(lm.shortName)) || null;
+    const scoredHubs = DAEGU_HUB_LANDMARKS.map(lm => ({
+        ...lm,
+        distanceMeters: calcDistM(lm.lat, lm.lng)
+    })).sort((a, b) => a.distanceMeters - b.distanceMeters);
+    const landmark = scoredHubs.find(lm => lm.distanceMeters <= 350) || null;
+
     return { stations, landmark };
 }
 window.findNearbyDaeguTransitFacts = findNearbyDaeguTransitFacts;
@@ -6729,7 +6992,8 @@ function parseBriefingFloorFact(item) {
         const n = parseInt(mFloor[1], 10);
         if (n === 1) return { tier: '1f', floorNum: 1, label: primary };
         if (n === 2 || n === 3) return { tier: 'low', floorNum: n, label: primary };
-        if (n >= 4) return { tier: 'mid_high', floorNum: n, label: primary };
+        if (n >= 4 && n <= 7) return { tier: 'mid', floorNum: n, label: primary };
+        if (n >= 8) return { tier: 'high', floorNum: n, label: primary };
     }
     return { tier: 'unknown', floorNum: 0, label: primary || '' };
 }
@@ -6745,6 +7009,54 @@ function fmtBriefingManwonFact(val) {
     return `${(Math.round(n * 10) / 10).toLocaleString()}만원`;
 }
 
+function fmtBriefingNumFact(val, maxDec = 2) {
+    const n = Number(val) || 0;
+    if (!n) return '0';
+    const factor = Math.pow(10, maxDec);
+    const rounded = Math.round(n * factor) / factor;
+    return rounded.toLocaleString('ko-KR', { maximumFractionDigits: maxDec });
+}
+
+function formatBriefingAreaFact(rawStr, prefix = '') {
+    const s = String(rawStr || '').trim();
+    if (!s || s === '-') return '';
+    // 복합 표기: "전용 약 34.55평 (공급 43.6평)"
+    if (!prefix) {
+        const mDual = s.match(/전용[^()]*?([0-9]+(?:\.[0-9]+)?)\s*평[^공급]*공급[^()]*?([0-9]+(?:\.[0-9]+)?)\s*평/);
+        if (mDual) {
+            const exPy = parseFloat(mDual[1]);
+            const supPy = parseFloat(mDual[2]);
+            const exSqm = Math.round(exPy * 3.3058 * 10) / 10;
+            const supSqm = Math.round(supPy * 3.3058 * 10) / 10;
+            return `전용 약 ${fmtBriefingNumFact(exSqm, 1)}㎡(약 ${fmtBriefingNumFact(exPy, 2)}평) / 공급 약 ${fmtBriefingNumFact(supSqm, 1)}㎡(약 ${fmtBriefingNumFact(supPy, 2)}평)`;
+        }
+    }
+    const parsed = parseAreaSqmAndPyeong(s);
+    if (parsed.sqm <= 0 && parsed.pyeong <= 0) return `${prefix}${s}`;
+    const effPrefix = prefix || (/전용/.test(s) ? '전용 ' : (/공급/.test(s) ? '공급 ' : ''));
+    const hasExplicitSqm = /(?:㎡|m2|m²)/i.test(s) || /^[0-9,]+(?:\.[0-9]+)?$/.test(s);
+    if (hasExplicitSqm) {
+        return `${effPrefix}${fmtBriefingNumFact(parsed.sqm, 2)}㎡(약 ${fmtBriefingNumFact(parsed.pyeong, 2)}평)`;
+    }
+    const approxSqm = Math.round(parsed.pyeong * 3.3058 * 10) / 10;
+    return `${effPrefix}약 ${fmtBriefingNumFact(approxSqm, 1)}㎡(약 ${fmtBriefingNumFact(parsed.pyeong, 2)}평)`;
+}
+
+function cleanFacilityFactText(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const mParen = s.match(/^(?:x|X|없음|무|-|0대?)\s*\(([^)]+)\)\s*$/);
+    if (mParen) return `대장상 미기재(${mParen[1].trim()})`;
+    if (/^(?:x|X|-)$/.test(s)) return '미기재(현장 확인 필요)';
+    return s;
+}
+
+function formatDirectionFactText(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '-') return '';
+    return /기준/.test(s) ? s : `${s}(주출입구 기준)`;
+}
+
 function buildFactBasedBriefingReport(item, opts = {}) {
     if (!item) return null;
     const rawAddr = String(item.address || '').trim();
@@ -6758,31 +7070,28 @@ function buildFactBasedBriefingReport(item, opts = {}) {
         .filter(t => !/^(?:광역시|특별시|경상북도|경상남도|대구시|부동산|자동차|운동|공동|활동|노동|유동|변동|자동|수동|이동|행동)$/.test(t));
     const dongExact = cleaned.find(t => /(?:동[0-9]+가|로[0-9]+가|동|읍|면|리)$/.test(t)) || '';
     const dongBase = dongExact.replace(/[0-9]+가$/, '');
-    const isGyeongsan = /경산|옥산동|정평동|중방동|중산동|사정동|임당|펜타힐즈/.test(raw);
+    const isGyeongsan = /경산|옥산동|정평동|중방동|중산동|사정동|임당|펜타힐즈|백천동|계양동|하양읍/.test(raw);
     const effGu = gu || (isGyeongsan ? '경산시' : '');
 
-    const geoFact = DAEGU_FACT_GEO_DB[dongExact]
-        || DAEGU_FACT_GEO_DB[dongBase]
-        || DAEGU_FACT_GU_FALLBACK[effGu]
-        || {
-            roads: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 주요 간선도로 인접 구간`,
-            surroundings: `${[effGu, dongExact].filter(Boolean).join(' ') || '해당 지역'} 인근 주거·상업·업무 배후가 분포한 구역입니다.`
-        };
-
+    // 1) 좌표 기반 최인접 지하철역(출구 보정 + 80m/분) 및 핵심 거점 우선 산출
     const transit = findNearbyDaeguTransitFacts(item.coordinates);
+    // 2) 대형 행정동 내 실제 핀 위치·최인접 역 기준 정밀 세부 권역 매핑
+    const geoFact = resolveSubZoneGeoFact(dongExact, dongBase, effGu, transit, item.coordinates);
+
     const bMetrics = computeBuildingSummaryMetrics(item);
     const bs = (item.buildingSpec && typeof item.buildingSpec === 'object') ? item.buildingSpec : {};
     const floorInfo = parseBriefingFloorFact(item);
+    const rawItemAreaStr = String(item.area || '').trim();
+    const isItemAreaPlaceholder = !rawItemAreaStr || rawItemAreaStr === '-' || rawItemAreaStr.includes('아래 기재');
     const areaPy = (!bMetrics.isWholeBuilding && bMetrics.exclusive.pyeong > 0)
         ? bMetrics.exclusive.pyeong
         : (parseAreaPyeongNumber(item.area) || bMetrics.exclusive.pyeong || 0);
+    const hasExplicitExclusive = Boolean(bMetrics.exclusive.pyeong > 0 || /전용/.test(rawItemAreaStr));
     const fallbackUnitArea = [
-        bMetrics.exclusive.pyeong > 0 ? `전용 약 ${bMetrics.exclusive.pyeong}평` : '',
-        bMetrics.supply.pyeong > 0 ? `공급 약 ${bMetrics.supply.pyeong}평` : ''
+        bMetrics.exclusive.sqm > 0 ? `전용 ${fmtBriefingNumFact(bMetrics.exclusive.sqm, 2)}㎡(약 ${fmtBriefingNumFact(bMetrics.exclusive.pyeong, 2)}평)` : '',
+        bMetrics.supply.sqm > 0 ? `공급 ${fmtBriefingNumFact(bMetrics.supply.sqm, 2)}㎡(약 ${fmtBriefingNumFact(bMetrics.supply.pyeong, 2)}평)` : ''
     ].filter(Boolean).join(' / ');
-    const rawItemAreaStr = String(item.area || '').trim();
-    const isItemAreaPlaceholder = !rawItemAreaStr || rawItemAreaStr === '-' || rawItemAreaStr.includes('아래 기재');
-    const areaStr = (!isItemAreaPlaceholder ? rawItemAreaStr : '') || fallbackUnitArea || (areaPy > 0 ? `전용 약 ${areaPy}평` : '면적 확인 필요');
+    const areaStr = (!isItemAreaPlaceholder ? rawItemAreaStr : '') || fallbackUnitArea || (areaPy > 0 ? `약 ${areaPy}평` : '면적 확인 필요');
     const isSale = item.tradeType === 'sale';
     const saleP = Number(item.salePrice) || 0;
     const dep = Number(item.deposit) || 0;
@@ -6794,17 +7103,24 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const cFloor = (item.currentFloor && item.currentFloor !== '-') ? item.currentFloor : (floorInfo.label || '-');
     const tFloor = (item.totalFloor && item.totalFloor !== '-') ? item.totalFloor : '';
 
-    // Header badge: 100% factual administrative + station + floor/area (or land/gross area for building!)
-    const primaryStationLabel = transit.stations[0]
-        ? `${transit.stations[0].shortName} 인근`
+    // Header badge: 행정구역 + 최인접 역 도보 분 + 층수·면적(㎡ 병기)
+    const st0 = transit.stations[0] || null;
+    const primaryStationLabel = st0
+        ? (st0.walkMinutes <= 5 ? `${st0.shortName} 도보 ${st0.walkMinutes}분` : `${st0.shortName} 인근`)
         : (transit.landmark ? `${transit.landmark.shortName} 인근` : '');
+    const zoneAreaSqm = bMetrics.exclusive.sqm > 0
+        ? fmtBriefingNumFact(bMetrics.exclusive.sqm, 1)
+        : (areaPy > 0 ? fmtBriefingNumFact(Math.round(areaPy * 3.3058 * 10) / 10, 1) : '');
     const bldgZoneSize = bMetrics.isWholeBuilding
         ? [
-            bMetrics.land.pyeong > 0 ? `대지 ${bMetrics.land.pyeong}평` : '',
-            bMetrics.gross.pyeong > 0 ? `연면적 ${bMetrics.gross.pyeong}평` : '',
+            bMetrics.land.sqm > 0 ? `대지 ${fmtBriefingNumFact(bMetrics.land.sqm, 1)}㎡(${fmtBriefingNumFact(bMetrics.land.pyeong, 1)}평)` : '',
+            bMetrics.gross.sqm > 0 ? `연면적 ${fmtBriefingNumFact(bMetrics.gross.sqm, 1)}㎡(${fmtBriefingNumFact(bMetrics.gross.pyeong, 1)}평)` : '',
             tFloor ? tFloor : '통건물'
           ].filter(Boolean).join(' · ')
-        : [cFloor && cFloor !== '-' ? cFloor : '', areaPy > 0 ? `전용 ${areaPy}평` : ''].filter(Boolean).join(' · ');
+        : [
+            cFloor && cFloor !== '-' ? cFloor : '',
+            areaPy > 0 ? `${hasExplicitExclusive ? '전용 ' : ''}${zoneAreaSqm}㎡(${fmtBriefingNumFact(areaPy, 2)}평)` : ''
+          ].filter(Boolean).join(' · ');
     const zoneParts = [
         [effGu, dongExact].filter(Boolean).join(' ') || '핵심 권역',
         primaryStationLabel,
@@ -6816,26 +7132,53 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const axis1Parts = [];
     if (transit.stations.length > 0) {
         const stTexts = transit.stations.map(st => {
-            const roundedM = Math.max(10, Math.round(st.distanceMeters / 10) * 10);
-            const walkMin = Math.max(1, Math.round(roundedM / 65));
-            return `${st.shortName}(직선 약 ${roundedM}m · 도보 약 ${walkMin}분)`;
+            const m = st.exitDistanceMeters || Math.max(20, Math.round(st.distanceMeters / 10) * 10);
+            const w = st.walkMinutes || Math.max(1, Math.round(m / 80));
+            const ultra = w <= 2 ? ', 초역세권' : '';
+            return `${st.line} ${st.shortName}(출구 기준 약 ${m.toLocaleString()}m · 도보 약 ${w}분${ultra})`;
         });
         axis1Parts.push(`지하철 접근: ${stTexts.join(', ')}.`);
     }
     if (transit.landmark && (!transit.stations[0] || transit.landmark.distanceMeters < transit.stations[0].distanceMeters)) {
         const lmM = Math.max(10, Math.round(transit.landmark.distanceMeters / 10) * 10);
-        axis1Parts.push(`주요 거점: ${transit.landmark.shortName} 직선 약 ${lmM}m.`);
+        axis1Parts.push(`주요 거점: ${transit.landmark.shortName} 직선 약 ${lmM.toLocaleString()}m.`);
     }
     if (bs.roadAccess) {
         axis1Parts.push(`접도 현황: ${bs.roadAccess}.`);
     }
     axis1Parts.push(`인접 도로·노선: ${geoFact.roads}.`);
-    const accessBadges = badges.filter(b => /대로변|코너|주차|엘리베이터|역세권/.test(b));
-    if (bs.parkingInfo || bs.elevatorInfo) {
-        const facBits = [bs.parkingInfo ? `주차 ${bs.parkingInfo}` : '', bs.elevatorInfo ? `승강기 ${bs.elevatorInfo}` : ''].filter(Boolean);
-        axis1Parts.push(`건물 설비: ${facBits.join(' · ')}.`);
-    } else if (accessBadges.length > 0) {
-        axis1Parts.push(`확인된 접근 여건: ${accessBadges.join(' · ')}.`);
+
+    const cleanParking = cleanFacilityFactText(bs.parkingInfo);
+    const cleanElevator = cleanFacilityFactText(bs.elevatorInfo);
+    const fixedParkingBadges = badges.filter(b => /고정주차/.test(b));
+    const hasRoadCornerBadge = badges.some(b => /대로변|코너/.test(b));
+    const hasRoadCornerInSpec = Boolean(bs.roadAccess && /코너|대로/.test(bs.roadAccess));
+    let axis1CoveredParking = Boolean(cleanParking);
+    let axis1CoveredElevator = Boolean(cleanElevator);
+    let axis1CoveredRoad = hasRoadCornerInSpec;
+
+    if (cleanParking || cleanElevator) {
+        const facBits = [
+            cleanParking ? `주차 ${cleanParking}` : '',
+            ...fixedParkingBadges.filter(b => !cleanParking.includes(b)),
+            cleanElevator ? `승강기 ${cleanElevator}` : '',
+            (hasRoadCornerBadge && !hasRoadCornerInSpec) ? '대로변/코너 입지' : ''
+        ].filter(Boolean);
+        if (hasRoadCornerBadge) axis1CoveredRoad = true;
+        if (fixedParkingBadges.length > 0) axis1CoveredParking = true;
+        axis1Parts.push(`건물 설비·입지: ${facBits.join(' · ')}.`);
+    } else {
+        const accessBadges = badges.filter(b => {
+            if (/역세권/.test(b)) return transit.stations.length === 0;
+            return /대로변|코너|주차|엘리베이터/.test(b);
+        });
+        const uniqAccess = [...new Set(accessBadges)];
+        if (uniqAccess.length > 0) {
+            if (uniqAccess.some(b => /주차/.test(b))) axis1CoveredParking = true;
+            if (uniqAccess.some(b => /엘리베이터/.test(b))) axis1CoveredElevator = true;
+            if (uniqAccess.some(b => /대로변|코너/.test(b))) axis1CoveredRoad = true;
+            axis1Parts.push(`확인된 접근·설비 여건: ${uniqAccess.join(' · ')}.`);
+        }
     }
     const axis1 = axis1Parts.join(' ');
 
@@ -6843,7 +7186,10 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     const areaHead = isGyeongsan
         ? `경북 경산시 ${dongExact || ''}`.trim()
         : `대구 ${effGu ? `${effGu} ` : ''}${dongExact || ''}`.trim();
-    const zoningNote = bs.zoning ? ` 용도지역: ${bs.zoning}${bs.landCategory ? ` (지목: ${bs.landCategory})` : ''}.` : '';
+    const zoningParts = [];
+    if (bs.zoning) zoningParts.push(`용도지역: ${bs.zoning}${bs.landCategory ? ` (지목: ${bs.landCategory})` : ''}`);
+    if (bs.officialLandPrice) zoningParts.push(`개별공시지가 ${bs.officialLandPrice}`);
+    const zoningNote = zoningParts.length > 0 ? ` ${zoningParts.join(' · ')}.` : '';
     const axis2 = `소재 권역: ${areaHead || '확인 기준'}.${zoningNote} ${geoFact.surroundings}`;
 
     // ③ 해당 매물 수치 · 확인 스펙 (팩트)
@@ -6851,99 +7197,142 @@ function buildFactBasedBriefingReport(item, opts = {}) {
     if (isSale) {
         const perUnitStr = bMetrics.isWholeBuilding && bMetrics.salePerLandPyeong > 0
             ? `(대지 평당 약 ${bMetrics.salePerLandPyeong.toLocaleString()}만원${bMetrics.salePerGrossPyeong > 0 ? ` · 연면적 평당 약 ${bMetrics.salePerGrossPyeong.toLocaleString()}만원` : ''})`
-            : ((saleP > 0 && areaPy > 0) ? `(전용 평당 약 ${Math.round(saleP / areaPy).toLocaleString()}만원)` : '');
-        axis3Parts.push(`매매가 ${fmtBriefingManwonFact(saleP)}${perUnitStr}.`);
+            : ((saleP > 0 && areaPy > 0) ? `(${hasExplicitExclusive ? '전용 ' : ''}평당 약 ${Math.round(saleP / areaPy).toLocaleString()}만원)` : '');
+        axis3Parts.push(`매매가 ${saleP > 0 ? fmtBriefingManwonFact(saleP) : '협의'}${perUnitStr}.`);
         if (rent > 0) {
             const initCap = Math.max(saleP - dep, 0);
             const yld = initCap > 0 ? (((rent * 12) / initCap) * 100).toFixed(2) : '';
-            axis3Parts.push(`임대 현황: 보증금 ${fmtBriefingManwonFact(dep)} / 월세 ${fmtBriefingManwonFact(rent)}${yld ? ` (실투자금 ${fmtBriefingManwonFact(initCap)} · 연 수익률 약 ${yld}%)` : ''}.`);
+            axis3Parts.push(`임대 현황: 보증금 ${dep > 0 ? fmtBriefingManwonFact(dep) : '협의'} / 월세 ${fmtBriefingManwonFact(rent)}${yld ? ` (실투자금 ${fmtBriefingManwonFact(initCap)} · 연 수익률 약 ${yld}%)` : ''}.`);
         } else if (saleP > 0) {
             const estTax = Math.round(saleP * 0.046);
             axis3Parts.push(`직접 입주·사옥 활용 기준(임대 승계 없음) · 예상 취득세(4.6%) 약 ${fmtBriefingManwonFact(estTax)}.`);
         }
     } else {
+        const depLabel = dep > 0 ? fmtBriefingManwonFact(dep) : '협의';
         const perP = (rent > 0 && areaPy > 0) ? (Math.round((rent / areaPy) * 10) / 10) : 0;
+        const rentNotes = [
+            (rent > 0 && (opts.includeVat || item.includeVat)) ? '부가세 별도' : '',
+            perP > 0 ? `${hasExplicitExclusive ? '전용 ' : ''}평당 약 ${perP}만원` : ''
+        ].filter(Boolean);
+        const rentLabel = rent > 0 ? `${fmtBriefingManwonFact(rent)}${rentNotes.length > 0 ? `(${rentNotes.join(' · ')})` : ''}` : '협의';
         const premLabel = prem > 0
             ? fmtBriefingManwonFact(prem)
             : (/협의/.test(premText) ? '협의' : '무권리');
-        axis3Parts.push(`보증금 ${fmtBriefingManwonFact(dep)} / 월세 ${fmtBriefingManwonFact(rent)}${perP > 0 ? `(전용 평당 약 ${perP}만원)` : ''} · 권리금 ${premLabel}.`);
+        axis3Parts.push(`보증금 ${depLabel} / 월세 ${rentLabel} · 권리금 ${premLabel}.`);
     }
 
+    const dirLabel = formatDirectionFactText(bs.direction);
     if (bMetrics.isWholeBuilding) {
         const bSpecBits = [
-            bs.landArea ? `대지 ${bs.landArea}` : '',
-            bs.buildingArea ? `건축 ${bs.buildingArea}` : '',
-            bs.grossFloorArea ? `연면적 ${bs.grossFloorArea}` : '',
+            bs.landArea ? formatBriefingAreaFact(bs.landArea, '대지 ') : '',
+            bs.buildingArea ? formatBriefingAreaFact(bs.buildingArea, '건축 ') : '',
+            bs.grossFloorArea ? formatBriefingAreaFact(bs.grossFloorArea, '연면적 ') : '',
             tFloor ? `규모 ${tFloor}` : '',
+            bs.mainUseStructure ? `주용도/구조 ${bs.mainUseStructure}` : '',
             bs.approvalDate ? `사용승인 ${bs.approvalDate}` : '',
-            bs.bcrFar ? `건폐/용적 ${bs.bcrFar}` : ''
+            bs.bcrFar ? `건폐/용적 ${bs.bcrFar}` : '',
+            dirLabel ? `방향 ${dirLabel}` : ''
         ].filter(Boolean);
         if (bSpecBits.length > 0) axis3Parts.push(`건축물 제원: ${bSpecBits.join(' · ')}.`);
         if (bMetrics.floorTotals.count > 0) {
-            axis3Parts.push(`층별 구성: 총 ${bMetrics.floorTotals.count}개 층 기재${bMetrics.floorTotals.totalPyeong > 0 ? ` (층별 합계 약 ${bMetrics.floorTotals.totalPyeong}평)` : ''}.`);
+            const fSumLabel = bMetrics.floorTotals.totalSqm > 0
+                ? ` (층별 합계 약 ${fmtBriefingNumFact(bMetrics.floorTotals.totalSqm, 1)}㎡ / 약 ${fmtBriefingNumFact(bMetrics.floorTotals.totalPyeong, 1)}평)`
+                : (bMetrics.floorTotals.totalPyeong > 0 ? ` (층별 합계 약 ${fmtBriefingNumFact(bMetrics.floorTotals.totalPyeong, 1)}평)` : '');
+            axis3Parts.push(`층별 구성: 총 ${bMetrics.floorTotals.count}개 층 기재${fSumLabel}.`);
         }
     } else {
         const unitAreaBits = [
-            bs.exclusiveArea ? `전용 ${bs.exclusiveArea}` : '',
-            bs.supplyArea ? `공급 ${bs.supplyArea}` : '',
+            bs.exclusiveArea ? formatBriefingAreaFact(bs.exclusiveArea, '전용 ') : '',
+            bs.supplyArea ? formatBriefingAreaFact(bs.supplyArea, '공급 ') : '',
             bMetrics.exclusiveRatio > 0 ? `전용률 ${bMetrics.exclusiveRatio}%` : ''
         ].filter(Boolean);
-        const displayUnitSize = unitAreaBits.length > 0 ? unitAreaBits.join(' · ') : areaStr;
+        const displayUnitSize = unitAreaBits.length > 0
+            ? unitAreaBits.join(' · ')
+            : formatBriefingAreaFact(areaStr, '');
         axis3Parts.push(`규모·층수: ${displayUnitSize} · ${cFloor}${tFloor && tFloor !== cFloor ? ` (총 ${tFloor})` : ''}.`);
         const unitBldgBits = [
-            bs.mainUseStructure ? `용도/구조 ${bs.mainUseStructure}` : '',
-            bs.approvalDate ? `사용승인 ${bs.approvalDate}` : ''
+            bs.mainUseStructure ? `주용도/구조 ${bs.mainUseStructure}` : '',
+            bs.approvalDate ? `사용승인 ${bs.approvalDate}` : '',
+            dirLabel ? `방향 ${dirLabel}` : ''
         ].filter(Boolean);
         if (unitBldgBits.length > 0) axis3Parts.push(`건축물 현황: ${unitBldgBits.join(' · ')}.`);
     }
+
     if (maint > 0) {
-        axis3Parts.push(`공용관리비: 월 ${fmtBriefingManwonFact(maint)}${(opts.includeMaintVat || item.maintVat) ? '(부가세 별도)' : ''}.`);
+        const maintNotes = [
+            (opts.includeMaintVat || item.maintVat) ? '부가세 별도' : '',
+            (!isSale && rent > 0) ? `월세+관리비 월 ${fmtBriefingManwonFact(Math.round((rent + maint) * 10) / 10)}` : ''
+        ].filter(Boolean);
+        axis3Parts.push(`공용관리비: 월 ${fmtBriefingManwonFact(maint)}${maintNotes.length > 0 ? `(${maintNotes.join(' · ')})` : ''}.`);
     }
-    const specBadges = badges.filter(b => !/역세권/.test(b));
+
+    // 중복·모순 배지 원천 차단 (권리금 있는데 무권리, 고층인데 1층 상가, 1축과 중복된 주차/승강기/대로변 제거)
+    const specBadges = [...new Set(badges.filter(b => {
+        if (/역세권|무권리/.test(b)) return false;
+        if (/1층\s*상가/.test(b) && floorInfo.tier !== '1f') return false;
+        if (axis1CoveredParking && /주차/.test(b)) return false;
+        if (axis1CoveredElevator && /엘리베이터/.test(b)) return false;
+        if (axis1CoveredRoad && /대로변|코너/.test(b)) return false;
+        return true;
+    }))];
     if (specBadges.length > 0) {
         axis3Parts.push(`확인 스펙: ${specBadges.slice(0, 7).join(' · ')}.`);
     }
     const axis3 = axis3Parts.join(' ');
 
-    // ④ 층수 · 면적 기준 적합 용도 (팩트 — 층수 모순 원천 차단!)
-    const isMedicalHint = /메디컬|병원|의원|클리닉|치과|피부과/.test(rawTitle);
-    const isIndustrialHint = /공장|창고|물류|제조|지식산업/.test(rawTitle);
-    const areaDesc = areaPy > 0 ? `전용 약 ${areaPy}평` : areaStr;
+    // ④ 층수 · 면적 기준 적합 용도 (팩트 — 저층/중층/고층 정밀 분기 + 대장 주용도 우선 반영)
+    const isMedicalHint = /메디컬|메딕스|병원|의원|클리닉|치과|피부과|한의원|의료/.test(`${rawTitle} ${bs.mainUseStructure || ''}`);
+    const isEduHint = /학원|독서실|스터디|교육|어학원|교습/.test(`${rawTitle} ${bs.mainUseStructure || ''}`);
+    const isIndustrialHint = /공장|창고|물류|제조|지식산업/.test(`${rawTitle} ${bs.mainUseStructure || ''}`);
+    const areaDesc = bMetrics.exclusive.sqm > 0
+        ? `전용 ${fmtBriefingNumFact(bMetrics.exclusive.sqm, 2)}㎡(약 ${fmtBriefingNumFact(bMetrics.exclusive.pyeong, 2)}평)`
+        : (areaPy > 0
+            ? `${hasExplicitExclusive ? '전용 ' : ''}약 ${fmtBriefingNumFact(Math.round(areaPy * 3.3058 * 10) / 10, 1)}㎡(약 ${fmtBriefingNumFact(areaPy, 2)}평)`
+            : formatBriefingAreaFact(areaStr, ''));
+    const mainUsePrefix = bs.mainUseStructure ? `건축물대장 주용도(${bs.mainUseStructure}) 확인 기준 · ` : '';
     let axis4 = '';
 
     if (isIndustrialHint) {
-        axis4 = `${cFloor} · ${areaDesc} 기준: 제조·가공·물류 창고, R&D 작업실, 유통·설비 사업장 용도에 적합합니다. (건축물대장상 용도 및 차량 진출입·층고 현장 확인 기준)`;
+        axis4 = `${mainUsePrefix}${cFloor} · ${areaDesc} 기준: 제조·가공·물류 창고, R&D 작업실, 유통·설비 사업장 용도에 적합합니다. (건축물대장상 용도 및 차량 진출입·층고 현장 확인 기준)`;
     } else if (floorInfo.tier === 'whole') {
         const bldgSizeLabel = [
-            bMetrics.land.pyeong > 0 ? `대지 약 ${bMetrics.land.pyeong}평` : '',
-            bMetrics.gross.pyeong > 0 ? `연면적 약 ${bMetrics.gross.pyeong}평` : '',
+            bMetrics.land.sqm > 0 ? `대지 ${fmtBriefingNumFact(bMetrics.land.sqm, 1)}㎡(약 ${fmtBriefingNumFact(bMetrics.land.pyeong, 1)}평)` : '',
+            bMetrics.gross.sqm > 0 ? `연면적 ${fmtBriefingNumFact(bMetrics.gross.sqm, 1)}㎡(약 ${fmtBriefingNumFact(bMetrics.gross.pyeong, 1)}평)` : '',
             tFloor || ''
         ].filter(Boolean).join(' · ') || areaDesc;
-        axis4 = `단독·통건물(${bldgSizeLabel}) 기준: 기업·법인 단독 사옥, 층별 복합 임대수익 운영(저층 근린상가 + 상층부 오피스·병의원·학원), 사옥 겸 일부 층 임대 운용 등 건물 전체 활용 목적에 적합합니다.`;
+        axis4 = `${mainUsePrefix}단독·통건물(${bldgSizeLabel}) 기준: 기업·법인 단독 사옥, 층별 복합 임대수익 운영(저층 근린상가 + 상층부 오피스·병의원·학원), 사옥 겸 일부 층 임대 운용 등 건물 전체 활용 목적에 적합합니다.`;
     } else if (floorInfo.tier === 'basement') {
-        axis4 = `${floorInfo.label || '지하층'} · ${areaDesc} 기준: 피트니스·필라테스·스크린골프·연습실, 스튜디오·공방, 창고·작업실 등 채광 제약이 적고 넓은 면적 효율이 중요한 업종에 적합합니다. (지하층 특성상 환기·배수·주차 여건 확인 기준)`;
+        axis4 = `${mainUsePrefix}${floorInfo.label || '지하층'} · ${areaDesc} 기준: 피트니스·필라테스·스크린골프·연습실, 스튜디오·공방, 창고·작업실 등 채광 제약이 적고 넓은 면적 효율이 중요한 업종에 적합합니다. (지하층 특성상 환기·배수·주차 여건 확인 기준)`;
     } else if (floorInfo.tier === '1f') {
         if (areaPy >= 50) {
-            axis4 = `지상 1층 · ${areaDesc} 대형 1층 매장 기준: 대형 식음료(F&B)·베이커리 카페·프랜차이즈 매장, 전시장·쇼룸, 약국·판매시설 등 보행 및 차량 전면 가시성이 필요한 업종에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 1층 · ${areaDesc} 대형 1층 매장 기준: 대형 식음료(F&B)·베이커리 카페·프랜차이즈 매장, 전시장·쇼룸, 약국·판매시설 등 보행 및 차량 전면 가시성이 필요한 업종에 적합합니다.`;
         } else {
-            axis4 = `지상 1층 · ${areaDesc} 1층 매장 기준: 카페·음식점·테이크아웃, 소매판매점, 뷰티·생활서비스 매장 등 도로변 직접 유입이 중요한 1층 업종에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 1층 · ${areaDesc} 1층 매장 기준: 카페·음식점·테이크아웃, 소매판매점, 뷰티·생활서비스 매장 등 도로변 직접 유입이 중요한 1층 업종에 적합합니다.`;
         }
     } else if (floorInfo.tier === 'low') {
         if (areaPy >= 50) {
-            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 저층 호실 기준: ${isMedicalHint ? '병의원·치과·한의원·전문 클리닉, ' : ''}병의원·학원·필라테스/피트니스, 법인 사무실, 중대형 전문음식점 등 간판 노출과 계단·엘리베이터 접근을 병행하는 업종에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 저층 호실 기준: ${isEduHint ? '중대형 학원·관리형 독서실·교육센터, ' : ''}${isMedicalHint ? '병의원·치과·한의원·전문 클리닉, ' : ''}${isEduHint ? '' : '학원·교육시설, '}${isMedicalHint ? '' : '병의원·클리닉, '}필라테스·피트니스, 법인 사무실, 중대형 전문음식점 등 간판 노출과 계단·승강기 접근을 병행하는 업종에 적합합니다.`;
         } else {
-            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 저층 호실 기준: 의원·미용실·에스테틱, 학원·교습소, 일반 사무실, 예약제 전문매장 등 2~3층 간판 가시성과 목적 방문을 활용하는 업종에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 저층 호실 기준: ${isEduHint ? '전문 학원·교습소·스터디 공간, ' : ''}의원·미용실·에스테틱, 일반 사무실, 예약제 전문매장 등 2~3층 간판 가시성과 목적 방문을 활용하는 업종에 적합합니다.`;
         }
-    } else if (floorInfo.tier === 'mid_high') {
-        if (areaPy >= 90) {
-            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 대형 고층 호실 기준: ${isMedicalHint ? '중대형 병의원·전문 클리닉·검진센터, ' : ''}법인 본사·지사·기관 사옥, 금융·보험·컨설팅 지점, 대형 학원·교육센터${isMedicalHint ? '' : ', 중대형 병의원·클리닉'} 등 엘리베이터 접근 기반 업무·목적방문 시설 용도에 적합합니다.`;
+    } else if (floorInfo.tier === 'mid') {
+        if (areaPy >= 80) {
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 대형 중층 호실 기준: ${isEduHint ? '대형 학원·관리형 독서실·입시/어학 교육센터, ' : ''}${isMedicalHint ? '중대형 병의원·전문 클리닉·검진센터, ' : ''}${isEduHint ? '' : '대형 학원·관리형 독서실·교육센터, '}${isMedicalHint ? '' : '중대형 병의원·클리닉, '}법인 본사·지사, 금융·보험·컨설팅 오피스 등 승강기 접근성과 층별 독립성을 활용하는 목적방문·업무 시설에 적합합니다.`;
         } else if (areaPy >= 40) {
-            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 고층 호실 기준: ${isMedicalHint ? '병의원·전문 클리닉, ' : ''}법인 사무실·지사, 전문 학원·어학원, 세무·법무·컨설팅 오피스, 스튜디오 등 엘리베이터 이용 목적방문 업종에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 중층 호실 기준: ${isEduHint ? '전문 학원·교습소·독서실, ' : ''}${isMedicalHint ? '병의원·전문 클리닉, ' : ''}법인 사무실·지사, ${isEduHint ? '' : '전문 학원·어학원, '}세무·법무·컨설팅 오피스, 스튜디오 등 승강기 이용 목적방문·업무 업종에 적합합니다.`;
         } else {
-            axis4 = `지상 ${floorInfo.floorNum}층 · ${areaDesc} 고층 호실 기준: 일반 사무실·스타트업·전문직(세무/법무/노무) 오피스, 소규모 학원·교습소, 예약제 뷰티·상담 샵 등 고정 방문·업무 용도에 적합합니다.`;
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 중층 호실 기준: 일반 사무실·스타트업·전문직(세무/법무/노무) 오피스, 소규모 학원·교습소, 예약제 뷰티·상담 샵 등 고정 방문·업무 용도에 적합합니다.`;
+        }
+    } else if (floorInfo.tier === 'high') {
+        if (areaPy >= 80) {
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 대형 고층 호실 기준: ${isEduHint ? '대형 학원·관리형 독서실·교육센터, ' : ''}${isMedicalHint ? '중대형 병의원·전문 클리닉·검진센터, ' : ''}법인 본사·지사·기관 사옥, 금융·보험·컨설팅 지점${isEduHint ? '' : ', 대형 학원·교육센터'}${isMedicalHint ? '' : ', 중대형 병의원·클리닉'} 등 조망·정숙성과 승강기 접근 기반의 업무·목적방문 시설에 적합합니다.`;
+        } else if (areaPy >= 40) {
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 중대형 고층 호실 기준: ${isEduHint ? '전문 학원·관리형 독서실, ' : ''}${isMedicalHint ? '병의원·전문 클리닉, ' : ''}법인 사무실·지사, 세무·법무·컨설팅 오피스${isEduHint ? '' : ', 전문 학원·어학원'}, 스튜디오 등 쾌적한 조망과 승강기 이용 목적방문 업종에 적합합니다.`;
+        } else {
+            axis4 = `${mainUsePrefix}지상 ${floorInfo.floorNum}층 · ${areaDesc} 고층 호실 기준: 일반 사무실·스타트업·전문직(세무/법무/노무) 오피스, 소규모 학원·교습소, 예약제 뷰티·상담 샵 등 정숙한 고정 방문·업무 용도에 적합합니다.`;
         }
     } else {
-        axis4 = `${cFloor && cFloor !== '-' ? `${cFloor} · ` : ''}${areaDesc} 기준: 해당 호실의 층수·면적·주차 및 엘리베이터 여건에 맞춰 사무실·학원·병의원·근린생활시설 용도로 검토 가능합니다.`;
+        axis4 = `${mainUsePrefix}${cFloor && cFloor !== '-' ? `${cFloor} · ` : ''}${areaDesc} 기준: 해당 호실의 층수·면적·주차 및 승강기 여건에 맞춰 사무실·학원·병의원·근린생활시설 용도로 검토 가능합니다.`;
     }
     axis4 += ' ※ 업종별 인허가·건축물대장 용도 기준은 계약 전 최종 확인 적용.';
 

@@ -616,7 +616,14 @@
                         blocks.push({ title: `🗺️ ${e.item.commercialBrief.title || '주변 상권 및 공백 업종 분석'}`, body: cleanPlain(e.item.commercialBrief.body) });
                     }
                     if (briefingObj.showDistrictReport !== false && e.item.districtReport && e.item.districtReport.enabled && (e.item.districtReport.axis1 || e.item.districtReport.zone)) {
-                        const dr = e.item.districtReport;
+                        const savedDr = e.item.districtReport;
+                        const dr = (!savedDr.manualEdited && typeof window.buildFactBasedBriefingReport === 'function')
+                            ? (window.buildFactBasedBriefingReport(e.item, {
+                                blindAddress: briefingObj.blindAddress !== false,
+                                includeVat: briefingObj.includeVat !== false,
+                                includeMaintVat: Boolean(briefingObj.includeMaintVat)
+                            }) || savedDr)
+                            : savedDr;
                         const drTxt = [dr.zone ? `권역: ${dr.zone}` : '', dr.axis1, dr.axis2, dr.axis3, dr.axis4].filter(Boolean).join('\n• ');
                         blocks.push({ title: '📍 입지 · 상권 핵심 브리핑', body: drTxt });
                     }

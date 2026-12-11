@@ -1324,8 +1324,8 @@
         </div>
     </div>
 
-    <script src="db.js?v=20261208_v286"></script>
-    <script src="briefing-pptx.js?v=20261208_v2"></script>
+    <script src="db.js?v=20261211_v288"></script>
+    <script src="briefing-pptx.js?v=20261211_v3"></script>
     <script>
         let _briefing = null;
         let _attachedMemos = [];
@@ -3439,15 +3439,20 @@
                     });
                     const useManual = Boolean(customDr && customDr.manualEdited);
                     const pickAxisText = (key) => {
-                        if (customDr && typeof customDr[key] === 'string') {
-                            const trimmed = customDr[key].trim();
-                            if (trimmed || useManual) return cleanBrandTextForMode(trimmed);
+                        if (useManual && customDr && typeof customDr[key] === 'string') {
+                            return cleanBrandTextForMode(customDr[key].trim());
                         }
-                        return autoDr && autoDr[key] ? cleanBrandTextForMode(autoDr[key]) : '';
+                        if (autoDr && autoDr[key]) return cleanBrandTextForMode(autoDr[key]);
+                        if (customDr && typeof customDr[key] === 'string' && customDr[key].trim()) {
+                            return cleanBrandTextForMode(customDr[key].trim());
+                        }
+                        return '';
                     };
-                    const drZone = (customDr && typeof customDr.zone === 'string' && (customDr.zone.trim() || useManual))
+                    const drZone = (useManual && customDr && typeof customDr.zone === 'string')
                         ? cleanBrandTextForMode(customDr.zone.trim())
-                        : (autoDr ? cleanBrandTextForMode(autoDr.zone || '') : '');
+                        : (autoDr && autoDr.zone
+                            ? cleanBrandTextForMode(autoDr.zone)
+                            : ((customDr && typeof customDr.zone === 'string') ? cleanBrandTextForMode(customDr.zone.trim()) : ''));
                     const axes = [
                         { label: '① 교통 · 접근성 (팩트)', text: pickAxisText('axis1') },
                         { label: '② 주변 시설 · 배후 현황 (팩트)', text: pickAxisText('axis2') },
