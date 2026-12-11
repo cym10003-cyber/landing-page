@@ -339,8 +339,12 @@
     window.saveChoiCompanyKnowledge = saveCompanyKnowledge;
     window.buildCompanyKnowledgePromptBlock = buildCompanyKnowledgePromptBlock;
 
-    // Sync knowledge in background on load
-    setTimeout(() => { syncKnowledgeFromCloud().catch(() => {}); }, 1200);
+    // Sync knowledge in background only after admin login verification
+    setTimeout(() => {
+        if (typeof window.hasVerifiedAdminSession === 'function' && window.hasVerifiedAdminSession()) {
+            syncKnowledgeFromCloud().catch(() => {});
+        }
+    }, 1200);
 
     // =========================================================================
     // FEATURE 1: AI EMPLOYEE TEAM 1-CLICK ORCHESTRATOR (연돌이 -> 쓰쟁이 || 이미자)
@@ -436,21 +440,7 @@
             const sameGu = posts.filter(p => `${p.address || ''} ${p.title || ''}`.includes(gu));
             const noPremCount = sameGu.filter(p => /무권리/.test(`${p.title || ''} ${p.content || ''}`)).length;
 
-            // Statutory 18-item compliance check
-            const hasSqm = /\d+(?:\.\d+)?\s*(?:㎡|m2)/i.test(cleanBody);
-            const hasDirRef = /(?:출입구|주출입구|전면|거실|창문)\s*기준/.test(cleanBody) || /방향\s*[:：][^\n]*기준/.test(cleanBody);
-            let statutoryAudit = null;
-            if (cw && typeof cw.auditStatutory18 === 'function') {
-                try { statutoryAudit = cw.auditStatutory18(post); } catch (_) {}
-            }
-            const missingHints = [];
-            if (!hasSqm) missingHints.push('면적 ㎡ 병기 보강 적용');
-            if (!hasDirRef) missingHints.push('방향 기준점(주출입구 기준) 보강 적용');
-            if (statutoryAudit && Array.isArray(statutoryAudit.missingItems)) {
-                statutoryAudit.missingItems.slice(0, 3).forEach(it => missingHints.push(`${it.label || it.id} 확인 권장`));
-            }
-
-            // Extract key spec lines
+            // Extract key spec lines first so statutory 18-item audit receives normalized specs
             const specLines = [];
             const specRe = /^[✅•\-*]?\s*(소재지|위치|거래\s*형태|매매가|보증금|월세|임대료|관리비|권리금|전용\s*면적|공급\s*면적|연면적|해당\s*층수?|층수|용도|건축물\s*용도|주차|사용승인일|입주\s*가능일|방향|화장실)\s*[:：]\s*(.+)$/gm;
             let sm;
@@ -465,15 +455,46 @@
                 specLines.push({ key: sm[1].replace(/\s+/g, ''), value: val });
             }
 
-            const summary = `[매물 #${propNo}] ${post.address || gu} · 동일 ${gu} 활성 매물 ${sameGu.length}건(무권리 ${noPremCount}건) 비교 · 사진 ${photos.length}장 확보`;
+            // Statutory 18-item compliance check (exact ChoiCopyWriter.auditStatutory18 signature)
+            const hasSqm = /\d+(?:\.\d+)?\s*(?:㎡|m2|m²)/i.test(cleanBody);
+            const hasDirRef = /(?:출입구|주출입구|전면|거실|창문)\s*기준/.test(cleanBody) || /방향\s*[:：][^\n]*기준/.test(cleanBody);
+            let statutoryAudit = null;
+            if (cw && typeof cw.auditStatutory18 === 'function') {
+                try {
+                    statutoryAudit = cw.auditStatutory18({
+                        specs: specLines,
+                        legalText: cleanBody,
+                        hasLegalScene: true,
+                        broker: {
+                            office: k.officeName,
+                            rep: k.repName,
+                            addr: k.address,
+                            reg: k.regNo,
+                            phone: k.phone
+                        },
+                        allText: cleanBody
+                    });
+                } catch (_) {}
+            }
+            const missingHints = [];
+            if (!hasSqm) missingHints.push('면적 ㎡ 병기 자동 보강');
+            if (!hasDirRef) missingHints.push('방향 기준점(주출입구 기준) 자동 보강');
+            if (statutoryAudit && Array.isArray(statutoryAudit.missingItems)) {
+                statutoryAudit.missingItems.slice(0, 4).forEach(it => missingHints.push(`${it.label || it.id} 확인 권장`));
+            }
+
+            const auditBadge = statutoryAudit ? ` · 법정표기 ${statutoryAudit.passedCount}/${statutoryAudit.totalCount}` : '';
+            const summary = `[매물 #${propNo}] ${post.address || gu} · 동일 ${gu} 활성 매물 ${sameGu.length}건(무권리 ${noPremCount}건) 비교 · 사진 ${photos.length}장 확보${auditBadge}`;
             setStepStatus('research', 'done', summary);
 
             return {
                 mode: 'listing',
+                rawPost: post,
                 propNo,
                 postId: String(post.id || ''),
                 title: String(post.title || '').trim(),
                 address: String(post.address || `대구광역시 ${gu}`).trim(),
+                coordinates: Array.isArray(post.coordinates) && post.coordinates.length === 2 ? post.coordinates : null,
                 gu,
                 photos,
                 factsObj,
@@ -543,8 +564,8 @@
             const specTableRows = brief.specLines.slice(0, 10).map(s => `| ${s.key} | ${s.value.replace(/\|/g, '/')} |`).join('\n');
             const firstLead = (brief.rawCleanBody.split('\n').map(l => l.trim()).filter(l => l.length > 18 && !/^[✅•\-*]/.test(l))[0]) || `${brief.address} 핵심 입지의 실매물입니다.`;
 
-            blogTitle = (cw && typeof cw.composeBlogTitle === 'function' && brief.factsObj)
-                ? cw.composeBlogTitle(brief.factsObj, styleId)
+            blogTitle = (cw && typeof cw.composeBlogTitle === 'function' && brief.rawPost)
+                ? cw.composeBlogTitle(brief.rawPost, {})
                 : `[매물번호 ${brief.propNo}] ${brief.title} — ${brief.gu} 실조건 정리`;
 
             blogBody = [
@@ -597,8 +618,8 @@
                 `현장 투어·비교 브리핑이 필요하시면 편하게 연락 주세요.\n상세: ${detailUrl}\n${k.officeName} 대표 ${k.repName} (${k.phone} · ${k.regNo})`
             ].map(p => p.slice(0, 480));
 
-            instagramCaption = (cw && typeof cw.composeInstagramCaption === 'function' && brief.factsObj)
-                ? cw.composeInstagramCaption(brief.factsObj, styleId)
+            instagramCaption = (cw && typeof cw.composeInstagramCaption === 'function' && brief.rawPost)
+                ? cw.composeInstagramCaption(brief.rawPost, {}, styleId)
                 : `${blogTitle}\n\n${specsText}\n\n실매물 지도: ${k.website} (매물번호 #${brief.propNo})\n\n[개업공인중개사]\n${legal5Line}\n\n#대구상가 #대구사무실 #${brief.gu.replace(/\s+/g, '')}상가 #최가네부동산 #매물번호${brief.propNo}`;
 
             kakaoBrief = `[매물 #${brief.propNo} 현장 브리핑]\n• ${brief.title}\n${brief.specLines.slice(0, 4).map(s => `• ${s.key}: ${s.value}`).join('\n')}\n• 상세보기: ${detailUrl}\n문의: ${k.shortOffice} ${k.repName} 소장 (${k.phone})`;
@@ -657,34 +678,60 @@
 
         // Optional Vercel Gemini AI polish with 100% graceful fallback to local draft!
         let aiUsed = false;
+        let aiModelLabel = '';
         if (opts.useAi) {
             try {
                 const headers = Object.assign(
                     { 'Content-Type': 'application/json' },
                     (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
                 );
+                const mappedTone = styleId === 'story' ? 'friendly' : (styleId === 'viral' || styleId === 'hook' ? 'viral' : 'trust');
+                const detailUrl = brief.postId ? `https://www.choi114.com/news-detail?id=${brief.postId}` : `https://${k.website}/map`;
                 const res = await fetch('/api/config?action=osmu-generate', {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
                         action: 'osmu-generate',
-                        mode: brief.mode === 'listing' ? 'realestate' : 'free',
-                        tone: styleId,
+                        mode: brief.mode === 'listing' ? 'realestate' : 'blog',
+                        tone: mappedTone,
                         title: brief.title,
                         propNo: brief.propNo,
-                        rawText: `${buildCompanyKnowledgePromptBlock()}\n\n[원본 정보]\n${blogBody.slice(0, 2200)}`
+                        listingUrl: detailUrl,
+                        highlight: `${brief.gu} 활성 매물 ${brief.compStats.sameGuCount}건(무권리 ${brief.compStats.noPremCount}건) 비교`,
+                        sourceText: `${buildCompanyKnowledgePromptBlock()}\n\n[원본 정보]\n${blogBody.slice(0, 3500)}`
                     })
                 });
                 if (res.ok) {
-                    const data = await res.json();
-                    const pack = (data && (data.channels || data.result || data.osmu)) || null;
-                    if (pack) {
-                        if (pack.blog && typeof pack.blog === 'string' && pack.blog.length > 200) blogBody = pack.blog;
-                        if (Array.isArray(pack.threads) && pack.threads.length >= 2) {
-                            threadsPosts = pack.threads.map(t => String(t || '').slice(0, 480)).filter(Boolean);
+                    const respJson = await res.json();
+                    const pack = (respJson && respJson.ok && (respJson.data || respJson.channels || respJson.result || respJson.osmu)) || null;
+                    if (pack && typeof pack === 'object') {
+                        if (pack.blog && typeof pack.blog === 'object') {
+                            if (Array.isArray(pack.blog.titles) && pack.blog.titles[0]) {
+                                blogTitle = String(pack.blog.titles[0]).trim();
+                            }
+                            if (typeof pack.blog.body === 'string' && pack.blog.body.length > 180) {
+                                const tagsLine = Array.isArray(pack.blog.hashtags) && pack.blog.hashtags.length
+                                    ? `\n\n${pack.blog.hashtags.join(' ')}`
+                                    : '';
+                                blogBody = `${pack.blog.body.trim()}${tagsLine}`;
+                            }
+                        } else if (typeof pack.blog === 'string' && pack.blog.length > 180) {
+                            blogBody = pack.blog;
                         }
-                        if (pack.instagram && typeof pack.instagram === 'string' && pack.instagram.length > 80) instagramCaption = pack.instagram;
+                        if (Array.isArray(pack.threads) && pack.threads.length >= 2) {
+                            threadsPosts = pack.threads.map(t => String(t || '').trim().slice(0, 480)).filter(Boolean);
+                        }
+                        if (pack.reels && typeof pack.reels.caption === 'string' && pack.reels.caption.length > 60) {
+                            const rTags = Array.isArray(pack.reels.hashtags) && pack.reels.hashtags.length ? `\n\n${pack.reels.hashtags.join(' ')}` : '';
+                            instagramCaption = `${pack.reels.caption.trim()}${rTags}`;
+                        } else if (typeof pack.instagram === 'string' && pack.instagram.length > 60) {
+                            instagramCaption = pack.instagram;
+                        }
+                        if (typeof pack.shortPost === 'string' && pack.shortPost.length > 40) {
+                            kakaoBrief = pack.shortPost.trim();
+                        }
                         aiUsed = true;
+                        aiModelLabel = respJson.modelLabel || respJson.model || 'Gemini AI';
                     }
                 }
             } catch (_) {}
@@ -702,9 +749,12 @@
         if (!blogBody.includes(k.regNo)) {
             blogBody += `\n\n[개업공인중개사]\n${legal5Line}`;
         }
+        if (!instagramCaption.includes(k.regNo)) {
+            instagramCaption += `\n\n[개업공인중개사]\n${legal5Line}`;
+        }
 
-        setStepStatus('writer', 'done', aiUsed ? 'AI 고도화 + 금지어 정화 완료 (5채널)' : '0원 로컬 전문가 엔진 + 금지어 정화 완료 (5채널)');
-        return { blogTitle, blogBody, siteMarkdown, threadsPosts, instagramCaption, kakaoBrief, aiUsed };
+        setStepStatus('writer', 'done', aiUsed ? `${aiModelLabel} 심화 + 금지어 정화 완료 (5채널)` : '0원 로컬 전문가 엔진 + 금지어 정화 완료 (5채널)');
+        return { blogTitle, blogBody, siteMarkdown, threadsPosts, instagramCaption, kakaoBrief, aiUsed, aiModelLabel, _blogBodyEdited: false };
     }
 
     // AGENT 3: 이미자 실장 (8-Card CardNews + 6-Scene 9:16 Reels + Auto-Save to Media Library)
@@ -776,7 +826,7 @@
                 kind: 'content',
                 badgeNo: '04',
                 kicker: '공인중개사법 표시·광고 의무 기재사항',
-                title: `${propTag} 상세 제원`,
+                title: brief.mode === 'listing' ? `매물번호 ${brief.propNo} 상세 정보` : `${propTag} 상세 제원`,
                 highlight: `${k.officeName} | 대표 ${k.repName} | ${k.phone}`,
                 points: (specPairs.length > 4 ? specPairs.slice(4, 12) : (specPairs.length > 0 ? specPairs : [
                     `소재지 | ${brief.address}`,
@@ -802,12 +852,15 @@
         ];
 
         let reelsScenes = [];
-        if (brief.mode === 'listing' && cw && typeof cw.composeReelsScenes === 'function' && brief.factsObj) {
+        if (brief.mode === 'listing' && cw && typeof cw.composeReelsScenes === 'function' && brief.rawPost) {
             try {
-                const composed = cw.composeReelsScenes(brief.factsObj, opts.styleId || 'column');
+                const statLines = (brief.specLines || []).map(s => `${s.key}: ${s.value}`);
+                const composed = cw.composeReelsScenes(brief.rawPost, {}, opts.styleId || 'column', statLines);
                 if (Array.isArray(composed) && composed.length >= 4) {
                     reelsScenes = composed.map((sc, i) => ({
                         id: `os_s${i + 1}`,
+                        type: sc.type || (i === composed.length - 1 ? 'legal' : 'photo'),
+                        photoIdx: typeof sc.photoIdx === 'number' ? sc.photoIdx : i,
                         duration: Number(sc.duration) || 4.5,
                         badge: sc.badge || `SCENE ${i + 1}`,
                         bigStat: sc.bigStat || sc.kpi || '',
@@ -1200,15 +1253,24 @@
                 </div>
             `;
         } else {
+            const sa = res.brief.statutoryAudit;
+            const saScoreLine = sa
+                ? `<div class="text-emerald-800 font-semibold">• 공인중개사법 18종 정밀검증: <b>${sa.passedCount} / ${sa.totalCount}항목 충족</b> (${sa.brokerOk ? '개업공인중개사 5요소 통과' : '중개사 5요소 보완 필요'})</div>`
+                : '';
+            const saWarnings = (sa && Array.isArray(sa.warnings) && sa.warnings.length > 0)
+                ? `<div class="text-amber-800 font-bold pt-1">📋 상세 점검: ${osEsc(sa.warnings.slice(0, 3).join(' · '))}</div>`
+                : '';
             bodyHtml = `
                 <div class="space-y-3 text-xs">
                     <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
                         <div class="font-black text-emerald-900">✅ 연돌이 리서치 · 법정 검증 리포트</div>
                         <div class="text-emerald-800 font-semibold">• 분석 권역: ${osEsc(res.brief.gu)} 활성 매물 ${res.brief.compStats.sameGuCount}건 (무권리 ${res.brief.compStats.noPremCount}건) / 전체 공개 ${res.brief.compStats.totalPublic}건</div>
+                        ${saScoreLine}
                         <div class="text-emerald-800 font-semibold">• 확보 사진: ${res.brief.photos.length}장 · 개업공인중개사 5요소 자동 주입 완료 · 금지어 필터 적용 완료</div>
                         ${res.brief.missingHints.length > 0
                             ? `<div class="text-amber-800 font-bold pt-1">⚠️ 자동 보강/권장 확인: ${osEsc(res.brief.missingHints.join(' / '))}</div>`
                             : `<div class="text-emerald-700 font-bold pt-1">🛡️ 주요 법정 표기(㎡ · 방향 기준점 · 중개사 5요소) 이상 없음</div>`}
+                        ${saWarnings}
                     </div>
                     ${res.brief.specLines.length > 0 ? `
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1417,8 +1479,15 @@
         if (!sel) return;
         const kw = String(q || '').trim().toLowerCase();
         const list = _osPosts.filter(p => !kw || `${getPropNo(p)} ${p.title || ''} ${p.address || ''}`.toLowerCase().includes(kw)).slice(0, 120);
+        if (list.length === 0) {
+            sel.innerHTML = '<option value="">검색 결과 없음 — 다른 매물번호·동 이름을 입력하세요</option>';
+            _osSelectedPostId = '';
+            return;
+        }
         sel.innerHTML = list.map(p => `<option value="${osEsc(p.id)}" ${String(p.id) === String(_osSelectedPostId) ? 'selected' : ''}>[#${osEsc(getPropNo(p))}] ${osEsc(String(p.title || '').slice(0, 56))}</option>`).join('');
-        if (list[0]) _osSelectedPostId = String(list[0].id);
+        if (!list.some(p => String(p.id) === String(_osSelectedPostId))) {
+            _osSelectedPostId = String(list[0].id);
+        }
     };
 
     window.osSelectPost = function (id) {
@@ -1443,6 +1512,77 @@
         } catch (_) {}
         osToast('⚠️ 아침 7시 배달 주제를 찾지 못했습니다.');
     };
+
+    async function osCopyText(text, okMsg) {
+        const val = String(text || '');
+        if (!val.trim()) {
+            osToast('복사할 내용이 없습니다.');
+            return false;
+        }
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(val);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = val;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            osToast(okMsg || '📋 복사했습니다.');
+            return true;
+        } catch (_) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = val;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                osToast(okMsg || '📋 복사했습니다.');
+                return true;
+            } catch (_2) {
+                osToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.');
+                return false;
+            }
+        }
+    }
+
+    function captureApprovalEdits() {
+        const res = _osRunState.result;
+        if (!res || !res.writer) return;
+        const titleEl = document.getElementById('os-out-blog-title');
+        if (titleEl && titleEl.value.trim()) {
+            res.writer.blogTitle = titleEl.value.trim();
+        }
+        const bodyEl = document.getElementById('os-out-blog-body');
+        if (bodyEl) {
+            const nextBody = bodyEl.value;
+            if (nextBody !== res.writer.blogBody) {
+                res.writer.blogBody = nextBody;
+                res.writer._blogBodyEdited = true;
+            }
+        }
+        const kakaoEl = document.getElementById('os-out-kakao');
+        if (kakaoEl) {
+            res.writer.kakaoBrief = kakaoEl.value;
+        }
+        if (Array.isArray(res.writer.threadsPosts)) {
+            res.writer.threadsPosts = res.writer.threadsPosts.map((p, i) => {
+                const box = document.getElementById(`os-thread-${i}`);
+                return box ? box.value : p;
+            });
+        }
+        if (res.designer && res.designer.bundle && res.designer.bundle.copies) {
+            res.designer.bundle.copies.blog = `[추천 제목] ${res.writer.blogTitle}\n\n${res.writer.blogBody}`;
+            res.designer.bundle.copies.threads = (res.writer.threadsPosts || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n');
+        }
+    }
 
     window.osRunAiEmployeeTeam = async function () {
         if (_osRunState.running) return;
@@ -1508,63 +1648,65 @@
     };
 
     window.osSwitchOutTab = function (tab) {
+        captureApprovalEdits();
         _osRunState.activeOutTab = tab;
         renderApprovalDesk();
     };
 
     window.osCopyField = async function (elId, msg) {
+        captureApprovalEdits();
         const el = document.getElementById(elId);
         if (!el) return;
         const val = elId === 'os-out-blog-body'
             ? `${(document.getElementById('os-out-blog-title') || {}).value || ''}\n\n${el.value || ''}`.trim()
             : String(el.value || '');
-        try {
-            await navigator.clipboard.writeText(val);
-            osToast(msg || '📋 복사했습니다.');
-        } catch (_) {
-            el.select();
-            document.execCommand('copy');
-            osToast(msg || '📋 복사했습니다.');
-        }
+        await osCopyText(val, msg || '📋 복사했습니다.');
     };
 
     window.osCopyAllThreads = async function () {
+        captureApprovalEdits();
         const res = _osRunState.result;
         if (!res) return;
-        const text = res.writer.threadsPosts.map((p, i) => {
-            const box = document.getElementById(`os-thread-${i}`);
-            return `[${i + 1}/${res.writer.threadsPosts.length}]\n${box ? box.value : p}`;
-        }).join('\n\n---\n\n');
-        try {
-            await navigator.clipboard.writeText(text);
-            osToast('🧵 스레드 4연타 전체를 복사했습니다!');
-        } catch (_) {}
+        const text = (res.writer.threadsPosts || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n---\n\n');
+        await osCopyText(text, `🧵 스레드 ${(res.writer.threadsPosts || []).length}연타 전체를 복사했습니다!`);
     };
 
     window.osPublishThreadsChain = async function () {
+        captureApprovalEdits();
         const res = _osRunState.result;
         if (!res) return;
-        const posts = res.writer.threadsPosts.map((p, i) => {
-            const box = document.getElementById(`os-thread-${i}`);
-            return String(box ? box.value : p).trim();
-        }).filter(Boolean);
+        const posts = (res.writer.threadsPosts || []).map(p => String(p || '').trim()).filter(Boolean);
+        if (posts.length === 0) {
+            osToast('⚠️ 발행할 스레드 본문이 비어 있습니다.');
+            return;
+        }
         if (!window.confirm(`스레드 공식 API로 총 ${posts.length}개 글을 연타(타래)로 발행할까요?`)) return;
         const btn = document.getElementById('os-threads-pub-btn');
         const orig = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.innerHTML = '⏳ 스레드 발행 중...'; }
         try {
+            let savedCreds = {};
+            try { savedCreds = JSON.parse(localStorage.getItem('choi_cs_threads_creds_v1') || '{}') || {}; } catch (_) {}
             const headers = Object.assign(
                 { 'Content-Type': 'application/json' },
                 (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
             );
+            const payload = { action: 'threads-publish', subAction: 'publish', posts };
+            if (savedCreds.userId) payload.userId = String(savedCreds.userId).trim();
+            if (savedCreds.accessToken) payload.accessToken = String(savedCreds.accessToken).trim();
             const r = await fetch('/api/config?action=threads-publish', {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ action: 'threads-publish', posts })
+                body: JSON.stringify(payload)
             });
-            const data = await r.json();
-            if (r.ok && data && data.ok) {
-                osToast(`🧵 스레드 ${posts.length}연타 공식 API 발행 완료!`);
+            const data = await r.json().catch(() => ({}));
+            if (r.ok && data && data.ok && Array.isArray(data.publishedIds) && data.publishedIds.length > 0) {
+                osToast(`🧵 스레드 ${data.publishedIds.length}연타 공식 API 발행 완료!`);
+            } else if (data && data.needsThreadsConfig) {
+                const openIntent = window.confirm(`${data.error || 'Threads API 토큰이 미설정 상태입니다.'}\n\n지금 스레드 웹 앱(1번 글 자동 입력)을 바로 열어 수동 발행할까요?`);
+                if (openIntent) {
+                    window.open(`https://www.threads.net/intent/post?text=${encodeURIComponent(posts[0])}`, '_blank', 'noopener,noreferrer');
+                }
             } else {
                 osToast(`⚠️ 스레드 발행 실패: ${(data && data.error) || 'Threads API 토큰 설정을 확인해 주세요.'}`);
             }
@@ -1576,14 +1718,37 @@
     };
 
     window.osPublishResultToWebsite = async function () {
+        captureApprovalEdits();
         const res = _osRunState.result;
         if (!res || typeof window.savePost !== 'function') {
             osToast('⚠️ 먼저 AI 직원팀을 실행해 주세요.');
             return;
         }
-        const title = String((document.getElementById('os-out-blog-title') && document.getElementById('os-out-blog-title').value) || res.writer.blogTitle || '').trim();
-        const category = /수성구|범어|만촌|수성동/.test(title) ? '수성구 소식' : '상업용 매물 가이드';
+        const title = String(res.writer.blogTitle || '').trim();
+        if (!title) {
+            osToast('⚠️ 발행할 글 제목을 입력해 주세요.');
+            return;
+        }
+        const category = /수성구|범어|만촌|수성동|두산동|황금동|지산동|시지/.test(title) ? '수성구 소식' : '상업용 매물 가이드';
         if (!window.confirm(`아래 글을 홈페이지 [${category}] 게시판에 공개 발행하고 IndexNow 색인을 요청할까요?\n\n제목: ${title}`)) return;
+
+        // Respect manual edits in blog body while keeping cover image + legal 5-element footer
+        let publishContent = res.writer.siteMarkdown;
+        if (res.writer._blogBodyEdited && res.writer.blogBody) {
+            const coverMd = (res.brief.photos && res.brief.photos[0])
+                ? `![${title.replace(/[\[\]()]/g, '')}](${res.brief.photos[0]})\n\n`
+                : '';
+            const editedText = String(res.writer.blogBody).trim();
+            const needsFooter = !editedText.includes(_osKnowledge.regNo);
+            publishContent = `${coverMd}${editedText}${needsFooter ? `\n\n${buildLegal5FooterMarkdown()}` : ''}`;
+        }
+
+        const publishAddress = (res.brief.mode === 'listing' && res.brief.address)
+            ? res.brief.address
+            : (_osKnowledge.address || '대구광역시 수성구 수성동1가 72-3');
+        const publishCoords = (res.brief.mode === 'listing' && Array.isArray(res.brief.coordinates) && res.brief.coordinates.length === 2)
+            ? res.brief.coordinates
+            : [35.8581, 128.6172];
 
         const btn = document.getElementById('os-pub-site-btn');
         const orig = btn ? btn.innerHTML : '';
@@ -1592,9 +1757,9 @@
             const saved = await window.savePost({
                 title,
                 category,
-                content: res.writer.siteMarkdown,
-                address: _osKnowledge.address || '대구광역시 수성구 수성동1가 72-3',
-                coordinates: [35.8581, 128.6172],
+                content: publishContent,
+                address: publishAddress,
+                coordinates: publishCoords,
                 isPrivate: false
             });
             let postObj = (saved && saved.id) ? saved : null;
@@ -1616,16 +1781,23 @@
         }
     };
 
-    window.osOpenInMediaLibrary = function () {
+    window.osOpenInMediaLibrary = async function () {
+        captureApprovalEdits();
         const res = _osRunState.result;
-        const itemId = res && res.designer && res.designer.bundle && res.designer.bundle.id;
+        const bundle = res && res.designer && res.designer.bundle;
+        const itemId = bundle && bundle.id;
+        if (bundle && (!res.designer.savedToLibrary || res.writer._blogBodyEdited) && typeof window.saveToMediaLibrary === 'function') {
+            try {
+                const sv = await window.saveToMediaLibrary(bundle, { silent: true });
+                if (sv && sv.ok) res.designer.savedToLibrary = true;
+            } catch (_) {}
+        }
+        if (typeof window.openMediaLibraryTab === 'function') {
+            window.openMediaLibraryTab(itemId || '', 'card');
+            return;
+        }
         if (typeof window.switchBrokerSuiteSubTab === 'function') {
             window.switchBrokerSuiteSubTab('medialib');
-        }
-        if (itemId) {
-            setTimeout(() => {
-                if (typeof window.mlOpenItem === 'function') window.mlOpenItem(itemId, 'card');
-            }, 350);
         }
     };
 
@@ -1737,10 +1909,7 @@
 
     window.osExportKnowledgeMd = async function () {
         const md = buildCompanyKnowledgePromptBlock();
-        try {
-            await navigator.clipboard.writeText(md);
-            osToast('📋 company-knowledge.md 전문을 클립보드에 복사했습니다! (Gemini·ChatGPT에 붙여넣기 가능)');
-        } catch (_) {}
+        await osCopyText(md, '📋 company-knowledge.md 전문을 클립보드에 복사했습니다! (Gemini·ChatGPT에 붙여넣기 가능)');
     };
 
     window.mountAiCompanyOsTool = mountAiCompanyOsTool;

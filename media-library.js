@@ -430,8 +430,8 @@
         // 2. Fetch remote media-library.json, cardnews.json, and daily 7AM auto-delivered bundles in parallel
         const fetchDailyFactoryBundles = async () => {
             const urls = [
-                `https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/daily-content-draft.json?t=${Date.now()}`,
-                `/data/daily-content-draft.json?t=${Date.now()}`
+                `/data/daily-content-draft.json?t=${Date.now()}`,
+                `https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/daily-content-draft.json?t=${Date.now()}`
             ];
             for (const u of urls) {
                 try {
@@ -458,40 +458,30 @@
             if (Array.isArray(rawDis)) dismissedDailyIds = new Set(rawDis.map(String));
         } catch (_) {}
 
-        if (mlRemote && Array.isArray(mlRemote.items)) {
-            if (forceRemote || mlRemote.items.length > 0 || localItems.length === 0) {
-                // Merge remote + any local-only unsynced items by id (prefer newer updatedAt)
-                const map = new Map();
-                mlRemote.items.forEach(it => { if (it && it.id) map.set(String(it.id), it); });
-                if (!forceRemote) {
-                    localItems.forEach(it => {
-                        if (!it || !it.id) return;
-                        const existing = map.get(String(it.id));
-                        if (!existing || (Number(it.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
-                            map.set(String(it.id), it);
-                        }
-                    });
-                }
-                (dailyBundles || []).forEach(db => {
-                    if (!db || !db.id) return;
-                    const idStr = String(db.id);
-                    if (dismissedDailyIds.has(idStr) || map.has(idStr)) return;
-                    map.set(idStr, Object.assign({ fromDailyFactory: true }, db));
-                });
-                _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-                try { localStorage.setItem(ML_LOCAL_KEY, JSON.stringify({ updatedAt: Date.now(), items: _mlItems })); } catch (_) {}
-            }
-        } else {
-            const map = new Map();
-            localItems.forEach(it => { if (it && it.id) map.set(String(it.id), it); });
-            (dailyBundles || []).forEach(db => {
-                if (!db || !db.id) return;
-                const idStr = String(db.id);
-                if (dismissedDailyIds.has(idStr) || map.has(idStr)) return;
-                map.set(idStr, Object.assign({ fromDailyFactory: true }, db));
-            });
-            _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+        const map = new Map();
+        const hasRemoteItems = Boolean(mlRemote && Array.isArray(mlRemote.items));
+        if (hasRemoteItems) {
+            mlRemote.items.forEach(it => { if (it && it.id) map.set(String(it.id), it); });
         }
+        if (!forceRemote || !hasRemoteItems) {
+            localItems.forEach(it => {
+                if (!it || !it.id) return;
+                const idStr = String(it.id);
+                if (dismissedDailyIds.has(idStr)) return;
+                const existing = map.get(idStr);
+                if (!existing || (Number(it.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+                    map.set(idStr, it);
+                }
+            });
+        }
+        (dailyBundles || []).forEach(db => {
+            if (!db || !db.id) return;
+            const idStr = String(db.id);
+            if (dismissedDailyIds.has(idStr) || map.has(idStr)) return;
+            map.set(idStr, Object.assign({ fromDailyFactory: true }, db));
+        });
+        _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+        try { localStorage.setItem(ML_LOCAL_KEY, JSON.stringify({ updatedAt: Date.now(), items: _mlItems })); } catch (_) {}
 
         if (cnRemote && Array.isArray(cnRemote.items)) {
             _cnItems = cnRemote.items.map(cn => ({

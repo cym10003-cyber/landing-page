@@ -447,7 +447,7 @@ function getDailySideHustleBlueprint(kst) {
         '| :--- | :--- | :--- |',
         '| 1. 소재 선정 | 남의 기사 제목·본문 그대로 복붙 | 내 현장 상담·자체 데이터·공식 공고 기반 |',
         '| 2. 팩트 정리 | 검증 없는 가짜 통계·법조문 생성 | 공식 기관 링크·실제 계산식·체크표 정리 |',
-        '| 3. 문체 적용 | "살펴보겠습니다", "완벽한" AI 상투어 | 나만의 말투 사전(voice.md) + 금지어 필터 |',
+        '| 3. 문체 적용 | 기계적인 번역체·과장 수식어 도배 | 나만의 말투 사전(voice.md) + 금지어 필터 |',
         '| 4. 다채널 배포 | 복붙 동일 문구 도배 | 네이버(경험)·티스토리(표/FAQ)·스레드(3줄 요약) 분리 |'
       ].join('\n'),
       keyFacts: [
@@ -459,7 +459,7 @@ function getDailySideHustleBlueprint(kst) {
       checklists: [
         '외부 기사 문장·제목 복붙 여부 확인 (100% 자체 문장 재구성)',
         '내 현장 메모·실제 숫자·공식 기관 출처 2개 이상 포함',
-        'AI 상투어(살펴보겠습니다·엄선한·완벽한 등) 0건 검수',
+        '기계적인 AI 번역체·과장 수식어 0건 검수',
         '제휴 링크 사용 시 공정위 경제적 이해관계 고지 문구 확인'
       ],
       faqs: [
@@ -1201,7 +1201,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: '자체 실매물 통계 요약',
         title: '뉴스가 아닌\n실제 매물 숫자로 확인',
         highlight: `${kst.dateKst} 공개 ${reStats.totalPublicCount}건 중 ${reStats.segmentCount}건 집계`,
-        points: reFacts.slice(0, 3).map((f, i) => `핵심 ${i + 1} | ${f}`),
+        points: (reFacts.length > 0 ? reFacts.slice(0, 3) : [`공개 ${reStats.totalPublicCount}건 중 대상 ${reStats.segmentCount}건 실시간 집계`]).map((f, i) => `핵심 ${i + 1} | ${f}`),
         tip: '체결·조건 변경에 따라 실시간 변동될 수 있습니다.'
       },
       {
@@ -1219,7 +1219,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: '계약 전 필수 실무 점검',
         title: '계약서 도장 전\n꼭 챙길 4가지',
         highlight: '초기 시설비·원상복구·고정비 분쟁 예방 체크표',
-        points: reChecks.slice(0, 4).map((c, i) => `체크 0${i + 1} | ${c}`),
+        points: (reChecks.length > 0 ? reChecks.slice(0, 4) : ['건축물대장 주용도 및 업종 인허가 확인', '월세·부가세·관리비 합산 실고정비 점검', '렌트프리 및 퇴거 원상복구 특약 명시']).map((c, i) => `체크 0${i + 1} | ${c}`),
         tip: '월세 외 부가세 10% + 공용관리비 합산 월 실고정비를 먼저 계산하세요.'
       },
       {
@@ -1324,7 +1324,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
     subtitle: `${shBlueprint.nicheLabel} 고CPC 실무 가이드 · 카드 5장 + 9:16 릴스 5컷 자동 제작`,
     tags: [kst.dateIso, '아침7시자동배달', shBlueprint.nicheLabel, '올인원'],
     status: 'draft',
-    theme: 'modern_white',
+    theme: 'minimal_white',
     dmKeyword: '가이드',
     mode: 'info',
     coverThumb: 'https://www.choi114.com/og_home.jpg',
@@ -1337,7 +1337,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: `💰 ${kst.dateKst} ${shBlueprint.nicheLabel}`,
         title: shTopic.slice(0, 44),
         highlight: '공식 기관 기준 핵심 비교표 · 실전 체크리스트',
-        points: shFacts.slice(0, 3).map((f, i) => `핵심 ${i + 1} | ${f}`),
+        points: (shFacts.length ? shFacts.slice(0, 3) : [shBlueprint.summary]).map((f, i) => `핵심 ${i + 1} | ${f}`),
         tip: '저장해 두시고 신청·신고 전 공식 포털을 꼭 확인하세요 →'
       },
       {
@@ -1346,7 +1346,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: '핵심 기준 정리',
         title: '모르면 손해 보는\n실무 핵심 2가지',
         highlight: shBlueprint.nicheLabel,
-        points: shFacts.slice(0, 2).map((f, i) => `기준 ${i + 1} | ${f}`),
+        points: (shFacts.length ? shFacts.slice(0, 2) : [shBlueprint.summary]).map((f, i) => `기준 ${i + 1} | ${f}`),
         tip: shBlueprint.summary
       },
       {
@@ -1355,7 +1355,9 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: '추가 확인 기준',
         title: '함께 챙겨야 할\n세부 포인트',
         highlight: '사전 준비로 심사·신고 오류 예방',
-        points: shFacts.slice(2, 4).map((f, i) => `기준 ${i + 3} | ${f}`),
+        points: (shFacts.slice(2, 4).length > 0
+          ? shFacts.slice(2, 4).map((f, i) => `기준 ${i + 3} | ${f}`)
+          : (shChecks.slice(0, 2).length > 0 ? shChecks.slice(0, 2).map((c, i) => `포인트 ${i + 1} | ${c}`) : [`핵심 요약 | ${shBlueprint.summary}`])),
         tip: '공식 공고문 기준은 시기·지자체별로 변동될 수 있습니다.'
       },
       {
@@ -1364,7 +1366,7 @@ function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTo
         kicker: '바로 실행 체크리스트',
         title: '신청·실행 전\n필수 점검표',
         highlight: '서류 누락 없이 한 번에 준비하기',
-        points: shChecks.slice(0, 4).map((c, i) => `체크 0${i + 1} | ${c}`),
+        points: (shChecks.length ? shChecks.slice(0, 4) : [shBlueprint.summary]).map((c, i) => `체크 0${i + 1} | ${c}`),
         tip: '미리 체크해 두면 불필요한 반려와 지연을 줄일 수 있습니다.'
       },
       {
