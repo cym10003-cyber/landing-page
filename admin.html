@@ -155,6 +155,9 @@
                 <button type="button" onclick="window.showAdminTab('content');" class="flex-1 sm:flex-initial bg-gradient-to-r from-emerald-700 to-[#003891] hover:from-emerald-800 hover:to-blue-800 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[19px] text-amber-300">auto_awesome</span> 콘텐츠·투잡 공장
                 </button>
+                <button type="button" onclick="window.showAdminTab('suite'); if(typeof window.switchBrokerSuiteSubTab==='function') window.switchBrokerSuiteSubTab('companyos');" class="flex-1 sm:flex-initial bg-gradient-to-r from-[#0B2545] via-indigo-700 to-[#003891] hover:brightness-110 text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer" title="OPCT OS 컨셉 0원 1인 AI 회사 OS: 3인 AI 직원팀 1클릭 출근 · 24시간 무인 시간표 관제판 · 회사 지식창고">
+                    <span>🤖</span> AI 회사 OS
+                </button>
                 <button type="button" onclick="window.showAdminTab('suite');" class="flex-1 sm:flex-initial bg-[#0B2545] hover:bg-[#003891] text-white px-4 py-2.5 rounded-lg text-sm sm:text-[15px] font-black transition-all flex items-center justify-center gap-1.5 shadow-sm min-h-[46px] cursor-pointer">
                     <span class="material-symbols-outlined text-[19px] text-amber-400">smart_toy</span> AI 실무 센터
                 </button>
@@ -1369,6 +1372,9 @@
                         <span>실거래 · 상권 공백 · 양식팩 · 30일 블로그 · 현장음성 · OSMU 5채널 · 1점리뷰 · 9:16 릴스(다국어) · 89스타일 롱폼 · 보관함</span>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                        <button type="button" id="bs-subtab-btn-companyos" onclick="switchBrokerSuiteSubTab('companyos')" class="col-span-2 sm:col-span-3 lg:col-span-5 px-3 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-[#003891] text-white hover:brightness-110 font-black text-xs sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-normal sm:whitespace-nowrap text-center">
+                            <span>🤖 최가네 1인 AI 회사 OS (AI 직원팀 3인 출근 · 24h 시간표 · 지식창고)</span>
+                        </button>
                         <button type="button" id="bs-subtab-btn-realtrade" onclick="switchBrokerSuiteSubTab('realtrade')" class="px-2 lg:px-3 py-3 rounded-xl bg-blue-50/80 text-[#003891] border border-blue-200 hover:bg-blue-100 font-extrabold text-xs sm:text-[13px] lg:text-[15px] flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap">
                             <span>📊 실거래가 브리핑</span>
                         </button>
@@ -1740,6 +1746,11 @@
             <div id="bs-subview-medialib" class="hidden overflow-x-hidden">
                 <div id="bs-medialib-mount"></div>
             </div>
+
+            <!-- NEW OS: 🤖 최가네 1인 AI 회사 OS (직원팀 파이프라인 · 24h 업무 시간표 · 회사 지식창고) -->
+            <div id="bs-subview-companyos" class="hidden overflow-x-hidden">
+                <div id="bs-companyos-mount"></div>
+            </div>
         </div>
 
         <!-- Tab 6: AI Content Factory & Side-Hustle Studio -->
@@ -2030,7 +2041,7 @@
 <script src="db.js?v=20261208_v286"></script>
 <script src="building-finder.js?v=20261210_v6"></script>
 <script src="law-finder.js?v=20261208_v10"></script>
-<script src="broker-suite.js?v=20261210_v17"></script>
+<script src="broker-suite.js?v=20261210_v18"></script>
 <script src="broker-automation.js?v=20261208_v7"></script>
 <script src="ai-pro-suite.js?v=20261210_v10"></script>
 <script src="content-studio.js?v=20261210_v2"></script>
@@ -2040,7 +2051,8 @@
 <script src="longform-studio.js?v=20261210_v5"></script>
 <script src="photo-enhancer.js?v=20261209_v1"></script>
 <script src="nano-banana-helper.js?v=20261209_v3"></script>
-<script src="media-library.js?v=20261209_v1"></script>
+<script src="media-library.js?v=20261210_v2"></script>
+<script src="ai-company-os.js?v=20261210_v1"></script>
 <script src="briefing-pptx.js?v=20261208_v2"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {

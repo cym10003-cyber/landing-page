@@ -337,10 +337,12 @@
     let _bsReelsMounted = false;
     let _bsLongformMounted = false;
     let _bsMediaLibMounted = false;
+    let _bsCompanyOsMounted = false;
 
     function switchBrokerSuiteSubTab(sub) {
         _bsCurrentSubTab = sub;
         const keys = [
+            'companyos',
             'realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice',
             'osmu', 'research', 'reels', 'longform', 'medialib',
             'matcher', 'voice', 'reply', 'finder', 'law', 'doc', 'monitor', 'contract', 'checklist'
@@ -350,18 +352,25 @@
             const pane = document.getElementById(`bs-subview-${k}`);
             if (btn) {
                 const isNewPro = ['realtrade', 'commercial', 'forms', 'blog30', 'fieldvoice'].includes(k);
-                const isOsmuPro = ['osmu', 'research', 'reels', 'longform', 'medialib'].includes(k);
+                const isOsmuPro = ['osmu', 'research', 'reels', 'longform', 'medialib', 'companyos'].includes(k);
+                const osSpan = (k === 'companyos') ? ' col-span-2 sm:col-span-3 lg:col-span-5 whitespace-normal sm:whitespace-nowrap text-center' : ' whitespace-nowrap';
                 btn.className = (k === sub)
-                    ? 'px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition whitespace-nowrap'
-                    : (isOsmuPro
+                    ? `px-3 py-3 rounded-xl bg-[#0B2545] text-white font-extrabold text-xs sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition${osSpan}`
+                    : (k === 'companyos'
+                        ? `px-3 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-[#003891] text-white hover:brightness-110 font-black text-xs sm:text-[15px] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition${osSpan}`
+                        : (isOsmuPro
                         ? 'px-3 py-3 rounded-xl bg-indigo-50/90 dark:bg-slate-800 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-slate-700 hover:bg-indigo-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
                         : (isNewPro
                             ? 'px-3 py-3 rounded-xl bg-blue-50/80 dark:bg-slate-800 text-[#003891] dark:text-blue-300 border border-blue-200 dark:border-slate-700 hover:bg-blue-100 font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'
-                            : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap'));
+                            : 'px-3 py-3 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap')));
             }
             if (pane) pane.classList.toggle('hidden', k !== sub);
         });
 
+        if (sub === 'companyos' && !_bsCompanyOsMounted && typeof window.mountAiCompanyOsTool === 'function') {
+            window.mountAiCompanyOsTool('bs-companyos-mount');
+            _bsCompanyOsMounted = true;
+        }
         if (sub === 'realtrade' && !_bsRealTradeMounted && typeof window.mountRealTradeTool === 'function') {
             window.mountRealTradeTool('bs-realtrade-mount');
             _bsRealTradeMounted = true;

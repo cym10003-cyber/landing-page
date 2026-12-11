@@ -210,6 +210,11 @@ async function loadOwnPublicListings() {
       const isNoPremium = /무권리|권리금\s*(?:\([^)]*\))?\s*[:：]\s*(?:없음|0원?|무권리)/.test(title + ' ' + plain);
       const hasInterior = /인테리어\s*완비|시설\s*완비|풀인테리어/.test(title + ' ' + plain);
       const rentPerPyeong = (!isSale && rent > 0 && pyeong > 0) ? Math.round((rent / pyeong) * 10) / 10 : 0;
+      const sqm = pyeong > 0 ? Math.round(pyeong * 3.3058 * 10) / 10 : 0;
+      const imgMd = String(p.content || '').match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+      const imgHtml = String(p.content || '').match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+      const rawPhoto = (imgMd && imgMd[1]) || (imgHtml && imgHtml[1]) || (p.image && /^https?:\/\//i.test(p.image) ? p.image : '');
+      const photoUrl = rawPhoto ? rawPhoto.replace(/raw\.githubusercontent\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/main\//g, 'cdn.jsdelivr.net/gh/$1/$2@main/') : '';
       return {
         id: String(p.id),
         propNo,
@@ -221,6 +226,8 @@ async function loadOwnPublicListings() {
         rent,
         salePrice,
         pyeong,
+        sqm,
+        photoUrl,
         rentPerPyeong,
         isNoPremium,
         hasInterior,
@@ -1135,6 +1142,265 @@ async function main() {
   const reTopic = CUSTOM_TOPIC || reStats.focus.topic;
   const shTopic = shBlueprint.topic;
 
+function buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTopic, shOsmu) {
+  const nowTs = Date.now();
+  const picks = Array.isArray(reStats.picks) ? reStats.picks : [];
+  const rePhotos = [...new Set(picks.map(p => p && p.photoUrl).filter(Boolean))];
+  if (rePhotos.length === 0) rePhotos.push('https://www.choi114.com/og_home.jpg');
+
+  const pickPoints = picks.length > 0
+    ? picks.map(p => {
+        const areaStr = p.sqm > 0 ? `약 ${p.sqm}㎡ (${p.pyeong}평)` : `약 ${p.pyeong}평`;
+        const cond = p.isSale
+          ? `매매 ${fmtManwon(p.salePrice)}`
+          : `보 ${fmtManwon(p.deposit)} / 월 ${fmtManwon(p.rent)}${p.isNoPremium ? ' · 무권리' : ''}`;
+        return `매물 #${p.propNo} | ${p.address} · ${areaStr} · ${p.floor} · ${cond}`;
+      })
+    : [`실매물 안내 | 대구·경산 공개 ${reStats.totalPublicCount}건 실시간 비교 (choi114.com)`];
+
+  const reFacts = (reOsmu && reOsmu.factSheet && Array.isArray(reOsmu.factSheet.keyFacts)) ? reOsmu.factSheet.keyFacts : [];
+  const reChecks = (reOsmu && reOsmu.factSheet && Array.isArray(reOsmu.factSheet.checklists)) ? reOsmu.factSheet.checklists : [];
+  const firstPick = picks[0];
+  const firstPickArea = firstPick ? (firstPick.sqm > 0 ? `${firstPick.sqm}㎡(${firstPick.pyeong}평)` : `${firstPick.pyeong}평`) : '';
+
+  const reBundle = {
+    id: `ml_daily_${kst.dateIso}_re`,
+    kind: 'bundle',
+    category: '🌅 아침 7시 자동배달 (부동산)',
+    title: `[${kst.dateKst}] ${reTopic}`,
+    subtitle: `자체 실매물 ${reStats.totalPublicCount}건 중 ${reStats.segmentCount}건 분석 · 카드 6장 + 9:16 릴스 5컷 자동 제작`,
+    tags: [kst.dateIso, '아침7시자동배달', '대구실매물', '올인원'],
+    status: 'draft',
+    theme: 'classic',
+    dmKeyword: '대구시세',
+    mode: 'info',
+    coverThumb: rePhotos[0],
+    photoUrls: rePhotos.slice(0, 6),
+    createdAt: new Date(nowTs).toISOString(),
+    updatedAt: nowTs,
+    cards: [
+      {
+        kind: 'cover',
+        kicker: `🌅 ${kst.dateKst} 최가네 실매물 리포트`,
+        title: `${reStats.focus.shortLabel}\n핵심 시세 정리`,
+        highlight: reStats.isSaleFocus
+          ? `공개 ${reStats.segmentCount}건 · 중앙 매매가 ${fmtManwon(reStats.medianSalePrice)}`
+          : `공개 ${reStats.segmentCount}건 · 중앙 월세 ${fmtManwon(reStats.medianRent)} · 무권리 ${reStats.noPremiumRatio}%`,
+        points: [
+          `집계 기준 | 최가네부동산 공개 실매물 ${reStats.totalPublicCount}건 직접 분석`,
+          reStats.isSaleFocus
+            ? `중앙 연면적 | 약 ${Math.round(reStats.medianPyeong * 3.3058 * 10) / 10}㎡ (${reStats.medianPyeong}평)`
+            : `평당 임대료 | 전용 평당 약 ${reStats.medianRentPerPyeong}만 원 (중앙 보증금 ${fmtManwon(reStats.medianDeposit)})`,
+          `초기비용 | 무권리 비중 ${reStats.noPremiumRatio}% · 시설완비 ${reStats.interiorRatio}%`
+        ],
+        tip: '최가네부동산 자체 실데이터 100% · 밀어서 보기 →'
+      },
+      {
+        kind: 'content',
+        badgeNo: '01',
+        kicker: '자체 실매물 통계 요약',
+        title: '뉴스가 아닌\n실제 매물 숫자로 확인',
+        highlight: `${kst.dateKst} 공개 ${reStats.totalPublicCount}건 중 ${reStats.segmentCount}건 집계`,
+        points: reFacts.slice(0, 3).map((f, i) => `핵심 ${i + 1} | ${f}`),
+        tip: '체결·조건 변경에 따라 실시간 변동될 수 있습니다.'
+      },
+      {
+        kind: 'content',
+        badgeNo: '02',
+        kicker: '대표 실매물 조건 비교 (㎡ 병기)',
+        title: '면적대별 대표\n실매물 3건 비교',
+        highlight: '매물번호로 choi114.com에서 즉시 상세·지도 확인',
+        points: pickPoints.slice(0, 4),
+        tip: '방향 기준점·층수·주차대수 등 상세 18종은 매물 상세페이지에서 확인하세요.'
+      },
+      {
+        kind: 'content',
+        badgeNo: '03',
+        kicker: '계약 전 필수 실무 점검',
+        title: '계약서 도장 전\n꼭 챙길 4가지',
+        highlight: '초기 시설비·원상복구·고정비 분쟁 예방 체크표',
+        points: reChecks.slice(0, 4).map((c, i) => `체크 0${i + 1} | ${c}`),
+        tip: '월세 외 부가세 10% + 공용관리비 합산 월 실고정비를 먼저 계산하세요.'
+      },
+      {
+        kind: 'content',
+        badgeNo: '04',
+        kicker: '자주 묻는 실무 질문 (FAQ)',
+        title: '임차인·대표님이\n가장 많이 묻는 2가지',
+        highlight: '부가세·관리비 & 무권리 원상복구 특약 기준',
+        points: [
+          'Q1 월 고정비 | 월세 + 부가세 10% + 공용관리비 + 개별 실비 합산 예산 책정 필수',
+          'Q2 원상복구 | 무권리 인수라도 준공 기준 vs 입주 현황 기준 특약 명시 + 입주 사진 보관'
+        ],
+        tip: '업종별 인허가·정화조 용량·렌트프리 협의도 함께 안내해 드립니다.'
+      },
+      {
+        kind: 'closing',
+        kicker: '대구 상가·사무실·사옥 중개 전문',
+        title: '조건 맞는 후보 3~5곳\n비교 브리핑 받아보세요',
+        highlight: '댓글에 "대구시세" 남기거나 편하게 연락 주세요',
+        points: [
+          '중개사무소 | 최가네부동산공인중개사사무소',
+          '대표 공인중개사 | 최이명',
+          '소재지 | 대구광역시 수성구 수성동1가 72-3',
+          '등록번호 | 제27260-2024-00085호 (매수신청대리인 제12-25-21호)',
+          '상담문의 | 010-3548-4000 · www.choi114.com · 최가네부동산로그'
+        ],
+        tip: `※ ${kst.dateKst} 최가네부동산 자체 실매물 DB 집계 기준`
+      }
+    ],
+    reelsScenes: [
+      {
+        id: 'df_r1',
+        duration: 3.5,
+        badge: `${kst.dateKst} 대구 실매물`,
+        bigStat: `${reStats.segmentCount}건 직접 집계`,
+        headline: `${reStats.focus.shortLabel}\n오늘 시세 20초 요약`,
+        subtext: `최가네부동산 공개 ${reStats.totalPublicCount}건 자체 데이터 분석`,
+        script: `${kst.monthLabel} ${reStats.focus.shortLabel}, 뉴스 대신 저희 실제 대구 매물 ${reStats.segmentCount}건 숫자로 핵심만 정리해 드립니다.`
+      },
+      {
+        id: 'df_r2',
+        duration: 5.0,
+        badge: '① 핵심 시세 숫자',
+        bigStat: reStats.isSaleFocus ? `중앙 ${fmtManwon(reStats.medianSalePrice)}` : `월세 ${fmtManwon(reStats.medianRent)}`,
+        headline: reStats.isSaleFocus ? `중앙 연면적 약 ${reStats.medianPyeong}평\n수익형·사옥 매매 분포` : `평당 약 ${reStats.medianRentPerPyeong}만 원\n무권리 비중 ${reStats.noPremiumRatio}%`,
+        subtext: reStats.isSaleFocus ? '실수익률·명도·세무 구조 동시 점검 필수' : `중앙 보증금 ${fmtManwon(reStats.medianDeposit)} · 시설완비 ${reStats.interiorRatio}%`,
+        script: reStats.isSaleFocus
+          ? `현재 검토 가능한 매매 매물의 중앙 매매가는 ${fmtManwon(reStats.medianSalePrice)}, 중앙 면적은 약 ${reStats.medianPyeong}평입니다.`
+          : `중앙 보증금 ${fmtManwon(reStats.medianDeposit)}, 중앙 월세 ${fmtManwon(reStats.medianRent)}이며 무권리 비중이 ${reStats.noPremiumRatio}퍼센트입니다.`
+      },
+      {
+        id: 'df_r3',
+        duration: 5.0,
+        badge: '② 대표 실매물 예시',
+        bigStat: firstPick ? `매물 #${firstPick.propNo}` : '실매물 비교',
+        headline: firstPick ? `${firstPick.address}\n${firstPickArea}` : '면적대별 실매물 비교',
+        subtext: firstPick ? (firstPick.isSale ? `매매 ${fmtManwon(firstPick.salePrice)} · ${firstPick.floor}` : `보 ${fmtManwon(firstPick.deposit)} / 월 ${fmtManwon(firstPick.rent)} · ${firstPick.floor}`) : 'choi114.com 매물지도에서 실시간 조회',
+        script: firstPick
+          ? `대표 실매물 ${firstPick.propNo}번은 ${firstPick.address} 약 ${firstPick.pyeong}평으로 ${firstPick.isSale ? `매매가 ${fmtManwon(firstPick.salePrice)}` : `보증금 ${fmtManwon(firstPick.deposit)}, 월세 ${fmtManwon(firstPick.rent)}`} 조건입니다.`
+          : '면적대별 대표 실매물은 최가네부동산 매물지도에서 바로 비교하실 수 있습니다.'
+      },
+      {
+        id: 'df_r4',
+        duration: 5.0,
+        badge: '③ 계약 전 필수 체크',
+        bigStat: '3가지 먼저 체크',
+        headline: '건축물대장 용도 ·\n실고정비 · 원상복구 특약',
+        subtext: reChecks.slice(0, 2).join(' / '),
+        script: `계약 전 건축물대장 업종 인허가와 부가세·관리비를 포함한 월 실고정비, 원상복구 특약을 꼭 먼저 확인하세요.`
+      },
+      {
+        id: 'df_r5',
+        duration: 4.5,
+        badge: '④ 맞춤 비교 브리핑',
+        bigStat: '댓글에 "대구시세"',
+        headline: '최가네부동산공인중개사사무소\n대표 최이명 · 010-3548-4000',
+        subtext: '대구 수성구 수성동1가 72-3 | 제27260-2024-00085호 | choi114.com',
+        script: '업종과 예산에 맞는 후보 비교표가 필요하시면 댓글에 대구시세 남기시거나 최가네부동산으로 편하게 문의하세요.'
+      }
+    ],
+    copies: {
+      instagram: (reOsmu && reOsmu.instagram && reOsmu.instagram.caption) || '',
+      threads: ((reOsmu && reOsmu.threads && reOsmu.threads.posts) || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n'),
+      blog: `[추천 제목] ${(reOsmu && reOsmu.naverBlog && reOsmu.naverBlog.title) || reTopic}\n\n${(reOsmu && reOsmu.naverBlog && reOsmu.naverBlog.body) || ''}`
+    },
+    facts: reFacts.map((f, idx) => ({
+      category: `실데이터 ${idx + 1}`,
+      summary: f,
+      status: '자체 DB 집계',
+      source: `최가네부동산 (${kst.dateIso})`
+    }))
+  };
+
+  const shFacts = (shOsmu && shOsmu.factSheet && Array.isArray(shOsmu.factSheet.keyFacts)) ? shOsmu.factSheet.keyFacts : (shBlueprint.keyFacts || []);
+  const shChecks = (shOsmu && shOsmu.factSheet && Array.isArray(shOsmu.factSheet.checklists)) ? shOsmu.factSheet.checklists : (shBlueprint.checklists || []);
+
+  const shBundle = {
+    id: `ml_daily_${kst.dateIso}_sh`,
+    kind: 'bundle',
+    category: '🌅 아침 7시 자동배달 (투잡)',
+    title: `[${kst.dateKst}] ${shTopic}`,
+    subtitle: `${shBlueprint.nicheLabel} 고CPC 실무 가이드 · 카드 5장 + 9:16 릴스 5컷 자동 제작`,
+    tags: [kst.dateIso, '아침7시자동배달', shBlueprint.nicheLabel, '올인원'],
+    status: 'draft',
+    theme: 'modern_white',
+    dmKeyword: '가이드',
+    mode: 'info',
+    coverThumb: 'https://www.choi114.com/og_home.jpg',
+    photoUrls: ['https://www.choi114.com/og_home.jpg'],
+    createdAt: new Date(nowTs - 1000).toISOString(),
+    updatedAt: nowTs - 1000,
+    cards: [
+      {
+        kind: 'cover',
+        kicker: `💰 ${kst.dateKst} ${shBlueprint.nicheLabel}`,
+        title: shTopic.slice(0, 44),
+        highlight: '공식 기관 기준 핵심 비교표 · 실전 체크리스트',
+        points: shFacts.slice(0, 3).map((f, i) => `핵심 ${i + 1} | ${f}`),
+        tip: '저장해 두시고 신청·신고 전 공식 포털을 꼭 확인하세요 →'
+      },
+      {
+        kind: 'content',
+        badgeNo: '01',
+        kicker: '핵심 기준 정리',
+        title: '모르면 손해 보는\n실무 핵심 2가지',
+        highlight: shBlueprint.nicheLabel,
+        points: shFacts.slice(0, 2).map((f, i) => `기준 ${i + 1} | ${f}`),
+        tip: shBlueprint.summary
+      },
+      {
+        kind: 'content',
+        badgeNo: '02',
+        kicker: '추가 확인 기준',
+        title: '함께 챙겨야 할\n세부 포인트',
+        highlight: '사전 준비로 심사·신고 오류 예방',
+        points: shFacts.slice(2, 4).map((f, i) => `기준 ${i + 3} | ${f}`),
+        tip: '공식 공고문 기준은 시기·지자체별로 변동될 수 있습니다.'
+      },
+      {
+        kind: 'content',
+        badgeNo: '03',
+        kicker: '바로 실행 체크리스트',
+        title: '신청·실행 전\n필수 점검표',
+        highlight: '서류 누락 없이 한 번에 준비하기',
+        points: shChecks.slice(0, 4).map((c, i) => `체크 0${i + 1} | ${c}`),
+        tip: '미리 체크해 두면 불필요한 반려와 지연을 줄일 수 있습니다.'
+      },
+      {
+        kind: 'closing',
+        kicker: '공식 기관 바로 확인하기',
+        title: '지금 저장해 두고\n필요할 때 꺼내 보세요 📌',
+        highlight: '공식 포털 최신 공고 확인 필수',
+        points: (shBlueprint.officialLinks || []).map(l => `${l.name} | ${l.url}`),
+        tip: '최가네부동산 1인 AI 콘텐츠 공장 · 자체 집필 실무 가이드'
+      }
+    ],
+    reelsScenes: [
+      { id: 'sh_r1', duration: 3.5, badge: shBlueprint.nicheLabel, bigStat: '핵심 총정리', headline: shTopic.slice(0, 34), subtext: '자영업·1인 사업자 실무 가이드', script: `${shBlueprint.nicheLabel}, 몰라서 손해 보지 않도록 핵심만 20초 만에 정리해 드립니다.` },
+      { id: 'sh_r2', duration: 5.0, badge: '① 핵심 기준 1', bigStat: '반드시 확인', headline: '가장 먼저 확인할\n핵심 요건', subtext: shFacts[0] || '', script: `첫째, ${shFacts[0] || shBlueprint.summary}` },
+      { id: 'sh_r3', duration: 5.0, badge: '② 핵심 기준 2', bigStat: '실무 포인트', headline: '놓치기 쉬운\n두 번째 기준', subtext: shFacts[1] || '', script: `둘째, ${shFacts[1] || ''}` },
+      { id: 'sh_r4', duration: 5.0, badge: '③ 실행 체크표', bigStat: '사전 점검', headline: '신청 전 2가지\n미리 챙기세요', subtext: shChecks.slice(0, 2).join(' / '), script: `실행 전에 ${shChecks.slice(0, 2).join(', 그리고 ')} 부분을 꼭 먼저 점검해 두세요.` },
+      { id: 'sh_r5', duration: 4.0, badge: '④ 저장 · 공식확인', bigStat: '저장 필수', headline: '공식 포털에서\n최신 공고 확인', subtext: (shBlueprint.officialLinks || []).map(l => l.name).join(' · '), script: '도움이 되셨다면 저장해 두시고 공식 포털에서 최신 공고를 꼭 확인해 보세요.' }
+    ],
+    copies: {
+      instagram: (shOsmu && shOsmu.instagram && shOsmu.instagram.caption) || '',
+      threads: ((shOsmu && shOsmu.threads && shOsmu.threads.posts) || []).map((p, i, arr) => `[${i + 1}/${arr.length}]\n${p}`).join('\n\n'),
+      blog: `[추천 제목] ${(shOsmu && shOsmu.naverBlog && shOsmu.naverBlog.title) || shTopic}\n\n${(shOsmu && shOsmu.naverBlog && shOsmu.naverBlog.body) || ''}`
+    },
+    facts: (shBlueprint.officialLinks || []).map(l => ({
+      category: l.name,
+      summary: l.url,
+      status: '공식 기관',
+      source: l.name
+    }))
+  };
+
+  return [reBundle, shBundle];
+}
+
+  const mediaBundles = buildDailyMediaBundles(kst, reStats, reTopic, reOsmu, shBlueprint, shTopic, shOsmu);
+
   const issueTitle = `[아침 7시 콘텐츠 공장] ${kst.dateKst} 자체 데이터 기반 부동산·투잡 오리지널 원고`;
   const buildMdBody = (emailBadge) => [
     `# 🌅 ${issueTitle}`,
@@ -1142,8 +1408,9 @@ async function main() {
     `- **생성 시각**: ${kst.generatedAt}`,
     `- **생성 방식**: ${engine}`,
     `- **이메일 발송**: ${emailBadge}`,
+    `- **🎨 이미자 직원 자동배달**: 본업·투잡 **카드뉴스 + 9:16 릴스 올인원 2세트** → \`카드·릴스 보관함\` 자동 등록 완료`,
     `- **🛡️ 저작권·품질 검증**: 본업 **${reAudit.originalityScore}점**(${reAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'}) / 투잡 **${shAudit.originalityScore}점**(${shAudit.copyrightSafe ? '저작권 안전 · 기사복제 0%' : '검토 필요'})`,
-    `- **관리자 바로 열기**: https://www.choi114.com/admin (💰 콘텐츠·투잡 공장 탭에서 1클릭 AI 심화·복사·스레드 발행)`,
+    `- **관리자 바로 열기**: https://www.choi114.com/admin (🤖 AI 회사 OS / 🗂️ 카드·릴스 보관함 / 💰 콘텐츠·투잡 공장)`,
     `- **스레드 발행**: ${threadsResult.published ? `✅ 완료 (${threadsResult.publishedIds.length}연타)` : '검수 대기 (관리자 화면에서 1클릭 발행)'}`,
     '',
     '> 💡 **저작권 안전 원칙**: 외부 언론사 기사 제목·본문을 퍼오지 않고, **최가네부동산 자체 실매물 DB 통계**와 **공식 기관(국세청·소진공·국가법령정보센터) 기준 자체 실무 가이드**로만 생성합니다.',
@@ -1180,7 +1447,7 @@ async function main() {
     : `⚠️ 메일 미발송 (${emailResult.status || emailResult.reason || 'unknown'})`;
 
   const draftPayload = {
-    version: 2,
+    version: 3,
     dateIso: kst.dateIso,
     dateKst: kst.dateKst,
     generatedAt: kst.generatedAt,
@@ -1191,6 +1458,7 @@ async function main() {
     copyrightPolicy: '100% 자체 실매물 데이터 및 자체 집필 실무 가이드 기반 (외부 기사 본문·제목 무단 복제 0%)',
     threadsPublished: Boolean(threadsResult.published),
     threadsPublishInfo: threadsResult,
+    mediaBundles,
     realestate: {
       niche: 'realestate',
       topic: reTopic,
@@ -1227,7 +1495,7 @@ async function main() {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `skipped=false\ntitle=${issueTitle}\n`);
   }
 
-  console.log(`✅ Generated v2 copyright-safe content factory draft: ${DRAFT_JSON_PATH}`);
+  console.log(`✅ Generated v3 copyright-safe content factory draft + ${mediaBundles.length} media bundles: ${DRAFT_JSON_PATH}`);
   console.log(`   Engine: ${engine}`);
   console.log(`   Email (Resend -> ${ADMIN_NOTIFY_EMAIL}): ${emailResult.sent ? `✅ SENT (HTTP ${emailResult.status})` : `⚠️ NOT SENT (${emailResult.status || emailResult.reason || ''} ${emailResult.detail || ''})`}`);
   console.log(`   Real Estate (${reStats.segmentCount}/${reStats.totalPublicCount} listings): ${reTopic} [Score ${reAudit.originalityScore}]`);

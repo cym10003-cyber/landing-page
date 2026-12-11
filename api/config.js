@@ -3716,6 +3716,14 @@ const ALLOWED_CRON_WORKFLOWS = new Set([
   'daily-briefing-report.yml'
 ]);
 
+const ALLOWED_ADMIN_WORKFLOWS = new Set([
+  'refresh-gemini-model.yml',
+  'daily-content-factory.yml',
+  'daily-briefing-report.yml',
+  'seo-weekly-audit.yml',
+  'weekly-listing-patrol.yml'
+]);
+
 async function handleCronDispatch(req, res, githubToken, expectedPw) {
   const cronSecret = String(process.env.CRON_SECRET || '').trim();
   const authHeader = String((req.headers && req.headers.authorization) || '').trim();
@@ -3724,8 +3732,9 @@ async function handleCronDispatch(req, res, githubToken, expectedPw) {
   const ua = String((req.headers && req.headers['user-agent']) || '');
   const isVercelCron = ua.startsWith('vercel-cron/') && Boolean(req.headers['x-vercel-cron-schedule'] || req.headers['x-vercel-id']);
 
+  const isAdminAuth = Boolean(expectedPw && adminHeader && safePasswordEquals(adminHeader, expectedPw));
   const authorized =
-    (expectedPw && adminHeader && safePasswordEquals(adminHeader, expectedPw)) ||
+    isAdminAuth ||
     (cronSecret ? (bearerToken && safePasswordEquals(bearerToken, cronSecret)) : isVercelCron);
 
   if (!authorized) {
@@ -3739,7 +3748,8 @@ async function handleCronDispatch(req, res, githubToken, expectedPw) {
       wf = new URL(reqUrl, 'https://www.choi114.com').searchParams.get('wf') || '';
     } catch (_) {}
   }
-  if (!ALLOWED_CRON_WORKFLOWS.has(wf)) {
+  const allowedSet = isAdminAuth ? ALLOWED_ADMIN_WORKFLOWS : ALLOWED_CRON_WORKFLOWS;
+  if (!allowedSet.has(wf)) {
     return res.status(400).json({ ok: false, error: 'Invalid workflow target' });
   }
   if (!githubToken) {
@@ -3747,6 +3757,9 @@ async function handleCronDispatch(req, res, githubToken, expectedPw) {
   }
 
   try {
+    const dispatchBody = isAdminAuth
+      ? { ref: 'main' }
+      : { ref: 'main', inputs: { dedup_if_sent: 'true' } };
     const ghRes = await fetch(
       `https://api.github.com/repos/cym10003-cyber/landing-page/actions/workflows/${encodeURIComponent(wf)}/dispatches`,
       {
@@ -3758,10 +3771,7 @@ async function handleCronDispatch(req, res, githubToken, expectedPw) {
           'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': 'choi114-vercel-cron/1.0'
         },
-        body: JSON.stringify({
-          ref: 'main',
-          inputs: { dedup_if_sent: 'true' }
-        })
+        body: JSON.stringify(dispatchBody)
       }
     );
     if (ghRes.status === 204 || ghRes.ok) {

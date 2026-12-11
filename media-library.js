@@ -427,11 +427,36 @@
             }
         } catch (_) {}
 
-        // 2. Fetch remote media-library.json and cardnews.json in parallel
-        const [mlRemote, cnRemote] = await Promise.all([
+        // 2. Fetch remote media-library.json, cardnews.json, and daily 7AM auto-delivered bundles in parallel
+        const fetchDailyFactoryBundles = async () => {
+            const urls = [
+                `https://raw.githubusercontent.com/cym10003-cyber/landing-page/main/data/daily-content-draft.json?t=${Date.now()}`,
+                `/data/daily-content-draft.json?t=${Date.now()}`
+            ];
+            for (const u of urls) {
+                try {
+                    const r = await fetch(u, { cache: 'no-store' });
+                    if (!r.ok) continue;
+                    const j = await r.json();
+                    if (j && Array.isArray(j.mediaBundles) && j.mediaBundles.length > 0) {
+                        return j.mediaBundles;
+                    }
+                } catch (_) {}
+            }
+            return [];
+        };
+
+        const [mlRemote, cnRemote, dailyBundles] = await Promise.all([
             fetchGhJsonFile(ML_GH_PATH, cfg),
-            fetchGhJsonFile(CN_GH_PATH, cfg)
+            fetchGhJsonFile(CN_GH_PATH, cfg),
+            fetchDailyFactoryBundles()
         ]);
+
+        let dismissedDailyIds = new Set();
+        try {
+            const rawDis = JSON.parse(localStorage.getItem('choi_ml_dismissed_daily_v1') || '[]');
+            if (Array.isArray(rawDis)) dismissedDailyIds = new Set(rawDis.map(String));
+        } catch (_) {}
 
         if (mlRemote && Array.isArray(mlRemote.items)) {
             if (forceRemote || mlRemote.items.length > 0 || localItems.length === 0) {
@@ -447,11 +472,25 @@
                         }
                     });
                 }
+                (dailyBundles || []).forEach(db => {
+                    if (!db || !db.id) return;
+                    const idStr = String(db.id);
+                    if (dismissedDailyIds.has(idStr) || map.has(idStr)) return;
+                    map.set(idStr, Object.assign({ fromDailyFactory: true }, db));
+                });
                 _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
                 try { localStorage.setItem(ML_LOCAL_KEY, JSON.stringify({ updatedAt: Date.now(), items: _mlItems })); } catch (_) {}
             }
         } else {
-            _mlItems = localItems.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+            const map = new Map();
+            localItems.forEach(it => { if (it && it.id) map.set(String(it.id), it); });
+            (dailyBundles || []).forEach(db => {
+                if (!db || !db.id) return;
+                const idStr = String(db.id);
+                if (dismissedDailyIds.has(idStr) || map.has(idStr)) return;
+                map.set(idStr, Object.assign({ fromDailyFactory: true }, db));
+            });
+            _mlItems = [...map.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
         }
 
         if (cnRemote && Array.isArray(cnRemote.items)) {
@@ -2194,6 +2233,14 @@
         const item = _mlItems.find(x => String(x.id) === String(id));
         if (!item) return;
         if (!confirm(`"${item.title}" 항목을 보관함에서 삭제할까요?`)) return;
+        if (item.fromDailyFactory || String(id).startsWith('ml_daily_')) {
+            try {
+                const rawDis = JSON.parse(localStorage.getItem('choi_ml_dismissed_daily_v1') || '[]');
+                const set = new Set(Array.isArray(rawDis) ? rawDis.map(String) : []);
+                set.add(String(id));
+                localStorage.setItem('choi_ml_dismissed_daily_v1', JSON.stringify([...set].slice(-40)));
+            } catch (_) {}
+        }
         _mlItems = _mlItems.filter(x => String(x.id) !== String(id));
         if (String(_mlActiveId) === String(id)) _mlActiveId = null;
         renderMediaLibraryList();

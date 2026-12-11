@@ -188,7 +188,37 @@
     function getActiveVoice() {
         const list = loadVoices();
         const id = getActiveVoiceId();
-        return list.find(v => v.id === id) || list[0];
+        const base = list.find(v => v.id === id) || list[0];
+        if (base && base.id === 'voice_choi_main' && typeof window.getChoiCompanyKnowledge === 'function') {
+            try {
+                const ck = window.getChoiCompanyKnowledge();
+                if (ck && ck.officeName) {
+                    const ckUpdated = Number(ck.updatedAt || 0);
+                    const voiceUpdated = Number(base.updatedAt || 0);
+                    if (ckUpdated > 0 && ckUpdated >= voiceUpdated) {
+                        const bannedStr = Array.isArray(ck.bannedWords) ? ck.bannedWords.join(', ') : String(ck.bannedWords || '');
+                        const footerParts = [
+                            ck.officeName,
+                            ck.repName ? `대표 ${ck.repName}` : '',
+                            ck.address || '',
+                            ck.regNo ? `등록번호 ${ck.regNo}` : '',
+                            ck.phone || '',
+                            ck.website || ''
+                        ].filter(Boolean);
+                        return {
+                            ...base,
+                            brandName: ck.officeName || base.brandName,
+                            phone: ck.phone || base.phone,
+                            website: ck.website || base.website,
+                            toneRules: ck.toneRules || base.toneRules,
+                            forbiddenWords: bannedStr || base.forbiddenWords,
+                            ctaFooter: footerParts.length ? footerParts.join(' | ') : base.ctaFooter
+                        };
+                    }
+                }
+            } catch (_) {}
+        }
+        return base;
     }
 
     function loadAffiliates() {
@@ -953,7 +983,8 @@
             monthlyFeeMan: Number(get('cs-vf-fee')) || 0,
             toneRules: get('cs-vf-rules'),
             forbiddenWords: get('cs-vf-forbidden'),
-            ctaFooter: get('cs-vf-cta')
+            ctaFooter: get('cs-vf-cta'),
+            updatedAt: Date.now()
         };
         if (idx >= 0) list[idx] = entry;
         else list.push(entry);
