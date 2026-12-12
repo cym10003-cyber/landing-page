@@ -23,12 +23,37 @@ const START_MARKER = '// <AUTO_GEMINI_MODELS_START>';
 const END_MARKER = '// <AUTO_GEMINI_MODELS_END>';
 
 const NON_TEXT_RE = /(live|tts|image|transcribe|audio|embedding|robotics|decision|nano|omni|lyria|genie|veo|imagen|gemma|computer-use|deep-research)/i;
-const DEPRECATED_RE = /\b(is deprecated|no longer available to select|Shut down|has been replaced)\b/i;
+const IMAGE_MODEL_RE = /(?:^gemini-.*(?:image|nano-banana)|^imagen-\d)/i;
+const DEPRECATED_RE = /\b(is \[?deprecated|no longer available to select|Shut down|will be shut\s+down|has been replaced)\b/i;
 
 export function parseVersion(code) {
   const m = String(code || '').match(/^gemini-(\d+)(?:\.(\d+))?/i);
   if (!m) return { major: 0, minor: 0 };
   return { major: Number(m[1]) || 0, minor: Number(m[2]) || 0 };
+}
+
+export function parseImageGenerationScore(code, paidPrice) {
+  const clean = String(code || '').toLowerCase();
+  let gen = 0;
+  const nb = clean.match(/nano-banana-(\d+)(?:\.(\d+))?/);
+  if (nb) {
+    // Nano Banana 2 == Gemini 3.1 Flash Image, Nano Banana 2.1 == 3.21, Nano Banana 3 == 4.0 family
+    const maj = Number(nb[1]) || 0;
+    const min = Number(nb[2]) || 0;
+    gen = (maj + 1) + (min > 0 ? (0.1 + min * 0.05) : 0);
+  } else {
+    const gm = clean.match(/^(?:gemini|imagen)-(\d+)(?:\.(\d+))?/);
+    if (gm) {
+      const maj = Number(gm[1]) || 0;
+      const min = Number(gm[2]) || 0;
+      gen = maj + min * 0.1;
+    }
+  }
+  const isGA = /preview|exp/i.test(clean) ? 0 : 1;
+  const isNonLite = /lite/i.test(clean) ? 0 : 1;
+  const tierBonus = /\bultra\b/i.test(clean) ? 160 : (/\bpro\b/i.test(clean) ? 80 : 0);
+  const priceScore = Math.min(1500, Math.round((Number(paidPrice) || 0) * 100));
+  return Math.round(gen * 1_000_000) + isGA * 5_000 + isNonLite * 2_000 + priceScore + tierBonus;
 }
 
 export function parsePaidPrice(paidStr) {
@@ -88,18 +113,94 @@ export function parseFreeTierModelsFromMarkdown(md) {
   return Array.from(byId.values()).sort((a, b) => b.score - a.score);
 }
 
-export async function fetchFreeTierModels() {
+export function parseImageModelsFromMarkdown(md) {
+  const sections = String(md || '').split(/\n(?=## )/);
+  const byId = new Map();
+
+  for (const sec of sections) {
+    const headMatch = sec.match(/^## ([^\{]+)/);
+    const codeMatch = sec.match(/`([a-z0-9][a-z0-9.\-]+)`/);
+    if (!headMatch || !codeMatch) continue;
+    const label = headMatch[1].replace(/[🍌✨🚀]/g, '').trim();
+    const code = codeMatch[1].trim();
+    if (!IMAGE_MODEL_RE.test(code)) continue;
+    if (DEPRECATED_RE.test(sec)) continue;
+
+    const standardTab = (sec.split('{% tab title="Standard" %}')[1] || sec).split('{% /tab %}')[0];
+    const inputRow =
+      standardTab.match(/\* Input price[^\n]*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i) ||
+      standardTab.match(/\|\s*Input price[^|]*\|\s*([^|]+)\|\s*([^|]+)\|/i);
+    const outputRow =
+      standardTab.match(/\* Output price[^\n]*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i) ||
+      standardTab.match(/\|\s*Output price[^|]*\|\s*([^|]+)\|\s*([^|]+)\|/i);
+    const freeIn = inputRow ? inputRow[1].trim() : '';
+    const freeOut = outputRow ? outputRow[1].trim() : '';
+    const paidVal = (inputRow && inputRow[2]) || (outputRow && outputRow[2]) || '';
+    const isFreeTier = /free of charge/i.test(freeIn) || /free of charge/i.test(freeOut);
+    const paidPrice = parsePaidPrice(paidVal);
+
+    const entry = {
+      id: code,
+      label,
+      isFreeTier,
+      isLite: /lite/i.test(code),
+      isPreview: /preview|exp/i.test(code),
+      protocol: /nano-banana/i.test(code) ? 'interactions' : 'generateContent',
+      paidPrice,
+      score: parseImageGenerationScore(code, paidPrice)
+    };
+    const prev = byId.get(code);
+    if (!prev || entry.score > prev.score) {
+      byId.set(code, entry);
+    }
+  }
+
+  return Array.from(byId.values()).sort((a, b) => b.score - a.score);
+}
+
+export async function fetchPricingMarkdown() {
   const res = await fetch(PRICING_URL, {
-    headers: { 'User-Agent': 'choi114-gemini-model-updater/2.0' }
+    headers: { 'User-Agent': 'choi114-gemini-model-updater/2.1' }
   });
   if (!res.ok) {
     throw new Error(`Failed to fetch ${PRICING_URL}: HTTP ${res.status}`);
   }
-  const md = await res.text();
+  return await res.text();
+}
+
+export async function fetchFreeTierModels() {
+  const md = await fetchPricingMarkdown();
   return parseFreeTierModelsFromMarkdown(md);
 }
 
-export function selectBestFreeTierConfig(models, existingConfig = null, todayStr = new Date().toISOString().slice(0, 10)) {
+export function selectBestImageModelConfig(imageModels, textConfig) {
+  const sorted = [...(imageModels || [])].sort((a, b) => b.score - a.score);
+  const freeList = sorted.filter(m => m.isFreeTier);
+  const allList = sorted;
+
+  const freePrimary = freeList[0]
+    ? { id: freeList[0].id, label: freeList[0].label, protocol: freeList[0].protocol }
+    : null;
+  const paidPrimary = allList[0]
+    ? { id: allList[0].id, label: allList[0].label, protocol: allList[0].protocol }
+    : { id: 'gemini-nano-banana-3', label: 'Gemini Nano Banana 3', protocol: 'interactions' };
+
+  const labels = {};
+  for (const m of allList) labels[m.id] = m.label;
+
+  return {
+    mode: freePrimary ? 'native_free' : 'free_svg_editorial',
+    freePrimary,
+    freeRanked: freeList.slice(0, 5).map(m => m.id),
+    paidPrimary,
+    paidRanked: allList.slice(0, 6).map(m => m.id),
+    svgFallbackPrimary: (textConfig && textConfig.primary && textConfig.primary.id) || 'gemini-4-hydrogen',
+    svgFallbackLabel: (textConfig && textConfig.primary && textConfig.primary.label) || 'Gemini 4 Hydrogen',
+    labels
+  };
+}
+
+export function selectBestFreeTierConfig(models, existingConfig = null, todayStr = new Date().toISOString().slice(0, 10), imageModels = []) {
   const sorted = [...(models || [])].sort((a, b) => b.score - a.score);
   if (sorted.length === 0) {
     throw new Error('No Free-Tier Gemini text models available for selection');
@@ -160,7 +261,7 @@ export function selectBestFreeTierConfig(models, existingConfig = null, todayStr
   const labels = {};
   for (const m of eligible) labels[m.id] = m.label;
 
-  return {
+  const textCfg = {
     updatedAt: todayStr,
     source: PRICING_URL,
     primary: {
@@ -187,6 +288,8 @@ export function selectBestFreeTierConfig(models, existingConfig = null, todayStr
     ranked: ranked.slice(0, 6),
     labels
   };
+  textCfg.imageModels = selectBestImageModelConfig(imageModels, textCfg);
+  return textCfg;
 }
 
 function readExistingConfig(apiSource) {
@@ -211,14 +314,17 @@ function isSameEffectiveConfig(prev, next) {
     (prev.secondary && prev.secondary.id) === (next.secondary && next.secondary.id) &&
     (prev.fallback && prev.fallback.id) === (next.fallback && next.fallback.id) &&
     JSON.stringify(prev.ranked || []) === JSON.stringify(next.ranked || []) &&
-    JSON.stringify(prev.labels || {}) === JSON.stringify(next.labels || {})
+    JSON.stringify(prev.labels || {}) === JSON.stringify(next.labels || {}) &&
+    JSON.stringify(prev.imageModels || null) === JSON.stringify(next.imageModels || null)
   );
 }
 
 async function main() {
   const forceWrite = process.argv.includes('--init') || process.argv.includes('--force');
   const dryRun = process.argv.includes('--dry-run');
-  const models = await fetchFreeTierModels();
+  const md = await fetchPricingMarkdown();
+  const models = parseFreeTierModelsFromMarkdown(md);
+  const imageModels = parseImageModelsFromMarkdown(md);
   if (models.length === 0) {
     console.error('[refresh-gemini-models] No Free-Tier Gemini text models parsed; aborting safely.');
     process.exit(1);
@@ -232,16 +338,20 @@ async function main() {
   }
 
   const existing = readExistingConfig(apiSource);
-  const configObj = selectBestFreeTierConfig(models, existing);
+  const configObj = selectBestFreeTierConfig(models, existing, new Date().toISOString().slice(0, 10), imageModels);
   const changed = !isSameEffectiveConfig(existing, configObj);
 
-  console.log('[refresh-gemini-models] Discovered Free-Tier models (top 6):');
+  console.log('[refresh-gemini-models] Discovered Free-Tier text models (top 6):');
   models.slice(0, 6).forEach((m, i) => {
     console.log(`  ${i + 1}. ${m.id} (${m.label}) — paidRef=$${m.paidInputPrice}, preview=${m.isPreview}, score=${m.score}`);
   });
+  console.log('[refresh-gemini-models] Discovered Gemini image models:');
+  imageModels.slice(0, 6).forEach((m, i) => {
+    console.log(`  ${i + 1}. ${m.id} (${m.label}) — freeTier=${m.isFreeTier}, protocol=${m.protocol}, score=${m.score}`);
+  });
   console.log(
-    `[refresh-gemini-models] Selected primary=${configObj.primary.id} (x${configObj.primary.maxAttempts}), secondary=${configObj.secondary.id}, fallback=${configObj.fallback.id} ` +
-    `(prev=${(existing && existing.primary && existing.primary.id) || 'none'} / ${(existing && existing.secondary && existing.secondary.id) || 'none'})`
+    `[refresh-gemini-models] Selected text primary=${configObj.primary.id} (x${configObj.primary.maxAttempts}), secondary=${configObj.secondary.id} | ` +
+    `image mode=${configObj.imageModels.mode}, freePrimary=${(configObj.imageModels.freePrimary && configObj.imageModels.freePrimary.id) || 'none'}, paidPrimary=${configObj.imageModels.paidPrimary.id}`
   );
 
   if (dryRun) {
@@ -251,7 +361,7 @@ async function main() {
   }
 
   if (!changed && !forceWrite) {
-    console.log('[refresh-gemini-models] No newer Free-Tier model found. Config is already up to date.');
+    console.log('[refresh-gemini-models] No newer Free-Tier text or image model found. Config is already up to date.');
     return;
   }
 
@@ -261,7 +371,7 @@ async function main() {
 
   fs.mkdirSync(path.dirname(SNAPSHOT_FILE), { recursive: true });
   fs.writeFileSync(SNAPSHOT_FILE, JSON.stringify(configObj, null, 2) + '\n', 'utf8');
-  console.log(`[refresh-gemini-models] Updated api/config.js and config/gemini-models.json (primary=${configObj.primary.id}, secondary=${configObj.secondary.id})`);
+  console.log(`[refresh-gemini-models] Updated api/config.js and config/gemini-models.json (primary=${configObj.primary.id}, imageFree=${(configObj.imageModels.freePrimary && configObj.imageModels.freePrimary.id) || 'auto-svg:' + configObj.primary.id})`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

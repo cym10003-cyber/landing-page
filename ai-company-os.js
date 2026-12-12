@@ -68,6 +68,20 @@
         { id: '경제·자기계발·자유주제', label: '💬 경제·자기계발·자유' }
     ];
 
+    const IMAGE_STYLE_OPTIONS = [
+        { id: 'editorial', label: '🎨 에디토리얼 일러스트 (매거진 감성)' },
+        { id: 'infographic', label: '📊 3D 인포그래픽 (토스·키노트 스타일)' },
+        { id: 'minimal', label: '📄 웜 페이퍼 미니멀 (감성 에세이)' },
+        { id: 'cinematic', label: '🌌 시네마틱 다크 (고급 다큐 톤)' }
+    ];
+
+    const IMAGE_ASPECT_OPTIONS = [
+        { id: '4:3', label: '4:3 (블로그·카드 표준)' },
+        { id: '1:1', label: '1:1 (인스타·카드뉴스)' },
+        { id: '9:16', label: '9:16 (릴스·쇼츠 세로)' },
+        { id: '16:9', label: '16:9 (유튜브·와이드)' }
+    ];
+
     const ROUTINE_CATALOG = [
         {
             id: 'refresh-gemini',
@@ -76,8 +90,8 @@
             cadence: '매일 새벽',
             agent: '시스템 관리팀',
             icon: '🧠',
-            title: 'AI 엔진 최신 모델 자동 갱신',
-            desc: 'Google Gemini 최신 안정·고성능 무료 티어 모델을 자동 점검하고 config/gemini-models.json을 최신화합니다.',
+            title: 'AI 엔진 최신 텍스트·이미지 무료 모델 자동 갱신',
+            desc: 'Google Gemini 최신 상위 무료 텍스트·이미지 모델을 자동 점검하고 더 높은 무료 모델 출시 시 api/config.js와 config/gemini-models.json을 자동 승격합니다.',
             hasVercelCron: false,
             resultAction: 'gh_actions'
         },
@@ -139,7 +153,32 @@
     let _osGeneralCategory = '에세이·경험담·칼럼';
     let _osFramework = 'essay'; // 'essay' | 'column' | 'viral' | 'review'
     let _osSelectedPostId = '';
-    let _osDraftInputs = { topic: '', fieldMemo: '', honestCon: '', sourceNotes: '', useAi: true, autoSaveLib: true };
+    let _osDraftInputs = {
+        topic: '',
+        fieldMemo: '',
+        honestCon: '',
+        sourceNotes: '',
+        useAi: true,
+        autoSaveLib: true,
+        autoAiImage: true,
+        imageStyle: 'editorial',
+        imageAspect: '4:3',
+        allowNativePaid: false
+    };
+    let _osImageModelState = {
+        mode: 'free_svg_editorial',
+        freePrimary: null,
+        paidPrimary: { id: 'gemini-nano-banana-3', label: 'Gemini Nano Banana 3' },
+        svgFallbackPrimary: 'gemini-4-hydrogen',
+        svgFallbackLabel: 'Gemini 4 Hydrogen',
+        updatedAt: '2026-12-12',
+        liveCheckedAt: '',
+        upgradeAvailable: false,
+        upgradeReasons: [],
+        liveFreeImageModel: '',
+        checking: false,
+        generatingMore: false
+    };
     let _osRunState = {
         running: false,
         steps: {
@@ -1249,15 +1288,424 @@
         return { writer: finalDraft, editor: editorReport };
     }
 
-    // AGENT 3: 이미자 실장 (6-Card CardNews + 5-Scene 9:16 Reels + Media Library Auto-Save)
+    // =========================================================================
+    // GEMINI TOP FREE-TIER IMAGE GENERATOR & AUTO MODEL UPGRADE HELPER
+    // =========================================================================
+    function applyImageModelSummary(cur, live) {
+        if (cur && typeof cur === 'object') {
+            _osImageModelState.mode = cur.mode || _osImageModelState.mode;
+            _osImageModelState.freePrimary = cur.freePrimary || null;
+            if (cur.paidPrimary) _osImageModelState.paidPrimary = cur.paidPrimary;
+            if (cur.svgFallbackPrimary) _osImageModelState.svgFallbackPrimary = cur.svgFallbackPrimary;
+            if (cur.svgFallbackLabel) _osImageModelState.svgFallbackLabel = cur.svgFallbackLabel;
+            if (cur.updatedAt) _osImageModelState.updatedAt = cur.updatedAt;
+        }
+        if (live && typeof live === 'object') {
+            if (live.imageFreePrimary && live.imageFreePrimary.id) {
+                _osImageModelState.liveFreeImageModel = live.imageFreePrimary.id;
+            }
+        }
+    }
+
+    async function hydrateGeminiImageModelState() {
+        try {
+            const headers = Object.assign(
+                { 'Content-Type': 'application/json' },
+                (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
+            );
+            const r = await fetch('/api/config?action=generate-image', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ action: 'generate-image', subAction: 'check-models', triggerUpdate: false })
+            });
+            if (!r.ok) return;
+            const d = await r.json().catch(() => null);
+            if (!d || !d.ok) return;
+            applyImageModelSummary(d.current, d.live);
+            _osImageModelState.liveCheckedAt = d.checkedAt || new Date().toISOString();
+            _osImageModelState.upgradeAvailable = Boolean(d.upgradeAvailable);
+            _osImageModelState.upgradeReasons = Array.isArray(d.upgradeReasons) ? d.upgradeReasons : [];
+            refreshImageModelStripDom();
+        } catch (_) {}
+    }
+
+    function getActiveFreeImageModelBadgeText() {
+        const s = _osImageModelState;
+        if (s.freePrimary && s.freePrimary.label) {
+            return `🍌 무료 네이티브: ${s.freePrimary.label}`;
+        }
+        if (s.liveFreeImageModel) {
+            return `🍌 신규 무료 감지: ${s.liveFreeImageModel}`;
+        }
+        return `✨ 상위 무료모델: ${s.svgFallbackLabel || 'Gemini 4 Hydrogen'} (에디토리얼 AI 이미지 · 0원)`;
+    }
+
+    function buildImageModelStripHtml() {
+        const s = _osImageModelState;
+        const badge = getActiveFreeImageModelBadgeText();
+        const paidLabel = (s.paidPrimary && s.paidPrimary.label) || 'Gemini Nano Banana 3';
+        const upgBadge = s.upgradeAvailable
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-black animate-pulse">⬆️ 상위 모델 업데이트 가능!</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">최신 동기화 (${osEsc(s.updatedAt || '자동')})</span>`;
+        return `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-white/80 rounded-xl border border-emerald-200/90 px-2.5 py-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span class="font-black text-emerald-950">${osEsc(badge)}</span>
+                    ${upgBadge}
+                    <span class="text-slate-500 font-semibold">· 매일 03:41 상위 무료모델 자동 승격 (최상위 실사: ${osEsc(paidLabel)})</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="window.osCheckGeminiImageModels(false)" ${s.checking ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold cursor-pointer transition">${s.checking ? '⏳ 점검 중...' : '🔍 상위모델 점검'}</button>
+                    <button type="button" onclick="window.osCheckGeminiImageModels(true)" ${s.checking ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-black cursor-pointer transition">⬆️ 최신 모델 자동 업데이트</button>
+                </div>
+            </div>
+            ${s.upgradeAvailable && s.upgradeReasons.length ? `<div class="text-[11px] font-extrabold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">🚀 감지된 신규 상위 모델: ${osEsc(s.upgradeReasons.join(' · '))}</div>` : ''}
+        `;
+    }
+
+    function refreshImageModelStripDom() {
+        document.querySelectorAll('.os-img-model-strip').forEach(el => {
+            el.innerHTML = buildImageModelStripHtml();
+        });
+    }
+
+    function svgStringToJpegDataUrl(svgStr, width = 1200, height = 900) {
+        return new Promise((resolve) => {
+            try {
+                const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+                const blobUrl = URL.createObjectURL(svgBlob);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+                        URL.revokeObjectURL(blobUrl);
+                        resolve(canvas.toDataURL('image/jpeg', 0.91));
+                    } catch (_) {
+                        URL.revokeObjectURL(blobUrl);
+                        resolve('');
+                    }
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(blobUrl);
+                    resolve('');
+                };
+                img.src = blobUrl;
+            } catch (_) {
+                resolve('');
+            }
+        });
+    }
+
+    function buildLocalEditorialCanvasDataUrl(topic, category, idx = 0, style = 'editorial', width = 1200, height = 900) {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            const palettes = {
+                editorial: [
+                    ['#0B2545', '#1E3A8A', '#F59E0B', '#FEF3C7'],
+                    ['#14362B', '#0F766E', '#F97316', '#FFEDD5'],
+                    ['#312E81', '#4338CA', '#EC4899', '#FCE7F3']
+                ],
+                infographic: [
+                    ['#0F172A', '#1E293B', '#38BDF8', '#10B981'],
+                    ['#090D1F', '#1D4ED8', '#60A5FA', '#FBBF24'],
+                    ['#111827', '#065F46', '#34D399', '#A78BFA']
+                ],
+                minimal: [
+                    ['#F8F5EE', '#EFE8D8', '#1E293B', '#D97706'],
+                    ['#F4F7F5', '#E2ECE6', '#0F172A', '#059669'],
+                    ['#FAF5F0', '#EFE2D6', '#1C1917', '#E11D48']
+                ],
+                cinematic: [
+                    ['#060812', '#171E36', '#E8C574', '#38BDF8'],
+                    ['#0B0A16', '#2A1940', '#C084FC', '#F59E0B'],
+                    ['#071018', '#0F2E3B', '#2DD4BF', '#F43F5E']
+                ]
+            };
+            const list = palettes[style] || palettes.editorial;
+            const pal = list[idx % list.length];
+            const isLight = style === 'minimal';
+
+            const bg = ctx.createLinearGradient(0, 0, width, height);
+            bg.addColorStop(0, pal[0]);
+            bg.addColorStop(1, pal[1]);
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Ambient radial glows
+            const g1 = ctx.createRadialGradient(width * 0.78, height * 0.25, 20, width * 0.78, height * 0.25, width * 0.55);
+            g1.addColorStop(0, pal[2] + (isLight ? '33' : '44'));
+            g1.addColorStop(1, pal[2] + '00');
+            ctx.fillStyle = g1;
+            ctx.fillRect(0, 0, width, height);
+
+            // Subtle architectural grid
+            ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)';
+            ctx.lineWidth = 1.5;
+            const step = Math.round(width / 15);
+            for (let x = step; x < width; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = step; y < height; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // Layered editorial hero cards & graphic motif (different per idx)
+            const cx = width * 0.5, cy = height * 0.5;
+            ctx.save();
+            ctx.fillStyle = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.09)';
+            ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.18)';
+            ctx.lineWidth = 2;
+            const cw = width * 0.72, ch = height * 0.56;
+            const rx = cx - cw / 2, ry = cy - ch / 2;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(rx, ry, cw, ch, 28);
+            else ctx.rect(rx, ry, cw, ch);
+            ctx.fill(); ctx.stroke();
+
+            // Motif inside card: 0=rising bars, 1=concentric focus rings, 2=checklist pillars
+            if (idx % 3 === 0) {
+                const bw = cw * 0.11;
+                const heights = [0.35, 0.52, 0.46, 0.72, 0.88];
+                heights.forEach((hf, bi) => {
+                    const bx = rx + cw * 0.16 + bi * (bw * 1.32);
+                    const bh = ch * 0.54 * hf;
+                    const by = ry + ch * 0.78 - bh;
+                    ctx.fillStyle = bi === heights.length - 1 ? pal[2] : (isLight ? pal[2] + '55' : 'rgba(255,255,255,0.22)');
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, bw, bh, 12);
+                    else ctx.rect(bx, by, bw, bh);
+                    ctx.fill();
+                });
+            } else if (idx % 3 === 1) {
+                for (let r = 3; r >= 1; r--) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, Math.min(cw, ch) * (0.14 * r), 0, Math.PI * 2);
+                    ctx.fillStyle = r === 1 ? pal[2] : (isLight ? pal[2] + '22' : 'rgba(255,255,255,0.10)');
+                    ctx.fill();
+                }
+            } else {
+                for (let li = 0; li < 3; li++) {
+                    const ly = ry + ch * (0.24 + li * 0.22);
+                    ctx.fillStyle = pal[2];
+                    ctx.beginPath();
+                    ctx.arc(rx + cw * 0.16, ly + 18, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.26)';
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === 'function') ctx.roundRect(rx + cw * 0.24, ly + 6, cw * (0.58 - li * 0.08), 24, 12);
+                    else ctx.rect(rx + cw * 0.24, ly + 6, cw * (0.58 - li * 0.08), 24);
+                    ctx.fill();
+                }
+            }
+
+            // Minimal badge + clean scene label
+            ctx.fillStyle = pal[2];
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(rx + 36, ry + 30, 170, 38, 19);
+            else ctx.rect(rx + 36, ry + 30, 170, 38);
+            ctx.fill();
+            ctx.fillStyle = '#0F172A';
+            ctx.font = '900 18px Pretendard, sans-serif';
+            ctx.fillText(`SCENE 0${idx + 1}`, rx + 62, ry + 55);
+
+            ctx.fillStyle = isLight ? '#0F172A' : '#FFFFFF';
+            ctx.font = '800 28px Pretendard, sans-serif';
+            const shortT = String(topic || category || 'AI 에디토리얼').slice(0, 26);
+            ctx.fillText(shortT, rx + 36, ry + ch - 34);
+            ctx.restore();
+
+            return canvas.toDataURL('image/jpeg', 0.90);
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function dataUrlToUploadFile(dataUrl, fileName) {
+        const parts = String(dataUrl || '').split(',');
+        const mimeMatch = parts[0].match(/data:([^;]+);base64/i);
+        const mime = (mimeMatch && mimeMatch[1]) || 'image/jpeg';
+        const bin = atob(parts[1] || '');
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new File([arr], fileName, { type: mime });
+    }
+
+    async function persistGeneratedDataUrl(dataUrl, slug, idx) {
+        if (!dataUrl || !dataUrl.startsWith('data:image/')) return '';
+        const ext = dataUrl.startsWith('data:image/png') ? 'png' : 'jpg';
+        const safeSlug = String(slug || 'os_topic').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'os_topic';
+        const fileName = `os_ai_${safeSlug}_${idx + 1}.${ext}`;
+        if (typeof window.uploadImageFile === 'function') {
+            try {
+                const file = dataUrlToUploadFile(dataUrl, fileName);
+                const cdnUrl = await window.uploadImageFile(file);
+                if (cdnUrl && /^https?:\/\//i.test(cdnUrl)) return cdnUrl;
+            } catch (_) {}
+        }
+        return dataUrl;
+    }
+
+    async function generateOsTopicImages(brief, opts = {}) {
+        const count = Math.max(1, Math.min(3, Number(opts.count) || 3));
+        const style = String(opts.imageStyle || _osDraftInputs.imageStyle || 'editorial');
+        const aspectRatio = String(opts.imageAspect || _osDraftInputs.imageAspect || '4:3');
+        const allowNativePaid = Boolean(opts.allowNativePaid !== undefined ? opts.allowNativePaid : _osDraftInputs.allowNativePaid);
+        const customPrompt = String(opts.customPrompt || '').trim();
+        const topic = String((brief && brief.title) || _osDraftInputs.topic || '').trim();
+        const category = String((brief && (brief.generalCategory || brief.gu)) || _osGeneralCategory || '에세이·경험담·칼럼').trim();
+
+        const dimsByAr = {
+            '1:1': { w: 1080, h: 1080 },
+            '4:3': { w: 1200, h: 900 },
+            '16:9': { w: 1280, h: 720 },
+            '9:16': { w: 1080, h: 1920 }
+        };
+        const dims = dimsByAr[aspectRatio] || dimsByAr['4:3'];
+        const scenes = [
+            { role: '대표 커버', title: topic, detail: (brief && brief.fieldMemo) || customPrompt || '' },
+            { role: '핵심 포인트', title: `${topic} 핵심 기준`, detail: (brief && brief.sourceNotes) ? String(brief.sourceNotes).slice(0, 120) : '' },
+            { role: '주의점·체크리스트', title: `${topic} 실전 체크`, detail: (brief && brief.honestCon) || '' }
+        ].slice(0, count);
+
+        let apiRes = null;
+        try {
+            const headers = Object.assign(
+                { 'Content-Type': 'application/json' },
+                (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
+            );
+            const r = await fetch('/api/config?action=generate-image', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    action: 'generate-image',
+                    subAction: 'generate',
+                    topic,
+                    category,
+                    domain: (brief && brief.domain) || _osMode,
+                    style,
+                    aspectRatio,
+                    count,
+                    scenes,
+                    customPrompt,
+                    freeOnly: !allowNativePaid,
+                    allowNativePaid,
+                    liveFreeImageModel: _osImageModelState.liveFreeImageModel || ''
+                })
+            });
+            if (r.ok) {
+                apiRes = await r.json().catch(() => null);
+                if (apiRes && apiRes.current) applyImageModelSummary(apiRes.current, null);
+            }
+        } catch (_) {}
+
+        const urls = [];
+        const captions = [];
+        let mode = 'local-canvas-fallback';
+        let isFreeTier = true;
+        let modelId = 'local-canvas';
+        let modelLabel = '0원 로컬 에디토리얼 캔버스';
+
+        if (apiRes && apiRes.ok && Array.isArray(apiRes.images) && apiRes.images.length > 0) {
+            mode = apiRes.mode || 'gemini-free-svg';
+            isFreeTier = apiRes.isFreeTier !== false;
+            modelId = apiRes.modelId || _osImageModelState.svgFallbackPrimary;
+            modelLabel = apiRes.modelLabel || modelId;
+
+            for (let i = 0; i < apiRes.images.length; i++) {
+                const it = apiRes.images[i];
+                let dataUrl = '';
+                if (it && it.dataUrl && String(it.dataUrl).startsWith('data:image/')) {
+                    dataUrl = it.dataUrl;
+                } else if (it && it.svg) {
+                    dataUrl = await svgStringToJpegDataUrl(it.svg, apiRes.width || dims.w, apiRes.height || dims.h);
+                }
+                if (!dataUrl) {
+                    dataUrl = buildLocalEditorialCanvasDataUrl(topic, category, i, style, dims.w, dims.h);
+                }
+                if (dataUrl) {
+                    const finalUrl = await persistGeneratedDataUrl(dataUrl, `${category}_${Date.now().toString(36)}`, i);
+                    if (finalUrl) {
+                        urls.push(finalUrl);
+                        captions.push(String((it && it.caption) || (scenes[i] && scenes[i].role) || `AI 이미지 ${i + 1}`));
+                    }
+                }
+            }
+        }
+
+        // Guaranteed 0-won local fallback if API unavailable or quota exhausted
+        if (urls.length === 0) {
+            for (let i = 0; i < count; i++) {
+                const localUrl = buildLocalEditorialCanvasDataUrl(topic, category, i, style, dims.w, dims.h);
+                if (localUrl) {
+                    const finalUrl = await persistGeneratedDataUrl(localUrl, `fallback_${Date.now().toString(36)}`, i);
+                    if (finalUrl) {
+                        urls.push(finalUrl);
+                        captions.push(String((scenes[i] && scenes[i].role) || `에디토리얼 이미지 ${i + 1}`));
+                    }
+                }
+            }
+        }
+
+        refreshImageModelStripDom();
+        return {
+            urls,
+            captions,
+            meta: {
+                mode,
+                isFreeTier,
+                modelId,
+                modelLabel,
+                style,
+                aspectRatio,
+                count: urls.length,
+                generatedAt: Date.now()
+            }
+        };
+    }
+
+    // AGENT 3: 이미자 실장 (Gemini Free-Tier Topic Images + 6-Card CardNews + 5-Scene 9:16 Reels + Media Library Auto-Save)
     async function runAgentDesigner(brief, editedPromise, opts = {}) {
-        setStepStatus('designer', 'running', '카드뉴스 6장 · 9:16 릴스 5컷 기획 및 보관함 패키지 구성 중...');
-        await new Promise(r => setTimeout(r, 200));
+        const isGeneral = brief.mode === 'general';
+        const needsAiImages = Boolean(opts.autoAiImage !== false) && (
+            isGeneral ||
+            (brief.mode === 'realestate' && (!Array.isArray(brief.photos) || brief.photos.length === 0 || (brief.photos.length === 1 && /og_home\.jpg/i.test(brief.photos[0]))))
+        );
+        setStepStatus('designer', 'running', needsAiImages
+            ? `🎨 제미나이 상위 무료모델(${_osImageModelState.freePrimary ? _osImageModelState.freePrimary.label : _osImageModelState.svgFallbackLabel}) 이미지 3장 + 카드·릴스 동시 제작 중...`
+            : '카드뉴스 6장 · 9:16 릴스 5컷 기획 및 보관함 패키지 구성 중...');
+
+        // Start Gemini topic image generation in PARALLEL with writer/editor for 2x faster pipeline!
+        const aiImgPromise = needsAiImages
+            ? generateOsTopicImages(brief, {
+                count: 3,
+                imageStyle: opts.imageStyle,
+                imageAspect: opts.imageAspect,
+                allowNativePaid: opts.allowNativePaid
+            }).catch(() => null)
+            : Promise.resolve(null);
 
         const k = _osKnowledge;
         const cw = window.ChoiCopyWriter || null;
-        const isGeneral = brief.mode === 'general';
-        const { writer: writerOut } = await editedPromise;
+        const [{ writer: writerOut }, aiImgRes] = await Promise.all([editedPromise, aiImgPromise]);
+
+        if (aiImgRes && Array.isArray(aiImgRes.urls) && aiImgRes.urls.length > 0) {
+            const existingNonGeneric = (Array.isArray(brief.photos) ? brief.photos : []).filter(u => u && !/og_home\.jpg/i.test(u));
+            brief.photos = [...aiImgRes.urls, ...existingNonGeneric].slice(0, 24);
+            brief.photoCaptions = aiImgRes.captions || [];
+            brief.aiImageMeta = aiImgRes.meta || null;
+            if (writerOut && typeof writerOut.siteMarkdown === 'string' && !/^!\[/.test(writerOut.siteMarkdown.trim())) {
+                writerOut.siteMarkdown = `![${String(writerOut.blogTitle || brief.title).replace(/[\[\]()]/g, '')}](${brief.photos[0]})\n\n${writerOut.siteMarkdown}`;
+            }
+        }
 
         let cards = [];
         let reelsScenes = [];
@@ -1565,7 +2013,7 @@
                 cardFooterRight: '밀어서 보기 →',
                 reelsFooter: `${k.website}  |  ${k.phone}  |  ${k.blogName}`
             };
-        const bundlePhotos = isGeneral ? [] : (Array.isArray(brief.photos) ? brief.photos.slice(0, 24) : []);
+        const bundlePhotos = Array.isArray(brief.photos) ? brief.photos.slice(0, 24) : [];
         const bundleVideos = isGeneral ? [] : (Array.isArray(brief.videos) ? brief.videos.slice(0, 10) : []);
         if (bundlePhotos.length > 0 && Array.isArray(cards)) {
             cards.forEach((c, idx) => {
@@ -1574,8 +2022,18 @@
                 }
             });
         }
+        if (bundlePhotos.length > 0 && Array.isArray(reelsScenes)) {
+            reelsScenes.forEach((sc, idx) => {
+                if (sc && sc.type !== 'legal' && sc.photoIdx === undefined) {
+                    sc.photoIdx = idx % bundlePhotos.length;
+                }
+            });
+        }
+        const aiImgTag = (brief.aiImageMeta && brief.aiImageMeta.count)
+            ? ` · 🎨 AI이미지 ${brief.aiImageMeta.count}장(${brief.aiImageMeta.modelLabel})`
+            : '';
         const mediaSubTag = bundlePhotos.length || bundleVideos.length
-            ? ` · 사진 ${bundlePhotos.length}장${bundleVideos.length ? ` · 영상 ${bundleVideos.length}개` : ''}`
+            ? ` · 이미지 ${bundlePhotos.length}장${bundleVideos.length ? ` · 영상 ${bundleVideos.length}개` : ''}`
             : '';
         const bundle = {
             id: bundleId,
@@ -1583,7 +2041,7 @@
             category: brief.mode === 'listing' ? 'AI직원팀 매물 올인원' : (isGeneral ? `AI직원팀 ${brief.generalCategory || '일반'} 올인원` : 'AI직원팀 시황 올인원'),
             title: brief.mode === 'listing' ? `[#${brief.propNo}] ${writerOut.blogTitle || brief.title}` : (writerOut.blogTitle || brief.title),
             subtitle: `${cards.length}장 카드뉴스 · ${reelsScenes.length}컷 9:16 릴스${mediaSubTag}`,
-            tags: [brief.propNo ? `매물#${brief.propNo}` : (isGeneral ? brief.generalCategory : brief.gu), 'AI직원팀4인', '올인원세트'].filter(Boolean),
+            tags: [brief.propNo ? `매물#${brief.propNo}` : (isGeneral ? brief.generalCategory : brief.gu), 'AI직원팀4인', brief.aiImageMeta ? 'GeminiAI이미지' : '올인원세트'].filter(Boolean),
             status: 'draft',
             propNo: brief.propNo || '',
             postId: brief.postId || '',
@@ -1620,8 +2078,8 @@
         }
 
         setStepStatus('designer', 'done', savedToLibrary
-            ? `카드 ${cards.length}장 + 릴스 ${reelsScenes.length}컷 완료 · 보관함 ${savedSynced ? '클라우드' : '로컬'} 자동 저장!`
-            : `카드 ${cards.length}장 + 릴스 ${reelsScenes.length}컷 제작 완료!`);
+            ? `카드 ${cards.length}장 + 릴스 ${reelsScenes.length}컷${aiImgTag} · 보관함 ${savedSynced ? '클라우드' : '로컬'} 자동 저장!`
+            : `카드 ${cards.length}장 + 릴스 ${reelsScenes.length}컷${aiImgTag} 제작 완료!`);
 
         return { cards, reelsScenes, bundle, savedToLibrary, savedSynced };
     }
@@ -1716,6 +2174,9 @@
         syncKnowledgeFromCloud().then(() => {
             if (_osActiveSub === 'knowledge') renderKnowledgePanel();
         });
+        if (typeof window.hasVerifiedAdminSession === 'function' && window.hasVerifiedAdminSession()) {
+            hydrateGeminiImageModelState();
+        }
         renderRoutinesPanel();
         renderKnowledgePanel();
         fetchAllRoutineStatuses();
@@ -1827,6 +2288,31 @@
                     </label>
                 </div>
 
+                ${!isListing ? `
+                    <!-- Gemini Top Free-Tier AI Image Generation & Auto Model Upgrade Panel (다른 주제·시황 전용) -->
+                    <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200/90 p-3 space-y-2 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-black text-emerald-950">
+                                <input type="checkbox" id="os-opt-ai-image" ${_osDraftInputs.autoAiImage !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-700" />
+                                <span>🎨 제미나이 상위 무료모델로 주제 맞춤 이미지 자동 생성 (3장 · 카드/릴스/보관함 자동 반영)</span>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0">
+                                <select id="os-img-style" class="rounded-lg border border-emerald-300 bg-white text-slate-900 px-2 py-1 text-[11.5px] font-extrabold w-full sm:w-auto max-w-full min-w-0">
+                                    ${IMAGE_STYLE_OPTIONS.map(o => `<option value="${osEsc(o.id)}" ${_osDraftInputs.imageStyle === o.id ? 'selected' : ''}>${osEsc(o.label)}</option>`).join('')}
+                                </select>
+                                <select id="os-img-aspect" class="rounded-lg border border-emerald-300 bg-white text-slate-900 px-2 py-1 text-[11.5px] font-extrabold w-full sm:w-auto max-w-full min-w-0">
+                                    ${IMAGE_ASPECT_OPTIONS.map(o => `<option value="${osEsc(o.id)}" ${_osDraftInputs.imageAspect === o.id ? 'selected' : ''}>${osEsc(o.label)}</option>`).join('')}
+                                </select>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer" title="기본 꺼짐(과금 0원 무료모델만 사용). Google AI Studio 유료/크레딧 계정이 연결된 경우 켜면 Nano Banana 3 실사 모델을 우선 호출합니다.">
+                                    <input type="checkbox" id="os-opt-native-paid" ${_osDraftInputs.allowNativePaid ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600" />
+                                    <span>🍌 유료 크레딧 실사 허용</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="os-img-model-strip space-y-1.5">${buildImageModelStripHtml()}</div>
+                    </div>
+                ` : ''}
+
                 <!-- Framework + Options + Launch & Master Prompt Copy -->
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0 max-w-full">
@@ -1861,7 +2347,7 @@
                 ${stepCard('research', '🕵️', '연돌이 대리', isGeneral ? '주제·경험·구조 분석' : '리서치·18종 법정검증', '1단계 직렬')}
                 ${stepCard('writer', '✍️', '쓰쟁이 작가', '베스트샘플·장문 5채널', '2단계 집필')}
                 ${stepCard('editor', '🧐', '김편집장', 'AI투 제거·리듬 2차 퇴고', '3단계 퇴고')}
-                ${stepCard('designer', '🎨', '이미자 실장', '카드6장·릴스5컷·보관함', '최종 패키지')}
+                ${stepCard('designer', '🎨', '이미자 실장', isListing ? '카드6장·릴스5컷·보관함' : 'Gemini이미지·카드·릴스', '최종 패키지')}
             </div>
 
             <!-- Executive Approval Desk (결재함) -->
@@ -1882,14 +2368,16 @@
         const altTitles = Array.isArray(res.writer.blogTitles) && res.writer.blogTitles.length > 0 ? res.writer.blogTitles : [res.writer.blogTitle];
 
         const briefPhotos = Array.isArray(res.brief.photos) ? res.brief.photos : [];
+        const briefCaptions = Array.isArray(res.brief.photoCaptions) ? res.brief.photoCaptions : [];
         const briefVideos = Array.isArray(res.brief.videos) ? res.brief.videos : [];
+        const aiImgMeta = res.brief.aiImageMeta || null;
         const tab = _osRunState.activeOutTab || 'blog';
         const tabs = [
             { id: 'blog', label: isGeneral ? '📝 블로그·브런치 본문' : '📝 네이버 블로그' },
             { id: 'threads', label: `🧵 스레드 (${res.writer.threadsPosts.length}연타)` },
             { id: 'cards', label: `🎨 카드뉴스 (${res.designer.cards.length}장)` },
             { id: 'reels', label: `🎬 릴스 대본 (${res.designer.reelsScenes.length}컷)` },
-            ...(!isGeneral ? [{ id: 'media', label: `📸 사진·영상 (${briefPhotos.length}${briefVideos.length ? `+${briefVideos.length}` : ''})` }] : []),
+            { id: 'media', label: isGeneral ? `🎨 AI 이미지 (${briefPhotos.length})` : `📸 사진·영상 (${briefPhotos.length}${briefVideos.length ? `+${briefVideos.length}` : ''})` },
             { id: 'audit', label: '🧐 김편집장·검증 리포트' }
         ];
 
@@ -2005,17 +2493,47 @@
                 </div>
             `;
         } else if (tab === 'media') {
+            const genBadge = aiImgMeta
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10.5px] font-black">✨ ${osEsc(aiImgMeta.modelLabel || 'Gemini AI')}${aiImgMeta.isFreeTier ? ' (무료)' : ''}</span>`
+                : '';
             bodyHtml = `
                 <div class="space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-50/80 border border-blue-200 rounded-xl p-3">
-                        <div class="text-xs font-black text-[#0B2545]">📸 확보된 매물 사진 ${briefPhotos.length}장 · 🎥 동영상 ${briefVideos.length}개 (보관함 자동 저장됨)</div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#0B2545]">
+                            <span>${isGeneral ? '🎨 제미나이 주제 AI 이미지' : '📸 확보된 사진·이미지'} ${briefPhotos.length}장${!isGeneral ? ` · 🎥 동영상 ${briefVideos.length}개` : ''} (보관함 자동 저장됨)</span>
+                            ${genBadge}
+                        </div>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="window.osOpenInMediaLibrary('media')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함 사진·영상 관리 열기 →</button>
-                            <button type="button" onclick="window.osOpenInMediaLibrary('reels')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 사진으로 9:16 릴스 제작</button>
+                            <button type="button" onclick="window.osOpenInMediaLibrary('media')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함 미디어 관리 열기 →</button>
+                            <button type="button" onclick="window.osOpenInMediaLibrary('reels')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 이미지로 9:16 릴스 제작</button>
                         </div>
                     </div>
 
-                    ${briefVideos.length > 0 ? `
+                    ${res.brief.mode !== 'listing' ? `
+                        <!-- 1-Click Gemini Free-Tier AI Image Generator Studio -->
+                        <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3 space-y-2.5 min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-black text-emerald-950">🎨 제미나이 상위 무료모델 AI 이미지 추가·재생성</span>
+                                <span class="text-[11px] font-bold text-emerald-800">생성 즉시 카드뉴스·릴스·보관함에 자동 반영됩니다</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+                                <input type="text" id="os-img-custom-prompt" placeholder="추가 연출 요청 (선택 · 예: 새벽 창가 노트북과 따뜻한 커피, 깔끔한 그래프)" class="md:col-span-6 rounded-xl border border-emerald-300 bg-white text-slate-900 px-3 py-2 text-xs font-bold min-w-0" />
+                                <select id="os-media-img-style" class="md:col-span-3 rounded-xl border border-emerald-300 bg-white text-slate-900 px-2 py-2 text-xs font-extrabold min-w-0">
+                                    ${IMAGE_STYLE_OPTIONS.map(o => `<option value="${osEsc(o.id)}" ${_osDraftInputs.imageStyle === o.id ? 'selected' : ''}>${osEsc(o.label)}</option>`).join('')}
+                                </select>
+                                <select id="os-media-img-aspect" class="md:col-span-3 rounded-xl border border-emerald-300 bg-white text-slate-900 px-2 py-2 text-xs font-extrabold min-w-0">
+                                    ${IMAGE_ASPECT_OPTIONS.map(o => `<option value="${osEsc(o.id)}" ${_osDraftInputs.imageAspect === o.id ? 'selected' : ''}>${osEsc(o.label)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="os-gen-img-add-btn" onclick="window.osGenerateMoreAiImages(1, false)" ${_osImageModelState.generatingMore ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer transition">${_osImageModelState.generatingMore ? '⏳ 제미나이 이미지 생성 중...' : '➕ AI 이미지 1장 추가 생성'}</button>
+                                <button type="button" id="os-gen-img-reset-btn" onclick="window.osGenerateMoreAiImages(3, true)" ${_osImageModelState.generatingMore ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-slate-800 text-white text-xs font-black cursor-pointer transition">🔄 3장 전체 새로 생성</button>
+                            </div>
+                            <div class="os-img-model-strip space-y-1.5">${buildImageModelStripHtml()}</div>
+                        </div>
+                    ` : ''}
+
+                    ${!isGeneral && briefVideos.length > 0 ? `
                         <div class="space-y-2">
                             <div class="text-xs font-black text-[#0B2545]">🎥 매물 현장 동영상 (${briefVideos.length}개)</div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2035,30 +2553,37 @@
                                 }).join('')}
                             </div>
                         </div>
-                    ` : `
+                    ` : (!isGeneral ? `
                         <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
                             <span>🎥 이 매물 게시글에 등록된 원본 동영상이 아직 없습니다. 아래 사진으로 9:16 릴스 영상을 바로 만들 수 있습니다.</span>
                             <button type="button" onclick="window.osOpenInMediaLibrary('reels')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black cursor-pointer">🎬 9:16 릴스 만들기</button>
                         </div>
-                    `}
+                    ` : '')}
 
                     <div class="space-y-2">
-                        <div class="text-xs font-black text-[#0B2545]">📸 매물 사진 (${briefPhotos.length}장)</div>
+                        <div class="text-xs font-black text-[#0B2545]">${isGeneral ? '🎨 생성된 제미나이 AI 이미지' : '📸 매물·주제 이미지'} (${briefPhotos.length}장)</div>
                         ${briefPhotos.length > 0 ? `
-                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                 ${briefPhotos.map((pUrl, pi) => `
                                     <div class="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
                                         <a href="${osEsc(pUrl)}" target="_blank" rel="noopener noreferrer" class="block aspect-[4/3] bg-slate-100 overflow-hidden">
-                                            <img src="${osEsc(pUrl)}" alt="매물 사진 ${pi + 1}" loading="lazy" class="w-full h-full object-cover hover:scale-105 transition" />
+                                            <img src="${osEsc(pUrl)}" alt="${osEsc(briefCaptions[pi] || `이미지 ${pi + 1}`)}" loading="lazy" class="w-full h-full object-cover hover:scale-105 transition" />
                                         </a>
-                                        <div class="p-1.5 flex items-center justify-between gap-1 bg-slate-50 border-t border-slate-100">
+                                        ${briefCaptions[pi] ? `<div class="px-2 pt-1.5 text-[11px] font-bold text-slate-700 truncate">${osEsc(briefCaptions[pi])}</div>` : ''}
+                                        <div class="p-1.5 flex flex-wrap items-center justify-between gap-1 bg-slate-50 border-t border-slate-100 mt-auto">
                                             <span class="text-[10.5px] font-black text-slate-600">${pi === 0 ? '⭐ 대표' : `#${pi + 1}`}</span>
-                                            <button type="button" onclick="window.osDownloadMediaFile('${osEsc(pUrl)}', '매물_${osEsc(res.brief.propNo || 'photo')}_${pi + 1}.jpg')" class="px-2 py-0.5 rounded bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">⬇️ 저장</button>
+                                            <div class="flex items-center gap-1">
+                                                ${pi > 0 ? `<button type="button" onclick="window.osSetPrimaryMedia(${pi})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 text-[10.5px] font-black cursor-pointer">⭐ 대표</button>` : ''}
+                                                <button type="button" onclick="window.osDownloadMediaFile('${osEsc(pUrl)}', '${osEsc(isGeneral ? 'gemini_topic' : ('매물_' + (res.brief.propNo || 'photo')))}_${pi + 1}.jpg')" class="px-2 py-0.5 rounded bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">⬇️ 저장</button>
+                                                <button type="button" onclick="window.osRemoveMediaPhoto(${pi})" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-black cursor-pointer" title="삭제">🗑️</button>
+                                            </div>
                                         </div>
                                     </div>
                                 `).join('')}
                             </div>
-                        ` : `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-300">등록된 매물 사진이 없습니다.</div>`}
+                        ` : `<div class="p-6 text-center text-xs font-bold text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300 space-y-2">
+                            <div>아직 생성된 이미지가 없습니다. 위 [🎨 AI 이미지 1장 추가 생성] 또는 [🔄 3장 전체 새로 생성] 버튼을 눌러 제미나이 상위 무료모델로 바로 생성해 보세요!</div>
+                        </div>`}
                     </div>
                 </div>
             `;
@@ -2338,6 +2863,14 @@
         if (aiEl) _osDraftInputs.useAi = Boolean(aiEl.checked);
         const saveEl = document.getElementById('os-opt-savelib');
         if (saveEl) _osDraftInputs.autoSaveLib = Boolean(saveEl.checked);
+        const aiImgEl = document.getElementById('os-opt-ai-image');
+        if (aiImgEl) _osDraftInputs.autoAiImage = Boolean(aiImgEl.checked);
+        const imgStyleEl = document.getElementById('os-img-style');
+        if (imgStyleEl) _osDraftInputs.imageStyle = imgStyleEl.value || 'editorial';
+        const imgAspectEl = document.getElementById('os-img-aspect');
+        if (imgAspectEl) _osDraftInputs.imageAspect = imgAspectEl.value || '4:3';
+        const nativePaidEl = document.getElementById('os-opt-native-paid');
+        if (nativePaidEl) _osDraftInputs.allowNativePaid = Boolean(nativePaidEl.checked);
     }
 
     window.osSetMode = function (mode) {
@@ -2646,10 +3179,16 @@
                 framework
             });
 
-            // STAGE 2 -> 3: 쓰쟁이 작가(초안) -> 김편집장(2차 퇴고) || 이미자 실장(최종 원고 기반 카드·릴스·보관함)
+            // STAGE 2 -> 3: 쓰쟁이 작가(초안) -> 김편집장(2차 퇴고) || 이미자 실장(Gemini AI 이미지 + 카드·릴스·보관함)
             const editedPromise = runAgentWriter(brief, { useAi, framework })
                 .then(draft => runAgentEditor(brief, draft, { useAi, framework }));
-            const designerPromise = runAgentDesigner(brief, editedPromise, { autoSaveLib });
+            const designerPromise = runAgentDesigner(brief, editedPromise, {
+                autoSaveLib,
+                autoAiImage: _osDraftInputs.autoAiImage !== false,
+                imageStyle: _osDraftInputs.imageStyle || 'editorial',
+                imageAspect: _osDraftInputs.imageAspect || '4:3',
+                allowNativePaid: Boolean(_osDraftInputs.allowNativePaid)
+            });
             const [{ writer, editor }, designer] = await Promise.all([editedPromise, designerPromise]);
 
             _osRunState.result = { brief, writer, editor, designer, at: Date.now() };
@@ -2663,7 +3202,10 @@
                 localStorage.setItem(TEAM_HISTORY_KEY, JSON.stringify(hist.slice(0, 15)));
             } catch (_) {}
 
-            osToast(`🎉 AI 직원팀 4명 퇴고 완료! (김편집장 가독성 ${editor.readabilityScore}점 · AI투 ${editor.aiToneCount}건)`);
+            const imgToast = (brief.aiImageMeta && brief.aiImageMeta.count)
+                ? ` · 🎨 AI이미지 ${brief.aiImageMeta.count}장(${brief.aiImageMeta.modelLabel})`
+                : '';
+            osToast(`🎉 AI 직원팀 4명 완료! (가독성 ${editor.readabilityScore}점 · AI투 ${editor.aiToneCount}건${imgToast})`);
         } catch (err) {
             console.error('[ai-company-os] run failed:', err);
             const errMsg = (err && err.message) || 'AI 직원팀 실행 중 오류가 발생했습니다.';
@@ -2823,6 +3365,18 @@
     window.osDownloadMediaFile = async function (url, filename) {
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return;
+        if (cleanUrl.startsWith('data:')) {
+            try {
+                const a = document.createElement('a');
+                a.href = cleanUrl;
+                a.download = filename || 'gemini_ai_image.jpg';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => a.remove(), 400);
+                osToast('⬇️ AI 이미지를 저장했습니다!');
+                return;
+            } catch (_) {}
+        }
         try {
             const res = await fetch(cleanUrl, { mode: 'cors' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2834,10 +3388,177 @@
             document.body.appendChild(a);
             a.click();
             setTimeout(() => { URL.revokeObjectURL(objUrl); a.remove(); }, 1200);
-            osToast('⬇️ 매물 사진·영상을 저장했습니다!');
+            osToast('⬇️ 사진·이미지를 저장했습니다!');
         } catch (_) {
             window.open(cleanUrl, '_blank', 'noopener,noreferrer');
         }
+    };
+
+    async function syncResultMediaIntoBundleAndLibrary() {
+        const res = _osRunState.result;
+        if (!res || !res.brief) return;
+        const photos = Array.isArray(res.brief.photos) ? res.brief.photos.slice(0, 24) : [];
+        if (res.designer && res.designer.bundle) {
+            const b = res.designer.bundle;
+            b.photoUrls = photos;
+            b.coverThumb = photos[0] || '';
+            b.useCardPhotos = photos.length > 0;
+            if (Array.isArray(b.cards)) {
+                b.cards.forEach((c, idx) => {
+                    if (c && c.kind !== 'closing') {
+                        c.photoIdx = photos.length > 0 ? (idx % photos.length) : undefined;
+                    }
+                });
+            }
+            if (Array.isArray(b.reelsScenes)) {
+                b.reelsScenes.forEach((sc, idx) => {
+                    if (sc && sc.type !== 'legal') {
+                        sc.photoIdx = photos.length > 0 ? (idx % photos.length) : undefined;
+                    }
+                });
+            }
+            b.subtitle = `${(b.cards || []).length}장 카드뉴스 · ${(b.reelsScenes || []).length}컷 9:16 릴스${photos.length ? ` · 이미지 ${photos.length}장` : ''}`;
+            if (typeof window.saveToMediaLibrary === 'function') {
+                try {
+                    const sv = await window.saveToMediaLibrary(b, { silent: true });
+                    if (sv && sv.ok) {
+                        res.designer.savedToLibrary = true;
+                        res.designer.savedSynced = Boolean(sv.synced);
+                    }
+                } catch (_) {}
+            }
+        }
+        if (res.writer && typeof res.writer.siteMarkdown === 'string' && photos[0]) {
+            const titleSafe = String(res.writer.blogTitle || res.brief.title || '').replace(/[\[\]()]/g, '');
+            if (/^!\[[^\]]*\]\([^)]+\)/m.test(res.writer.siteMarkdown)) {
+                res.writer.siteMarkdown = res.writer.siteMarkdown.replace(/^!\[[^\]]*\]\([^)]+\)/m, `![${titleSafe}](${photos[0]})`);
+            } else {
+                res.writer.siteMarkdown = `![${titleSafe}](${photos[0]})\n\n${res.writer.siteMarkdown}`;
+            }
+        }
+    }
+
+    window.osCheckGeminiImageModels = async function (triggerUpdate = false) {
+        if (_osImageModelState.checking) return;
+        _osImageModelState.checking = true;
+        refreshImageModelStripDom();
+        try {
+            const headers = Object.assign(
+                { 'Content-Type': 'application/json' },
+                (typeof window.getAdminAuthHeaders === 'function' ? window.getAdminAuthHeaders() : {})
+            );
+            const r = await fetch('/api/config?action=generate-image', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    action: 'generate-image',
+                    subAction: 'check-models',
+                    triggerUpdate: Boolean(triggerUpdate)
+                })
+            });
+            const data = await r.json().catch(() => null);
+            if (!r.ok || !data || !data.ok) {
+                osToast(`⚠️ 모델 점검 실패: ${(data && data.error) || '관리자 로그인 상태를 확인해 주세요.'}`);
+                return;
+            }
+            applyImageModelSummary(data.current, data.live);
+            _osImageModelState.liveCheckedAt = data.checkedAt || new Date().toISOString();
+            _osImageModelState.upgradeAvailable = Boolean(data.upgradeAvailable);
+            _osImageModelState.upgradeReasons = Array.isArray(data.upgradeReasons) ? data.upgradeReasons : [];
+
+            if (data.dispatched) {
+                osToast(`🚀 ${data.dispatchNote || '최신 상위 Gemini 모델 자동 업데이트를 시작했습니다! (1~2분 뒤 반영)'}`);
+            } else if (data.upgradeAvailable) {
+                osToast(`⬆️ 신규 상위 모델 감지! ${data.upgradeReasons.join(' · ')}`);
+            } else if (data.liveChecked) {
+                const freeTop = (data.live && data.live.imageFreePrimary && data.live.imageFreePrimary.label)
+                    || (data.live && data.live.textPrimary && data.live.textPrimary.label)
+                    || _osImageModelState.svgFallbackLabel;
+                osToast(`✅ 현재 이미 최상위 무료모델(${freeTop})이 적용되어 있습니다!`);
+            } else {
+                osToast(`ℹ️ ${data.error || '실시간 점검을 잠시 후 다시 시도해 주세요.'}`);
+            }
+        } catch (err) {
+            osToast(`⚠️ 모델 점검 오류: ${(err && err.message) || '네트워크 오류'}`);
+        } finally {
+            _osImageModelState.checking = false;
+            refreshImageModelStripDom();
+        }
+    };
+
+    window.osGenerateMoreAiImages = async function (count = 1, replaceAll = false) {
+        const res = _osRunState.result;
+        if (!res || !res.brief) {
+            osToast('⚠️ 먼저 AI 직원팀을 실행해 주제를 생성해 주세요.');
+            return;
+        }
+        if (_osImageModelState.generatingMore) return;
+        _osImageModelState.generatingMore = true;
+        const styleEl = document.getElementById('os-media-img-style');
+        const aspectEl = document.getElementById('os-media-img-aspect');
+        const promptEl = document.getElementById('os-img-custom-prompt');
+        const style = (styleEl && styleEl.value) || _osDraftInputs.imageStyle || 'editorial';
+        const aspect = (aspectEl && aspectEl.value) || _osDraftInputs.imageAspect || '4:3';
+        const customPrompt = promptEl ? promptEl.value.trim() : '';
+        _osDraftInputs.imageStyle = style;
+        _osDraftInputs.imageAspect = aspect;
+        renderApprovalDesk();
+
+        try {
+            const gen = await generateOsTopicImages(res.brief, {
+                count: Math.max(1, Math.min(3, Number(count) || 1)),
+                imageStyle: style,
+                imageAspect: aspect,
+                customPrompt,
+                allowNativePaid: Boolean(_osDraftInputs.allowNativePaid)
+            });
+            if (gen && Array.isArray(gen.urls) && gen.urls.length > 0) {
+                const prevPhotos = replaceAll ? [] : (Array.isArray(res.brief.photos) ? res.brief.photos.slice() : []);
+                const prevCaptions = replaceAll ? [] : (Array.isArray(res.brief.photoCaptions) ? res.brief.photoCaptions.slice() : []);
+                res.brief.photos = [...prevPhotos, ...gen.urls].slice(0, 24);
+                res.brief.photoCaptions = [...prevCaptions, ...gen.captions].slice(0, 24);
+                res.brief.aiImageMeta = gen.meta;
+                await syncResultMediaIntoBundleAndLibrary();
+                osToast(`🎨 ${gen.meta.modelLabel}로 이미지 ${gen.urls.length}장 생성 및 보관함 반영 완료!`);
+            } else {
+                osToast('⚠️ 이미지 생성 결과를 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            }
+        } catch (err) {
+            osToast(`⚠️ 이미지 생성 오류: ${(err && err.message) || '네트워크 오류'}`);
+        } finally {
+            _osImageModelState.generatingMore = false;
+            renderApprovalDesk();
+        }
+    };
+
+    window.osSetPrimaryMedia = async function (idx) {
+        const res = _osRunState.result;
+        if (!res || !res.brief || !Array.isArray(res.brief.photos)) return;
+        const i = Number(idx);
+        if (i <= 0 || i >= res.brief.photos.length) return;
+        const [picked] = res.brief.photos.splice(i, 1);
+        res.brief.photos.unshift(picked);
+        if (Array.isArray(res.brief.photoCaptions) && res.brief.photoCaptions.length > i) {
+            const [cap] = res.brief.photoCaptions.splice(i, 1);
+            res.brief.photoCaptions.unshift(cap);
+        }
+        await syncResultMediaIntoBundleAndLibrary();
+        renderApprovalDesk();
+        osToast('⭐ 대표 이미지를 변경하고 카드뉴스·보관함에 반영했습니다!');
+    };
+
+    window.osRemoveMediaPhoto = async function (idx) {
+        const res = _osRunState.result;
+        if (!res || !res.brief || !Array.isArray(res.brief.photos)) return;
+        const i = Number(idx);
+        if (i < 0 || i >= res.brief.photos.length) return;
+        res.brief.photos.splice(i, 1);
+        if (Array.isArray(res.brief.photoCaptions) && res.brief.photoCaptions.length > i) {
+            res.brief.photoCaptions.splice(i, 1);
+        }
+        await syncResultMediaIntoBundleAndLibrary();
+        renderApprovalDesk();
+        osToast('🗑️ 이미지를 제거하고 보관함에 반영했습니다.');
     };
 
     window.osOpenInMediaLibrary = async function (viewTab) {

@@ -41,7 +41,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PRIMARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).primary.id)")
           SECONDARY=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).secondary.id)")
+          IMG_TOP=$(node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('config/gemini-models.json','utf8')).imageModels||{}; console.log((c.freePrimary&&c.freePrimary.id)||('svg:'+((c.svgFallbackPrimary)||''))+' / '+(c.paidPrimary&&c.paidPrimary.id||''))")
           git add api/config.js config/gemini-models.json
-          git commit -m "chore(ai): auto-upgrade Free-Tier Gemini primary to ${PRIMARY} (secondary ${SECONDARY})"
+          git commit -m "chore(ai): auto-upgrade Free-Tier Gemini text=${PRIMARY} (sec=${SECONDARY}), image=${IMG_TOP}"
           git pull --rebase origin main
           git push origin main

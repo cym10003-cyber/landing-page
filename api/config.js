@@ -2,7 +2,7 @@ import crypto from 'crypto';
 
 // <AUTO_GEMINI_MODELS_START>
 const GEMINI_MODEL_CONFIG = {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-12",
   "source": "https://aistudio.google.com/docs/pricing.md",
   "primary": {
     "id": "gemini-4-hydrogen",
@@ -40,6 +40,32 @@ const GEMINI_MODEL_CONFIG = {
     "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
     "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
     "gemini-3-flash-preview": "Gemini 3 Flash Preview"
+  },
+  "imageModels": {
+    "mode": "free_svg_editorial",
+    "freePrimary": null,
+    "freeRanked": [],
+    "paidPrimary": {
+      "id": "gemini-nano-banana-3",
+      "label": "Gemini Nano Banana 3",
+      "protocol": "interactions"
+    },
+    "paidRanked": [
+      "gemini-nano-banana-3",
+      "gemini-nano-banana-2.1",
+      "gemini-3.1-flash-image",
+      "gemini-3.1-flash-lite-image",
+      "gemini-3-pro-image"
+    ],
+    "svgFallbackPrimary": "gemini-4-hydrogen",
+    "svgFallbackLabel": "Gemini 4 Hydrogen",
+    "labels": {
+      "gemini-nano-banana-3": "Gemini Nano Banana 3",
+      "gemini-nano-banana-2.1": "Gemini Nano Banana 2.1",
+      "gemini-3.1-flash-image": "Gemini 3.1 Flash Image (Nano Banana 2)",
+      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image (Nano Banana 2 Lite)",
+      "gemini-3-pro-image": "Gemini 3 Pro Image (Nano Banana Pro)"
+    }
   }
 };
 // <AUTO_GEMINI_MODELS_END>
@@ -4451,6 +4477,565 @@ async function handleLongformPlan(req, res, body) {
   return res.status(200).json({ ok: false, fallback: true, reason: 'gemini_fallback' });
 }
 
+// =========================================================================
+// OS TOPIC IMAGE GENERATOR + LIVE FREE-TIER MODEL AUTO-UPGRADE CHECK
+// Uses top auto-updated Free-Tier Gemini model (native Free-Tier image model
+// as soon as Google enables one, or flagship Free-Tier Gemini 4 Hydrogen
+// editorial illustration SVG->PNG at $0, plus optional Nano Banana 3 opt-in).
+// =========================================================================
+function getGeminiImageModelSummary() {
+  const activeText = getGeminiModelChain(false);
+  const textTop = activeText[0] || { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' };
+  const imgCfg = (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.imageModels) || {};
+  const freePrimary = imgCfg.freePrimary && imgCfg.freePrimary.id ? imgCfg.freePrimary : null;
+  const paidPrimary = (imgCfg.paidPrimary && imgCfg.paidPrimary.id)
+    ? imgCfg.paidPrimary
+    : { id: 'gemini-nano-banana-3', label: 'Gemini Nano Banana 3', protocol: 'interactions' };
+  const labels = Object.assign({
+    'gemini-nano-banana-3': 'Gemini Nano Banana 3',
+    'gemini-nano-banana-2.1': 'Gemini Nano Banana 2.1',
+    'gemini-3.1-flash-image': 'Gemini 3.1 Flash Image (Nano Banana 2)',
+    'gemini-3.1-flash-lite-image': 'Gemini 3.1 Flash Lite Image (Nano Banana 2 Lite)',
+    'gemini-3-pro-image': 'Gemini 3 Pro Image (Nano Banana Pro)'
+  }, imgCfg.labels || {});
+  return {
+    mode: freePrimary ? 'native_free' : 'free_svg_editorial',
+    freePrimary,
+    freeRanked: Array.isArray(imgCfg.freeRanked) ? imgCfg.freeRanked.slice(0, 5) : [],
+    paidPrimary,
+    paidRanked: Array.isArray(imgCfg.paidRanked) && imgCfg.paidRanked.length
+      ? imgCfg.paidRanked.slice(0, 6)
+      : ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-3-pro-image'],
+    svgFallbackPrimary: textTop.id,
+    svgFallbackLabel: textTop.label,
+    labels,
+    updatedAt: (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.updatedAt) || ''
+  };
+}
+
+function parseLivePricingForModels(md) {
+  const sections = String(md || '').split(/\n(?=## )/);
+  const depRe = /\b(is \[?deprecated|no longer available to select|Shut down|will be shut\s+down|has been replaced)\b/i;
+  const nonTextRe = /(live|tts|image|transcribe|audio|embedding|robotics|decision|nano|omni|lyria|genie|veo|imagen|gemma|computer-use|deep-research)/i;
+  const imgRe = /(?:^gemini-.*(?:image|nano-banana)|^imagen-\d)/i;
+  const parsePrice = (s) => {
+    const m = String(s || '').match(/\$([0-9]+(?:\.[0-9]+)?)/);
+    return m ? Number(m[1]) : 0;
+  };
+  const scoreText = (code, paid) => {
+    const m = String(code || '').match(/^gemini-(\d+)(?:\.(\d+))?/i);
+    const maj = m ? (Number(m[1]) || 0) : 0;
+    const min = m ? (Number(m[2]) || 0) : 0;
+    const isGA = /preview|exp/i.test(code) ? 0 : 1;
+    const isNonLite = /lite/i.test(code) ? 0 : 1;
+    return maj * 1_000_000 + min * 10_000 + isGA * 5_000 + isNonLite * 2_000 + Math.min(1500, Math.round(paid * 100));
+  };
+  const scoreImg = (code, paid) => {
+    const clean = String(code || '').toLowerCase();
+    let gen = 0;
+    const nb = clean.match(/nano-banana-(\d+)(?:\.(\d+))?/);
+    if (nb) {
+      gen = (Number(nb[1]) + 1) + (nb[2] ? (0.1 + Number(nb[2]) * 0.05) : 0);
+    } else {
+      const gm = clean.match(/^(?:gemini|imagen)-(\d+)(?:\.(\d+))?/);
+      if (gm) gen = (Number(gm[1]) || 0) + (Number(gm[2]) || 0) * 0.1;
+    }
+    const isGA = /preview|exp/i.test(clean) ? 0 : 1;
+    const isNonLite = /lite/i.test(clean) ? 0 : 1;
+    const tierBonus = /\bultra\b/i.test(clean) ? 160 : (/\bpro\b/i.test(clean) ? 80 : 0);
+    return Math.round(gen * 1_000_000) + isGA * 5_000 + isNonLite * 2_000 + Math.min(1500, Math.round(paid * 100)) + tierBonus;
+  };
+
+  const textFree = [];
+  const imgAll = [];
+  const seenText = new Set();
+  const seenImg = new Set();
+
+  for (const sec of sections) {
+    const hm = sec.match(/^## ([^\{]+)/);
+    const cm = sec.match(/`([a-z0-9][a-z0-9.\-]+)`/);
+    if (!hm || !cm || depRe.test(sec)) continue;
+    const label = hm[1].replace(/[🍌✨🚀]/g, '').trim();
+    const code = cm[1].trim();
+    const standardTab = (sec.split('{% tab title="Standard" %}')[1] || sec).split('{% /tab %}')[0];
+    const inRow = standardTab.match(/\* Input price[^\n]*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i)
+      || standardTab.match(/\|\s*Input price[^|]*\|\s*([^|]+)\|\s*([^|]+)\|/i);
+    const outRow = standardTab.match(/\* Output price[^\n]*\n\s*\* ([^\n]+)\s*\n\s*\* ([^\n]+)/i)
+      || standardTab.match(/\|\s*Output price[^|]*\|\s*([^|]+)\|\s*([^|]+)\|/i);
+    const freeIn = inRow ? inRow[1].trim() : '';
+    const freeOut = outRow ? outRow[1].trim() : '';
+    const paidPrice = parsePrice((inRow && inRow[2]) || (outRow && outRow[2]) || '');
+    const isFree = /free of charge/i.test(freeIn) || /free of charge/i.test(freeOut);
+
+    if (imgRe.test(code) && !seenImg.has(code)) {
+      seenImg.add(code);
+      imgAll.push({
+        id: code,
+        label,
+        isFreeTier: isFree,
+        protocol: /nano-banana/i.test(code) ? 'interactions' : 'generateContent',
+        score: scoreImg(code, paidPrice)
+      });
+    } else if (/^gemini-\d/i.test(code) && !nonTextRe.test(code) && isFree && !seenText.has(code)) {
+      seenText.add(code);
+      textFree.push({ id: code, label, score: scoreText(code, paidPrice) });
+    }
+  }
+
+  textFree.sort((a, b) => b.score - a.score);
+  imgAll.sort((a, b) => b.score - a.score);
+  const imgFree = imgAll.filter(m => m.isFreeTier);
+  return {
+    textPrimary: textFree[0] || null,
+    textRanked: textFree.slice(0, 6).map(m => m.id),
+    imageFreePrimary: imgFree[0] || null,
+    imageFreeRanked: imgFree.slice(0, 5).map(m => m.id),
+    imagePaidPrimary: imgAll[0] || null,
+    imagePaidRanked: imgAll.slice(0, 6).map(m => m.id)
+  };
+}
+
+function sanitizeEditorialSvg(rawSvg, width = 1200, height = 900) {
+  let s = String(rawSvg || '').trim();
+  const m = s.match(/<svg[\s\S]*?<\/svg>/i);
+  if (!m) return '';
+  s = m[0];
+  // Strictly strip any active/scriptable elements or external URLs (XSS & canvas-taint protection)
+  s = s.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+  s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, '');
+  s = s.replace(/<(?:iframe|object|embed|applet|meta|link)\b[^>]*\/?>/gi, '');
+  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  s = s.replace(/javascript\s*:/gi, '');
+  s = s.replace(/\s(?:xlink:)?href\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '');
+  s = s.replace(/\ssrc\s*=\s*(?:"https?:[^"]*"|'https?:[^']*')/gi, '');
+  s = s.replace(/url\(\s*['"]?https?:[^)]+\)/gi, 'none');
+
+  const openMatch = s.match(/^<svg\b([^>]*)>/i);
+  if (!openMatch) return '';
+  let attrs = openMatch[1] || '';
+  if (!/\bxmlns\s*=/i.test(attrs)) attrs += ' xmlns="http://www.w3.org/2000/svg"';
+  if (!/\bviewBox\s*=/i.test(attrs)) attrs += ` viewBox="0 0 ${width} ${height}"`;
+  attrs = attrs.replace(/\bwidth\s*=\s*["'][^"']*["']/i, '').replace(/\bheight\s*=\s*["'][^"']*["']/i, '');
+  s = `<svg${attrs} width="${width}" height="${height}">` + s.slice(openMatch[0].length);
+  if (s.length < 180 || s.length > 90000) return '';
+  return s;
+}
+
+function extractNativeImageFromResponse(json) {
+  if (!json || typeof json !== 'object') return null;
+  if (json.output_image && json.output_image.data) {
+    return {
+      mimeType: json.output_image.mime_type || json.output_image.mimeType || 'image/png',
+      data: String(json.output_image.data)
+    };
+  }
+  const outputs = Array.isArray(json.outputs) ? json.outputs : [];
+  for (let i = outputs.length - 1; i >= 0; i--) {
+    const out = outputs[i];
+    if (!out) continue;
+    if (out.type === 'image' && out.data) {
+      return { mimeType: out.mime_type || out.mimeType || 'image/png', data: String(out.data) };
+    }
+    const contentArr = Array.isArray(out.content) ? out.content : [];
+    for (let j = contentArr.length - 1; j >= 0; j--) {
+      const blk = contentArr[j];
+      if (blk && blk.type === 'image' && blk.data) {
+        return { mimeType: blk.mime_type || blk.mimeType || 'image/png', data: String(blk.data) };
+      }
+    }
+  }
+  const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && Array.isArray(json.candidates[0].content.parts))
+    ? json.candidates[0].content.parts
+    : [];
+  for (const p of parts) {
+    const inl = p && (p.inlineData || p.inline_data);
+    if (inl && inl.data) {
+      return { mimeType: inl.mimeType || inl.mime_type || 'image/png', data: String(inl.data) };
+    }
+  }
+  return null;
+}
+
+async function callGeminiNativeImageModel(apiKey, modelId, prompt, aspectRatio = '4:3', timeoutMs = 20000) {
+  const safeId = String(modelId || '').trim();
+  if (!/^(?:gemini|imagen)-[a-z0-9.\-]{3,60}$/i.test(safeId)) {
+    return { ok: false, status: 400, reason: 'invalid_model_id' };
+  }
+  const ar = ['1:1', '4:3', '3:4', '16:9', '9:16'].includes(aspectRatio) ? aspectRatio : '4:3';
+  const tryInteractionsFirst = /nano-banana/i.test(safeId);
+
+  const attemptProtocols = tryInteractionsFirst ? ['interactions', 'generateContent'] : ['generateContent', 'interactions'];
+  let lastErr = '';
+  let lastStatus = 0;
+
+  for (const proto of attemptProtocols) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      let resp;
+      if (proto === 'interactions') {
+        resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+            'Api-Revision': '2026-05-20'
+          },
+          body: JSON.stringify({
+            model: safeId,
+            input: [{ type: 'text', text: prompt }],
+            response_format: { type: 'image', aspect_ratio: ar, image_size: '1K' }
+          }),
+          signal: ctrl.signal
+        });
+      } else {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ['IMAGE', 'TEXT'],
+              imageConfig: { aspectRatio: ar }
+            }
+          }),
+          signal: ctrl.signal
+        });
+      }
+      clearTimeout(tid);
+      lastStatus = resp.status;
+      if (!resp.ok) {
+        const ej = await resp.json().catch(() => null);
+        lastErr = (ej && ej.error && ej.error.message) ? String(ej.error.message).slice(0, 160) : `HTTP ${resp.status}`;
+        if (resp.status === 401 || resp.status === 403 || resp.status === 429) {
+          return { ok: false, status: resp.status, reason: lastErr };
+        }
+        continue;
+      }
+      const data = await resp.json();
+      const img = extractNativeImageFromResponse(data);
+      if (img && img.data) {
+        return {
+          ok: true,
+          mimeType: img.mimeType,
+          dataUrl: `data:${img.mimeType};base64,${img.data}`,
+          protocol: proto
+        };
+      }
+      lastErr = 'no_image_bytes_in_response';
+    } catch (err) {
+      clearTimeout(tid);
+      lastErr = (err && err.message) || 'network_error';
+    }
+  }
+  return { ok: false, status: lastStatus || 500, reason: lastErr || 'native_image_failed' };
+}
+
+async function handleGenerateImage(req, res, body, githubToken) {
+  const subAction = String((body && body.subAction) || 'generate').trim().toLowerCase();
+  const imgSummary = getGeminiImageModelSummary();
+
+  // 1) Live Free-Tier Model Check & Optional GitHub Actions Auto-Upgrade Dispatch
+  if (subAction === 'check-models') {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 11000);
+    try {
+      const prRes = await fetch('https://aistudio.google.com/docs/pricing.md', {
+        headers: { 'User-Agent': 'choi114-gemini-model-updater/2.1' },
+        signal: ctrl.signal
+      });
+      clearTimeout(tid);
+      if (!prRes.ok) {
+        return res.status(200).json({
+          ok: true,
+          liveChecked: false,
+          current: imgSummary,
+          error: `Google AI Studio 가격 문서 조회 실패 (HTTP ${prRes.status})`
+        });
+      }
+      const md = await prRes.text();
+      const live = parseLivePricingForModels(md);
+
+      const upgradeReasons = [];
+      if (live.imageFreePrimary && (!imgSummary.freePrimary || imgSummary.freePrimary.id !== live.imageFreePrimary.id)) {
+        upgradeReasons.push(`신규 무료 네이티브 이미지 모델 감지: ${live.imageFreePrimary.label} (${live.imageFreePrimary.id})`);
+      }
+      if (live.textPrimary && live.textPrimary.id !== imgSummary.svgFallbackPrimary) {
+        upgradeReasons.push(`상위 무료 Gemini 주력 모델 감지: ${live.textPrimary.label} (${live.textPrimary.id})`);
+      }
+      if (live.imagePaidPrimary && live.imagePaidPrimary.id !== (imgSummary.paidPrimary && imgSummary.paidPrimary.id)) {
+        upgradeReasons.push(`신규 최상위 네이티브 이미지 모델 감지: ${live.imagePaidPrimary.label} (${live.imagePaidPrimary.id})`);
+      }
+      const upgradeAvailable = upgradeReasons.length > 0;
+
+      let dispatched = false;
+      let dispatchNote = '';
+      if (Boolean(body && body.triggerUpdate) && githubToken) {
+        try {
+          const gh = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page/actions/workflows/refresh-gemini-model.yml/dispatches', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${githubToken}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28'
+            },
+            body: JSON.stringify({ ref: 'main' })
+          });
+          dispatched = gh.status === 204 || gh.ok;
+          dispatchNote = dispatched
+            ? 'GitHub Actions 자동 모델 업그레이드 워크플로우를 실행했습니다. (약 1~2분 후 자동 반영)'
+            : `워크플로우 실행 응답 HTTP ${gh.status}`;
+        } catch (e) {
+          dispatchNote = `워크플로우 실행 요청 오류: ${(e && e.message) || 'network'}`;
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        liveChecked: true,
+        checkedAt: new Date().toISOString(),
+        current: imgSummary,
+        live,
+        upgradeAvailable,
+        upgradeReasons,
+        dispatched,
+        dispatchNote
+      });
+    } catch (err) {
+      clearTimeout(tid);
+      return res.status(200).json({
+        ok: true,
+        liveChecked: false,
+        current: imgSummary,
+        error: `실시간 모델 확인 지연: ${(err && err.message) || 'timeout'}`
+      });
+    }
+  }
+
+  // 2) Generate Topic Images via Top Free-Tier Gemini Model
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(200).json({
+      ok: false,
+      fallback: true,
+      reason: 'missing_gemini_key',
+      current: imgSummary
+    });
+  }
+
+  const topic = String((body && body.topic) || '').trim().slice(0, 180);
+  if (!topic) {
+    return res.status(400).json({ ok: false, error: '이미지를 생성할 주제를 입력해 주세요.' });
+  }
+  const category = String((body && body.category) || '에세이·경험담·칼럼').trim().slice(0, 60);
+  const style = String((body && body.style) || 'editorial').trim().toLowerCase();
+  const aspectRatio = ['1:1', '4:3', '16:9', '9:16'].includes(String(body && body.aspectRatio))
+    ? String(body.aspectRatio)
+    : '4:3';
+  const count = Math.max(1, Math.min(3, Number(body && body.count) || 3));
+  const customPrompt = String((body && body.customPrompt) || '').trim().slice(0, 300);
+  const allowNativePaid = Boolean(body && body.allowNativePaid === true);
+  const freeOnly = body && body.freeOnly !== undefined ? Boolean(body.freeOnly) : !allowNativePaid;
+  const rawScenes = Array.isArray(body && body.scenes) ? body.scenes.slice(0, count) : [];
+
+  const dimsByAr = {
+    '1:1': { w: 1080, h: 1080 },
+    '4:3': { w: 1200, h: 900 },
+    '16:9': { w: 1280, h: 720 },
+    '9:16': { w: 1080, h: 1920 }
+  };
+  const dims = dimsByAr[aspectRatio] || dimsByAr['4:3'];
+
+  const styleGuideMap = {
+    editorial: 'Warm modern editorial magazine art (Monocle / New Yorker / Toss blog style): rich soft gradients, crisp depth shadows, refined muted navy/amber/terracotta/cream palette, atmospheric daylight',
+    infographic: 'Clean Apple Keynote / Toss fintech 3D isometric infographic illustration: crisp cards, glowing data charts, floating UI elements, deep slate + cobalt + emerald + gold accents',
+    minimal: 'Warm Korean stationery & Kinfolk minimal art: ivory paper texture tone, organic botanical/desk silhouettes, charcoal ink accents, soft sunlight beams',
+    cinematic: 'High-contrast moody documentary editorial scene: deep midnight obsidian backdrop, dramatic rim lighting, champagne gold & cyan highlights, architectural depth'
+  };
+  const styleDesc = styleGuideMap[style] || styleGuideMap.editorial;
+
+  const sceneSpecs = [];
+  for (let i = 0; i < count; i++) {
+    const sc = rawScenes[i] || {};
+    const defaultRole = i === 0 ? '대표 커버 히어로 장면' : (i === 1 ? '핵심 인사이트·실행 장면' : '주의점·체크포인트·마무리 장면');
+    sceneSpecs.push({
+      index: i + 1,
+      role: String(sc.role || defaultRole).slice(0, 40),
+      title: String(sc.title || (i === 0 ? topic : `${topic} — 포인트 ${i}`)).slice(0, 70),
+      detail: String(sc.detail || customPrompt || '').slice(0, 140)
+    });
+  }
+
+  // Stage 1: Try Top Free-Tier Native Gemini Image Model (auto-activates as soon as Google enables Free Tier on any image model,
+  // or if liveModelOverride was freshly discovered as Free-Tier, or if user explicitly opted into Nano Banana 3 credit mode).
+  const nativeCandidates = [];
+  const liveFreeOverride = String((body && body.liveFreeImageModel) || '').trim();
+  if (/^(?:gemini|imagen)-[a-z0-9.\-]{3,60}$/i.test(liveFreeOverride)) {
+    nativeCandidates.push({ id: liveFreeOverride, label: liveFreeOverride, isFreeTier: true });
+  }
+  for (const id of imgSummary.freeRanked) {
+    if (!nativeCandidates.some(c => c.id === id)) {
+      nativeCandidates.push({ id, label: imgSummary.labels[id] || id, isFreeTier: true });
+    }
+  }
+  if (!freeOnly && allowNativePaid) {
+    for (const id of imgSummary.paidRanked.slice(0, 3)) {
+      if (!nativeCandidates.some(c => c.id === id)) {
+        nativeCandidates.push({ id, label: imgSummary.labels[id] || id, isFreeTier: false });
+      }
+    }
+  }
+
+  let nativeFailReason = '';
+  if (nativeCandidates.length > 0) {
+    for (const cand of nativeCandidates) {
+      const results = [];
+      let abortedBilling = false;
+      for (const sc of sceneSpecs) {
+        const imgPrompt = [
+          `Create a high-craft photorealistic editorial photograph / illustration for a Korean blog & Instagram post.`,
+          `Category: ${category}`,
+          `Topic: ${topic}`,
+          `Scene (${sc.role}): ${sc.title}${sc.detail ? ` — ${sc.detail}` : ''}`,
+          customPrompt ? `User direction: ${customPrompt}` : '',
+          `Art direction: ${styleDesc}.`,
+          `Rules: NO text, NO letters, NO watermarks, NO logos inside the image. Pure clean visual composition, sharp focus, balanced negative space.`
+        ].filter(Boolean).join('\n');
+
+        const call = await callGeminiNativeImageModel(apiKey, cand.id, imgPrompt, aspectRatio, 18000);
+        if (call.ok && call.dataUrl) {
+          results.push({
+            index: sc.index,
+            mimeType: call.mimeType,
+            dataUrl: call.dataUrl,
+            caption: `${sc.role} · ${sc.title}`,
+            prompt: imgPrompt
+          });
+        } else {
+          nativeFailReason = `${cand.id}: ${call.reason || call.status}`;
+          if (call.status === 401 || call.status === 403 || call.status === 429) {
+            abortedBilling = true;
+          }
+          break;
+        }
+      }
+      if (results.length > 0) {
+        return res.status(200).json({
+          ok: true,
+          mode: cand.isFreeTier ? 'gemini-native-free' : 'gemini-native-paid',
+          isFreeTier: cand.isFreeTier,
+          modelId: cand.id,
+          modelLabel: cand.label,
+          aspectRatio,
+          width: dims.w,
+          height: dims.h,
+          images: results,
+          current: imgSummary
+        });
+      }
+      if (abortedBilling && !cand.isFreeTier) break;
+    }
+  }
+
+  // Stage 2: Top Free-Tier Gemini Flagship (currently Gemini 4 Hydrogen -> 3.8 Flash -> 3.5 Flash-Lite)
+  // Generates rich multi-layered editorial vector artwork (SVG -> high-res PNG/JPG on client canvas) at $0!
+  const svgPrompt = [
+    `You are an award-winning Korean editorial illustrator and art director (Monocle, Toss Design, Apple Keynote level).`,
+    `Design ${count} DISTINCT, visually stunning SVG illustrations for this topic:`,
+    `- Category: ${category}`,
+    `- Topic: ${topic}`,
+    customPrompt ? `- Extra visual request: ${customPrompt}` : '',
+    `- Visual Style: ${styleDesc}`,
+    `- Canvas viewBox: "0 0 ${dims.w} ${dims.h}" (aspect ratio ${aspectRatio})`,
+    ``,
+    `Scenes to illustrate:`,
+    ...sceneSpecs.map(sc => `${sc.index}. [${sc.role}] ${sc.title}${sc.detail ? ` (detail: ${sc.detail})` : ''}`),
+    ``,
+    `STRICT DESIGN & SAFETY RULES:`,
+    `1. Every SVG MUST start with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}"> and fill the entire canvas with a rich multi-stop gradient background (<defs><linearGradient>/<radialGradient>), ambient bokeh/glows, and detailed layered foreground artwork.`,
+    `2. Draw recognizable, concrete symbolic objects matching the topic (e.g., laptop/workspace/coffee cup/calendar/growth charts/coins/documents/lightbulb/architecture/books/smartphone UI cards) using clean <path>, <rect rx="...">, <circle>, <ellipse>, <polygon>, <g opacity="..."> with soft depth shadows.`,
+    `3. Make each of the ${count} illustrations visibly DIFFERENT in composition, focal object, and accent color harmony.`,
+    `4. Keep artwork pure visual — DO NOT put long sentences or gibberish words inside the SVG (at most 1 tiny iconic numeral or symbol like "01", "%", "✓", "↑" if appropriate for an infographic).`,
+    `5. NO <script>, NO <foreignObject>, NO external image URLs, NO event attributes.`,
+    `6. Output ONLY valid JSON matching this schema:`,
+    `{ "images": [{ "caption": "짧은 한국어 장면 설명 (25자 이내)", "palette": ["#hex1", "#hex2", "#hex3"], "svg": "<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 ${dims.w} ${dims.h}\\">...</svg>" }] }`
+  ].filter(Boolean).join('\n');
+
+  try {
+    const candidates = getGeminiModelChain(false);
+    const aiRes = await executeGeminiChain({
+      apiKey,
+      candidates,
+      deadlineAt: Date.now() + 44000,
+      buildPayload: (cand, useThinking) => {
+        const generationConfig = {
+          temperature: 0.72,
+          maxOutputTokens: count >= 3 ? 8192 : 4096,
+          responseMimeType: 'application/json'
+        };
+        if (useThinking && cand.thinking) {
+          generationConfig.thinkingConfig = { thinkingLevel: cand.thinking };
+        }
+        return {
+          contents: [{ role: 'user', parts: [{ text: svgPrompt }] }],
+          generationConfig
+        };
+      },
+      parseResponse: (rawText) => {
+        const parsed = parseLooseJson(rawText);
+        if (!parsed || !Array.isArray(parsed.images)) return { ok: false, reason: 'invalid_svg_json' };
+        const valid = [];
+        for (let i = 0; i < parsed.images.length && valid.length < count; i++) {
+          const item = parsed.images[i];
+          const cleanSvg = sanitizeEditorialSvg(item && item.svg, dims.w, dims.h);
+          if (cleanSvg) {
+            valid.push({
+              index: valid.length + 1,
+              mimeType: 'image/svg+xml',
+              svg: cleanSvg,
+              caption: String((item && item.caption) || (sceneSpecs[valid.length] && sceneSpecs[valid.length].title) || topic).slice(0, 60),
+              palette: Array.isArray(item && item.palette) ? item.palette.slice(0, 4) : []
+            });
+          }
+        }
+        if (valid.length === 0) return { ok: false, reason: 'no_valid_svg_generated' };
+        return { ok: true, value: valid };
+      }
+    });
+
+    if (aiRes.ok && Array.isArray(aiRes.value) && aiRes.value.length > 0) {
+      return res.status(200).json({
+        ok: true,
+        mode: 'gemini-free-svg',
+        isFreeTier: true,
+        modelId: aiRes.modelId,
+        modelLabel: aiRes.modelLabel,
+        aspectRatio,
+        width: dims.w,
+        height: dims.h,
+        nativeFailReason: nativeFailReason || undefined,
+        images: aiRes.value,
+        current: imgSummary
+      });
+    }
+    return res.status(200).json({
+      ok: false,
+      fallback: true,
+      reason: aiRes.reason || nativeFailReason || 'gemini_image_fallback',
+      current: imgSummary
+    });
+  } catch (err) {
+    return res.status(200).json({
+      ok: false,
+      fallback: true,
+      reason: (err && err.message) || 'gemini_image_exception',
+      current: imgSummary
+    });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -4518,7 +5103,8 @@ export default async function handler(req, res) {
         reqUrl.includes('action=translate-dub') ? 'translate-dub' :
         reqUrl.includes('action=tts-audio') ? 'tts-audio' :
         reqUrl.includes('action=longform-plan') ? 'longform-plan' :
-        reqUrl.includes('action=writer-compose') ? 'writer-compose' : '');
+        reqUrl.includes('action=writer-compose') ? 'writer-compose' :
+        reqUrl.includes('action=generate-image') ? 'generate-image' : '');
 
     if (action === 'law-brief') {
       return await handleLawBrief(req, res, body);
@@ -4571,6 +5157,9 @@ export default async function handler(req, res) {
     if (action === 'writer-compose') {
       return await handleWriterCompose(req, res, body);
     }
+    if (action === 'generate-image') {
+      return await handleGenerateImage(req, res, body, githubToken);
+    }
 
     const activeChain = getGeminiModelChain(false);
     return res.status(200).json({
@@ -4583,6 +5172,7 @@ export default async function handler(req, res) {
         ranked: activeChain.map(m => m.id),
         updatedAt: (GEMINI_MODEL_CONFIG && GEMINI_MODEL_CONFIG.updatedAt) || ''
       },
+      gemini_image_models: getGeminiImageModelSummary(),
       data_go_kr_configured: Boolean((process.env.DATA_GO_KR_API_KEY || '').trim()),
       threads_configured: Boolean((process.env.THREADS_USER_ID || '').trim() && (process.env.THREADS_ACCESS_TOKEN || '').trim())
     });

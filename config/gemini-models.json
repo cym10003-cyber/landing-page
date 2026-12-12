@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-12",
   "source": "https://aistudio.google.com/docs/pricing.md",
   "primary": {
     "id": "gemini-4-hydrogen",
@@ -37,5 +37,31 @@
     "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
     "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
     "gemini-3-flash-preview": "Gemini 3 Flash Preview"
+  },
+  "imageModels": {
+    "mode": "free_svg_editorial",
+    "freePrimary": null,
+    "freeRanked": [],
+    "paidPrimary": {
+      "id": "gemini-nano-banana-3",
+      "label": "Gemini Nano Banana 3",
+      "protocol": "interactions"
+    },
+    "paidRanked": [
+      "gemini-nano-banana-3",
+      "gemini-nano-banana-2.1",
+      "gemini-3.1-flash-image",
+      "gemini-3.1-flash-lite-image",
+      "gemini-3-pro-image"
+    ],
+    "svgFallbackPrimary": "gemini-4-hydrogen",
+    "svgFallbackLabel": "Gemini 4 Hydrogen",
+    "labels": {
+      "gemini-nano-banana-3": "Gemini Nano Banana 3",
+      "gemini-nano-banana-2.1": "Gemini Nano Banana 2.1",
+      "gemini-3.1-flash-image": "Gemini 3.1 Flash Image (Nano Banana 2)",
+      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image (Nano Banana 2 Lite)",
+      "gemini-3-pro-image": "Gemini 3 Pro Image (Nano Banana Pro)"
+    }
   }
 }
