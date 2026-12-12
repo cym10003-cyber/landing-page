@@ -402,18 +402,50 @@
         const add = (u) => {
             const s = String(u || '').trim();
             if (!s || seen.has(s) || !/^https?:\/\//i.test(s)) return;
+            if (/\.(?:mp4|mov|webm|m4v)(?:\?|$)/i.test(s)) return;
             if (/kakao|naver\.me|youtube|youtu\.be|map\.|blog\.naver/i.test(s) && !/\.(?:jpg|jpeg|png|webp|gif)(?:\?|$)/i.test(s)) return;
             seen.add(s);
             urls.push(s);
         };
         if (post.image) add(post.image);
+        if (Array.isArray(post.images)) post.images.forEach(add);
         const content = String(post.content || '');
         const mdRe = /!\[[^\]]*\]\(([^)\s]+)\)/g;
         let m;
         while ((m = mdRe.exec(content)) !== null) add(m[1]);
         const htmlRe = /<img[^>]+src=["']([^"']+)["']/gi;
         while ((m = htmlRe.exec(content)) !== null) add(m[1]);
-        return urls.slice(0, 8);
+        return urls.slice(0, 24);
+    }
+
+    function extractPostVideos(post) {
+        if (!post) return [];
+        const urls = [];
+        const seen = new Set();
+        const add = (u) => {
+            const s = String(u || '').trim().replace(/[)"'>]+$/, '');
+            if (!s || !/^https?:\/\//i.test(s)) return;
+            const isDirectVid = /\.(?:mp4|mov|webm|m4v)(?:\?|$)/i.test(s) || /\/videos\/post_vid_/i.test(s);
+            const ytMatch = s.match(/(?:youtube\.com\/(?:embed\/|watch\?[^"'<>()\s]*v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,15})/i);
+            if (!isDirectVid && !ytMatch) return;
+            const key = ytMatch ? `yt:${ytMatch[1]}` : s;
+            if (seen.has(key)) return;
+            seen.add(key);
+            urls.push(s);
+        };
+        if (post.video) add(post.video);
+        if (post.videoUrl) add(post.videoUrl);
+        if (post.youtubeUrl) add(post.youtubeUrl);
+        if (Array.isArray(post.videos)) post.videos.forEach(add);
+        const content = String(post.content || '');
+        const tagRe = /<(?:video|source|iframe)[^>]+src=["']([^"']+)["']/gi;
+        let m;
+        while ((m = tagRe.exec(content)) !== null) add(m[1]);
+        const mp4Re = /https?:\/\/[^\s"'<>()]+\.(?:mp4|mov|webm|m4v)(?:\?[^\s"'<>()]*)?/gi;
+        while ((m = mp4Re.exec(content)) !== null) add(m[0]);
+        const ytRe = /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:embed\/[^\s"'<>()]+|watch\?[^\s"'<>()]+|shorts\/[^\s"'<>()]+)|youtu\.be\/[^\s"'<>()]+)/gi;
+        while ((m = ytRe.exec(content)) !== null) add(m[0]);
+        return urls.slice(0, 10);
     }
 
     function getPropNo(post) {
@@ -530,6 +562,7 @@
             const rawBody = String(post.content || '');
             const cleanBody = rawBody.replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/<[^>]+>/g, ' ').trim();
             const photos = extractPostPhotos(post);
+            const videos = extractPostVideos(post);
 
             let factsObj = null;
             if (cw && typeof cw.mineListingFacts === 'function') {
@@ -584,7 +617,8 @@
 
             const auditBadge = statutoryAudit ? ` · 법정표기 ${statutoryAudit.passedCount}/${statutoryAudit.totalCount}` : '';
             const memoBadge = cleanMemo ? ' · 찐메모 반영' : '';
-            const summary = `[매물 #${propNo}] ${post.address || gu} · ${gu} 활성 ${sameGu.length}건 비교 · 사진 ${photos.length}장${auditBadge}${memoBadge}`;
+            const vidBadge = videos.length ? ` · 영상 ${videos.length}개` : '';
+            const summary = `[매물 #${propNo}] ${post.address || gu} · ${gu} 활성 ${sameGu.length}건 비교 · 사진 ${photos.length}장${vidBadge}${auditBadge}${memoBadge}`;
             setStepStatus('research', 'done', summary);
 
             return {
@@ -598,6 +632,7 @@
                 coordinates: Array.isArray(post.coordinates) && post.coordinates.length === 2 ? post.coordinates : null,
                 gu,
                 photos,
+                videos,
                 factsObj,
                 specLines,
                 compStats: { gu, sameGuCount: sameGu.length, noPremCount, totalPublic: posts.length },
@@ -630,6 +665,7 @@
                 coordinates: null,
                 gu: '',
                 photos: [],
+                videos: [],
                 samplePicks: [],
                 specLines: noteLines.map((ln, idx) => ({ key: `참고 포인트 ${idx + 1}`, value: ln })),
                 compStats: { gu: cat, sameGuCount: 0, noPremCount: 0, totalPublic: 0 },
@@ -652,9 +688,12 @@
         const noPremCnt = pool.filter(p => /무권리/.test(`${p.title || ''} ${p.content || ''}`)).length;
         const samplePicks = pool.slice(0, 3);
         const photos = [];
+        const videos = [];
         samplePicks.forEach(p => {
             const imgs = extractPostPhotos(p);
-            if (imgs[0] && photos.length < 6) photos.push(imgs[0]);
+            if (imgs[0] && photos.length < 12) photos.push(imgs[0]);
+            const vids = extractPostVideos(p);
+            if (vids[0] && videos.length < 4 && !videos.includes(vids[0])) videos.push(vids[0]);
         });
         if (photos.length === 0) photos.push('https://www.choi114.com/og_home.jpg');
 
@@ -671,6 +710,7 @@
             coordinates: null,
             gu: targetGu || '대구 전체',
             photos,
+            videos,
             samplePicks,
             specLines: [],
             compStats: { gu: targetGu || '대구 전체', sameGuCount: pool.length, noPremCount: noPremCnt, totalPublic: posts.length },
@@ -1525,20 +1565,34 @@
                 cardFooterRight: '밀어서 보기 →',
                 reelsFooter: `${k.website}  |  ${k.phone}  |  ${k.blogName}`
             };
+        const bundlePhotos = isGeneral ? [] : (Array.isArray(brief.photos) ? brief.photos.slice(0, 24) : []);
+        const bundleVideos = isGeneral ? [] : (Array.isArray(brief.videos) ? brief.videos.slice(0, 10) : []);
+        if (bundlePhotos.length > 0 && Array.isArray(cards)) {
+            cards.forEach((c, idx) => {
+                if (c && c.kind !== 'closing' && c.photoIdx === undefined) {
+                    c.photoIdx = idx % bundlePhotos.length;
+                }
+            });
+        }
+        const mediaSubTag = bundlePhotos.length || bundleVideos.length
+            ? ` · 사진 ${bundlePhotos.length}장${bundleVideos.length ? ` · 영상 ${bundleVideos.length}개` : ''}`
+            : '';
         const bundle = {
             id: bundleId,
             kind: 'bundle',
             category: brief.mode === 'listing' ? 'AI직원팀 매물 올인원' : (isGeneral ? `AI직원팀 ${brief.generalCategory || '일반'} 올인원` : 'AI직원팀 시황 올인원'),
             title: brief.mode === 'listing' ? `[#${brief.propNo}] ${writerOut.blogTitle || brief.title}` : (writerOut.blogTitle || brief.title),
-            subtitle: `${cards.length}장 카드뉴스 · ${reelsScenes.length}컷 9:16 릴스 · 편집장 퇴고 원고`,
+            subtitle: `${cards.length}장 카드뉴스 · ${reelsScenes.length}컷 9:16 릴스${mediaSubTag}`,
             tags: [brief.propNo ? `매물#${brief.propNo}` : (isGeneral ? brief.generalCategory : brief.gu), 'AI직원팀4인', '올인원세트'].filter(Boolean),
             status: 'draft',
             propNo: brief.propNo || '',
             postId: brief.postId || '',
-            coverThumb: isGeneral ? '' : (brief.photos[0] || ''),
+            coverThumb: bundlePhotos[0] || '',
             mode: brief.mode === 'listing' ? 'property' : 'info',
             theme: isGeneral ? 'minimal_white' : 'classic',
-            photoUrls: isGeneral ? [] : brief.photos.slice(0, 8),
+            useCardPhotos: bundlePhotos.length > 0,
+            photoUrls: bundlePhotos,
+            videoUrls: bundleVideos,
             brandTexts: bundleBrandTexts,
             cards,
             reelsScenes,
@@ -1774,11 +1828,11 @@
                 </div>
 
                 <!-- Framework + Options + Launch & Master Prompt Copy -->
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1">
-                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <span>글쓰기 스타일:</span>
-                            <select id="os-framework-select" onchange="window.osSetFramework(this.value)" class="rounded-lg border border-slate-300 bg-white text-slate-900 px-2 py-1.5 text-xs font-extrabold max-w-full">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0 max-w-full">
+                        <label class="flex flex-wrap sm:inline-flex items-center gap-1.5 cursor-pointer w-full sm:w-auto max-w-full min-w-0">
+                            <span class="shrink-0">글쓰기 스타일:</span>
+                            <select id="os-framework-select" onchange="window.osSetFramework(this.value)" class="rounded-lg border border-slate-300 bg-white text-slate-900 px-2 py-1.5 text-xs font-extrabold w-full sm:w-auto max-w-full min-w-0">
                                 ${WRITER_FRAMEWORKS.map(f => `<option value="${osEsc(f.id)}" ${_osFramework === f.id ? 'selected' : ''}>${osEsc(f.label)}</option>`).join('')}
                             </select>
                         </label>
@@ -1827,14 +1881,23 @@
         const ed = res.editor || { readabilityScore: 90, aiToneCount: 0, editorNotes: [], editorModelLabel: '김편집장' };
         const altTitles = Array.isArray(res.writer.blogTitles) && res.writer.blogTitles.length > 0 ? res.writer.blogTitles : [res.writer.blogTitle];
 
+        const briefPhotos = Array.isArray(res.brief.photos) ? res.brief.photos : [];
+        const briefVideos = Array.isArray(res.brief.videos) ? res.brief.videos : [];
         const tab = _osRunState.activeOutTab || 'blog';
         const tabs = [
             { id: 'blog', label: isGeneral ? '📝 블로그·브런치 본문' : '📝 네이버 블로그' },
             { id: 'threads', label: `🧵 스레드 (${res.writer.threadsPosts.length}연타)` },
             { id: 'cards', label: `🎨 카드뉴스 (${res.designer.cards.length}장)` },
             { id: 'reels', label: `🎬 릴스 대본 (${res.designer.reelsScenes.length}컷)` },
+            ...(!isGeneral ? [{ id: 'media', label: `📸 사진·영상 (${briefPhotos.length}${briefVideos.length ? `+${briefVideos.length}` : ''})` }] : []),
             { id: 'audit', label: '🧐 김편집장·검증 리포트' }
         ];
+
+        const parseOsYtEmbed = (url) => {
+            const s = String(url || '').trim();
+            const m = s.match(/(?:youtube\.com\/(?:embed\/|watch\?(?:[^"'<>()\s]*&)?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,15})/i);
+            return m ? `https://www.youtube.com/embed/${m[1]}` : '';
+        };
 
         let bodyHtml = '';
         if (tab === 'blog') {
@@ -1915,6 +1978,7 @@
                                 <span>카드 ${idx + 1} · ${osEsc(c.kicker || c.badgeNo || '')}</span>
                                 <span class="px-1.5 py-0.5 rounded bg-blue-100 text-[#003891]">${osEsc(c.kind || 'content')}</span>
                             </div>
+                            ${briefPhotos.length > 0 && c.kind !== 'closing' ? `<img src="${osEsc(briefPhotos[(typeof c.photoIdx === 'number' ? c.photoIdx : idx) % briefPhotos.length])}" alt="" loading="lazy" class="w-full h-28 object-cover rounded-lg border border-slate-200" />` : ''}
                             <div class="text-sm font-black text-[#0B2545] whitespace-pre-line">${osEsc(c.title || '')}</div>
                             ${c.highlight ? `<div class="text-[11.5px] font-extrabold text-amber-900 bg-amber-100/80 px-2 py-1 rounded-lg">${osEsc(c.highlight)}</div>` : ''}
                             <ul class="text-[11px] text-slate-700 space-y-0.5 list-disc pl-4">
@@ -1928,8 +1992,9 @@
             bodyHtml = `
                 <div class="space-y-2.5">
                     ${res.designer.reelsScenes.map((sc, idx) => `
-                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                            <div class="space-y-1 min-w-0">
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-start gap-2.5">
+                            ${briefPhotos.length > 0 && sc.type !== 'legal' ? `<img src="${osEsc(briefPhotos[(typeof sc.photoIdx === 'number' && sc.photoIdx >= 0 ? sc.photoIdx : idx) % briefPhotos.length])}" alt="" loading="lazy" class="w-full sm:w-20 h-32 sm:h-28 object-cover rounded-lg border border-slate-200 shrink-0" />` : ''}
+                            <div class="space-y-1 min-w-0 flex-1">
                                 <div class="text-xs font-black text-rose-700">컷 ${idx + 1} (${sc.duration}초) · ${osEsc(sc.badge || '')} ${sc.bigStat ? `· [${osEsc(sc.bigStat)}]` : ''}</div>
                                 <div class="text-sm font-black text-[#0B2545]">${osEsc(String(sc.headline || '').replace(/\n/g, ' '))}</div>
                                 <div class="text-xs text-slate-600">${osEsc(sc.subtext || '')}</div>
@@ -1937,6 +2002,64 @@
                             </div>
                         </div>
                     `).join('')}
+                </div>
+            `;
+        } else if (tab === 'media') {
+            bodyHtml = `
+                <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-50/80 border border-blue-200 rounded-xl p-3">
+                        <div class="text-xs font-black text-[#0B2545]">📸 확보된 매물 사진 ${briefPhotos.length}장 · 🎥 동영상 ${briefVideos.length}개 (보관함 자동 저장됨)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="window.osOpenInMediaLibrary('media')" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함 사진·영상 관리 열기 →</button>
+                            <button type="button" onclick="window.osOpenInMediaLibrary('reels')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">🎬 사진으로 9:16 릴스 제작</button>
+                        </div>
+                    </div>
+
+                    ${briefVideos.length > 0 ? `
+                        <div class="space-y-2">
+                            <div class="text-xs font-black text-[#0B2545]">🎥 매물 현장 동영상 (${briefVideos.length}개)</div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                ${briefVideos.map((vUrl, vi) => {
+                                    const ytEmbed = parseOsYtEmbed(vUrl);
+                                    return `
+                                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2 min-w-0">
+                                            ${ytEmbed
+                                                ? `<div class="relative w-full aspect-video rounded-lg overflow-hidden bg-black"><iframe src="${osEsc(ytEmbed)}" class="absolute inset-0 w-full h-full" frameborder="0" allowfullscreen></iframe></div>`
+                                                : `<video src="${osEsc(vUrl)}" controls playsinline preload="metadata" class="w-full max-h-64 rounded-lg bg-black"></video>`}
+                                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                                <span class="text-[11px] font-bold text-slate-600 truncate">${ytEmbed ? `▶️ 유튜브 영상 #${vi + 1}` : `🎬 현장 MP4 영상 #${vi + 1}`}</span>
+                                                <a href="${osEsc(vUrl)}" target="_blank" rel="noopener noreferrer" download class="px-2.5 py-1 rounded-lg bg-[#0B2545] text-white text-[11px] font-black no-underline">${ytEmbed ? '열기 ↗' : '⬇️ 저장'}</a>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                            <span>🎥 이 매물 게시글에 등록된 원본 동영상이 아직 없습니다. 아래 사진으로 9:16 릴스 영상을 바로 만들 수 있습니다.</span>
+                            <button type="button" onclick="window.osOpenInMediaLibrary('reels')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black cursor-pointer">🎬 9:16 릴스 만들기</button>
+                        </div>
+                    `}
+
+                    <div class="space-y-2">
+                        <div class="text-xs font-black text-[#0B2545]">📸 매물 사진 (${briefPhotos.length}장)</div>
+                        ${briefPhotos.length > 0 ? `
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                                ${briefPhotos.map((pUrl, pi) => `
+                                    <div class="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+                                        <a href="${osEsc(pUrl)}" target="_blank" rel="noopener noreferrer" class="block aspect-[4/3] bg-slate-100 overflow-hidden">
+                                            <img src="${osEsc(pUrl)}" alt="매물 사진 ${pi + 1}" loading="lazy" class="w-full h-full object-cover hover:scale-105 transition" />
+                                        </a>
+                                        <div class="p-1.5 flex items-center justify-between gap-1 bg-slate-50 border-t border-slate-100">
+                                            <span class="text-[10.5px] font-black text-slate-600">${pi === 0 ? '⭐ 대표' : `#${pi + 1}`}</span>
+                                            <button type="button" onclick="window.osDownloadMediaFile('${osEsc(pUrl)}', '매물_${osEsc(res.brief.propNo || 'photo')}_${pi + 1}.jpg')" class="px-2 py-0.5 rounded bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">⬇️ 저장</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-300">등록된 매물 사진이 없습니다.</div>`}
+                    </div>
                 </div>
             `;
         } else {
@@ -1967,7 +2090,7 @@
                             ? `<div class="text-emerald-800 font-semibold">• 분야: ${osEsc(res.brief.generalCategory || '일반')} · 필명: ${osEsc((res.brief.knowledge && res.brief.knowledge.sideChannelName) || '')} · 부동산 문구 혼입 0건</div>`
                             : `<div class="text-emerald-800 font-semibold">• 분석 권역: ${osEsc(res.brief.gu)} 활성 매물 ${res.brief.compStats.sameGuCount}건 (무권리 ${res.brief.compStats.noPremCount}건) / 전체 공개 ${res.brief.compStats.totalPublic}건</div>
                                ${saScoreLine}
-                               <div class="text-emerald-800 font-semibold">• 확보 사진: ${res.brief.photos.length}장 · 개업공인중개사 5요소 자동 주입 완료 · 금지어 필터 적용 완료</div>
+                               <div class="text-emerald-800 font-semibold">• 확보 사진: ${briefPhotos.length}장 · 동영상: ${briefVideos.length}개 · 개업공인중개사 5요소 자동 주입 완료</div>
                                ${res.brief.missingHints.length > 0
                                    ? `<div class="text-amber-800 font-bold pt-1">⚠️ 자동 보강/권장 확인: ${osEsc(res.brief.missingHints.join(' / '))}</div>`
                                    : `<div class="text-emerald-700 font-bold pt-1">🛡️ 주요 법정 표기(㎡ · 방향 기준점 · 중개사 5요소) 이상 없음</div>`}
@@ -1991,7 +2114,7 @@
                 <div class="flex flex-wrap gap-1.5 shrink-0">
                     <button type="button" onclick="window.osCopyMasterWriterPrompt()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-black cursor-pointer">📋 특급 작가 프롬프트 복사</button>
                     ${!isGeneral ? `<button type="button" id="os-pub-site-btn" onclick="window.osPublishResultToWebsite()" class="px-3 py-1.5 rounded-lg bg-[#003891] hover:bg-blue-800 text-white text-xs font-black cursor-pointer shadow-xs">🌐 홈페이지 [부동산 소식] 발행 (+색인)</button>` : ''}
-                    <button type="button" onclick="window.osOpenInMediaLibrary()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함에서 PNG·릴스 열기</button>
+                    <button type="button" onclick="window.osOpenInMediaLibrary('card')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-black cursor-pointer">🗂️ 보관함에서 사진·카드·릴스 열기</button>
                     ${res.brief.postId ? `<a href="cardnews.html?id=${encodeURIComponent(res.brief.postId)}&no=${encodeURIComponent(res.brief.propNo || '')}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-black no-underline">🎨 cardnews.html 열기 ↗</a>` : ''}
                 </div>
             </div>
@@ -2697,7 +2820,27 @@
         }
     };
 
-    window.osOpenInMediaLibrary = async function () {
+    window.osDownloadMediaFile = async function (url, filename) {
+        const cleanUrl = String(url || '').trim();
+        if (!cleanUrl) return;
+        try {
+            const res = await fetch(cleanUrl, { mode: 'cors' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const blob = await res.blob();
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = filename || cleanUrl.split('/').pop() || 'property_media.jpg';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(objUrl); a.remove(); }, 1200);
+            osToast('⬇️ 매물 사진·영상을 저장했습니다!');
+        } catch (_) {
+            window.open(cleanUrl, '_blank', 'noopener,noreferrer');
+        }
+    };
+
+    window.osOpenInMediaLibrary = async function (viewTab) {
         captureApprovalEdits();
         const res = _osRunState.result;
         const bundle = res && res.designer && res.designer.bundle;
@@ -2711,8 +2854,9 @@
                 }
             } catch (_) {}
         }
+        const targetTab = viewTab || 'card';
         if (typeof window.openMediaLibraryTab === 'function') {
-            window.openMediaLibraryTab(itemId || '', 'card');
+            window.openMediaLibraryTab(itemId || '', targetTab);
             return;
         }
         if (typeof window.switchBrokerSuiteSubTab === 'function') {
