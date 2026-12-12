@@ -4771,24 +4771,28 @@ async function handleGenerateImage(req, res, body, githubToken) {
 
       let dispatched = false;
       let dispatchNote = '';
-      if (Boolean(body && body.triggerUpdate) && githubToken) {
-        try {
-          const gh = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page/actions/workflows/refresh-gemini-model.yml/dispatches', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${githubToken}`,
-              'Accept': 'application/vnd.github+json',
-              'Content-Type': 'application/json',
-              'X-GitHub-Api-Version': '2022-11-28'
-            },
-            body: JSON.stringify({ ref: 'main' })
-          });
-          dispatched = gh.status === 204 || gh.ok;
-          dispatchNote = dispatched
-            ? 'GitHub Actions 자동 모델 업그레이드 워크플로우를 실행했습니다. (약 1~2분 후 자동 반영)'
-            : `워크플로우 실행 응답 HTTP ${gh.status}`;
-        } catch (e) {
-          dispatchNote = `워크플로우 실행 요청 오류: ${(e && e.message) || 'network'}`;
+      if (Boolean(body && body.triggerUpdate)) {
+        if (!githubToken) {
+          dispatchNote = '서버에 GITHUB_TOKEN이 없어 자동 워크플로우를 실행할 수 없습니다. Vercel 환경변수를 확인해 주세요.';
+        } else {
+          try {
+            const gh = await fetch('https://api.github.com/repos/cym10003-cyber/landing-page/actions/workflows/refresh-gemini-model.yml/dispatches', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${githubToken}`,
+                'Accept': 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                'X-GitHub-Api-Version': '2022-11-28'
+              },
+              body: JSON.stringify({ ref: 'main' })
+            });
+            dispatched = gh.status === 204 || gh.ok;
+            dispatchNote = dispatched
+              ? 'GitHub Actions 자동 모델 업그레이드 워크플로우를 실행했습니다. (약 1~2분 후 자동 반영)'
+              : `워크플로우 실행 응답 HTTP ${gh.status}`;
+          } catch (e) {
+            dispatchNote = `워크플로우 실행 요청 오류: ${(e && e.message) || 'network'}`;
+          }
         }
       }
 

@@ -2517,7 +2517,7 @@
                                 <span class="text-[11px] font-bold text-emerald-800">생성 즉시 카드뉴스·릴스·보관함에 자동 반영됩니다</span>
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
-                                <input type="text" id="os-img-custom-prompt" placeholder="추가 연출 요청 (선택 · 예: 새벽 창가 노트북과 따뜻한 커피, 깔끔한 그래프)" class="md:col-span-6 rounded-xl border border-emerald-300 bg-white text-slate-900 px-3 py-2 text-xs font-bold min-w-0" />
+                                <input type="text" id="os-img-custom-prompt" value="${osEsc(_osDraftInputs.imageCustomPrompt || '')}" oninput="window.osCaptureImagePrompt(this.value)" placeholder="추가 연출 요청 (선택 · 예: 새벽 창가 노트북과 따뜻한 커피, 깔끔한 그래프)" class="md:col-span-6 rounded-xl border border-emerald-300 bg-white text-slate-900 px-3 py-2 text-xs font-bold min-w-0" />
                                 <select id="os-media-img-style" class="md:col-span-3 rounded-xl border border-emerald-300 bg-white text-slate-900 px-2 py-2 text-xs font-extrabold min-w-0">
                                     ${IMAGE_STYLE_OPTIONS.map(o => `<option value="${osEsc(o.id)}" ${_osDraftInputs.imageStyle === o.id ? 'selected' : ''}>${osEsc(o.label)}</option>`).join('')}
                                 </select>
@@ -2574,7 +2574,7 @@
                                             <span class="text-[10.5px] font-black text-slate-600">${pi === 0 ? '⭐ 대표' : `#${pi + 1}`}</span>
                                             <div class="flex items-center gap-1">
                                                 ${pi > 0 ? `<button type="button" onclick="window.osSetPrimaryMedia(${pi})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 text-[10.5px] font-black cursor-pointer">⭐ 대표</button>` : ''}
-                                                <button type="button" onclick="window.osDownloadMediaFile('${osEsc(pUrl)}', '${osEsc(isGeneral ? 'gemini_topic' : ('매물_' + (res.brief.propNo || 'photo')))}_${pi + 1}.jpg')" class="px-2 py-0.5 rounded bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">⬇️ 저장</button>
+                                                <button type="button" onclick="window.osDownloadMediaFile(${pi})" class="px-2 py-0.5 rounded bg-[#003891] text-white text-[10.5px] font-black cursor-pointer">⬇️ 저장</button>
                                                 <button type="button" onclick="window.osRemoveMediaPhoto(${pi})" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-black cursor-pointer" title="삭제">🗑️</button>
                                             </div>
                                         </div>
@@ -3362,14 +3362,32 @@
         }
     };
 
-    window.osDownloadMediaFile = async function (url, filename) {
-        const cleanUrl = String(url || '').trim();
+    window.osCaptureImagePrompt = function (val) {
+        _osDraftInputs.imageCustomPrompt = String(val || '');
+    };
+
+    window.osDownloadMediaFile = async function (urlOrIdx, filename) {
+        let cleanUrl = '';
+        let outName = filename || '';
+        if (typeof urlOrIdx === 'number' || /^\d+$/.test(String(urlOrIdx ?? ''))) {
+            const idx = Number(urlOrIdx);
+            const res = _osRunState.result;
+            const photos = (res && res.brief && Array.isArray(res.brief.photos)) ? res.brief.photos : [];
+            cleanUrl = String(photos[idx] || '').trim();
+            if (!outName) {
+                const isGen = res && res.brief && res.brief.mode === 'general';
+                const basePrefix = isGen ? 'gemini_topic' : (`매물_${(res && res.brief && res.brief.propNo) || 'photo'}`);
+                outName = `${basePrefix}_${idx + 1}.jpg`;
+            }
+        } else {
+            cleanUrl = String(urlOrIdx || '').trim();
+        }
         if (!cleanUrl) return;
         if (cleanUrl.startsWith('data:')) {
             try {
                 const a = document.createElement('a');
                 a.href = cleanUrl;
-                a.download = filename || 'gemini_ai_image.jpg';
+                a.download = outName || 'gemini_ai_image.jpg';
                 document.body.appendChild(a);
                 a.click();
                 setTimeout(() => a.remove(), 400);
@@ -3384,7 +3402,7 @@
             const objUrl = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = objUrl;
-            a.download = filename || cleanUrl.split('/').pop() || 'property_media.jpg';
+            a.download = outName || cleanUrl.split('/').pop() || 'property_media.jpg';
             document.body.appendChild(a);
             a.click();
             setTimeout(() => { URL.revokeObjectURL(objUrl); a.remove(); }, 1200);
@@ -3468,6 +3486,8 @@
 
             if (data.dispatched) {
                 osToast(`🚀 ${data.dispatchNote || '최신 상위 Gemini 모델 자동 업데이트를 시작했습니다! (1~2분 뒤 반영)'}`);
+            } else if (triggerUpdate && data.dispatchNote) {
+                osToast(`ℹ️ ${data.dispatchNote}`);
             } else if (data.upgradeAvailable) {
                 osToast(`⬆️ 신규 상위 모델 감지! ${data.upgradeReasons.join(' · ')}`);
             } else if (data.liveChecked) {
@@ -3499,9 +3519,10 @@
         const promptEl = document.getElementById('os-img-custom-prompt');
         const style = (styleEl && styleEl.value) || _osDraftInputs.imageStyle || 'editorial';
         const aspect = (aspectEl && aspectEl.value) || _osDraftInputs.imageAspect || '4:3';
-        const customPrompt = promptEl ? promptEl.value.trim() : '';
+        const customPrompt = promptEl ? promptEl.value.trim() : (_osDraftInputs.imageCustomPrompt || '').trim();
         _osDraftInputs.imageStyle = style;
         _osDraftInputs.imageAspect = aspect;
+        _osDraftInputs.imageCustomPrompt = customPrompt;
         renderApprovalDesk();
 
         try {
@@ -3514,9 +3535,10 @@
             });
             if (gen && Array.isArray(gen.urls) && gen.urls.length > 0) {
                 const prevPhotos = replaceAll ? [] : (Array.isArray(res.brief.photos) ? res.brief.photos.slice() : []);
-                const prevCaptions = replaceAll ? [] : (Array.isArray(res.brief.photoCaptions) ? res.brief.photoCaptions.slice() : []);
+                const rawPrevCaps = replaceAll ? [] : (Array.isArray(res.brief.photoCaptions) ? res.brief.photoCaptions.slice() : []);
+                while (rawPrevCaps.length < prevPhotos.length) rawPrevCaps.push('');
                 res.brief.photos = [...prevPhotos, ...gen.urls].slice(0, 24);
-                res.brief.photoCaptions = [...prevCaptions, ...gen.captions].slice(0, 24);
+                res.brief.photoCaptions = [...rawPrevCaps.slice(0, prevPhotos.length), ...gen.captions].slice(0, 24);
                 res.brief.aiImageMeta = gen.meta;
                 await syncResultMediaIntoBundleAndLibrary();
                 osToast(`🎨 ${gen.meta.modelLabel}로 이미지 ${gen.urls.length}장 생성 및 보관함 반영 완료!`);
