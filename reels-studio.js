@@ -59,7 +59,8 @@
     let _rsDubLastAudioBlob = null;
     let _rsDubLastLang = 'ko';
     let _rsTheme = 'editorial';
-    let _rsMotionStyle = 'editorial_reveal'; // 'editorial_reveal' | 'kinetic_word' | 'marker_sweep'
+    let _rsMotionStyle = 'editorial_reveal'; // 'editorial_reveal' | 'kinetic_word' | 'marker_sweep' | 'coral_pill' | 'bang_whip'
+    let _rsMascot = 'none'; // 'none' | 'mochi' | 'broker' | 'robot'
     let _rsFontsReady = false;
     let _rsPlaying = false;
     let _rsRecording = false;
@@ -80,12 +81,34 @@
 
     const RS_MOTION_STYLES = [
         { id: 'editorial_reveal', label: '✨ 에디토리얼 리빌 (기본)' },
-        { id: 'kinetic_word', label: '⚡ DOAC 단어별 포커스' },
+        { id: 'coral_pill', label: '🧡 릴스 코랄 강조 박스 (단어 팝 · 추천)' },
+        { id: 'bang_whip', label: '⚡ 뱅 모션 키네틱 휩 (안티-PPT)' },
+        { id: 'kinetic_word', label: '🔥 DOAC 단어별 포커스' },
         { id: 'marker_sweep', label: '🖍️ Ali 형광펜 스윕' }
+    ];
+
+    const RS_MASCOTS = [
+        { id: 'none', label: '🚫 캐릭터 없음' },
+        { id: 'mochi', label: '🤍 찹쌀떡 리액터 (인스타 릴스 스타일)' },
+        { id: 'broker', label: '🏢 최가네 소장님 캐릭터' },
+        { id: 'robot', label: '🤖 AI 어시스턴트 봇' }
+    ];
+
+    const RS_SHOT_RECIPES = [
+        { id: 'auto', label: '🎬 기본 자동 연출' },
+        { id: 'speed_lines_hook', label: '⚡ 집중선 3초 훅 (Speed Lines)' },
+        { id: 'ranking_board', label: '🏆 라이브 순위 차트 (TOP 순위표)' },
+        { id: 'big_stat_counter', label: '🔢 초대형 숫자 카운트업' },
+        { id: 'aurora_flip', label: '🌌 오로라 블룸 반전' },
+        { id: 'split_compare', label: '⚖️ 좌우 조건 비교 (Before/After)' },
+        { id: 'whisper_focus', label: '🔎 스포트라이트 줌캐스트' },
+        { id: 'comment_dm_cta', label: '💬 댓글→DM 자동응답 CTA' }
     ];
 
     const RS_THEMES = [
         { id: 'editorial', label: '✨ 매거진 에디토리얼', desc: '시네마 그라데이션 · 샴페인 골드 (추천)', dot: '#E8C574' },
+        { id: 'cream_ranking', label: '🏆 크림 랭킹 쇼츠', desc: 'HyperFrames 스타일 · 크림 페이퍼 · 만화 집중선 · 보라→시안', dot: '#A855F7', defaultMotion: 'coral_pill' },
+        { id: 'black_explainer', label: '🌌 블랙 익스플레이너', desc: 'Anything2Explainer · 블랙 도트 웨이브 · 화이트 라인아트 · 바이올렛', dot: '#8B5CF6', defaultMotion: 'kinetic_word' },
         { id: 'doac_noir', label: '🖤 DOAC 시네마 누아르', desc: 'The Diary Of A CEO · 매트 옵시디언 · 크림·골드', dot: '#E8C574', defaultMotion: 'kinetic_word' },
         { id: 'ali_paper', label: '📄 Ali 웜 페이퍼', desc: 'Ali Abdaal · 도트 페이퍼 · 파스텔 형광펜 스윕', dot: '#FDE68A', defaultMotion: 'marker_sweep' },
         { id: 'arthur_editorial', label: '🏛️ Arthur 에디토리얼', desc: 'Dr. Arthur Brooks · 딥슬레이트 · 스카이 코발트', dot: '#60A5FA', defaultMotion: 'editorial_reveal' },
@@ -1584,8 +1607,81 @@
         }
 
         const words = String(line || '').split(/\s+/).filter(Boolean);
+        if (motionStyle === 'coral_pill' && words.length >= 1) {
+            const spaceW = ctx.measureText(' ').width * 1.15;
+            const widths = words.map(w => ctx.measureText(w).width);
+            const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
+            let curX = align === 'center' ? (x - totalW / 2) : x;
+            const keyRe = /(\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|층|%|배|분|초|호|년|위|개)?|초역세권|수익률|공실|핵심|특가|독점|신축|대로변|추천|무권리|순위|댓글|DM)/i;
+            const stepSec = 0.28;
+            const rawIdx = Math.floor(Math.max(0, (localT - lineIdx * 0.22)) / stepSec);
+            const activeIdx = Math.min(words.length - 1, rawIdx);
+
+            ctx.textAlign = 'left';
+            words.forEach((w, wi) => {
+                const ww = widths[wi];
+                const isKey = keyRe.test(w) || (wi === 0 && words.length === 1);
+                const isPill = (wi === activeIdx) || (rawIdx >= words.length && isKey);
+                const popEase = easeOutCubic((localT - lineIdx * 0.16 - wi * 0.05) / 0.22);
+                ctx.save();
+                ctx.globalAlpha *= Math.max(0.15, popEase);
+                const liftY = (1 - popEase) * 10 * scale;
+                if (isPill) {
+                    const padH = 11 * scale;
+                    const boxH = fontSize * 1.18;
+                    const boxY = y + liftY - fontSize * 0.90;
+                    ctx.shadowColor = 'rgba(232, 76, 34, 0.34)';
+                    ctx.shadowBlur = 14 * scale;
+                    ctx.shadowOffsetY = 4 * scale;
+                    ctx.fillStyle = '#E84C22';
+                    drawRoundRect(ctx, curX - padH, boxY, ww + padH * 2, boxH, 12 * scale);
+                    ctx.fill();
+                    ctx.shadowColor = 'transparent';
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillText(w, curX, y + liftY);
+                } else {
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                    ctx.shadowBlur = 8 * scale;
+                    ctx.lineWidth = Math.max(5, fontSize * 0.20);
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#111827';
+                    ctx.strokeText(w, curX, y + liftY);
+                    ctx.shadowColor = 'transparent';
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillText(w, curX, y + liftY);
+                }
+                ctx.restore();
+                curX += ww + spaceW;
+            });
+            return;
+        }
+
+        if (motionStyle === 'bang_whip') {
+            const whipEase = easeOutQuart((localT - lineIdx * 0.08) / 0.36);
+            const whipX = (1 - whipEase) * (lineIdx % 2 === 0 ? -74 : 74) * scale;
+            ctx.save();
+            ctx.textAlign = align;
+            if (whipEase < 0.85) {
+                ctx.save();
+                ctx.globalAlpha *= (1 - whipEase) * 0.35;
+                ctx.fillStyle = accentColor;
+                ctx.fillText(line, x + whipX * 1.38, y);
+                ctx.restore();
+            }
+            ctx.globalAlpha *= Math.max(0.1, whipEase);
+            ctx.fillStyle = baseColor;
+            ctx.fillText(line, x + whipX, y);
+            // Kinetic accent underline bar
+            const tw = ctx.measureText(line).width;
+            const ux = align === 'center' ? (x - tw / 2) : x;
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(ux + whipX * 0.5, y + 7 * scale, tw * whipEase, 3.5 * scale);
+            ctx.restore();
+            return;
+        }
+
         if (motionStyle === 'editorial_reveal' || words.length <= 1) {
-            // Optional subtle marker sweep on single-word numeric highlight if marker_sweep is chosen
             if (motionStyle === 'marker_sweep' && words.length === 1) {
                 const tw = ctx.measureText(line).width;
                 const sx = align === 'center' ? (x - tw / 2) : x;
@@ -1611,7 +1707,7 @@
         const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
         let curX = align === 'center' ? (x - totalW / 2) : x;
 
-        const keyRe = /(\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|층|%|배|분|초|호|년)?|초역세권|수익률|공실|핵심|특가|독점|신축|대로변|추천)/;
+        const keyRe = /(\d+(?:[.,]\d+)?\s*(?:억|만원|만|평|㎡|층|%|배|분|초|호|년|위|개)?|초역세권|수익률|공실|핵심|특가|독점|신축|대로변|추천|무권리)/;
         const activeWordIdx = Math.min(words.length - 1, Math.floor(Math.max(0, (localT - lineIdx * 0.24)) / 0.26));
 
         ctx.textAlign = 'left';
@@ -1658,6 +1754,901 @@
             }
             curX += ww + spaceW;
         });
+    }
+
+    // =========================================================================
+    // TOP-10 SKILL VISUAL ENGINES: SPEED LINES, REACTION MASCOT, SHOTCRAFT OVERLAYS,
+    // CREAM RANKING THEME (HyperFrames) & BLACK EXPLAINER THEME (Anything2Explainer)
+    // =========================================================================
+    function drawComicSpeedLines(ctx, W, H, scale, localT, alphaScale) {
+        ctx.save();
+        const cx = W * 0.5, cy = H * 0.46;
+        const maxR = Math.hypot(W, H) * 0.72;
+        const rays = 44;
+        const rotOffset = Math.sin(localT * 1.9) * 0.025;
+        for (let i = 0; i < rays; i++) {
+            const ang = (i / rays) * Math.PI * 2 + rotOffset;
+            const pulse = 0.5 + 0.5 * Math.sin(localT * 6.5 + i * 1.7);
+            const innerR = (250 + (i % 4) * 34 + pulse * 26) * scale;
+            const spread = (0.011 + (i % 3) * 0.005) * (0.85 + pulse * 0.3);
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+            ctx.lineTo(cx + Math.cos(ang - spread) * maxR, cy + Math.sin(ang - spread) * maxR);
+            ctx.lineTo(cx + Math.cos(ang + spread) * maxR, cy + Math.sin(ang + spread) * maxR);
+            ctx.closePath();
+            ctx.fillStyle = (i % 3 === 0)
+                ? `rgba(245, 158, 11, ${(0.22 * (alphaScale || 1)).toFixed(3)})`
+                : (i % 3 === 1)
+                    ? `rgba(239, 68, 68, ${(0.18 * (alphaScale || 1)).toFixed(3)})`
+                    : `rgba(168, 85, 247, ${(0.14 * (alphaScale || 1)).toFixed(3)})`;
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawReactionMascot(ctx, W, H, scale, mascotId, idx, localT) {
+        if (!mascotId || mascotId === 'none') return;
+        const poses = ['wave', 'point', 'cheer', 'explain'];
+        const pose = poses[idx % poses.length];
+        const bob = Math.sin(localT * 5.2) * 5 * scale;
+        const blink = (localT % 3.4) > 3.24;
+        const cx = W - 104 * scale;
+        const baseY = H - 72 * scale;
+        const enterEase = easeOutCubic(localT / 0.38);
+
+        ctx.save();
+        ctx.translate(cx, baseY + (1 - enterEase) * 80 * scale + bob);
+
+        if (mascotId === 'mochi') {
+            // Cute clean white blob reaction character (Instagram Reel HyperFrames signature style!)
+            const bw = 64 * scale, bh = 150 * scale;
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.20)';
+            ctx.shadowBlur = 18 * scale;
+            ctx.shadowOffsetY = 6 * scale;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#18181B';
+            ctx.lineWidth = 4.2 * scale;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(-bw, 26 * scale);
+            ctx.quadraticCurveTo(-bw - 4 * scale, -bh * 0.72, -bw * 0.62, -bh);
+            ctx.quadraticCurveTo(0, -bh - 28 * scale, bw * 0.62, -bh);
+            ctx.quadraticCurveTo(bw + 4 * scale, -bh * 0.72, bw, 26 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.stroke();
+
+            // Face: dot eyes + blush + smile
+            ctx.fillStyle = '#18181B';
+            if (blink) {
+                ctx.lineWidth = 3 * scale;
+                ctx.beginPath();
+                ctx.moveTo(-24 * scale, -118 * scale); ctx.lineTo(-14 * scale, -118 * scale);
+                ctx.moveTo(14 * scale, -118 * scale); ctx.lineTo(24 * scale, -118 * scale);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(-19 * scale, -118 * scale, 4.8 * scale, 0, Math.PI * 2);
+                ctx.arc(19 * scale, -118 * scale, 4.8 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(-32 * scale, -106 * scale, 7 * scale, 4 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse(32 * scale, -106 * scale, 7 * scale, 4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#18181B';
+            ctx.lineWidth = 3.2 * scale;
+            ctx.beginPath();
+            if (pose === 'cheer') {
+                ctx.arc(0, -104 * scale, 7 * scale, 0.1 * Math.PI, 0.9 * Math.PI);
+            } else {
+                ctx.moveTo(-7 * scale, -104 * scale);
+                ctx.quadraticCurveTo(0, -98 * scale, 7 * scale, -104 * scale);
+            }
+            ctx.stroke();
+
+            // Animated Arms by pose
+            ctx.lineWidth = 4 * scale;
+            const waveAng = Math.sin(localT * 10) * 10 * scale;
+            if (pose === 'wave') {
+                ctx.beginPath();
+                ctx.moveTo(-36 * scale, -72 * scale);
+                ctx.quadraticCurveTo(-48 * scale, -44 * scale, -22 * scale, -44 * scale);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(52 * scale, -72 * scale);
+                ctx.quadraticCurveTo(76 * scale, -96 * scale + waveAng, 70 * scale, -116 * scale + waveAng);
+                ctx.stroke();
+            } else if (pose === 'point') {
+                // Cute two-finger shy point 👉👈
+                ctx.beginPath();
+                ctx.moveTo(-42 * scale, -72 * scale);
+                ctx.quadraticCurveTo(-34 * scale, -52 * scale, -12 * scale, -58 * scale);
+                ctx.moveTo(42 * scale, -72 * scale);
+                ctx.quadraticCurveTo(34 * scale, -52 * scale, 12 * scale, -58 * scale);
+                ctx.stroke();
+            } else if (pose === 'cheer') {
+                ctx.beginPath();
+                ctx.moveTo(-54 * scale, -84 * scale);
+                ctx.quadraticCurveTo(-80 * scale, -120 * scale - waveAng * 0.5, -72 * scale, -142 * scale - waveAng * 0.5);
+                ctx.moveTo(54 * scale, -84 * scale);
+                ctx.quadraticCurveTo(80 * scale, -120 * scale + waveAng * 0.5, 72 * scale, -142 * scale + waveAng * 0.5);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(-48 * scale, -72 * scale);
+                ctx.quadraticCurveTo(-74 * scale, -86 * scale + waveAng * 0.4, -76 * scale, -104 * scale);
+                ctx.moveTo(44 * scale, -66 * scale);
+                ctx.quadraticCurveTo(54 * scale, -46 * scale, 30 * scale, -44 * scale);
+                ctx.stroke();
+            }
+        } else if (mascotId === 'broker') {
+            // Friendly Choi Real-Estate Director Character (Navy Suit + Gold Tie + Badge)
+            ctx.shadowColor = 'rgba(11, 37, 69, 0.28)';
+            ctx.shadowBlur = 16 * scale;
+            // Navy suit shoulders
+            ctx.fillStyle = '#0B2545';
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 3 * scale;
+            drawRoundRect(ctx, -56 * scale, -66 * scale, 112 * scale, 96 * scale, 30 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.stroke();
+            // White shirt V + gold tie
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.moveTo(-18 * scale, -66 * scale);
+            ctx.lineTo(18 * scale, -66 * scale);
+            ctx.lineTo(0, -24 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#F59E0B';
+            ctx.beginPath();
+            ctx.moveTo(-6 * scale, -56 * scale);
+            ctx.lineTo(6 * scale, -56 * scale);
+            ctx.lineTo(8 * scale, -28 * scale);
+            ctx.lineTo(0, -18 * scale);
+            ctx.lineTo(-8 * scale, -28 * scale);
+            ctx.closePath();
+            ctx.fill();
+            // Head
+            ctx.fillStyle = '#FDE3C8';
+            ctx.strokeStyle = '#0B2545';
+            ctx.lineWidth = 3.2 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -108 * scale, 42 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Neat hair cap
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.arc(0, -114 * scale, 42 * scale, Math.PI * 1.05, Math.PI * 1.95);
+            ctx.quadraticCurveTo(0, -124 * scale, -40 * scale, -116 * scale);
+            ctx.fill();
+            // Glasses & eyes
+            ctx.strokeStyle = '#0B2545';
+            ctx.lineWidth = 2.4 * scale;
+            ctx.strokeRect(-26 * scale, -114 * scale, 20 * scale, 14 * scale);
+            ctx.strokeRect(6 * scale, -114 * scale, 20 * scale, 14 * scale);
+            ctx.beginPath(); ctx.moveTo(-6 * scale, -107 * scale); ctx.lineTo(6 * scale, -107 * scale); ctx.stroke();
+            if (!blink) {
+                ctx.fillStyle = '#0B2545';
+                ctx.beginPath();
+                ctx.arc(-16 * scale, -107 * scale, 3 * scale, 0, Math.PI * 2);
+                ctx.arc(16 * scale, -107 * scale, 3 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // Smile
+            ctx.beginPath();
+            ctx.arc(0, -94 * scale, 8 * scale, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+            // Badge pill
+            ctx.fillStyle = '#F59E0B';
+            drawRoundRect(ctx, -40 * scale, -14 * scale, 80 * scale, 24 * scale, 12 * scale);
+            ctx.fill();
+            ctx.fillStyle = '#0B2545';
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 900, 12.5 * scale, -0.02);
+            ctx.fillText('최가네 소장', 0, 2 * scale);
+        } else {
+            // Sleek AI Assistant Bot (Violet/Cyan LED face)
+            ctx.shadowColor = 'rgba(56, 189, 248, 0.35)';
+            ctx.shadowBlur = 18 * scale;
+            // Antenna
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 3.5 * scale;
+            ctx.beginPath();
+            ctx.moveTo(0, -148 * scale);
+            ctx.lineTo(0, -168 * scale);
+            ctx.stroke();
+            ctx.fillStyle = '#A855F7';
+            ctx.beginPath();
+            ctx.arc(0, -172 * scale, 7 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            // Body
+            ctx.fillStyle = '#0F172A';
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 3.2 * scale;
+            drawRoundRect(ctx, -50 * scale, -64 * scale, 100 * scale, 82 * scale, 24 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.stroke();
+            // Head visor
+            ctx.fillStyle = '#1E293B';
+            drawRoundRect(ctx, -52 * scale, -148 * scale, 104 * scale, 78 * scale, 26 * scale);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#020617';
+            drawRoundRect(ctx, -40 * scale, -134 * scale, 80 * scale, 48 * scale, 16 * scale);
+            ctx.fill();
+            // Glowing eyes
+            ctx.fillStyle = '#38BDF8';
+            if (blink) {
+                ctx.fillRect(-26 * scale, -110 * scale, 16 * scale, 4 * scale);
+                ctx.fillRect(10 * scale, -110 * scale, 16 * scale, 4 * scale);
+            } else {
+                ctx.beginPath();
+                ctx.arc(-18 * scale, -110 * scale, 7 * scale, 0, Math.PI * 2);
+                ctx.arc(18 * scale, -110 * scale, 7 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#E2E8F0';
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 800, 13 * scale, 0.04);
+            ctx.fillText('AI GUIDE', 0, -18 * scale);
+        }
+        ctx.restore();
+    }
+
+    function drawShotcraftOverlay(ctx, W, H, scale, opts) {
+        const { scene, idx, localT, dur, progress, padX, contentW } = opts;
+        const recipe = String((scene && scene.shotRecipe) || 'auto');
+        if (recipe === 'auto') return;
+
+        const enter = easeOutQuart(localT / 0.45);
+        const subEnter = easeOutCubic((localT - 0.16) / 0.42);
+
+        if (recipe === 'speed_lines_hook') {
+            drawComicSpeedLines(ctx, W, H, scale, localT, 1.0);
+            return;
+        }
+
+        if (recipe === 'aurora_flip') {
+            ctx.save();
+            const g = ctx.createRadialGradient(
+                W * (0.25 + 0.5 * progress), H * 0.28, 20 * scale,
+                W * 0.5, H * 0.35, W * 0.78
+            );
+            g.addColorStop(0, 'rgba(168, 85, 247, 0.38)');
+            g.addColorStop(0.5, 'rgba(249, 115, 22, 0.24)');
+            g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H * 0.65);
+            ctx.restore();
+            return;
+        }
+
+        if (recipe === 'ranking_board') {
+            // Animated TOP Ranking Board Card (HyperFrames Reel 1 & 4 visual signature!)
+            const rawLines = String(scene.subtext || '')
+                .split(/\n|\s*\/\s*|\s*·\s*/)
+                .map(s => s.trim())
+                .filter(Boolean);
+            const rows = rawLines.length >= 2
+                ? rawLines.slice(0, 5).map((line, ri) => {
+                    const parts = line.split('|').map(x => x.trim());
+                    return {
+                        rank: ri + 1,
+                        name: parts[0] || line,
+                        metric: parts[1] || (ri === 0 ? '★ 추천 1위' : `POINT 0${ri + 1}`),
+                        jump: parts[2] || (ri === 0 ? '▲2' : '')
+                    };
+                })
+                : [
+                    { rank: 1, name: scene.headline ? String(scene.headline).split('\n')[0].slice(0, 18) : '핵심 추천 매물', metric: '★ BEST', jump: '▲2' },
+                    { rank: 2, name: '초역세권 대로변 입지', metric: '★ 98점', jump: '' },
+                    { rank: 3, name: '무권리 · 즉시입주 조건', metric: '★ 95점', jump: '▲1' },
+                    { rank: 4, name: '전용면적 ㎡·대장 확인', metric: '★ 92점', jump: '' }
+                ];
+
+            const cardX = padX;
+            const cardY = 178 * scale;
+            const cardW = contentW;
+            const rowH = 62 * scale;
+            const cardH = 128 * scale + rows.length * (rowH + 10 * scale);
+            const pastelRowBgs = ['#ECFDF5', '#FFF1F2', '#FDF2F8', '#FFF7ED', '#F5F3FF'];
+            const iconColors = ['#22C55E', '#EF4444', '#EC4899', '#F97316', '#8B5CF6'];
+
+            ctx.save();
+            ctx.globalAlpha = enter;
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+            ctx.shadowBlur = 28 * scale;
+            ctx.shadowOffsetY = 10 * scale;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            drawRoundRect(ctx, cardX, cardY + (1 - enter) * 28 * scale, cardW, cardH, 24 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            const baseY = cardY + (1 - enter) * 28 * scale;
+            // Card header + timeline progress slider
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 900, 22 * scale, -0.02);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillText(`🏆 ${String(scene.badge || '실시간 핵심 순위').slice(0, 22)}`, cardX + 24 * scale, baseY + 42 * scale);
+
+            // Animated gradient timeline bar
+            const barX = cardX + 24 * scale;
+            const barY = baseY + 66 * scale;
+            const barW = cardW - 48 * scale;
+            ctx.fillStyle = '#E2E8F0';
+            drawRoundRect(ctx, barX, barY, barW, 10 * scale, 5 * scale);
+            ctx.fill();
+            const gBar = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+            gBar.addColorStop(0, '#A855F7');
+            gBar.addColorStop(1, '#38BDF8');
+            ctx.fillStyle = gBar;
+            drawRoundRect(ctx, barX, barY, Math.max(24 * scale, barW * Math.min(1, progress * 1.15)), 10 * scale, 5 * scale);
+            ctx.fill();
+
+            // Tilted yellow callout sticker on top-right
+            ctx.save();
+            ctx.translate(cardX + cardW - 84 * scale, baseY + 12 * scale);
+            ctx.rotate(0.06);
+            ctx.fillStyle = '#FDE047';
+            ctx.strokeStyle = '#18181B';
+            ctx.lineWidth = 2.5 * scale;
+            drawRoundRect(ctx, -68 * scale, -20 * scale, 136 * scale, 40 * scale, 10 * scale);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#18181B';
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 900, 17 * scale, -0.02);
+            ctx.fillText('실시간 TOP', 0, 6 * scale);
+            ctx.restore();
+
+            // Ranking rows
+            rows.forEach((r, ri) => {
+                const rEase = easeOutCubic((localT - 0.12 - ri * 0.09) / 0.34);
+                const ry = baseY + 96 * scale + ri * (rowH + 10 * scale) + (1 - rEase) * 18 * scale;
+                ctx.save();
+                ctx.globalAlpha = rEase;
+                ctx.fillStyle = pastelRowBgs[ri % pastelRowBgs.length];
+                drawRoundRect(ctx, cardX + 18 * scale, ry, cardW - 36 * scale, rowH, 14 * scale);
+                ctx.fill();
+
+                ctx.textAlign = 'center';
+                setCanvasFont(ctx, 900, 21 * scale, 0);
+                ctx.fillStyle = '#0F172A';
+                ctx.fillText(String(r.rank), cardX + 42 * scale, ry + 39 * scale);
+
+                ctx.fillStyle = iconColors[ri % iconColors.length];
+                drawRoundRect(ctx, cardX + 64 * scale, ry + 13 * scale, 36 * scale, 36 * scale, 10 * scale);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                setCanvasFont(ctx, 900, 18 * scale, 0);
+                ctx.fillText(String(r.name || 'C').charAt(0), cardX + 82 * scale, ry + 37 * scale);
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#0F172A';
+                setCanvasFont(ctx, 800, 20 * scale, -0.02);
+                ctx.fillText(String(r.name).slice(0, 17), cardX + 114 * scale, ry + 38 * scale);
+
+                if (r.jump) {
+                    const jW = 54 * scale;
+                    const jX = cardX + cardW - 178 * scale;
+                    ctx.fillStyle = '#22C55E';
+                    drawRoundRect(ctx, jX, ry + 16 * scale, jW, 30 * scale, 8 * scale);
+                    ctx.fill();
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.textAlign = 'center';
+                    setCanvasFont(ctx, 900, 15 * scale, 0);
+                    ctx.fillText(r.jump, jX + jW / 2, ry + 36 * scale);
+                }
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#0F172A';
+                setCanvasFont(ctx, 900, 19 * scale, -0.02);
+                ctx.fillText(String(r.metric).slice(0, 11), cardX + cardW - 32 * scale, ry + 38 * scale);
+                ctx.restore();
+            });
+            ctx.restore();
+            return;
+        }
+
+        if (recipe === 'comment_dm_cta') {
+            // Exact Reel Keyframe 5 Interactive Comment -> Auto-DM Card!
+            const kw = _rsPropNo ? String(_rsPropNo) : '자료';
+            const cardX = padX;
+            const cardW = contentW;
+            const topY = 230 * scale;
+
+            ctx.save();
+            // 1) Comment Bubble Card
+            const cEase = easeOutQuart(localT / 0.42);
+            ctx.globalAlpha = cEase;
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+            ctx.shadowBlur = 24 * scale;
+            ctx.shadowOffsetY = 8 * scale;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+            drawRoundRect(ctx, cardX, topY + (1 - cEase) * 24 * scale, cardW, 118 * scale, 22 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            const cy1 = topY + (1 - cEase) * 24 * scale;
+            const avGrad = ctx.createLinearGradient(cardX + 24 * scale, cy1 + 26 * scale, cardX + 86 * scale, cy1 + 88 * scale);
+            avGrad.addColorStop(0, '#A855F7');
+            avGrad.addColorStop(1, '#38BDF8');
+            ctx.fillStyle = avGrad;
+            ctx.beginPath();
+            ctx.arc(cardX + 56 * scale, cy1 + 59 * scale, 28 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 700, 17 * scale, -0.01);
+            ctx.fillStyle = '#64748B';
+            ctx.fillText('choi_follower', cardX + 102 * scale, cy1 + 46 * scale);
+            setCanvasFont(ctx, 900, 27 * scale, -0.025);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillText(`"${kw}" 자료 주세요!`, cardX + 102 * scale, cy1 + 84 * scale);
+
+            // 2) Auto-DM Reply Card sliding up below
+            const dmY = topY + 148 * scale + (1 - subEnter) * 34 * scale;
+            ctx.globalAlpha = subEnter;
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+            ctx.shadowBlur = 28 * scale;
+            ctx.shadowOffsetY = 10 * scale;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+            drawRoundRect(ctx, cardX + 34 * scale, dmY, cardW - 34 * scale, 212 * scale, 24 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            const dx = cardX + 62 * scale;
+            setCanvasFont(ctx, 800, 17 * scale, 0);
+            ctx.fillStyle = '#64748B';
+            ctx.fillText('DM · 자동 답장 도착', dx, dmY + 38 * scale);
+
+            ctx.fillStyle = '#F1F5F9';
+            drawRoundRect(ctx, dx, dmY + 54 * scale, cardW - 96 * scale, 54 * scale, 14 * scale);
+            ctx.fill();
+            ctx.fillStyle = '#1E293B';
+            setCanvasFont(ctx, 700, 20 * scale, -0.02);
+            ctx.fillText(_rsPropNo ? `매물 #${_rsPropNo} 핵심 브리핑·도면 정리본이에요` : '요청하신 핵심 정리본을 바로 보내드려요', dx + 16 * scale, dmY + 89 * scale);
+
+            // Gradient CTA button inside DM card
+            const btnGrad = ctx.createLinearGradient(dx, 0, dx + (cardW - 96 * scale), 0);
+            btnGrad.addColorStop(0, '#A855F7');
+            btnGrad.addColorStop(1, '#38BDF8');
+            ctx.fillStyle = btnGrad;
+            drawRoundRect(ctx, dx, dmY + 126 * scale, cardW - 96 * scale, 60 * scale, 16 * scale);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 900, 23 * scale, -0.02);
+            ctx.fillText('📩 브리핑 자료 바로 받기', dx + (cardW - 96 * scale) / 2, dmY + 164 * scale);
+            ctx.restore();
+            return;
+        }
+
+        if (recipe === 'big_stat_counter') {
+            const mNum = `${scene.headline || ''} ${scene.subtext || ''}`.match(/(\d+(?:[.,]\d+)?)\s*(억|만원|만|평|㎡|개|%|층|위|배)?/);
+            const target = mNum ? parseFloat(mNum[1].replace(/,/g, '')) : 100;
+            const unit = (mNum && mNum[2]) || '%';
+            const curVal = target * easeOutCubic(Math.min(1, localT / 0.9));
+            const formatted = Number.isInteger(target) ? Math.round(curVal).toLocaleString() : curVal.toFixed(1);
+            ctx.save();
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = 'rgba(11, 22, 40, 0.84)';
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.65)';
+            ctx.lineWidth = 2.5 * scale;
+            drawRoundRect(ctx, padX, 260 * scale, contentW, 210 * scale, 26 * scale);
+            ctx.fill();
+            ctx.stroke();
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 900, 96 * scale, -0.04);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(`${formatted}${unit}`, W / 2, 386 * scale);
+            setCanvasFont(ctx, 700, 22 * scale, -0.01);
+            ctx.fillStyle = '#C4B5FD';
+            ctx.fillText(String(scene.badge || '핵심 지표 하이라이트').slice(0, 26), W / 2, 438 * scale);
+            ctx.restore();
+            return;
+        }
+
+        if (recipe === 'split_compare') {
+            const halfW = (contentW - 18 * scale) / 2;
+            const y0 = 250 * scale;
+            const parts = String(scene.subtext || '').split(/\s*\/\s*|\s*·\s*/).filter(Boolean);
+            const leftTxt = parts[0] || '일반 조건 비교';
+            const rightTxt = parts[1] || '추천 핵심 혜택';
+            ctx.save();
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+            drawRoundRect(ctx, padX, y0, halfW, 196 * scale, 20 * scale);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(0, 56, 145, 0.92)';
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 2.5 * scale;
+            drawRoundRect(ctx, padX + halfW + 18 * scale, y0, halfW, 196 * scale, 20 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 800, 18 * scale, 0.04);
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText('BEFORE / 일반', padX + halfW / 2, y0 + 46 * scale);
+            ctx.fillStyle = '#FDE047';
+            ctx.fillText('AFTER / 추천', padX + halfW + 18 * scale + halfW / 2, y0 + 46 * scale);
+
+            setCanvasFont(ctx, 800, 25 * scale, -0.02);
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillText(leftTxt.slice(0, 12), padX + halfW / 2, y0 + 118 * scale);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(rightTxt.slice(0, 12), padX + halfW + 18 * scale + halfW / 2, y0 + 118 * scale);
+            ctx.restore();
+            return;
+        }
+
+        if (recipe === 'whisper_focus') {
+            // Animated Spotlight Zoom Ring
+            const r = (130 + Math.sin(localT * 4) * 8) * scale;
+            const cx = W * 0.5, cy = H * 0.36;
+            ctx.save();
+            ctx.globalAlpha = enter;
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 4 * scale;
+            ctx.setLineDash([14 * scale, 8 * scale]);
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, localT * 0.6, localT * 0.6 + Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 2.5 * scale;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r - 14 * scale, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    function renderCreamRankingTheme(ctx, W, H, scale, opts) {
+        const {
+            scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
+            photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
+            badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
+        } = opts;
+
+        // Warm Cream Paper Backdrop (#ECE9DF)
+        ctx.fillStyle = '#ECE9DF';
+        ctx.fillRect(0, 0, W, H);
+
+        // Speed Lines Burst on Scene 0 (or when speed_lines_hook selected)
+        if (idx === 0 || scene.shotRecipe === 'speed_lines_hook') {
+            drawComicSpeedLines(ctx, W, H, scale, localT, idx === 0 ? 0.95 : 0.75);
+        }
+
+        // Top Rounded Black Header Banner with Purple->Cyan Gradient Accent (Exact Reel Keyframe 1 & 4!)
+        const hdrX = padX;
+        const hdrY = 58 * scale;
+        const hdrW = contentW;
+        const hdrH = 122 * scale;
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+        ctx.shadowBlur = 20 * scale;
+        ctx.shadowOffsetY = 8 * scale;
+        ctx.fillStyle = '#141519';
+        drawRoundRect(ctx, hdrX, hdrY, hdrW, hdrH, 22 * scale);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        ctx.textAlign = 'center';
+        setCanvasFont(ctx, 900, 30 * scale, -0.025);
+        ctx.fillStyle = '#FFFFFF';
+        const topLine1 = badgeText || _rsTexts.brandTop || '최가네부동산 핵심 브리핑';
+        ctx.fillText(topLine1.slice(0, 22), W / 2, hdrY + 54 * scale);
+
+        const gTxt = ctx.createLinearGradient(W * 0.25, 0, W * 0.75, 0);
+        gTxt.addColorStop(0, '#A855F7');
+        gTxt.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = gTxt;
+        setCanvasFont(ctx, 900, 33 * scale, -0.02);
+        const topLine2 = scene.eyebrow || (_rsPropNo ? `매물번호 #${_rsPropNo} · 핵심 요약` : `SCENE ${sceneNumLabel}`);
+        ctx.fillText(String(topLine2).slice(0, 24), W / 2, hdrY + 100 * scale);
+        ctx.restore();
+
+        // Central Floating White Card containing crisp property photo (unless ranking_board / comment_dm_cta replaces it)
+        const skipPhotoCard = scene.shotRecipe === 'ranking_board' || scene.shotRecipe === 'comment_dm_cta';
+        const cardX = padX;
+        const cardY = 206 * scale;
+        const cardW = contentW;
+        const cardH = 540 * scale;
+
+        if (!skipPhotoCard) {
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+            ctx.shadowBlur = 26 * scale;
+            ctx.shadowOffsetY = 10 * scale;
+            ctx.fillStyle = '#FFFFFF';
+            drawRoundRect(ctx, cardX, cardY, cardW, cardH, 24 * scale);
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            const inPad = 14 * scale;
+            const pX = cardX + inPad, pY = cardY + inPad, pW = cardW - inPad * 2, pH = cardH - inPad * 2;
+            ctx.save();
+            drawRoundRect(ctx, pX, pY, pW, pH, 16 * scale);
+            ctx.clip();
+            if (photoObj && photoObj.img) {
+                if (_rsPhotoFit === 'wide_pan') {
+                    drawWidePanPhoto(ctx, photoObj.img, pX, pY, pW, pH, progress, idx, dur);
+                } else {
+                    drawCoverPhoto(ctx, photoObj.img, pX, pY, pW, pH, kbZoom, kbPanX, kbPanY);
+                }
+                if (crossAlpha > 0.01 && prevPhotoObj && prevPhotoObj.img) {
+                    ctx.globalAlpha = crossAlpha;
+                    drawCoverPhoto(ctx, prevPhotoObj.img, pX, pY, pW, pH, 1.03, 0, 0);
+                    ctx.globalAlpha = 1;
+                }
+            } else {
+                const phG = ctx.createLinearGradient(pX, pY, pX + pW, pY + pH);
+                phG.addColorStop(0, '#0B2545');
+                phG.addColorStop(1, '#1E3A8A');
+                ctx.fillStyle = phG;
+                ctx.fillRect(pX, pY, pW, pH);
+            }
+            ctx.restore();
+            ctx.restore();
+        }
+
+        // Shotcraft overlay (if any)
+        drawShotcraftOverlay(ctx, W, H, scale, opts);
+
+        // Bold Centered Headline with Coral Pill Motion default
+        const headY0 = 835 * scale;
+        let headFontSz = 45 * scale;
+        setCanvasFont(ctx, 900, headFontSz, -0.03);
+        const headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 2);
+        let hy = headY0;
+        headLines.forEach((line, li) => {
+            drawMotionHeadlineLine(ctx, line, W / 2, hy, headFontSz, scale, {
+                align: 'center',
+                baseColor: '#18181B',
+                accentColor: '#E84C22',
+                markerColor: 'rgba(253, 224, 71, 0.85)',
+                markerTextColor: '#18181B',
+                localT,
+                lineIdx: li,
+                totalLines: headLines.length
+            });
+            hy += headFontSz * 1.32;
+        });
+
+        // Subtext / Spec Chips
+        const showReplaceSub = Boolean(activeCue && _rsSrtDisplayMode === 'replace_sub');
+        const subSrc = showReplaceSub ? activeCue.text : (scene.subtext || '');
+        if (subSrc && scene.shotRecipe !== 'ranking_board') {
+            ctx.save();
+            ctx.globalAlpha = subEase;
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 700, 22 * scale, -0.015);
+            ctx.fillStyle = '#44403C';
+            const sLines = wrapCanvasLines(ctx, subSrc, contentW - 40 * scale, 2);
+            let sy = hy + 18 * scale;
+            sLines.forEach(sl => { ctx.fillText(sl, W / 2, sy); sy += 34 * scale; });
+            ctx.restore();
+        }
+
+        if (activeCue && _rsSrtDisplayMode === 'overlay') {
+            drawVrewSubtitleBar(ctx, W, scale, activeCue.text, 770 * scale, true);
+        }
+
+        // Footer
+        const footL = String(_rsTexts.footerLeft || '').trim();
+        const footR = String(_rsTexts.footerRight || '').trim();
+        if (footL || footR) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(24, 24, 27, 0.14)';
+            ctx.fillRect(padX, 1196 * scale, contentW, 1 * scale);
+            if (footL) {
+                ctx.textAlign = 'left';
+                setCanvasFont(ctx, 700, 15.5 * scale, -0.015);
+                ctx.fillStyle = '#57534E';
+                ctx.fillText(footL, padX, 1228 * scale);
+            }
+            if (footR) {
+                ctx.textAlign = 'right';
+                setCanvasFont(ctx, 800, 16 * scale, -0.01);
+                ctx.fillStyle = '#18181B';
+                ctx.fillText(footR, W - padX, 1228 * scale);
+            }
+            ctx.restore();
+        }
+
+        drawReactionMascot(ctx, W, H, scale, _rsMascot, idx, localT);
+        drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
+    }
+
+    function renderBlackExplainerTheme(ctx, W, H, scale, opts) {
+        const {
+            scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
+            photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
+            badgeText, sceneNumLabel, padX, contentW, activeCue
+        } = opts;
+
+        // Deep Obsidian Black Canvas (#06070D) + Animated Dot-Field Wave (Anything2Explainer signature!)
+        ctx.fillStyle = '#06070D';
+        ctx.fillRect(0, 0, W, H);
+
+        // Ambient violet glow
+        const rg = ctx.createRadialGradient(W * 0.5, H * 0.30, 20 * scale, W * 0.5, H * 0.34, 480 * scale);
+        rg.addColorStop(0, 'rgba(139, 92, 246, 0.24)');
+        rg.addColorStop(1, 'rgba(6, 7, 13, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle deterministic animated dot-field wave
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        const step = 36 * scale;
+        for (let gx = 24 * scale; gx < W; gx += step) {
+            for (let gy = 80 * scale; gy < H - 100 * scale; gy += step) {
+                const wave = Math.sin(gx * 0.01 + localT * 2.2) * Math.cos(gy * 0.008 - localT * 1.4);
+                const r = (1.1 + (wave + 1) * 0.75) * scale;
+                ctx.beginPath();
+                ctx.arc(gx, gy + wave * 6 * scale, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+
+        // Top Persistent Capsule HUD
+        ctx.save();
+        const capW = Math.min(contentW, 440 * scale);
+        const capX = (W - capW) / 2;
+        const capY = 58 * scale;
+        ctx.fillStyle = 'rgba(24, 24, 37, 0.90)';
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)';
+        ctx.lineWidth = 1.6 * scale;
+        drawRoundRect(ctx, capX, capY, capW, 44 * scale, 22 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#A855F7';
+        ctx.beginPath();
+        ctx.arc(capX + 24 * scale, capY + 22 * scale, 5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        setCanvasFont(ctx, 800, 17.5 * scale, 0.01);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText((badgeText || _rsTexts.brandTop || 'EXPLAINER').slice(0, 24), capX + 38 * scale, capY + 28 * scale);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#C4B5FD';
+        ctx.fillText(sceneNumLabel, capX + capW - 18 * scale, capY + 28 * scale);
+        ctx.restore();
+
+        // Crisp White Line-Art Framed Stage (unless Shotcraft replaces center)
+        const skipCenter = scene.shotRecipe === 'ranking_board' || scene.shotRecipe === 'comment_dm_cta';
+        if (!skipCenter) {
+            const fX = padX, fY = 142 * scale, fW = contentW, fH = 540 * scale;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 2.2 * scale;
+            drawRoundRect(ctx, fX, fY, fW, fH, 20 * scale);
+            ctx.stroke();
+
+            // Corner blueprint ticks
+            ctx.strokeStyle = '#A855F7';
+            ctx.lineWidth = 3.5 * scale;
+            const tk = 22 * scale;
+            [[fX, fY, 1, 1], [fX + fW, fY, -1, 1], [fX, fY + fH, 1, -1], [fX + fW, fY + fH, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+                ctx.beginPath();
+                ctx.moveTo(cx, cy + dy * tk);
+                ctx.lineTo(cx, cy);
+                ctx.lineTo(cx + dx * tk, cy);
+                ctx.stroke();
+            });
+
+            ctx.save();
+            drawRoundRect(ctx, fX + 10 * scale, fY + 10 * scale, fW - 20 * scale, fH - 20 * scale, 14 * scale);
+            ctx.clip();
+            if (photoObj && photoObj.img) {
+                if (_rsPhotoFit === 'wide_pan') {
+                    drawWidePanPhoto(ctx, photoObj.img, fX + 10 * scale, fY + 10 * scale, fW - 20 * scale, fH - 20 * scale, progress, idx, dur);
+                } else {
+                    drawCoverPhoto(ctx, photoObj.img, fX + 10 * scale, fY + 10 * scale, fW - 20 * scale, fH - 20 * scale, kbZoom, kbPanX, kbPanY);
+                }
+            } else {
+                // White line-art architectural schematic fallback
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+                ctx.lineWidth = 1.6 * scale;
+                for (let li = 1; li <= 4; li++) {
+                    ctx.strokeRect(fX + (40 + li * 26) * scale, fY + (60 + li * 22) * scale, fW - (80 + li * 52) * scale, fH - (120 + li * 44) * scale);
+                }
+            }
+            ctx.restore();
+            ctx.restore();
+        }
+
+        drawShotcraftOverlay(ctx, W, H, scale, opts);
+
+        // Ultra-Bold White-on-Black Explainer Headline + Violet Accent
+        let headFontSz = 45 * scale;
+        setCanvasFont(ctx, 900, headFontSz, -0.03);
+        const headLines = wrapCanvasLines(ctx, scene.headline || '', contentW, 2);
+        let hy = 782 * scale;
+        headLines.forEach((line, li) => {
+            drawMotionHeadlineLine(ctx, line, W / 2, hy, headFontSz, scale, {
+                align: 'center',
+                baseColor: '#FFFFFF',
+                accentColor: '#C084FC',
+                markerColor: 'rgba(168, 85, 247, 0.36)',
+                localT,
+                lineIdx: li,
+                totalLines: headLines.length
+            });
+            hy += headFontSz * 1.28;
+        });
+
+        const showReplaceSub = Boolean(activeCue && _rsSrtDisplayMode === 'replace_sub');
+        const subSrc = showReplaceSub ? activeCue.text : (scene.subtext || '');
+        if (subSrc && scene.shotRecipe !== 'ranking_board') {
+            ctx.save();
+            ctx.globalAlpha = subEase;
+            ctx.textAlign = 'center';
+            setCanvasFont(ctx, 600, 23 * scale, -0.015);
+            ctx.fillStyle = '#E2E8F0';
+            const sLines = wrapCanvasLines(ctx, subSrc, contentW - 30 * scale, 2);
+            let sy = hy + 18 * scale;
+            sLines.forEach(sl => { ctx.fillText(sl, W / 2, sy); sy += 34 * scale; });
+            ctx.restore();
+        }
+
+        if (activeCue && _rsSrtDisplayMode === 'overlay') {
+            drawVrewSubtitleBar(ctx, W, scale, activeCue.text, 718 * scale, false);
+        }
+
+        // Bottom Chapter Progress Bar (Anything2Explainer signature!)
+        const chY = 1138 * scale;
+        const totalScenes = Math.max(1, _rsScenes.length);
+        const segGap = 6 * scale;
+        const segW = (contentW - segGap * (totalScenes - 1)) / totalScenes;
+        ctx.save();
+        for (let si = 0; si < totalScenes; si++) {
+            const sx = padX + si * (segW + segGap);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+            drawRoundRect(ctx, sx, chY, segW, 7 * scale, 3.5 * scale);
+            ctx.fill();
+            const fillRatio = si < idx ? 1 : (si === idx ? progress : 0);
+            if (fillRatio > 0) {
+                ctx.fillStyle = '#A855F7';
+                drawRoundRect(ctx, sx, chY, Math.max(6 * scale, segW * fillRatio), 7 * scale, 3.5 * scale);
+                ctx.fill();
+            }
+        }
+        const footL = String(_rsTexts.footerLeft || '').trim();
+        const footR = String(_rsTexts.footerRight || '').trim();
+        if (footL) {
+            ctx.textAlign = 'left';
+            setCanvasFont(ctx, 600, 15.5 * scale, -0.01);
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+            ctx.fillText(footL, padX, 1184 * scale);
+        }
+        if (footR) {
+            ctx.textAlign = 'right';
+            setCanvasFont(ctx, 800, 16 * scale, -0.01);
+            ctx.fillStyle = '#C084FC';
+            ctx.fillText(footR, W - padX, 1184 * scale);
+        }
+        ctx.restore();
+
+        drawReactionMascot(ctx, W, H, scale, _rsMascot, idx, localT);
+        drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
     }
 
     function renderLightFrameTheme(ctx, W, H, scale, opts) {
@@ -2003,6 +2994,8 @@
         }
         ctx.restore();
 
+        drawShotcraftOverlay(ctx, W, H, scale, opts);
+        drawReactionMascot(ctx, W, H, scale, _rsMascot, idx, localT);
         drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, true);
     }
 
@@ -2084,15 +3077,31 @@
         const contentW = W - padX * 2;
         const parsedChips = parseSpecChips(scene.subtext);
 
+        const themeCommonOpts = {
+            themeId: _rsTheme, scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
+            photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
+            badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
+        };
+
+        // =====================================================================
+        // TOP-10 SKILL SPECIAL THEMES (cream_ranking / black_explainer)
+        // =====================================================================
+        if (_rsTheme === 'cream_ranking') {
+            renderCreamRankingTheme(ctx, W, H, scale, themeCommonOpts);
+            syncPreviewTimeUi(t, totalDur, idx, qCfg);
+            return;
+        }
+        if (_rsTheme === 'black_explainer') {
+            renderBlackExplainerTheme(ctx, W, H, scale, themeCommonOpts);
+            syncPreviewTimeUi(t, totalDur, idx, qCfg);
+            return;
+        }
+
         // =====================================================================
         // LIGHT ARCHITECTURAL FRAME THEMES (minimal_white / warm_ivory / clean_frame / ali_paper)
         // =====================================================================
         if (_rsTheme === 'minimal_white' || _rsTheme === 'warm_ivory' || _rsTheme === 'clean_frame' || _rsTheme === 'ali_paper') {
-            renderLightFrameTheme(ctx, W, H, scale, {
-                themeId: _rsTheme, scene, idx, localT, dur, prevDur, progress, easeOut, subEase,
-                photoObj, prevPhotoObj, kbZoom, kbPanX, kbPanY, crossAlpha,
-                badgeText, sceneNumLabel, padX, contentW, parsedChips, activeCue
-            });
+            renderLightFrameTheme(ctx, W, H, scale, themeCommonOpts);
             syncPreviewTimeUi(t, totalDur, idx, qCfg);
             return;
         }
@@ -2807,6 +3816,10 @@
             }
             ctx.restore();
         }
+
+        // Shotcraft Scene Recipe Overlay + Corner Reaction Mascot
+        drawShotcraftOverlay(ctx, W, H, scale, themeCommonOpts);
+        drawReactionMascot(ctx, W, H, scale, _rsMascot, idx, localT);
 
         // Top Instagram-native Segmented Story Progress Bar
         drawSegmentedProgressBar(ctx, W, scale, idx, progress, _rsScenes.length, false);
@@ -4246,6 +5259,7 @@
             if (!saved || typeof saved !== 'object') return false;
             if (saved.theme && RS_THEMES.some(t => t.id === saved.theme)) _rsTheme = saved.theme;
             if (saved.motionStyle && RS_MOTION_STYLES.some(m => m.id === saved.motionStyle)) _rsMotionStyle = saved.motionStyle;
+            if (saved.mascot && RS_MASCOTS.some(m => m.id === saved.mascot)) _rsMascot = saved.mascot;
             if (saved.quality && RS_QUALITIES[saved.quality]) _rsQuality = saved.quality;
             if (saved.photoFit === 'smart' || saved.photoFit === 'wide_pan' || saved.photoFit === 'cover') _rsPhotoFit = saved.photoFit;
             if (typeof saved.panSpeed === 'number' && isFinite(saved.panSpeed)) _rsPanSpeed = Math.max(0.2, Math.min(2.0, saved.panSpeed));
@@ -4279,6 +5293,7 @@
         const payload = {
             theme: _rsTheme,
             motionStyle: _rsMotionStyle,
+            mascot: _rsMascot,
             quality: _rsQuality,
             photoFit: _rsPhotoFit,
             panSpeed: _rsPanSpeed,
@@ -4312,6 +5327,7 @@
         }
         _rsTheme = 'editorial';
         _rsMotionStyle = 'editorial_reveal';
+        _rsMascot = 'none';
         _rsQuality = 'fhd';
         _rsPhotoFit = 'smart';
         _rsPanSpeed = 0.6;
@@ -4331,6 +5347,7 @@
             renderRsPhotoStrip();
         }
         const mSel = document.getElementById('rs-motion-select'); if (mSel) mSel.value = _rsMotionStyle;
+        const mcSel = document.getElementById('rs-mascot-select'); if (mcSel) mcSel.value = _rsMascot;
         const bgmSel = document.getElementById('rs-bgm-preset-select'); if (bgmSel) bgmSel.value = _rsBgmPreset;
         const duckChk = document.getElementById('rs-autoduck-chk'); if (duckChk) duckChk.checked = true;
         const srtSel = document.getElementById('rs-srt-mode-select'); if (srtSel) srtSel.value = 'overlay';
@@ -4355,6 +5372,58 @@
         renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85);
     };
 
+    window.rsSetMascot = function (mascotId) {
+        if (!RS_MASCOTS.some(m => m.id === mascotId)) return;
+        _rsMascot = mascotId;
+        const mcSel = document.getElementById('rs-mascot-select');
+        if (mcSel && mcSel.value !== mascotId) mcSel.value = mascotId;
+        renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.85);
+    };
+
+    window.rsApplyViralPreset = function (presetId) {
+        if (!Array.isArray(_rsScenes) || _rsScenes.length === 0) return;
+        const nonLegal = _rsScenes.filter(sc => sc.type !== 'legal');
+        if (presetId === 'ranking') {
+            window.rsSetTheme('cream_ranking');
+            window.rsSetMotionStyle('coral_pill');
+            window.rsSetMascot('mochi');
+            if (nonLegal[0]) nonLegal[0].shotRecipe = 'ranking_board';
+            if (nonLegal[1]) nonLegal[1].shotRecipe = 'big_stat_counter';
+            if (nonLegal.length >= 3) nonLegal[nonLegal.length - 1].shotRecipe = 'comment_dm_cta';
+            renderRsScenesList();
+            renderPreviewFrame(getSceneStartTime(0) + 0.9);
+            rsToast('🏆 크림 랭킹 쇼츠 + 찹쌀떡 리액터 + 코랄 강조 자막 프리셋이 적용되었습니다! (법정 씬 유지)');
+        } else if (presetId === 'dm_cta') {
+            window.rsSetTheme('cream_ranking');
+            window.rsSetMotionStyle('coral_pill');
+            window.rsSetMascot('broker');
+            if (nonLegal[0]) nonLegal[0].shotRecipe = 'speed_lines_hook';
+            const lastNonLegal = nonLegal[nonLegal.length - 1];
+            if (lastNonLegal) {
+                lastNonLegal.shotRecipe = 'comment_dm_cta';
+                const kw = _rsPropNo || '자료';
+                if (!/댓글/.test(String(lastNonLegal.headline || ''))) {
+                    lastNonLegal.headline = `댓글에 "${kw}" 남기면\n브리핑 DM 발송`;
+                }
+            }
+            renderRsScenesList();
+            const targetIdx = lastNonLegal ? _rsScenes.indexOf(lastNonLegal) : 0;
+            _rsActiveSceneIdx = Math.max(0, targetIdx);
+            renderPreviewFrame(getSceneStartTime(_rsActiveSceneIdx) + 0.9);
+            rsToast('💬 댓글→DM 자동응답 CTA + 최가네 소장님 캐릭터 프리셋이 적용되었습니다!');
+        } else if (presetId === 'explainer') {
+            window.rsSetTheme('black_explainer');
+            window.rsSetMotionStyle('bang_whip');
+            window.rsSetMascot('robot');
+            if (nonLegal[0]) nonLegal[0].shotRecipe = 'whisper_focus';
+            if (nonLegal[1]) nonLegal[1].shotRecipe = 'split_compare';
+            if (nonLegal.length >= 3) nonLegal[nonLegal.length - 1].shotRecipe = 'big_stat_counter';
+            renderRsScenesList();
+            renderPreviewFrame(getSceneStartTime(0) + 0.9);
+            rsToast('🌌 블랙 익스플레이너 + 뱅 모션 키네틱 휩 프리셋이 적용되었습니다!');
+        }
+    };
+
     // =========================================================================
     // UI MOUNTING & SCENE EDITOR
     // =========================================================================
@@ -4376,6 +5445,10 @@
 
         const motionOptionsHtml = RS_MOTION_STYLES.map(m =>
             `<option value="${rsEsc(m.id)}" ${m.id === _rsMotionStyle ? 'selected' : ''}>${rsEsc(m.label)}</option>`
+        ).join('');
+
+        const mascotOptionsHtml = RS_MASCOTS.map(m =>
+            `<option value="${rsEsc(m.id)}" ${m.id === _rsMascot ? 'selected' : ''}>${rsEsc(m.label)}</option>`
         ).join('');
 
         const bgmOptionsHtml = RS_BGM_PRESETS.map(p =>
@@ -4723,20 +5796,32 @@
                         <!-- 11-Theme Visual Identity & Style Component Library Switcher -->
                         <div class="w-full max-w-[380px] space-y-2">
                             <div class="flex items-center justify-between gap-2 px-0.5">
-                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (15종 · 통일)</span>
+                                <span class="text-[11px] font-black text-[#0B2545] dark:text-slate-200 shrink-0">🎨 릴스 디자인 테마 (17종 · TOP10 스킬)</span>
                                 <span id="rs-theme-desc" class="text-[10.5px] font-semibold text-slate-500 truncate">${rsEsc(activeThemeObj.desc)}</span>
                             </div>
                             <div class="grid grid-cols-2 gap-1.5">
                                 ${themeButtonsHtml}
                             </div>
 
-                            <!-- Kinetic Caption Motion + Reusable Style System Bar -->
+                            <!-- Kinetic Caption Motion + Mascot + Viral Recipes + Reusable Style System Bar -->
                             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <label for="rs-motion-select" class="text-[11px] font-black text-[#0B2545] shrink-0">⚡ 자막 모션</label>
                                     <select id="rs-motion-select" onchange="window.rsSetMotionStyle(this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-[11px] font-extrabold py-1 px-2">
                                         ${motionOptionsHtml}
                                     </select>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="rs-mascot-select" class="text-[11px] font-black text-[#0B2545] shrink-0">👻 리액션 캐릭터</label>
+                                    <select id="rs-mascot-select" onchange="window.rsSetMascot(this.value)" class="flex-1 min-w-0 rounded-lg border-slate-300 bg-white text-[11px] font-extrabold py-1 px-2">
+                                        ${mascotOptionsHtml}
+                                    </select>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-200">
+                                    <span class="text-[10px] font-black text-slate-500 mr-0.5">⚡ 원클릭 릴스 공식:</span>
+                                    <button type="button" onclick="window.rsApplyViralPreset('ranking')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10.5px] font-black cursor-pointer">🏆 순위 차트</button>
+                                    <button type="button" onclick="window.rsApplyViralPreset('dm_cta')" class="px-2 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-950 border border-purple-300 text-[10.5px] font-black cursor-pointer">💬 댓글→DM</button>
+                                    <button type="button" onclick="window.rsApplyViralPreset('explainer')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10.5px] font-black cursor-pointer">🌌 블랙 설명</button>
                                 </div>
                                 <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200">
                                     <span id="rs-style-saved-pill" class="${hasSavedStyle ? 'text-[10.5px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full' : 'text-[10.5px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full'}">${hasSavedStyle ? '✓ 저장된 스타일 적용됨' : '기본 프리셋'}</span>
@@ -5213,6 +6298,12 @@
                 <textarea rows="${sc.type === 'legal' ? 4 : 2}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'subtext', this.value)" placeholder="${sc.type === 'legal' ? '법정 18종 표기 항목 (한 줄씩 수정 가능)' : '보조 자막 (/ 또는 · 로 구분 시 스펙 칩 자동 생성 · 비우면 숨김)'}" class="w-full rounded-lg border-slate-200 bg-slate-50 focus:bg-white text-xs p-1.5">${rsEsc(sc.subtext)}</textarea>
                 <input type="text" value="${rsEsc(sc.script)}" onclick="event.stopPropagation()" oninput="window.rsEditScene(${idx}, 'script', this.value)" placeholder="🎙️ 브루 · VoiceStudio 나레이션 대사" class="w-full rounded-lg border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs p-1.5" />
                 ${sc.type === 'legal' ? '' : `
+                <div onclick="event.stopPropagation()" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 border border-indigo-200">
+                    <span class="text-[11px] font-extrabold text-indigo-900">🎬 샷크래프트 장면 공식</span>
+                    <select onchange="window.rsEditScene(${idx}, 'shotRecipe', this.value)" class="rounded-md border border-indigo-300 bg-white text-[11px] font-bold text-indigo-950 px-1.5 py-0.5 max-w-full">
+                        ${RS_SHOT_RECIPES.map(r => `<option value="${rsEsc(r.id)}" ${(sc.shotRecipe || 'auto') === r.id ? 'selected' : ''}>${rsEsc(r.label)}</option>`).join('')}
+                    </select>
+                </div>
                 <div onclick="event.stopPropagation()" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/90 border border-amber-200">
                     <label class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-900 cursor-pointer select-none">
                         <input type="checkbox" ${sc.aiStaged ? 'checked' : ''} onchange="window.rsToggleSceneAiStaged(${idx}, this.checked)" class="rounded border-amber-400 text-amber-600 cursor-pointer" />
@@ -5611,11 +6702,12 @@
         const cleanPhotos = _rsPhotos
             .map(p => String((p && p.url) || '').trim())
             .filter(u => /^https?:\/\//i.test(u))
-            .slice(0, 8);
+            .slice(0, 24);
         const clonedScenes = _rsScenes.map((sc, idx) => ({
             id: String(sc.id || `sc_${idx + 1}`),
             type: sc.type === 'legal' ? 'legal' : 'photo',
             photoIdx: Number.isFinite(Number(sc.photoIdx)) ? Number(sc.photoIdx) : idx,
+            shotRecipe: String(sc.shotRecipe || 'auto'),
             duration: Number(sc.duration) || 3.5,
             badge: String(sc.badge || ''),
             eyebrow: String(sc.eyebrow || ''),
